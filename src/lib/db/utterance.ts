@@ -53,11 +53,6 @@ export async function editUtterance(utteranceId: string, newText: string): Promi
     }
 }
 
-export async function deleteUtterance(utteranceId: string): Promise<{ segmentId: string | null }> {
-    const results = await deleteUtterances([utteranceId]);
-    return { segmentId: results[0]?.segmentId ?? null };
-}
-
 export async function deleteUtterances(utteranceIds: string[]): Promise<BulkDeleteUtteranceResult[]> {
     try {
         const uniqueUtteranceIds = Array.from(new Set(utteranceIds));

@@ -49,7 +49,6 @@ const LEGACY_CLIENT_IMPORTS = new Set([
     'src/components/layout/account-links.tsx -> db/highlights',
     'src/components/meetings/CouncilMeetingDataContext.tsx -> db/people',
     'src/components/meetings/CouncilMeetingDataContext.tsx -> db/speakerSegments',
-    'src/components/meetings/CouncilMeetingDataContext.tsx -> db/utterance',
     'src/components/meetings/admin/Admin.tsx -> db/tasks',
     'src/components/meetings/subject-section.tsx -> statistics',
     'src/components/meetings/subject/ContributionCard.tsx -> db/people',
