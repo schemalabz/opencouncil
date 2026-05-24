@@ -36,7 +36,7 @@ export function applyUtteranceDeletions<
             // Intentional design: We do not modify or zero out the segment's
             // startTimestamp and endTimestamp. Retaining the stale timestamps ensures
             // the empty segment maintains its correct chronological position in the UI,
-            // perfectly mirroring the backend logic in deleteUtterance.
+            // perfectly mirroring the backend logic in deleteUtterances.
             return {
                 ...segment,
                 utterances: updatedUtterances,
@@ -56,3 +56,47 @@ export function applyUtteranceDeletions<
         };
     });
 }
+
+/**
+ * Undoes `applyUtteranceDeletions` for a request that failed. It puts back only
+ * the removed utterances, so edits made while the request was in flight stay.
+ * An utterance that a move put in another segment meanwhile stays there.
+ */
+export function restoreUtteranceDeletions<
+    TUtterance extends UtteranceWithTimestamps,
+    TSegment extends SegmentWithUtterances<TUtterance>
+>(
+    transcript: TSegment[],
+    removedBySegment: Map<string, TUtterance[]>
+): TSegment[] {
+    if (removedBySegment.size === 0) {
+        return transcript;
+    }
+
+    const presentIds = new Set(transcript.flatMap((segment) => segment.utterances.map((utterance) => utterance.id)));
+
+    return transcript.map((segment) => {
+        const missing = (removedBySegment.get(segment.id) ?? []).filter((utterance) => !presentIds.has(utterance.id));
+        if (missing.length === 0) {
+            return segment;
+        }
+
+        const updatedUtterances = [
+            ...segment.utterances,
+            ...missing,
+        ].sort((a, b) => a.startTimestamp - b.startTimestamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) as TSegment["utterances"];
+
+        const allTimestamps = updatedUtterances.flatMap((utterance) => [
+            utterance.startTimestamp,
+            utterance.endTimestamp,
+        ]);
+
+        return {
+            ...segment,
+            utterances: updatedUtterances,
+            startTimestamp: Math.min(...allTimestamps),
+            endTimestamp: Math.max(...allTimestamps),
+        };
+    });
+}
+
