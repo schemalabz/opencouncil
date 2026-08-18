@@ -37,6 +37,8 @@ This allows testing the migration against a local database first before applying
 
 **New processing of personal data**: a change that sends personal data to a new service, sends new personal data to a known one, or uses it for a new purpose needs a `## Privacy` section in its pull request and a policy change. The comment at the top of `src/app/[locale]/(other)/privacy/page.tsx` defines these cases and what to write. Read it before such a change.
 
+**PGSync views**: `elasticsearch/views.sql` reaches every database through generated `essync_` migrations. After you edit that file, run `npx prisma migrate dev --create-only --name essync_<what_changed>` and then `npm run views:migration`. A CI test compares the newest generated migration with `views.sql`. See [elasticsearch/README.md](./elasticsearch/README.md#carry-a-view-change-into-a-migration).
+
 ### Direct Database Access
 
 When you need to query the database directly (e.g. to find test data, verify state, or debug):
