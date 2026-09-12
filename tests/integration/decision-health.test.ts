@@ -158,25 +158,27 @@ describe('queue visibility', () => {
         await resetDatabase(prisma)
     })
 
-    test('a city with pending work stays visible when the window holds none of its meetings', async () => {
+    test('a city with pending work stays visible when every meeting is too recent to measure', async () => {
         const city = await createCity({ id: 'c1', diavgeiaUid: 'DIAV-1', status: 'supported' })
         const body = await createAdministrativeBody(city.id, {
             notificationBehavior: 'NOTIFICATIONS_DISABLED',
         })
-        // The only meeting is far outside a 30-day window.
-        const old = await createMeeting(city.id, {
-            id: 'm-old', administrativeBodyId: body.id, dateTime: new Date('2024-01-10T10:00:00Z'),
+        // Held five days ago: its decisions are not published yet, so coverage
+        // must not measure it. The document waiting on it is still work.
+        const fresh = await createMeeting(city.id, {
+            id: 'm-fresh', administrativeBodyId: body.id,
+            dateTime: new Date(Date.now() - 5 * 86400_000),
         })
-        await createSubject(old.id, city.id, { name: 'S', agendaItemIndex: 1 })
+        await createSubject(fresh.id, city.id, { name: 'S', agendaItemIndex: 1 })
         await prisma.decisionCandidate.create({
             data: {
                 cityId: city.id, ada: 'ADA-Q', pdfUrl: 'https://example.com/q.pdf',
-                readStatus: 'ok', councilMeetingId: old.id,
-                meetingDate: new Date('2024-01-10T00:00:00Z'),
+                readStatus: 'ok', councilMeetingId: fresh.id,
+                meetingDate: new Date(Date.now() - 5 * 86400_000),
             },
         })
 
-        const rows = await getDecisionHealth('c1', 30)
+        const rows = await getDecisionHealth('c1')
         expect(rows).toHaveLength(1)
         expect(rows[0].eligibleSubjects).toBe(0)
         expect(rows[0].unplacedCandidates).toBe(1)
@@ -439,19 +441,28 @@ describe('per-body breakdown', () => {
         expect(JSON.stringify(detail)).not.toContain('"m4"')
     })
 
-    test('the window empties a body without removing it', async () => {
-        const city = await seedCityWithBodies()
-        // Queue work keeps the city visible when the window holds no meetings.
+    test('a body whose only meeting is immature keeps its row and measures nothing', async () => {
+        const city = await createCity({ id: 'c-fresh', diavgeiaUid: 'DIAV-F', status: 'supported' })
+        const council = await createAdministrativeBody(city.id, {
+            id: 'bf-council', name: 'Δημοτικό Συμβούλιο', type: 'council',
+            notificationBehavior: 'NOTIFICATIONS_DISABLED',
+        })
+        const fresh = await createMeeting(city.id, {
+            id: 'mf1', administrativeBodyId: council.id,
+            dateTime: new Date(Date.now() - 5 * 86400_000),
+        })
+        await createSubject(fresh.id, city.id, { name: 'S', agendaItemIndex: 1 })
+        // Queue work keeps the city visible when no meeting is mature enough to measure.
         await prisma.decisionCandidate.create({
             data: {
-                cityId: city.id, ada: 'ADA-Q', pdfUrl: 'https://example.com/q.pdf',
-                readStatus: 'ok', councilMeetingId: 'm1',
-                meetingDate: new Date('2025-01-10T00:00:00Z'),
+                cityId: city.id, ada: 'ADA-QF', pdfUrl: 'https://example.com/qf.pdf',
+                readStatus: 'ok', councilMeetingId: fresh.id,
+                meetingDate: new Date(Date.now() - 5 * 86400_000),
             },
         })
-        const [row] = await getDecisionHealth(city.id, 30)
+        const [row] = await getDecisionHealth(city.id)
         expect(row.eligibleSubjects).toBe(0)
-        expect(row.bodies).toHaveLength(4)
+        expect(row.bodies).toHaveLength(1)
         expect(row.bodies.every(b => b.meetings === 0 && b.eligibleSubjects === 0)).toBe(true)
     })
 

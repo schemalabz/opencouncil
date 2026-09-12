@@ -820,6 +820,7 @@
   "decisionsOverview": {
     "title": "Decisions",
     "subtitle": "Linking meeting subjects to the decisions published on Diavgeia",
+    "scopeNote": "Coverage reads meetings over 30 days old. Pending work counts over all time.",
     "detailError": "Loading the details failed",
     "loadingDetail": "Loading details…",
     "openMeeting": "Open meeting",
@@ -857,7 +858,7 @@
       "unplaced": "{count, plural, one {# unplaced decision} other {# unplaced decisions}}",
       "unplaceable": "{count, plural, one {# decision without a session} other {# decisions without a session}}",
       "lastPoll": "polled",
-      "noMeetingsInRange": "no meetings in this range — pending work only",
+      "noMeetingsInRange": "no mature meetings — pending work only",
       "diavgeia": "Diavgeia"
     },
     "sections": {
@@ -887,12 +888,6 @@
       "dismissed": "Claim dismissed",
       "noop": "Already resolved — nothing changed",
       "failed": "Resolution failed"
-    },
-    "window": {
-      "d30": "Last 30 days",
-      "d90": "Last 90 days",
-      "all": "Full view",
-      "note": "Pending work always counts over all time."
     },
     "filters": {
       "pending": "All",

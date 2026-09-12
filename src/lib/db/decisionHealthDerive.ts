@@ -28,14 +28,21 @@ export const declaredCalendarDate = (meetingDate: Date): string =>
     meetingDate.toISOString().slice(0, 10);
 
 /**
- * True when `dateTime` falls inside the last `sinceDays` days (no lower bound
- * without a window). The future is always excluded: agendas are imported ahead
- * of sessions, and an unheld meeting must not count as unpolled work.
+ * A decision reaches Diavgeia days or weeks after the session, so a fresh
+ * meeting reads as uncovered whatever the pipeline does. Production data
+ * (2026-09-12, 625 meetings of 12 customer cities) gives the lag: 12% coverage
+ * under a week, 68% at 8–14 days, 90% by 22–30 days, then a plateau of 85–90%.
+ * Below the threshold a low number means "too early", not "a problem".
  */
-export function isInMeasurementWindow(dateTime: Date, sinceDays: number | null, now: Date): boolean {
-    if (dateTime.getTime() > now.getTime()) return false;
-    if (sinceDays === null) return true;
-    return dateTime.getTime() >= now.getTime() - sinceDays * 86_400_000;
+export const MATURITY_DAYS = 30;
+
+/**
+ * True when a meeting is old enough for its coverage to mean something. The
+ * future is excluded by the same comparison: agendas are imported ahead of
+ * sessions, and an unheld meeting must not count as a gap.
+ */
+export function isMeasurable(dateTime: Date, now: Date): boolean {
+    return dateTime.getTime() <= now.getTime() - MATURITY_DAYS * 86_400_000;
 }
 
 /** Why an eligible subject has no decision, by mechanically decidable cause. */
@@ -135,12 +142,12 @@ export function nearestMeetingGapDays(
 }
 
 /**
- * The windowed measurements of one scope — a city, or one administrative
+ * The coverage measurements of one scope — a city, or one administrative
  * body of a city. Both rows of the overview share this record, so the
  * body rows always sum to the city row.
  */
 export interface CoverageMeasures {
-    /** Held meetings with eligible subjects inside the window. */
+    /** Mature meetings with eligible subjects (see isMeasurable). */
     meetings: number;
     /** Of those, meetings with at least one succeeded poll. */
     polledMeetings: number;
@@ -163,7 +170,7 @@ export interface CoverageMeasures {
 
 /**
  * The work queues a meeting scope holds — a city, or one body of a city.
- * Always all-time, never windowed. Orphan documents are not here: they
+ * Always all-time, whatever the age of the meeting. Orphan documents are not here: they
  * belong to no meeting, so they belong to the city alone.
  */
 export interface MeetingQueues {
@@ -224,8 +231,8 @@ const BODY_TYPE_ORDER: Record<AdministrativeBodyType, number> = { council: 0, co
 
 /**
  * Councils, then committees, then communities, by Greek name within a type;
- * the "no body" row last. Independent of the window, so rows never move
- * when the window changes.
+ * the "no body" row last. Independent of the counts, so rows never move
+ * when the numbers change.
  */
 export function compareBodyRows(
     a: { body: { type: AdministrativeBodyType; name: string } | null },

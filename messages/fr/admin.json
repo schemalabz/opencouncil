@@ -820,6 +820,7 @@
   "decisionsOverview": {
     "title": "Décisions",
     "subtitle": "La liaison des sujets des séances avec les décisions publiées sur Diavgeia",
+    "scopeNote": "La couverture porte sur les séances de plus de 30 jours. Le travail en attente compte depuis toujours.",
     "detailError": "Le chargement des détails a échoué",
     "loadingDetail": "Chargement des détails…",
     "openMeeting": "Ouvrir la séance",
@@ -857,7 +858,7 @@
       "unplaced": "{count, plural, one {# décision non classée} other {# décisions non classées}}",
       "unplaceable": "{count, plural, one {# décision sans séance} other {# décisions sans séance}}",
       "lastPoll": "sondage",
-      "noMeetingsInRange": "aucune séance sur la période — travail en attente seulement",
+      "noMeetingsInRange": "aucune séance mature — travail en attente seulement",
       "diavgeia": "Diavgeia"
     },
     "sections": {
@@ -887,12 +888,6 @@
       "dismissed": "Revendication rejetée",
       "noop": "Déjà résolu — aucun changement",
       "failed": "La résolution a échoué"
-    },
-    "window": {
-      "d30": "30 derniers jours",
-      "d90": "90 derniers jours",
-      "all": "Vue complète",
-      "note": "Le travail en attente compte toujours sur toute la période."
     },
     "filters": {
       "pending": "Toutes",

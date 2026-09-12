@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { CalendarX2, Inbox, Info, Swords } from 'lucide-react';
-import { Link } from '@/i18n/routing';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { CityDecisionHealth } from '@/lib/db/decisionHealth';
 import type { DecisionReadIssueCount } from '@/lib/db/decisions';
@@ -18,11 +17,8 @@ import { CoverageStrip } from './CoverageStrip';
  * loads on expansion; all actions except conflict resolution link out to the
  * per-meeting decisions page.
  */
-export type OverviewRange = '30' | '90' | 'all';
-
-export function DecisionsOverview({ cities, range, readIssues = [] }: {
+export function DecisionsOverview({ cities, readIssues = [] }: {
     cities: CityDecisionHealth[];
-    range: OverviewRange;
     /** Per meeting, the documents read with an incomplete read or an unmatched name. */
     readIssues?: DecisionReadIssueCount[];
 }) {
@@ -51,20 +47,7 @@ export function DecisionsOverview({ cities, range, readIssues = [] }: {
                     <h1 className="text-xl font-semibold">{t('title')}</h1>
                     <p className="mt-0.5 text-sm text-muted-foreground">{t('subtitle')}</p>
                 </div>
-                <div className="flex items-center gap-1.5">
-                    <nav className="flex rounded-lg border p-0.5 text-xs">
-                        {(['30', '90', 'all'] as const).map(w => (
-                            <Link
-                                key={w}
-                                href={w === '30' ? '/admin/decisions' : `/admin/decisions?window=${w}`}
-                                className={`rounded-md px-2.5 py-1 ${range === w ? 'bg-muted font-semibold' : 'text-muted-foreground hover:text-foreground'}`}
-                            >
-                                {t(w === 'all' ? 'window.all' : `window.d${w}`)}
-                            </Link>
-                        ))}
-                    </nav>
-                    <InfoTip text={t('window.note')} />
-                </div>
+                <p className="max-w-52 text-xs text-muted-foreground">{t('scopeNote')}</p>
             </div>
 
             {/* Ratio + queues: the coverage ratio is the page's one big

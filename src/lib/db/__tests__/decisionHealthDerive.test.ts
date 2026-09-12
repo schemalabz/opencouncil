@@ -1,7 +1,7 @@
 import {
     accumulateMeeting, bodyKey, classifyUnmatchedSubject, collectMeetingCandidateStats,
     compareBodyRows, compareDecisionNumbers, declaredCalendarDate, emptyCoverage,
-    isInMeasurementWindow, meetingKey, nearestMeetingGapDays, subjectNameKey,
+    isMeasurable, MATURITY_DAYS, meetingKey, nearestMeetingGapDays, subjectNameKey,
 } from '../decisionHealthDerive';
 
 describe('classifyUnmatchedSubject', () => {
@@ -90,21 +90,25 @@ describe('nearestMeetingGapDays', () => {
     });
 });
 
-describe('isInMeasurementWindow', () => {
-    const now = new Date('2026-09-01T12:00:00Z');
+describe('isMeasurable', () => {
+    const now = new Date('2026-09-12T12:00:00Z');
 
-    test('the future never counts, in any view', () => {
-        expect(isInMeasurementWindow(new Date('2026-09-01T12:00:01Z'), null, now)).toBe(false);
-        expect(isInMeasurementWindow(new Date('2026-09-01T12:00:01Z'), 30, now)).toBe(false);
+    test('a meeting younger than MATURITY_DAYS is too early to judge', () => {
+        expect(isMeasurable(new Date('2026-09-01T12:00:00Z'), now)).toBe(false);
     });
 
-    test('no window means no lower bound', () => {
-        expect(isInMeasurementWindow(new Date('2000-01-01T00:00:00Z'), null, now)).toBe(true);
+    test('the threshold is a closed bound at MATURITY_DAYS', () => {
+        const boundary = new Date(now.getTime() - MATURITY_DAYS * 86_400_000);
+        expect(isMeasurable(boundary, now)).toBe(true);
+        expect(isMeasurable(new Date(boundary.getTime() + 1), now)).toBe(false);
     });
 
-    test('the window is a closed lower bound of sinceDays days', () => {
-        expect(isInMeasurementWindow(new Date('2026-08-02T12:00:00Z'), 30, now)).toBe(true);
-        expect(isInMeasurementWindow(new Date('2026-08-02T11:59:59Z'), 30, now)).toBe(false);
+    test('the future never counts', () => {
+        expect(isMeasurable(new Date('2026-10-01T12:00:00Z'), now)).toBe(false);
+    });
+
+    test('an old meeting always counts: coverage has no lower bound', () => {
+        expect(isMeasurable(new Date('2000-01-01T00:00:00Z'), now)).toBe(true);
     });
 });
 

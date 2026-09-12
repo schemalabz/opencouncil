@@ -9,7 +9,7 @@ import { groupOrphanRows, unplaceableKind } from './decisionHealthState';
 import type { MissingSessionGroup, UnplaceableKind } from './decisionHealthState';
 import {
     accumulateMeeting, bodyKey, classifyUnmatchedSubject, collectMeetingCandidateStats, compareBodyRows,
-    compareDecisionNumbers, declaredCalendarDate, emptyCoverage, emptyMeetingQueues, isInMeasurementWindow,
+    compareDecisionNumbers, declaredCalendarDate, emptyCoverage, emptyMeetingQueues, isMeasurable,
     meetingKey, nearestMeetingGapDays, subjectNameKey,
     type CoverageMeasures, type MeasuredMeeting, type MeasuredSubject, type MeetingCandidateStats, type MeetingQueues,
     type UnmatchedCause,
@@ -289,15 +289,14 @@ function collectMeetingDatesByCity(meetings: MeetingFacts[]): Map<string, string
  * Cities outside the Diavgeia realm are returned with `inScope: false` so callers
  * can separate "out of scope" from "not started".
  *
- * `sinceDays` limits the meeting-derived numbers to the last N days — the
- * overview's signal view. Meetings
- * that have not happened yet never count, in any view. Work queues (unplaced,
- * unplaceable, conflicts, failed meetings) always count over all time, and a
- * city holding queue work is always in the result — pending work is never
- * hidden by the window. A city with neither in-window eligible meetings nor
- * queue work drops out.
+ * Coverage reads every meeting mature enough to judge (see MATURITY_DAYS); a
+ * meeting younger than that, and every meeting that has not happened yet, is
+ * left out, because its decisions are not published yet. Work queues (unplaced,
+ * unplaceable, conflicts, failed meetings) count over all time: a rate needs a
+ * period, a stock does not. A city holding queue work is always in the result.
+ * A city with neither mature eligible meetings nor queue work drops out.
  */
-export async function getDecisionHealth(cityId?: string, sinceDays?: number): Promise<CityDecisionHealth[]> {
+export async function getDecisionHealth(cityId?: string): Promise<CityDecisionHealth[]> {
     const now = new Date();
     const [facts, conflictList] = await Promise.all([
         fetchDecisionFacts(cityId),
@@ -348,12 +347,12 @@ export async function getDecisionHealth(cityId?: string, sinceDays?: number): Pr
         return bodyIdByMeeting.has(key) ? bodyRowByKey.get(bodyKey(cityId, bodyIdByMeeting.get(key)!)) : undefined;
     };
 
-    // Coverage, link quality and the taxonomy — the windowed measurements,
+    // Coverage, link quality and the taxonomy — the mature-meeting measurements,
     // measured once per meeting and folded into the city and its body.
     for (const m of facts.meetings) {
         // A meeting that did not take place, or takes no decisions, has none to cover.
         if (!takesPlace(m) || takesNoDecisions(m)) continue;
-        if (!isInMeasurementWindow(m.dateTime, sinceDays ?? null, now)) continue;
+        if (!isMeasurable(m.dateTime, now)) continue;
         if (m.subjects.length === 0) continue;
         const measured = measureMeeting(facts, stats, m);
         accumulateMeeting(rowByCity.get(m.cityId)!, measured);
@@ -403,7 +402,7 @@ export async function getDecisionHealth(cityId?: string, sinceDays?: number): Pr
             || b.meetings > 0 || b.unplacedCandidates > 0 || b.conflicts > 0 || b.failedMeetings > 0);
     }
 
-    // A city with neither in-window eligible meetings nor queue work drops out.
+    // A city with neither mature eligible meetings nor queue work drops out.
     // Unread backfill rows are a count, not triage work, so they hold no city.
     const kept = rows.filter(r =>
         r.eligibleSubjects > 0
@@ -412,7 +411,7 @@ export async function getDecisionHealth(cityId?: string, sinceDays?: number): Pr
         || r.conflicts > 0
         || r.failedMeetings > 0);
 
-    // Busiest first; queue-only rows (no in-window coverage) follow.
+    // Busiest first; queue-only rows (no mature coverage) follow.
     return kept.sort((a, b) =>
         b.eligibleSubjects - a.eligibleSubjects || a.cityId.localeCompare(b.cityId));
 }
