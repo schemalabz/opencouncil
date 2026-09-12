@@ -10,7 +10,7 @@ import type { MissingSessionGroup, UnplaceableKind } from './decisionHealthState
 import {
     accumulateMeeting, bodyKey, classifyUnmatchedSubject, collectMeetingCandidateStats, compareBodyRows,
     compareDecisionNumbers, declaredCalendarDate, emptyCoverage, emptyMeetingQueues, isMeasurable,
-    meetingKey, nearestMeetingGapDays, subjectNameKey,
+    meetingKey, nearestMeetingGapDays, recentCoverage, subjectNameKey,
     type CoverageMeasures, type MeasuredMeeting, type MeasuredSubject, type MeetingCandidateStats, type MeetingQueues,
     type UnmatchedCause,
 } from './decisionHealthDerive';
@@ -40,6 +40,8 @@ export { cityState, type CityState, type MissingSessionGroup } from './decisionH
 /** One administrative body of a city, or (`body: null`) its meetings that carry no body. */
 export interface BodyDecisionHealth extends CoverageMeasures, MeetingQueues {
     body: BodyFacts | null;
+    /** The same funnel over the scope's last RECENT_SESSIONS mature meetings. */
+    recent: CoverageMeasures;
 }
 
 export interface CityDecisionHealth extends CoverageMeasures, MeetingQueues {
@@ -49,6 +51,13 @@ export interface CityDecisionHealth extends CoverageMeasures, MeetingQueues {
     /** False for cities outside the Diavgeia realm — they are out of scope, not failing. */
     inScope: boolean;
     diavgeiaUid: string | null;
+
+    /**
+     * The same funnel over the city's last RECENT_SESSIONS mature meetings. An
+     * all-time ratio cannot show a city that holds a healthy record and is
+     * failing now; this beside it can, with no view to switch.
+     */
+    recent: CoverageMeasures;
 
     /**
      * Every administrative body of the city that publishes decisions (not a
@@ -323,12 +332,16 @@ export async function getDecisionHealth(cityId?: string): Promise<CityDecisionHe
         diavgeiaUid: city.diavgeiaUid,
         ...emptyCoverage(),
         ...emptyMeetingQueues(),
+        recent: emptyCoverage(),
         bodies: [
             // A secondary body publishes no decisions (#829), so it has no row.
             ...city.administrativeBodies
                 .filter(body => !isSecondaryBody(body))
-                .map((body): BodyDecisionHealth => ({ body, ...emptyCoverage(), ...emptyMeetingQueues() })),
-            ...(citiesWithBodylessMeetings.has(city.id) ? [{ body: null, ...emptyCoverage(), ...emptyMeetingQueues() }] : []),
+                .map((body): BodyDecisionHealth =>
+                    ({ body, ...emptyCoverage(), ...emptyMeetingQueues(), recent: emptyCoverage() })),
+            ...(citiesWithBodylessMeetings.has(city.id)
+                ? [{ body: null, ...emptyCoverage(), ...emptyMeetingQueues(), recent: emptyCoverage() }]
+                : []),
         ].sort(compareBodyRows),
         unplaceable: { sameDayOtherBody: 0, nearbySessionMissing: 0, sessionUnknown: 0, total: 0 },
         lastPollAt: facts.lastPollAtByCity.get(city.id) ?? null,
@@ -349,15 +362,37 @@ export async function getDecisionHealth(cityId?: string): Promise<CityDecisionHe
 
     // Coverage, link quality and the taxonomy — the mature-meeting measurements,
     // measured once per meeting and folded into the city and its body.
+    // Each scope also keeps its measured meetings, so the recent reading comes
+    // from the same measurement as the all-time one — the single measurement
+    // rule, applied twice. Keyed by the row object itself: a city row and a
+    // body row are distinct objects, so no composite key is needed.
+    const recentEntries = new Map<CoverageMeasures, Array<{ dateTime: Date; measured: MeasuredMeeting }>>();
+    const remember = (scope: CoverageMeasures, entry: { dateTime: Date; measured: MeasuredMeeting }) => {
+        const kept = recentEntries.get(scope);
+        if (kept) kept.push(entry);
+        else recentEntries.set(scope, [entry]);
+    };
+
     for (const m of facts.meetings) {
         // A meeting that did not take place, or takes no decisions, has none to cover.
         if (!takesPlace(m) || takesNoDecisions(m)) continue;
         if (!isMeasurable(m.dateTime, now)) continue;
         if (m.subjects.length === 0) continue;
         const measured = measureMeeting(facts, stats, m);
-        accumulateMeeting(rowByCity.get(m.cityId)!, measured);
+        const entry = { dateTime: m.dateTime, measured };
+        const cityRow = rowByCity.get(m.cityId)!;
+        accumulateMeeting(cityRow, measured);
+        remember(cityRow, entry);
         const bodyRow = bodyRowOfMeeting(m.cityId, m.id);
-        if (bodyRow) accumulateMeeting(bodyRow, measured);
+        if (bodyRow) {
+            accumulateMeeting(bodyRow, measured);
+            remember(bodyRow, entry);
+        }
+    }
+
+    for (const r of rows) {
+        r.recent = recentCoverage(recentEntries.get(r) ?? []);
+        for (const b of r.bodies) b.recent = recentCoverage(recentEntries.get(b) ?? []);
     }
 
     // Work queues — always all-time, folded into the city and its body alike.

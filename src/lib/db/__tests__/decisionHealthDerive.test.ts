@@ -1,9 +1,10 @@
 import {
     accumulateMeeting, bodyKey, classifyUnmatchedSubject, collectMeetingCandidateStats,
     compareBodyRows, compareDecisionNumbers, coverageBands, declaredCalendarDate, emptyCoverage,
-    isMeasurable, MATURITY_DAYS, meetingKey, nearestMeetingGapDays, subjectNameKey,
+    isMeasurable, MATURITY_DAYS, meetingKey, nearestMeetingGapDays, recentCoverage,
+    RECENT_SESSIONS, subjectNameKey,
 } from '../decisionHealthDerive';
-import type { CoverageMeasures } from '../decisionHealthDerive';
+import type { CoverageMeasures, MeasuredMeeting } from '../decisionHealthDerive';
 
 describe('classifyUnmatchedSubject', () => {
     const subject = { cityId: 'city1', councilMeetingId: 'm1', name: 'Θέμα Α' };
@@ -214,5 +215,50 @@ describe('coverageBands', () => {
 
     test('a fully read scope leaves both gaps empty', () => {
         expect(coverageBands(measures({}, 5, 5))).toEqual({ read: 5, unread: 0, ourGap: 0, theirGap: 0 });
+    });
+});
+
+describe('recentCoverage', () => {
+    const session = (linked: number, total: number): MeasuredMeeting => ({
+        polled: true,
+        subjects: Array.from({ length: total }, (_, i) => i < linked
+            ? ({ linked: true, content: true } as const)
+            : ({ linked: false, cause: 'nothingFetched' } as const)),
+    });
+    const at = (iso: string, linked: number, total: number) =>
+        ({ dateTime: new Date(iso), measured: session(linked, total) });
+
+    test('reads the newest `limit` sessions, whatever order they arrive in', () => {
+        const c = recentCoverage([
+            at('2026-01-01', 0, 4),
+            at('2026-07-01', 3, 3),
+            at('2026-06-01', 2, 2),
+        ], 2);
+        expect(c.meetings).toBe(2);
+        expect(c.eligibleSubjects).toBe(5);
+        expect(c.linkedSubjects).toBe(5);
+    });
+
+    test('an old failure cannot drag down the recent reading', () => {
+        const entries = [at('2020-01-01', 0, 100), at('2026-07-01', 4, 4)];
+        expect(recentCoverage(entries, 1).linkedSubjects).toBe(4);
+        expect(recentCoverage(entries, 1).eligibleSubjects).toBe(4);
+    });
+
+    test('fewer sessions than the limit measures what exists', () => {
+        const c = recentCoverage([at('2026-07-01', 1, 2)]);
+        expect(c.meetings).toBe(1);
+        expect(c.eligibleSubjects).toBe(2);
+    });
+
+    test('no sessions measures nothing', () => {
+        expect(recentCoverage([]).eligibleSubjects).toBe(0);
+        expect(recentCoverage([]).meetings).toBe(0);
+    });
+
+    test('the default limit is RECENT_SESSIONS', () => {
+        const entries = Array.from({ length: 10 }, (_, i) =>
+            at(`2026-0${(i % 9) + 1}-01`, 1, 1));
+        expect(recentCoverage(entries).meetings).toBe(RECENT_SESSIONS);
     });
 });

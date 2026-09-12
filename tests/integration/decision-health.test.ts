@@ -153,6 +153,103 @@ describe('coverage window', () => {
     })
 })
 
+describe('recent coverage', () => {
+    beforeEach(async () => {
+        await resetDatabase(prisma)
+    })
+
+    test('reads the newest five mature sessions, not the whole record', async () => {
+        const city = await createCity({ id: 'c1', diavgeiaUid: 'DIAV-1', status: 'supported' })
+        const body = await createAdministrativeBody(city.id, {
+            notificationBehavior: 'NOTIFICATIONS_DISABLED',
+        })
+        // Six mature sessions, newest first. The oldest is the only linked one,
+        // so the all-time ratio and the recent ratio must disagree.
+        for (let i = 0; i < 6; i++) {
+            const m = await createMeeting(city.id, {
+                id: `m${i}`, administrativeBodyId: body.id,
+                dateTime: new Date(Date.now() - (40 + i * 10) * 86400_000),
+            })
+            const subject = await createSubject(m.id, city.id, { name: `S${i}`, agendaItemIndex: 1 })
+            await createTaskStatus(m.id, city.id, { type: 'pollDecisions', status: 'succeeded' })
+            if (i === 5) {
+                await prisma.decision.create({
+                    data: { subjectId: subject.id, ada: `ADA-${i}`, pdfUrl: 'https://example.com/d.pdf' },
+                })
+            }
+        }
+
+        const [row] = await getDecisionHealth(city.id)
+        expect(row.eligibleSubjects).toBe(6)
+        expect(row.linkedSubjects).toBe(1)
+        expect(row.recent.meetings).toBe(5)
+        expect(row.recent.eligibleSubjects).toBe(5)
+        expect(row.recent.linkedSubjects).toBe(0)
+        expect(row.bodies[0].recent.eligibleSubjects).toBe(5)
+    })
+
+    test('each body reads its own newest sessions, not the city\'s', async () => {
+        const city = await createCity({ id: 'c3', diavgeiaUid: 'DIAV-3', status: 'supported' })
+        const council = await createAdministrativeBody(city.id, {
+            id: 'b-busy', name: 'Δημοτικό Συμβούλιο', type: 'council', notificationBehavior: 'NOTIFICATIONS_DISABLED',
+        })
+        const committee = await createAdministrativeBody(city.id, {
+            id: 'b-quiet', name: 'Δημοτική Επιτροπή', type: 'committee', notificationBehavior: 'NOTIFICATIONS_DISABLED',
+        })
+        // The council holds the city's five newest sessions, none linked. The
+        // committee's two sessions are older and both linked, so they never
+        // reach the city's recent reading but make up the committee's own.
+        for (let i = 0; i < 5; i++) {
+            const m = await createMeeting(city.id, {
+                id: `busy${i}`, administrativeBodyId: council.id,
+                dateTime: new Date(Date.now() - (40 + i) * 86400_000),
+            })
+            await createSubject(m.id, city.id, { name: `B${i}`, agendaItemIndex: 1 })
+        }
+        for (let i = 0; i < 2; i++) {
+            const m = await createMeeting(city.id, {
+                id: `quiet${i}`, administrativeBodyId: committee.id,
+                dateTime: new Date(Date.now() - (90 + i) * 86400_000),
+            })
+            const subject = await createSubject(m.id, city.id, { name: `Q${i}`, agendaItemIndex: 1 })
+            await prisma.decision.create({
+                data: { subjectId: subject.id, ada: `ADA-Q${i}`, pdfUrl: 'https://example.com/q.pdf' },
+            })
+        }
+
+        const [row] = await getDecisionHealth(city.id)
+        const quiet = row.bodies.find(b => b.body?.id === 'b-quiet')!
+        expect(row.recent.linkedSubjects).toBe(0)
+        expect(quiet.recent.meetings).toBe(2)
+        expect(quiet.recent.linkedSubjects).toBe(2)
+    })
+
+    test('an immature session never reaches the recent reading', async () => {
+        const city = await createCity({ id: 'c2', diavgeiaUid: 'DIAV-2', status: 'supported' })
+        const body = await createAdministrativeBody(city.id, {
+            notificationBehavior: 'NOTIFICATIONS_DISABLED',
+        })
+        const mature = await createMeeting(city.id, {
+            id: 'm-mature', administrativeBodyId: body.id,
+            dateTime: new Date(Date.now() - 60 * 86400_000),
+        })
+        const linked = await createSubject(mature.id, city.id, { name: 'S', agendaItemIndex: 1 })
+        await prisma.decision.create({
+            data: { subjectId: linked.id, ada: 'ADA-M', pdfUrl: 'https://example.com/m.pdf' },
+        })
+        const fresh = await createMeeting(city.id, {
+            id: 'm-fresh', administrativeBodyId: body.id,
+            dateTime: new Date(Date.now() - 3 * 86400_000),
+        })
+        await createSubject(fresh.id, city.id, { name: 'F', agendaItemIndex: 1 })
+
+        const [row] = await getDecisionHealth(city.id)
+        expect(row.recent.meetings).toBe(1)
+        expect(row.recent.eligibleSubjects).toBe(1)
+        expect(row.recent.linkedSubjects).toBe(1)
+    })
+})
+
 describe('queue visibility', () => {
     beforeEach(async () => {
         await resetDatabase(prisma)

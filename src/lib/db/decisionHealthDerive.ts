@@ -258,6 +258,32 @@ export function accumulateMeeting(into: CoverageMeasures, meeting: MeasuredMeeti
     }
 }
 
+/**
+ * How many mature sessions the recent measure reads. Measured on production
+ * (2026-09-12): three sessions can hold as few as 8 subjects and read as noise,
+ * eight reach back a median of 71 days and stop being recent. Five give a
+ * median of 39 subjects over a median of 52 days, and still separate a broken
+ * city (42%) from a healthy one (90% and above).
+ */
+export const RECENT_SESSIONS = 5;
+
+/**
+ * Coverage over the newest `limit` entries of a scope. It answers the question
+ * an all-time ratio cannot: a city can hold a healthy record and be failing
+ * now. Callers pass mature meetings only — see isMeasurable.
+ */
+export function recentCoverage(
+    entries: Array<{ dateTime: Date; measured: MeasuredMeeting }>,
+    limit: number = RECENT_SESSIONS,
+): CoverageMeasures {
+    const into = emptyCoverage();
+    [...entries]
+        .sort((a, b) => b.dateTime.getTime() - a.dateTime.getTime())
+        .slice(0, limit)
+        .forEach(e => accumulateMeeting(into, e.measured));
+    return into;
+}
+
 /** Composite key of a body scope; `null` is the city's "no body" bucket. */
 export const bodyKey = (cityId: string, bodyId: string | null): string =>
     `${cityId}\u0000${bodyId ?? ''}`;
