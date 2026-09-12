@@ -850,7 +850,7 @@
     "row": {
       "withDecision": "avec décision",
       "quality": "{content} avec texte de décision",
-      "meetings": "séances",
+      "recent": "{count} dernières séances",
       "stuck": "{count, plural, one {# séance en échec} other {# séances en échec}}",
       "conflicts": "{count, plural, one {# conflit} other {# conflits}}",
       "unplaced": "{count, plural, one {# décision non classée} other {# décisions non classées}}",

@@ -17,6 +17,7 @@ import { diavgeiaDocUrl, diavgeiaSearchUrl } from '@/components/meetings/decisio
 import { resolveCandidateConflict } from '@/lib/actions/decisions';
 import { fetchCityDecisionDetail } from './actions';
 import { buildDateGroups, type ListFilter } from './dateGroups';
+import { RECENT_SESSIONS } from '@/lib/db/decisionHealthDerive';
 import { CoverageStrip } from './CoverageStrip';
 import { narrowDetailToBody } from './bodyFilter';
 import { BodyRows, type BodySelection } from './BodyRows';
@@ -180,11 +181,15 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                         </>
                     )}
                 </span>
-                <span className="hidden flex-col sm:flex">
-                    {city.eligibleSubjects > 0 && (
+                {/* The record beside the present: an all-time ratio cannot show a
+                    city that holds a healthy record and is failing now. */}
+                <span className="hidden flex-col gap-1 sm:flex">
+                    {city.recent.eligibleSubjects > 0 && (
                         <>
-                            <span className="text-sm tabular-nums">{city.polledMeetings} / {city.meetings}</span>
-                            <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('row.meetings')}</span>
+                            <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                                {t('row.recent', { count: RECENT_SESSIONS })}
+                            </span>
+                            <CoverageStrip coverage={city.recent} />
                         </>
                     )}
                     {city.lastPollAt && (

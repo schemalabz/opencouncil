@@ -8,6 +8,7 @@ import { BadgePicker } from '@/components/ui/badge-picker';
 import type { BodyDecisionHealth, CityDecisionHealth } from '@/lib/db/decisionHealth';
 import { diavgeiaSearchUrl } from '@/components/meetings/decisions/pdfUrl';
 import { readDiavgeiaUnitEntries } from '@/lib/utils/diavgeiaUnitScope';
+import { RECENT_SESSIONS } from '@/lib/db/decisionHealthDerive';
 import { CoverageStrip } from './CoverageStrip';
 import { QueueBadges } from './QueueBadges';
 import { ROW_GRID } from './rowLayout';
@@ -101,8 +102,15 @@ export function BodyRows({ city, selected, onSelect }: {
                                         </>
                                     )}
                                 </span>
-                                <span className="hidden text-sm tabular-nums text-muted-foreground sm:block">
-                                    {row.eligibleSubjects > 0 && `${row.polledMeetings} / ${row.meetings}`}
+                                <span className="hidden flex-col gap-1 sm:flex">
+                                    {row.recent.eligibleSubjects > 0 && (
+                                        <>
+                                            <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                                                {t('row.recent', { count: RECENT_SESSIONS })}
+                                            </span>
+                                            <CoverageStrip coverage={row.recent} />
+                                        </>
+                                    )}
                                 </span>
                                 <span className="flex items-center justify-end gap-3 text-xs tabular-nums">
                                     <QueueBadges queues={row} />

@@ -850,7 +850,7 @@
         "row": {
             "withDecision": "са одлуком",
             "quality": "{content} са текстом одлуке",
-            "meetings": "седнице",
+            "recent": "последњих {count} седница",
             "stuck": "{count, plural, one {# седница у застоју} few {# седнице у застоју} other {# седница у застоју}}",
             "conflicts": "{count, plural, one {# сукоб} few {# сукоба} other {# сукоба}}",
             "unplaced": "{count, plural, one {# неразврстана одлука} few {# неразврстане одлуке} other {# неразврстаних одлука}}",

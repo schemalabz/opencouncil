@@ -850,7 +850,7 @@
     "row": {
       "withDecision": "με απόφαση",
       "quality": "{content} με κείμενο απόφασης",
-      "meetings": "συνεδριάσεις",
+      "recent": "τελευταίες {count} συνεδριάσεις",
       "stuck": "{count, plural, one {# συνεδρίαση σε αποτυχία} other {# συνεδριάσεις σε αποτυχία}}",
       "conflicts": "{count, plural, one {# σύγκρουση} other {# συγκρούσεις}}",
       "unplaced": "{count, plural, one {# αταξινόμητη απόφαση} other {# αταξινόμητες αποφάσεις}}",
