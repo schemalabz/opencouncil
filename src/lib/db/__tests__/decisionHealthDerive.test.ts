@@ -1,8 +1,9 @@
 import {
     accumulateMeeting, bodyKey, classifyUnmatchedSubject, collectMeetingCandidateStats,
-    compareBodyRows, compareDecisionNumbers, declaredCalendarDate, emptyCoverage,
+    compareBodyRows, compareDecisionNumbers, coverageBands, declaredCalendarDate, emptyCoverage,
     isMeasurable, MATURITY_DAYS, meetingKey, nearestMeetingGapDays, subjectNameKey,
 } from '../decisionHealthDerive';
+import type { CoverageMeasures } from '../decisionHealthDerive';
 
 describe('classifyUnmatchedSubject', () => {
     const subject = { cityId: 'city1', councilMeetingId: 'm1', name: 'Θέμα Α' };
@@ -183,5 +184,35 @@ describe('compareBodyRows', () => {
     test('the no-body row sorts last', () => {
         const rows = [{ body: null }, row('community', 'Κ')];
         expect([...rows].sort(compareBodyRows).map(r => r.body?.name ?? null)).toEqual(['Κ', null]);
+    });
+});
+
+describe('coverageBands', () => {
+    const measures = (over: Partial<CoverageMeasures['unmatchedTaxonomy']>, linked: number, content: number) => ({
+        meetings: 1, polledMeetings: 1,
+        eligibleSubjects: linked + Object.values({ notProcessed: 0, candidatesUnmatched: 0, nothingFetched: 0, duplicateSubject: 0, ...over })
+            .reduce((a, b) => a + b, 0),
+        linkedSubjects: linked, contentLinks: content,
+        unmatchedTaxonomy: { notProcessed: 0, candidatesUnmatched: 0, nothingFetched: 0, duplicateSubject: 0, ...over },
+    });
+
+    test('the three fixable causes make one band, the unpublished one another', () => {
+        const c = measures({ notProcessed: 1, candidatesUnmatched: 2, duplicateSubject: 1, nothingFetched: 4 }, 6, 4);
+        expect(coverageBands(c)).toEqual({ read: 4, unread: 2, ourGap: 4, theirGap: 4 });
+    });
+
+    test('the bands always sum to eligibleSubjects', () => {
+        for (const c of [
+            measures({}, 0, 0),
+            measures({ nothingFetched: 3 }, 0, 0),
+            measures({ notProcessed: 2, candidatesUnmatched: 1, nothingFetched: 5, duplicateSubject: 3 }, 9, 7),
+        ]) {
+            const b = coverageBands(c);
+            expect(b.read + b.unread + b.ourGap + b.theirGap).toBe(c.eligibleSubjects);
+        }
+    });
+
+    test('a fully read scope leaves both gaps empty', () => {
+        expect(coverageBands(measures({}, 5, 5))).toEqual({ read: 5, unread: 0, ourGap: 0, theirGap: 0 });
     });
 });

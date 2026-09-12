@@ -46,7 +46,8 @@ export function isMeasurable(dateTime: Date, now: Date): boolean {
 }
 
 /** Why an eligible subject has no decision, by mechanically decidable cause. */
-export type UnmatchedCause = 'duplicateSubject' | 'notProcessed' | 'candidatesUnmatched' | 'nothingFetched';
+export const UNMATCHED_CAUSES = ['duplicateSubject', 'notProcessed', 'candidatesUnmatched', 'nothingFetched'] as const;
+export type UnmatchedCause = (typeof UNMATCHED_CAUSES)[number];
 
 /** Per-meeting candidate facts the unmatched-cause classifier reads. */
 export interface MeetingCandidateStats {
@@ -195,6 +196,40 @@ export function emptyCoverage(): CoverageMeasures {
         meetings: 0, polledMeetings: 0, eligibleSubjects: 0, linkedSubjects: 0, contentLinks: 0,
         unmatchedTaxonomy: { notProcessed: 0, candidatesUnmatched: 0, nothingFetched: 0, duplicateSubject: 0 },
     };
+}
+
+/**
+ * The four bands of the coverage bar. The split that matters is `ourGap`
+ * against `theirGap`. `ourGap` is work we know is ours. `theirGap` says only
+ * that the poll found no act in the Diavgeia units it reads: the municipality
+ * may have published none, or published the act in a unit outside the poll
+ * scope. A single grey block drew both as the same failure.
+ *
+ * The four bands always sum to `eligibleSubjects`.
+ */
+export interface CoverageBands {
+    /** Linked, and we read the document body. */
+    read: number;
+    /** Linked, never read. */
+    unread: number;
+    /** Ours: never processed, a fetched document found no subject, or a twin subject holds it. */
+    ourGap: number;
+    /** Not found: the poll found no act for the subject in the units it reads. */
+    theirGap: number;
+}
+
+/** The band each unmatched cause draws in. A new cause does not compile until it has one. */
+const CAUSE_BAND: Record<UnmatchedCause, 'ourGap' | 'theirGap'> = {
+    notProcessed: 'ourGap',
+    candidatesUnmatched: 'ourGap',
+    duplicateSubject: 'ourGap',
+    nothingFetched: 'theirGap',
+};
+
+export function coverageBands(c: CoverageMeasures): CoverageBands {
+    const bands = { read: c.contentLinks, unread: c.linkedSubjects - c.contentLinks, ourGap: 0, theirGap: 0 };
+    for (const cause of UNMATCHED_CAUSES) bands[CAUSE_BAND[cause]] += c.unmatchedTaxonomy[cause];
+    return bands;
 }
 
 /** One eligible subject as the accumulator sees it: linked (with or without the decision's excerpt), or unlinked with its cause. */
