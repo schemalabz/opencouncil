@@ -11,6 +11,9 @@
    which would turn on dark styles for readers whose OS is in dark mode. */
 @custom-variant dark (&:is(.dark *));
 
+/* Keep separators on following children, so the first cell keeps its width. */
+@custom-variant siblings (& > :not([hidden]) ~ :not([hidden]));
+
 /* v3 behaviour: `hover:` also applies after a tap on a touch screen. v4
    limits it to `@media (hover: hover)`, which would hide the controls that
    only appear on hover from phone readers. */
@@ -522,6 +525,16 @@
 
 	td,
 	th {
+		padding: revert-layer;
+	}
+
+	/* The font shorthand must not replace native date/time numeral defaults. */
+	input:where([type="date"], [type="datetime-local"], [type="month"], [type="time"], [type="week"]) {
+		font-variant-numeric: revert-layer;
+	}
+
+	/* Keep the native date-field padding that determines auto-sized input height. */
+	::-webkit-datetime-edit-fields-wrapper {
 		padding: revert-layer;
 	}
 }

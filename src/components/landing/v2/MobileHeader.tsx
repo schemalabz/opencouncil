@@ -275,7 +275,7 @@ function DrawerFooterLink({ link }: { link: FooterLink }) {
     if (link.icon) {
         // contact rows: leading icon, not hoverable
         return (
-            <a href={link.href!} className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground no-underline">
+            <a href={link.href!} className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground no-underline hover:underline">
                 {link.icon === 'phone' ? <Phone className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
                 {link.label}
             </a>

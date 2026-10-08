@@ -221,7 +221,7 @@ export function PersonAvatarList({
             <div className={cn("relative", className)}>
                 {content}
                 <div className={cn(
-                    "absolute right-0 top-0 bottom-0 w-8 bg-linear-to-l from-card to-transparent z-10 pointer-events-none transition-opacity duration-300",
+                    "absolute right-0 top-0 bottom-0 w-8 bg-linear-to-l/srgb from-card to-transparent z-10 pointer-events-none transition-opacity duration-300",
                     isHovered ? "opacity-0" : "opacity-100"
                 )} />
             </div>

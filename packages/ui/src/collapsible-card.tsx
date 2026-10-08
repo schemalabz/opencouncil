@@ -59,7 +59,7 @@ export function CollapsibleCard({
       <div id={id} className={cn("group/collapsible rounded-lg shadow-xs overflow-hidden", className)}>
         <div
           className={cn(
-            "w-full h-full rounded-lg p-[1.5px] transition-all duration-300 bg-linear-to-r",
+            "w-full h-full rounded-lg p-[1.5px] transition-all duration-300 bg-linear-to-r/srgb",
             "from-gray-300/40 via-gray-200/30 to-gray-300/40",
             open && "from-[#fc550a]/30 via-[#a4c0e1]/30 to-[#fc550a]/30",
             "group-hover/collapsible:from-[#fc550a] group-hover/collapsible:via-[#a4c0e1] group-hover/collapsible:to-[#fc550a]",

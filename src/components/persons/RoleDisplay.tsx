@@ -168,11 +168,11 @@ export function RoleDisplay({
                                     className={cn(
                                         "flex items-center gap-1.5 text-muted-foreground relative overflow-hidden hover:bg-accent cursor-pointer font-normal",
                                         borderless && "border-0 bg-muted/50 hover:bg-muted",
-                                        (role.isHead || role.cityId) && "bg-linear-to-r from-[#fc550a]/10 to-[#a4c0e1]/10"
+                                        (role.isHead || role.cityId) && "bg-linear-to-r/srgb from-[#fc550a]/10 to-[#a4c0e1]/10"
                                     )}
                                 >
                                     {(role.isHead || role.cityId) && (
-                                        <span className="absolute inset-0 bg-linear-to-r from-[#fc550a]/5 to-[#a4c0e1]/5"></span>
+                                        <span className="absolute inset-0 bg-linear-to-r/srgb from-[#fc550a]/5 to-[#a4c0e1]/5"></span>
                                     )}
                                     <span className="relative z-10 flex items-center gap-1.5">
                                         <div className="flex items-center gap-1.5 w-6 shrink-0">
@@ -199,12 +199,12 @@ export function RoleDisplay({
                                 className={cn(
                                     "flex items-center gap-1.5 text-muted-foreground relative overflow-hidden hover:bg-accent font-normal max-w-full",
                                     borderless && "border-0 bg-muted/50 hover:bg-muted",
-                                    (role.isHead || role.cityId) && "bg-linear-to-r from-[#fc550a]/10 to-[#a4c0e1]/10",
+                                    (role.isHead || role.cityId) && "bg-linear-to-r/srgb from-[#fc550a]/10 to-[#a4c0e1]/10",
                                     badgeShapeClass
                                 )}
                             >
                                 {(role.isHead || role.cityId) && (
-                                    <span className="absolute inset-0 bg-linear-to-r from-[#fc550a]/5 to-[#a4c0e1]/5"></span>
+                                    <span className="absolute inset-0 bg-linear-to-r/srgb from-[#fc550a]/5 to-[#a4c0e1]/5"></span>
                                 )}
                                 <span className="relative z-10 flex items-center gap-1.5 min-w-0">
                                     {!displayAsBox && (

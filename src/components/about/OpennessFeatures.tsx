@@ -32,7 +32,7 @@ export function FeatureVisual({ feature, realm }: { feature: Feature; realm: Rea
 
     return (
         <BrowserFrame url={`${getRealmDomain(realm)}${demoUrlForRealm(feature, realm) ?? ''}`}>
-            <div className="aspect-4/3 bg-linear-to-br from-gray-50 to-white flex items-center justify-center">
+            <div className="aspect-4/3 bg-linear-to-br/srgb from-gray-50 to-white flex items-center justify-center">
                 <div className="text-center px-6">
                     <div className="mx-auto mb-3 h-5 w-32 rounded-[4px] bg-gray-200/70 animate-pulse" />
                     <div className="space-y-2 max-w-xs mx-auto">

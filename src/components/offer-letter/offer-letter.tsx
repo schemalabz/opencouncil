@@ -287,7 +287,7 @@ function HeroSummary({ offer }: { offer: Offer }) {
     const totals = calculateOfferTotals(offer);
     return (
         <div className="rounded-xl border border-neutral-200 bg-white">
-            <div className="grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200">
+            <div className="grid sm:grid-cols-2 siblings:border-t siblings:border-b-0 sm:siblings:border-t-0 sm:siblings:border-b-0 sm:siblings:border-l sm:siblings:border-r-0 siblings:border-neutral-200">
                 <div className="p-6">
                     <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">
                         Συνολικό κόστος

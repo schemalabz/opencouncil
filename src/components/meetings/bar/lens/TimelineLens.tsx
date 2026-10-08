@@ -133,7 +133,7 @@ export const TimelineLens = forwardRef<LensHandle, TimelineLensProps>(function T
                 )}
                 style={{ height }}
             >
-                <div aria-hidden className="pointer-events-none absolute inset-0 bg-linear-to-b from-white/60 via-white/15 to-white/5" />
+                <div aria-hidden className="pointer-events-none absolute inset-0 bg-linear-to-b/srgb from-white/60 via-white/15 to-white/5" />
                 <div className="relative flex items-center gap-2.5 px-3" style={{ height: headerHeight }}>
                     <span ref={timeRef} className={cn('shrink-0 font-black tabular-nums tracking-tight', compact ? 'text-[13px]' : 'text-[15px]')} />
                     {hovered && <span className="h-3.5 w-px shrink-0 bg-border" aria-hidden />}

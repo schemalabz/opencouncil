@@ -324,7 +324,7 @@ export default async function SystemPage(props: {
                 Άδεια — κάθε εισερχόμενο και κάθε γεγονός συνεδρίασης περνά από εδώ.
               </p>
             ) : (
-              <ul className="divide-y">
+              <ul className="siblings:border-t siblings:border-b-0">
                 {snap.queue.items.map((item) => (
                   <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
                     <span
@@ -410,7 +410,7 @@ export default async function SystemPage(props: {
                 εμφανίζεται εδώ.
               </p>
             ) : (
-              <ul className="divide-y">
+              <ul className="siblings:border-t siblings:border-b-0">
                 {snap.scheduled.items.map((item) => (
                   <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
                     <Link
@@ -458,7 +458,7 @@ export default async function SystemPage(props: {
                 ξυπνήσει συνδρομητές.
               </p>
             ) : (
-              <ul className="divide-y">
+              <ul className="siblings:border-t siblings:border-b-0">
                 {snap.digested.items.map((item) => (
                   <li key={item.id}>
                     <details className="group">
@@ -522,7 +522,7 @@ export default async function SystemPage(props: {
                               {item.headline}
                             </p>
                           )}
-                          <ol className="divide-y divide-border/60">
+                          <ol className="siblings:border-t siblings:border-b-0 siblings:border-border/60">
                             {item.brief.subjects.map((s, rank) => (
                               <li
                                 key={s.subjectId}

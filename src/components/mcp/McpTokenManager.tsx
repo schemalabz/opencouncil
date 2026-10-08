@@ -57,7 +57,7 @@ export function McpTokenManager({ initialTokens, mcpBaseUrl }: { initialTokens: 
                     <h3 className="text-left! text-xs font-bold uppercase tracking-wider text-white/50">
                         {t("yourTokens")}
                     </h3>
-                    <ul className="mt-2 divide-y divide-white/10 rounded-xl border border-white/10">
+                    <ul className="mt-2 siblings:border-t siblings:border-b-0 siblings:border-white/10 rounded-xl border border-white/10">
                         {tokens.map((token, index) => (
                             <li key={token.id} className="px-4 py-3">
                                 <div className="flex items-center justify-between gap-4">

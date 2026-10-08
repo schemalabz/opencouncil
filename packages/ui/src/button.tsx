@@ -18,7 +18,7 @@ const buttonVariants = cva(
           "bg-[hsl(var(--accent))] text-accent-foreground hover:bg-[hsl(var(--accent))] hover:opacity-90 shadow-md",
         ghost: "hover:bg-background hover:text-accent-foreground",
         link: "text-[hsl(var(--orange))] underline-offset-4 hover:underline",
-        gradient: "border-0 before:absolute before:inset-0 before:rounded-md before:p-px before:bg-linear-to-r before:from-[#fc550a] before:via-[#a4c0e1] before:to-[#fc550a] before:-z-10 before:animate-gradientFlow bg-background hover:bg-accent/5"
+        gradient: "border-0 before:absolute before:inset-0 before:rounded-md before:p-px before:bg-linear-to-r/srgb before:from-[#fc550a] before:via-[#a4c0e1] before:to-[#fc550a] before:-z-10 before:animate-gradientFlow bg-background hover:bg-accent/5"
       },
       size: {
         default: "h-10 px-4 py-2",

@@ -258,7 +258,7 @@ export function HighlightView({ highlight }: HighlightViewProps) {
               /* Desktop: Side-by-side, Mobile: Stacked */
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Content Preview - Left/Top */}
-                <div className="border rounded-lg p-4 bg-linear-to-br from-blue-50/50 to-transparent">
+                <div className="border rounded-lg p-4 bg-linear-to-br/srgb from-blue-50/50 to-transparent">
                   <div className="mb-3">
                     <h4 className="font-medium text-sm text-muted-foreground flex items-center">
                       <span className="mr-2">📝</span>
@@ -273,7 +273,7 @@ export function HighlightView({ highlight }: HighlightViewProps) {
                 </div>
                 
                 {/* Video Player - Right/Bottom */}
-                <div className="border rounded-lg p-4 bg-linear-to-br from-green-50/50 to-transparent">
+                <div className="border rounded-lg p-4 bg-linear-to-br/srgb from-green-50/50 to-transparent">
                   <div className="mb-3">
                     <h4 className="font-medium text-sm text-muted-foreground flex items-center">
                       <span className="mr-2">🎬</span>
@@ -292,7 +292,7 @@ export function HighlightView({ highlight }: HighlightViewProps) {
               </div>
             ) : (
               /* No Video - Just Content Preview */
-              <div className="border rounded-lg p-4 bg-linear-to-br from-blue-50/50 to-transparent">
+              <div className="border rounded-lg p-4 bg-linear-to-br/srgb from-blue-50/50 to-transparent">
                 <div className="mb-3">
                   <h4 className="font-medium text-sm text-muted-foreground flex items-center">
                     <span className="mr-2">📝</span>
