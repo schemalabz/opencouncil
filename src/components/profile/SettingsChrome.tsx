@@ -108,7 +108,7 @@ export function SettingsRow({
 
 /** Rows in a card, one hairline between each pair. */
 export function SettingsRows({ children }: { children: React.ReactNode }) {
-    return <div className="divide-y divide-border">{children}</div>;
+    return <div className="siblings:border-t siblings:border-b-0 siblings:border-border">{children}</div>;
 }
 
 /**

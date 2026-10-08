@@ -385,7 +385,7 @@ export function NotificationPreferencesSection() {
                     </Button>
                 }
             >
-                <ul className="mt-4 divide-y divide-border border-t border-border">
+                <ul className="mt-4 siblings:border-t siblings:border-b-0 siblings:border-border border-t border-border">
                     {preferences.map(pref => (
                         <li key={pref.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
                             <div className="min-w-0 flex-1">
@@ -489,7 +489,7 @@ export function NotificationPreferencesSection() {
                         {t('noNotifications')}
                     </p>
                 ) : (
-                    <ul className="divide-y divide-border border-t border-border">
+                    <ul className="siblings:border-t siblings:border-b-0 siblings:border-border border-t border-border">
                         {notifications.map(notification => {
                             const emailDelivery = notification.deliveries.find(d => d.medium === 'email');
                             const messageDelivery = notification.deliveries.find(d => d.medium === 'message');

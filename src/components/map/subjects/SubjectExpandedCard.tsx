@@ -112,7 +112,7 @@ export function SubjectExpandedCard({
 
             {/* Δες τη συζήτηση (pinned) — an ombré fade above it hints the content scrolls beneath */}
             <div className="relative shrink-0">
-                <div className="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-linear-to-t from-card to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-linear-to-t/srgb from-card to-transparent" />
                 <Link
                     href={subject.href}
                     onClick={() =>

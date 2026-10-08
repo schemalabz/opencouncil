@@ -446,7 +446,7 @@ function UsagePanel({
           αναγνώστες στην περίοδο, ο καθένας μία φορά
         </span>
       </div>
-      <div className="grid divide-y sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
+      <div className="grid siblings:border-t siblings:border-b-0 sm:grid-cols-2 sm:siblings:border-t-0 sm:siblings:border-b-0 xl:grid-cols-4 xl:siblings:border-l xl:siblings:border-r-0">
         <UsageTile
           label="Συνδρομητές"
           value={fmtInt(current.subscribers)}
@@ -662,7 +662,7 @@ function RecentInboundList({ stats }: { stats: OverviewStats }) {
           Κανένα εισερχόμενο μήνυμα ακόμα — μόλις κάποιος γράψει στον Νότη, θα φαίνεται εδώ.
         </p>
       ) : (
-        <ul className="divide-y">
+        <ul className="siblings:border-t siblings:border-b-0">
           {stats.recentInbound.map((m) => (
             <li key={m.id}>
               <Link
@@ -854,7 +854,7 @@ export default async function DashboardPage(props: {
         <UsagePanel current={current} previous={previous} totals={totals} />
         <TrendPanel stats={stats} range={range} />
 
-        <div className="grid divide-y rounded-lg border bg-background sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
+        <div className="grid siblings:border-t siblings:border-b-0 rounded-lg border bg-background sm:grid-cols-2 sm:siblings:border-t-0 sm:siblings:border-b-0 xl:grid-cols-4 xl:siblings:border-l xl:siblings:border-r-0">
           <MetricCard
             label="Απεστάλησαν"
             value={fmtInt(current.messagesSent)}

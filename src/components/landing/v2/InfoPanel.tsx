@@ -656,7 +656,7 @@ function DoorList({
     }, []);
 
     return (
-        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+        <div className="flex flex-col siblings:border-t siblings:border-b-0 siblings:border-border overflow-hidden rounded-xl border border-border bg-card shadow-xs">
             {cityLoop.length > 0 && (
                 <TickerDoor
                     beat={beat}

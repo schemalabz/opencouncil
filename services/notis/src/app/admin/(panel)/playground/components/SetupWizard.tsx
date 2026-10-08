@@ -288,7 +288,7 @@ export function SetupWizard({ mapboxToken, onComplete }: Props) {
                       placeholder="Αναζήτηση ονόματος ή τηλεφώνου"
                       className="h-9 w-full border-b border-border bg-transparent text-sm outline-hidden transition-colors placeholder:text-muted-foreground/50 focus:border-foreground"
                     />
-                    <ul className="max-h-64 divide-y overflow-y-auto border">
+                    <ul className="max-h-64 siblings:border-t siblings:border-b-0 overflow-y-auto border">
                       {(realUsers?.users ?? []).map((u) => {
                         const topicCount = u.cities.reduce((n, c) => n + c.topics.length, 0);
                         const locationCount = u.cities.reduce((n, c) => n + c.locations.length, 0);

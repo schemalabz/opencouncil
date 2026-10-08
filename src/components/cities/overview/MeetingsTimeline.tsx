@@ -146,7 +146,7 @@ function TwoSided({ entries, authorityType, timezone, locale }: { entries: Entry
                 {dashEnd < height && (
                     <span
                         aria-hidden
-                        className="absolute left-1/2 w-px -translate-x-1/2 bg-linear-to-b from-border to-transparent"
+                        className="absolute left-1/2 w-px -translate-x-1/2 bg-linear-to-b/srgb from-border to-transparent"
                         style={{ top: Math.max(dashEnd, height - 36), height: 36 }}
                     />
                 )}

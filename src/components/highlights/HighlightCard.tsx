@@ -254,7 +254,7 @@ export function HighlightCard({
                         )}
 
                         {/* Legibility floor for the pills, whatever the frame shows. */}
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/55 to-transparent" />
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t/srgb from-black/55 to-transparent" />
 
                         <span
                             className={cn(
