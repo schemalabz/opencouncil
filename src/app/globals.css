@@ -1,31 +1,25 @@
-@import '../../packages/ui/src/styles/tokens.css';
+@import '../../packages/ui/src/styles/tokens.css' layer(base);
+@import 'tailwindcss' source(none);
+@import '../../packages/ui/src/styles/theme.css';
+
+@plugin "@tailwindcss/typography";
+
+@source '../**/*.{ts,tsx}';
+@source '../../packages/ui/src/**/*.{ts,tsx}';
+@source inline('animate-flow animate-arrow-pulse');
 
 /* 
  * Local fonts are loaded via next/font/local in src/lib/fonts.ts
  * and applied to the body via CSS variables:
- * - --font-sans: Inter (primary UI font)
+ * - --font-inter: Inter (primary UI font)
  * - --font-roboto: Roboto (transcript text)
  * - --font-roboto-mono: Roboto Mono (monospace/timestamps)
  */
 
-@font-face {
-  font-family: 'Relative Book Pro';
-  src: url('/fonts/relative-book-pro.woff2') format('woff2');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-@layer utilities {
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  .scrollbar-hide::-webkit-scrollbar {
+@utility scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
     display: none;
   }
 }
@@ -51,15 +45,6 @@ blue: 164, 192, 225
     }
   }
 
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
-}
-
 .promo a, .support a, .link {
   @apply text-primary;
   &:hover {
@@ -67,10 +52,13 @@ blue: 164, 192, 225
   }
 }
 
-em {
-  font-style: normal;
-  color: hsl(var(--gradient-orange));
-  white-space: nowrap;
+/* In @layer base so that a utility on an <em> still wins, as it did in v3. */
+@layer base {
+  em {
+    font-style: normal;
+    color: hsl(var(--gradient-orange));
+    white-space: nowrap;
+  }
 }
 
 .prose em {
@@ -213,12 +201,15 @@ h2:not(.prose h2) {
   }
 }
 
-a:hover {
-  text-decoration: underline;
-}
+/* In @layer base so that `hover:no-underline` on a link still wins, as it did in v3. */
+@layer base {
+  a:hover {
+    text-decoration: underline;
+  }
 
-a:hover.unstyled {
-  text-decoration: none;
+  a:hover.unstyled {
+    text-decoration: none;
+  }
 }
 
 
