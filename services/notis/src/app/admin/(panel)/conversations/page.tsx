@@ -78,7 +78,7 @@ export default async function ConversationsPage(props: {
             name="q"
             defaultValue={q}
             placeholder="Αναζήτηση ονόματος ή τηλεφώνου…"
-            className="w-64 rounded-md border bg-background px-2.5 py-1.5 text-xs outline-none transition-colors placeholder:text-muted-foreground focus:border-foreground"
+            className="w-64 rounded-md border bg-background px-2.5 py-1.5 text-xs outline-hidden transition-colors placeholder:text-muted-foreground focus:border-foreground"
           />
         </form>
       </PageHeader>
@@ -148,7 +148,7 @@ export default async function ConversationsPage(props: {
                     {c.unsubscribedAt ? (
                       <StopBadge />
                     ) : (
-                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                      <span className="rounded-[4px] bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
                         ενεργή
                       </span>
                     )}

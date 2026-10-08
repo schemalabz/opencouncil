@@ -59,7 +59,7 @@ export function SubstackCarousel({
 
             <div
                 ref={scroller}
-                className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-2 [-ms-overflow-style:none] scrollbar-none [&::-webkit-scrollbar]:hidden"
             >
                 {posts.map((p) => (
                     <a
@@ -75,7 +75,7 @@ export function SubstackCarousel({
                                 src={p.image}
                                 alt={p.title}
                                 loading="lazy"
-                                className="aspect-[16/9] w-full object-cover"
+                                className="aspect-video w-full object-cover"
                             />
                         )}
                         <div className="flex flex-1 flex-col p-5">

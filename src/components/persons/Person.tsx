@@ -469,7 +469,7 @@ export default function PersonC({ city, person, parties, administrativeBodies, s
                         this person's seat, and what do they actually talk about. The
                         topic bars use the real per-topic speaking time from statistics —
                         each bar is scaled against the person's own top topic. */}
-                    <aside className="min-w-0 space-y-4 lg:pt-[3.25rem]">
+                    <aside className="min-w-0 space-y-4 lg:pt-13">
                         <RailCard title={t('rolesCard')}>
                             <ul className="space-y-2.5">
                                 {activeRoles.map(role => <RoleRow key={role.id} role={role} roleTitles={roleTitles} tCommon={tCommon} />)}

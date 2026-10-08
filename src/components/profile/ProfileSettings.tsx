@@ -26,7 +26,7 @@ const TAB_VALUES = TABS.map((tab) => tab.value);
 // as one list. Active is the brand orange at a tint, the way the account
 // menu marks what the viewer can edit.
 const railRowClass =
-    "flex w-full shrink-0 items-center gap-2.5 rounded-full border border-transparent px-3.5 py-2 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground hover:no-underline lg:rounded-xl lg:px-3 lg:py-2.5";
+    "flex w-full shrink-0 items-center gap-2.5 rounded-full border border-transparent px-3.5 py-2 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-foreground/4 hover:text-foreground hover:no-underline lg:rounded-xl lg:px-3 lg:py-2.5";
 
 /**
  * The settings: a rail of tabs and, from `lg`, the links that belong next
@@ -82,7 +82,7 @@ export function ProfileSettings({
                         value={value}
                         className={cn(
                             railRowClass,
-                            "group w-auto justify-start data-[state=active]:border-[hsl(var(--orange))]/25 data-[state=active]:bg-[hsl(var(--orange))]/[0.08] data-[state=active]:text-foreground data-[state=active]:shadow-none lg:w-full",
+                            "group w-auto justify-start data-[state=active]:border-[hsl(var(--orange))]/25 data-[state=active]:bg-[hsl(var(--orange))]/8 data-[state=active]:text-foreground data-[state=active]:shadow-none lg:w-full",
                         )}
                     >
                         <Icon className="h-4 w-4 shrink-0 opacity-70 group-data-[state=active]:text-[hsl(var(--orange-deep))] group-data-[state=active]:opacity-100" aria-hidden />

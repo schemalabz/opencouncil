@@ -45,7 +45,7 @@ export function AdminStrip({ className, children }: { className?: string; childr
  * same surface, warmer.
  */
 export const adminToolClass =
-    'h-8 rounded-[6px] px-2.5 text-xs text-muted-foreground hover:!bg-[hsl(var(--orange))]/[0.14] hover:text-foreground';
+    'h-8 rounded-[6px] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--orange))]/[0.14]! hover:text-foreground';
 
 /**
  * A control inside {@link AdminStrip}, wearing {@link adminToolClass} so no
@@ -57,7 +57,7 @@ export function AdminToolButton({ destructive, className, ...props }: ButtonProp
         <Button
             variant="ghost"
             size="sm"
-            className={cn(adminToolClass, destructive && 'text-destructive hover:!text-destructive', className)}
+            className={cn(adminToolClass, destructive && 'text-destructive hover:text-destructive!', className)}
             {...props}
         />
     );

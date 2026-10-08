@@ -186,12 +186,12 @@ export function ExplainReader({
     return (
         <>
             {stickySection && (
-                <div className="fixed inset-x-0 top-0 z-30 bg-background/95 backdrop-blur lg:hidden">
+                <div className="fixed inset-x-0 top-0 z-30 bg-background/95 backdrop-blur-sm lg:hidden">
                     <div className="mx-auto max-w-6xl px-4 py-2.5">
                         {stickyParent && (
                             <div className="text-xs font-medium text-muted-foreground">{stickyParent}</div>
                         )}
-                        <div className="!text-left text-xl font-normal !leading-none text-foreground sm:text-2xl">
+                        <div className="text-left! text-xl font-normal leading-none! text-foreground sm:text-2xl">
                             {stickySection.title}
                         </div>
                     </div>
@@ -200,7 +200,7 @@ export function ExplainReader({
 
             <nav
                 aria-label="Πλοήγηση άρθρων"
-                className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur lg:hidden"
+                className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur-sm lg:hidden"
             >
                 <div className="mx-auto flex max-w-6xl items-center gap-1 px-2 py-1.5">
                     {prev ? (

@@ -483,8 +483,8 @@ describe('DecisionsTable', () => {
             const resultCell = screen.getByText('Ομόφωνα').closest('[role="cell"]') as HTMLElement;
             // Document order is the grid's: result, then number. Stacked, the
             // number leads the line and grows, so the result keeps the far edge.
-            expect(numberCell).toHaveClass('order-3', 'grow', 'md:order-none');
-            expect(resultCell).toHaveClass('order-4', 'text-right', 'md:order-none', 'md:text-left');
+            expect(numberCell).toHaveClass('order-3', 'grow', 'md:order-0');
+            expect(resultCell).toHaveClass('order-4', 'text-right', 'md:order-0', 'md:text-left');
             expect(Array.from(tableRow.children).indexOf(resultCell))
                 .toBeLessThan(Array.from(tableRow.children).indexOf(numberCell));
         });

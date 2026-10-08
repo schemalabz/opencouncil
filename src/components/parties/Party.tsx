@@ -118,7 +118,7 @@ function PartyMembersTab({
             >
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
-                        <h2 className="!m-0 !text-left">{t('currentMembers')}</h2>
+                        <h2 className="m-0! text-left!">{t('currentMembers')}</h2>
                         <span className="text-sm text-muted-foreground">({activePeople.length})</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
@@ -171,7 +171,7 @@ function PartyMembersTab({
                                             href={`/${city.id}/people/${person.id}`}
                                             className="flex items-center gap-3 hover:opacity-80 transition-opacity flex-1 min-w-0"
                                         >
-                                            <div className="relative w-8 h-8 sm:w-10 sm:h-10 flex-shrink-0">
+                                            <div className="relative w-8 h-8 sm:w-10 sm:h-10 shrink-0">
                                                 <ImageOrInitials
                                                     imageUrl={person.image}
                                                     name={person.name}
@@ -192,7 +192,7 @@ function PartyMembersTab({
                                                 </div>
                                             </div>
                                         </Link>
-                                        <span className="text-xs text-muted-foreground text-right flex-shrink-0">
+                                        <span className="text-xs text-muted-foreground text-right shrink-0">
                                             {(() => {
                                                 const partyRoles = person.roles.filter(role => isPartyRole(role, party.id));
                                                 const { startDate, endDate } = getDateRangeFromRoles(partyRoles);

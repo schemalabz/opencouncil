@@ -9,7 +9,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "relative group rounded-lg shadow-sm overflow-hidden",
+      "relative group rounded-lg shadow-xs overflow-hidden",
       className
     )}
     {...props}
@@ -17,8 +17,8 @@ const Card = React.forwardRef<
     {/* Card content with gradient border */}
     <div
       className={cn(
-        "w-full h-full rounded-lg p-[1.5px] transition-all duration-300 bg-gradient-to-r from-gray-300/70 via-gray-200/50 to-gray-300/70",
-        !disableHover && "group-hover:from-[#fc550a] group-hover:via-[#a4c0e1] group-hover:to-[#fc550a] group-hover:bg-[length:200%_100%] group-hover:[animation-play-state:running]"
+        "w-full h-full rounded-lg p-[1.5px] transition-all duration-300 bg-linear-to-r from-gray-300/70 via-gray-200/50 to-gray-300/70",
+        !disableHover && "group-hover:from-[#fc550a] group-hover:via-[#a4c0e1] group-hover:to-[#fc550a] group-hover:bg-size-[200%_100%] group-hover:running"
       )}
       style={{
         animation: "gradientFlow 5s ease infinite",

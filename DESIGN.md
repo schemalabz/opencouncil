@@ -181,7 +181,7 @@ Quiet ambient lift. Surfaces are flat-leaning, but shadows are soft and meaningf
 ### Shadow Vocabulary
 Each role maps to the Tailwind class the codebase actually uses:
 
-- **Whisper** (`shadow-sm`, `box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05)`): Resting containers outside the card family: list rows, admin panels, the legacy gradient-bordered card.
+- **Whisper** (`shadow-xs`, `box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05)`): Resting containers outside the card family: list rows, admin panels, the legacy gradient-bordered card.
 - **Lift** (`shadow-md`, `box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)`): Primary and secondary buttons; a clickable card on hover; elements inviting touch.
 - **Float** (`shadow-lg`, `box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`): Overlays only: dialogs, dropdowns, popovers, toasts.
 

@@ -35,7 +35,7 @@ export function ContributionShareButton({ contributionId, cityId, meetingId, sub
             <div className="space-y-4">
                 {subjectName && <p className="text-xs leading-5 text-muted-foreground">{localizeText(subjectName, locale)}</p>}
                 <div><p className="text-lg font-semibold">{name}{speakerName && speakerUnverified && <UnverifiedSpeakerLabel className="ml-2" />}</p><p className="mt-1 text-xs text-muted-foreground">{t('summary')}</p></div>
-                <p className="max-h-[30dvh] overflow-y-auto whitespace-pre-wrap break-words text-base leading-7">{summary}</p>
+                <p className="max-h-[30dvh] overflow-y-auto whitespace-pre-wrap wrap-break-word text-base leading-7">{summary}</p>
             </div>
         </ContentShareDialog>
     </>;

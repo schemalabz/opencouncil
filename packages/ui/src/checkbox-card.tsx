@@ -83,7 +83,7 @@ export function CheckboxCard({
                     )}
                 </span>
                 {badge && (
-                    <span className="shrink-0 rounded-full bg-[hsl(var(--orange))]/10 px-2 py-1 text-[11px] font-extrabold uppercase tracking-[.1em] text-[hsl(var(--orange-deep))]">
+                    <span className="shrink-0 rounded-full bg-[hsl(var(--orange))]/10 px-2 py-1 text-[11px] font-extrabold uppercase tracking-widest text-[hsl(var(--orange-deep))]">
                         {badge}
                     </span>
                 )}

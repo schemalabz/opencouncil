@@ -266,7 +266,7 @@ export const UtteranceMiniTranscript = memo(function UtteranceMiniTranscript({
                 return (
                   <span
                     key={utterance.id}
-                    className={isTarget ? "px-1 py-0.5 rounded" : undefined}
+                    className={isTarget ? "px-1 py-0.5 rounded-[4px]" : undefined}
                     style={isTarget ? { backgroundColor: 'hsl(var(--gradient-orange) / 0.15)' } : undefined}
                   >
                     {utterance.text}{' '}

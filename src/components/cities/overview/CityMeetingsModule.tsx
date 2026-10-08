@@ -172,7 +172,7 @@ export function MeetingRow({
             onClick={() => captureEvent('meeting_opened', { surface: 'city_rail', city_id: cityId, meeting_id: meeting.id, upcoming })}
             aria-label={ariaLabel}
             className={cn(
-                'group/row flex items-center gap-3 px-4 py-3 transition-colors hover:bg-foreground/[0.02] hover:no-underline',
+                'group/row flex items-center gap-3 px-4 py-3 transition-colors hover:bg-foreground/2 hover:no-underline',
                 className,
             )}
         >

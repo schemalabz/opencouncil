@@ -223,7 +223,7 @@ export default async function ExplainPage() {
                     data-toc
                     aria-label="Περιεχόμενα"
                 >
-                    <h2 className="mb-3.5 text-xs font-bold uppercase tracking-wider text-muted-foreground !text-left">
+                    <h2 className="mb-3.5 text-xs font-bold uppercase tracking-wider text-muted-foreground text-left!">
                         Περιεχόμενα
                     </h2>
                     <TocTree groups={NAV_TREE} />
@@ -235,14 +235,14 @@ export default async function ExplainPage() {
                     <section aria-labelledby="greek-municipalities">
                         <h2
                             id="greek-municipalities"
-                            className="!text-left scroll-mt-24 !text-3xl !font-bold tracking-tight sm:!text-4xl"
+                            className="text-left! scroll-mt-24 text-3xl! font-bold! tracking-tight sm:text-4xl!"
                         >
                             <HeadingAnchor id="greek-municipalities">{GREEK_MUNICIPALITIES_TITLE}</HeadingAnchor>
                         </h2>
                         <div className="mt-8 space-y-14">
                             {LOCAL_GOV_ARTICLES.map(({ id, title, Body }) => (
                                 <section key={id} id={id} className="scroll-mt-24">
-                                    <h3 className="!text-left text-xl font-normal !leading-none sm:text-2xl">
+                                    <h3 className="text-left! text-xl font-normal leading-none! sm:text-2xl">
                                         <HeadingAnchor id={id}>{title}</HeadingAnchor>
                                     </h3>
                                     <div className="prose prose-neutral mt-4 max-w-none prose-headings:font-bold prose-a:text-orange prose-blockquote:border-l-orange prose-blockquote:not-italic">
@@ -257,7 +257,7 @@ export default async function ExplainPage() {
                     <section aria-labelledby="opencouncil">
                         <h2
                             id="opencouncil"
-                            className="!text-left scroll-mt-24 !text-3xl !font-bold tracking-tight sm:!text-4xl"
+                            className="text-left! scroll-mt-24 text-3xl! font-bold! tracking-tight sm:text-4xl!"
                         >
                             <HeadingAnchor id="opencouncil">{OPENCOUNCIL_TITLE}</HeadingAnchor>
                         </h2>

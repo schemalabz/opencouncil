@@ -224,7 +224,7 @@ export function PlacePicker({
                             aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
                             disabled={search.isSelecting}
                             aria-describedby={searchError ? errorId : undefined}
-                            className="h-[52px] w-full rounded-xl border border-foreground/20 bg-card pl-11 pr-12 text-base outline-none placeholder:text-muted-foreground focus-visible:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                            className="h-[52px] w-full rounded-xl border border-foreground/20 bg-card pl-11 pr-12 text-base outline-hidden placeholder:text-muted-foreground focus-visible:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                         />
                         <span className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center">
                             {search.busy ? (

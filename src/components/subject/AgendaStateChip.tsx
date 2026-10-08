@@ -19,7 +19,7 @@ export function AgendaStateChip({ subject, t, className }: {
     t: Translate;
     className?: string;
 }) {
-    const base = 'inline-flex h-5 shrink-0 items-center rounded px-1.5 text-[10px] font-semibold leading-none';
+    const base = 'inline-flex h-5 shrink-0 items-center rounded-[4px] px-1.5 text-[10px] font-semibold leading-none';
     if (subject.withdrawn) {
         return (
             <span className={cn(base, 'border border-border italic text-muted-foreground', className)}>

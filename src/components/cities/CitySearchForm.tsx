@@ -54,7 +54,7 @@ export async function CitySearchForm({ city, subjectCount, locale }: CitySearchF
                 surfaceCardClass,
                 // A tighter corner than the resting card: this is a control, not a
                 // surface something sits on.
-                'group flex items-center gap-2 rounded-xl py-1.5 pl-3.5 pr-1.5 shadow-sm sm:gap-3 sm:pl-4 transition-colors focus-within:border-[hsl(var(--orange))]/70 focus-within:shadow-md hover:border-foreground/25',
+                'group flex items-center gap-2 rounded-xl py-1.5 pl-3.5 pr-1.5 shadow-xs sm:gap-3 sm:pl-4 transition-colors focus-within:border-[hsl(var(--orange))]/70 focus-within:shadow-md hover:border-foreground/25',
             )}
         >
             <input type="hidden" name="cityId" value={city.id} />
@@ -70,7 +70,7 @@ export async function CitySearchForm({ city, subjectCount, locale }: CitySearchF
                 // phone-width field can hold. Ellipsis truncation reads as a long
                 // sentence continuing; a hard clip reads as a broken layout.
                 // 16px on a phone, so focusing it does not make iOS zoom the page.
-                className="h-10 min-w-0 flex-1 truncate bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-[15px]"
+                className="h-10 min-w-0 flex-1 truncate bg-transparent text-base outline-hidden placeholder:text-muted-foreground md:text-[15px]"
             />
             <button
                 type="submit"

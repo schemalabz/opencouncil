@@ -152,8 +152,8 @@ export function RoleDisplay({
                     </>
                 );
                 const displayAsBox = fullText && roleText.length > BADGE_MAX_CHARS_LG;
-                const badgeShapeClass = displayAsBox ? "!rounded-md text-left" : "";
-                const textSpanClass = "break-words whitespace-normal";
+                const badgeShapeClass = displayAsBox ? "rounded-md! text-left" : "";
+                const textSpanClass = "wrap-break-word whitespace-normal";
 
                 return (
                     <React.Fragment key={role.id}>
@@ -168,16 +168,16 @@ export function RoleDisplay({
                                     className={cn(
                                         "flex items-center gap-1.5 text-muted-foreground relative overflow-hidden hover:bg-accent cursor-pointer font-normal",
                                         borderless && "border-0 bg-muted/50 hover:bg-muted",
-                                        (role.isHead || role.cityId) && "bg-gradient-to-r from-[#fc550a]/10 to-[#a4c0e1]/10"
+                                        (role.isHead || role.cityId) && "bg-linear-to-r from-[#fc550a]/10 to-[#a4c0e1]/10"
                                     )}
                                 >
                                     {(role.isHead || role.cityId) && (
-                                        <span className="absolute inset-0 bg-gradient-to-r from-[#fc550a]/5 to-[#a4c0e1]/5"></span>
+                                        <span className="absolute inset-0 bg-linear-to-r from-[#fc550a]/5 to-[#a4c0e1]/5"></span>
                                     )}
                                     <span className="relative z-10 flex items-center gap-1.5">
-                                        <div className="flex items-center gap-1.5 w-6 flex-shrink-0">
+                                        <div className="flex items-center gap-1.5 w-6 shrink-0">
                                             <div
-                                                className="w-2 h-2 rounded-full flex-shrink-0"
+                                                className="w-2 h-2 rounded-full shrink-0"
                                                 aria-hidden="true"
                                                 style={{ backgroundColor: role.party.colorHex }}
                                             />
@@ -199,16 +199,16 @@ export function RoleDisplay({
                                 className={cn(
                                     "flex items-center gap-1.5 text-muted-foreground relative overflow-hidden hover:bg-accent font-normal max-w-full",
                                     borderless && "border-0 bg-muted/50 hover:bg-muted",
-                                    (role.isHead || role.cityId) && "bg-gradient-to-r from-[#fc550a]/10 to-[#a4c0e1]/10",
+                                    (role.isHead || role.cityId) && "bg-linear-to-r from-[#fc550a]/10 to-[#a4c0e1]/10",
                                     badgeShapeClass
                                 )}
                             >
                                 {(role.isHead || role.cityId) && (
-                                    <span className="absolute inset-0 bg-gradient-to-r from-[#fc550a]/5 to-[#a4c0e1]/5"></span>
+                                    <span className="absolute inset-0 bg-linear-to-r from-[#fc550a]/5 to-[#a4c0e1]/5"></span>
                                 )}
                                 <span className="relative z-10 flex items-center gap-1.5 min-w-0">
                                     {!displayAsBox && (
-                                        <div className="w-3 h-3 flex items-center justify-center flex-shrink-0">
+                                        <div className="w-3 h-3 flex items-center justify-center shrink-0">
                                             {RoleIcon && <RoleIcon className={cn("w-3 h-3", getRoleIconColor(role))} />}
                                         </div>
                                     )}

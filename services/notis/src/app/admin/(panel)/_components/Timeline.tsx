@@ -198,7 +198,7 @@ export function Timeline({ records, cityMeta, selectedId, busyItemId, onSelect }
                 </span>
                 {/* event-type glyph, WhatsApp-status-badge style */}
                 {logo && (
-                  <span className="absolute -bottom-1 -right-1 flex h-[22px] w-[22px] items-center justify-center rounded-full border bg-background shadow-sm">
+                  <span className="absolute -bottom-1 -right-1 flex h-[22px] w-[22px] items-center justify-center rounded-full border bg-background shadow-xs">
                     {item.event.type === "agenda_processed" ? (
                       <ListTodo className="h-3 w-3 text-muted-foreground" />
                     ) : (
@@ -209,7 +209,7 @@ export function Timeline({ records, cityMeta, selectedId, busyItemId, onSelect }
                 {/* administrative-body tag: ΔΣ council / ΔΕ committee / ΔΚ community */}
                 {bodyTag && (
                   <span
-                    className={`absolute -bottom-1 -left-1 flex h-[22px] w-[22px] items-center justify-center rounded-full border bg-background text-[9px] font-bold leading-none shadow-sm ${
+                    className={`absolute -bottom-1 -left-1 flex h-[22px] w-[22px] items-center justify-center rounded-full border bg-background text-[9px] font-bold leading-none shadow-xs ${
                       bodyTag === "ΔΣ" ? "text-orange" : "text-muted-foreground"
                     }`}
                   >

@@ -270,7 +270,7 @@ export function CityMapTab({
                                 }}
                             />
                         ) : (
-                            <div className="absolute inset-x-0 bottom-3 z-[9]">
+                            <div className="absolute inset-x-0 bottom-3 z-9">
                                 <SubjectStrip
                                     subjects={listSubjects}
                                     previewId={previewId}

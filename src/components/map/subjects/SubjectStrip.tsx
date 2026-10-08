@@ -133,7 +133,7 @@ const StripCard = memo(function StripCard({
                 {/* previewed card: a right chevron hints "tap again to open", on the same disc the
                     expanded card's × sits on so the two read as one control in two states */}
                 {active && (
-                    <span className="ml-auto flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-card/80 text-muted-foreground backdrop-blur">
+                    <span className="ml-auto flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-card/80 text-muted-foreground backdrop-blur-sm">
                         <ChevronRight className="h-3.5 w-3.5" />
                     </span>
                 )}
@@ -143,7 +143,7 @@ const StripCard = memo(function StripCard({
                 {/* municipality logo + title (clamped — the card keeps a fixed height) */}
                 <div className="flex items-start gap-2">
                     {subject.cityLogo && (
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded bg-card">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-card">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={subject.cityLogo} alt="" loading="lazy" className="h-full w-full object-contain" />
                         </span>

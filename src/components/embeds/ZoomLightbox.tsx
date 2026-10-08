@@ -110,7 +110,7 @@ export function ZoomLightbox({ src, alt, onClose }: { src: string; alt: string; 
             onClick={(e) => {
                 if (e.target === e.currentTarget) onClose();
             }}
-            className="fixed inset-0 z-[1000] touch-none bg-[rgba(15,12,8,0.92)]"
+            className="fixed inset-0 z-1000 touch-none bg-[rgba(15,12,8,0.92)]"
         >
             <div
                 ref={stageRef}

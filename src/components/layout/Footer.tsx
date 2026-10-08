@@ -67,7 +67,7 @@ export default function Footer({ className, realm }: FooterProps) {
                     project is for, and at 12px nobody read it. */}
                 <div className="flex flex-col items-start gap-6 pb-8 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
                     <Logo
-                        className="flex-shrink-0"
+                        className="shrink-0"
                         imageClassName="w-[57px] h-12 sm:w-[76px] sm:h-16"
                         textClassName="text-[22px] sm:text-[29px]"
                     />

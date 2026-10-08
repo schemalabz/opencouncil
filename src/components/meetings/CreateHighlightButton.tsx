@@ -89,7 +89,7 @@ export function CreateHighlightButton({
                 {...buttonProps}
                 variant="ghost"
                 size="icon"
-                className={`h-9 w-9 lg:w-auto lg:px-3 gap-1.5 rounded-full text-foreground/80 transition-colors hover:bg-foreground/[0.06] hover:text-foreground shrink-0 ${
+                className={`h-9 w-9 lg:w-auto lg:px-3 gap-1.5 rounded-full text-foreground/80 transition-colors hover:bg-foreground/6 hover:text-foreground shrink-0 ${
                     isEditing ? 'opacity-50 cursor-not-allowed' : ''
                 } ${buttonProps.className}`}
                 title={isEditing ? t('buttons.currentlyEditing') : t('buttons.createHighlight')}

@@ -114,7 +114,7 @@ export default function MeetingCardV2({ item: meeting, cityTimezone, now }: Meet
             </div>
 
             <div className="flex flex-1 flex-col p-4">
-                <h3 className="!text-left text-lg leading-snug transition-colors group-hover:text-[hsl(var(--orange))]">
+                <h3 className="text-left! text-lg leading-snug transition-colors group-hover:text-[hsl(var(--orange))]">
                     {meetingDisplayName(meeting, locale, cityTimezone)}
                 </h3>
                 {/* Gaps, not dots, between the facts — the ring is its own separator, as an icon would be. */}

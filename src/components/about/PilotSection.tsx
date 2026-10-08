@@ -32,7 +32,7 @@ export default function PilotSection({ realm, onContactClick }: PilotSectionProp
                                 <motion.div
                                     key={point.id}
                                     {...revealDelayed(index * 0.08)}
-                                    className="flex flex-col gap-2.5 rounded-[14px] border border-[hsl(var(--orange-deep))]/[0.12] bg-white/70 p-5 md:p-6"
+                                    className="flex flex-col gap-2.5 rounded-[14px] border border-[hsl(var(--orange-deep))]/12 bg-white/70 p-5 md:p-6"
                                 >
                                     <Icon className="h-[22px] w-[22px] text-[hsl(var(--orange-deep))]" strokeWidth={1.7} aria-hidden />
                                     <h3 className="text-[17px] font-semibold leading-tight text-foreground">{t(`points.${point.id}.title`)}</h3>

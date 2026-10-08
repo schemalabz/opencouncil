@@ -36,7 +36,7 @@ export default function SpeakerTimer({ timer, variant = "slide" }: SpeakerTimerP
             type="button"
             onClick={timer.toggle}
             className={cn(
-                "font-mono tabular-nums font-bold leading-none tracking-tight hover:opacity-80 active:opacity-70 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg text-center",
+                "font-mono tabular-nums font-bold leading-none tracking-tight hover:opacity-80 active:opacity-70 transition-colors cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-lg text-center",
                 // "00:00" is about 3em wide: 31vw keeps it inside the screen width,
                 // and the vh bound leaves room for the controls below it.
                 isClock ? "text-[min(31vw,60vh)]" : "text-[min(20vh,13vw)] px-4",

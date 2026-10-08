@@ -20,7 +20,7 @@ type StripStage = Exclude<PresentationKey, 'complete'>;
 
 /** The strip's wash. Review shares the transcript banner's yellow: it is the same promise. */
 const TINT: Record<StripStage, string> = {
-    upcoming: 'border-[hsl(var(--orange))]/25 bg-[hsl(var(--orange))]/[0.06] text-[hsl(var(--orange-deep))]',
+    upcoming: 'border-[hsl(var(--orange))]/25 bg-[hsl(var(--orange))]/6 text-[hsl(var(--orange-deep))]',
     live: 'border-red-600/25 bg-red-600/5 text-red-700',
     waiting: 'border-border bg-muted/70 text-muted-foreground',
     transcribing: 'border-border bg-muted/70 text-muted-foreground',

@@ -105,7 +105,7 @@ export function LocationSelector({
 
                 {error && (
                     <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded-md text-sm flex items-center gap-2 text-red-600">
-                        <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                        <AlertCircle className="h-4 w-4 shrink-0" />
                         <p>{error}</p>
                     </div>
                 )}
@@ -122,7 +122,7 @@ export function LocationSelector({
                                     )}
                                     onClick={() => !isSelectingLocation && handleSelectLocation(suggestion)}
                                 >
-                                    <MapPin className="h-5 w-5 md:h-4 md:w-4 text-primary flex-shrink-0" />
+                                    <MapPin className="h-5 w-5 md:h-4 md:w-4 text-primary shrink-0" />
                                     <span className="line-clamp-2 text-base md:text-sm">{suggestion.text}</span>
                                 </li>
                             ))}
@@ -143,13 +143,13 @@ export function LocationSelector({
                                 onClick={() => onLocationClick?.(location)}
                             >
                                 <div className="flex items-center gap-2 min-w-0">
-                                    <MapPin className="h-4 w-4 text-primary flex-shrink-0" />
+                                    <MapPin className="h-4 w-4 text-primary shrink-0" />
                                     <div className="truncate text-sm font-medium">{location.text}</div>
                                 </div>
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="h-11 md:h-7 px-3 md:px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 rounded-full flex-shrink-0 opacity-80 group-hover:opacity-100 touch-manipulation min-w-[88px] md:min-w-0"
+                                    className="h-11 md:h-7 px-3 md:px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 rounded-full shrink-0 opacity-80 group-hover:opacity-100 touch-manipulation min-w-[88px] md:min-w-0"
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         onRemove(index);

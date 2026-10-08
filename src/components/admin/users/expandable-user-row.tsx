@@ -41,7 +41,7 @@ export function ExpandableUserRow({
     const expandedContent = (
                     <div className="grid gap-4 md:grid-cols-3">
                         {/* Administrative Roles Section */}
-                        <Card className="shadow-sm">
+                        <Card className="shadow-xs">
                             <CardHeader className="pb-2">
                                 <CardTitle className="text-sm font-medium flex items-center gap-2">
                                     <Users className="h-4 w-4" />
@@ -90,7 +90,7 @@ export function ExpandableUserRow({
                         </Card>
 
                         {/* Notification Preferences Section */}
-                        <Card className="shadow-sm">
+                        <Card className="shadow-xs">
                             <CardHeader className="pb-2">
                                 <CardTitle className="text-sm font-medium flex items-center gap-2">
                                     <Bell className="h-4 w-4" />
@@ -126,7 +126,7 @@ export function ExpandableUserRow({
                         </Card>
 
                         {/* Petition Activity Section */}
-                        <Card className="shadow-sm">
+                        <Card className="shadow-xs">
                             <CardHeader className="pb-2">
                                 <CardTitle className="text-sm font-medium flex items-center gap-2">
                                     <FileText className="h-4 w-4" />
@@ -177,7 +177,7 @@ export function ExpandableUserRow({
                     <div className="flex items-center gap-2 min-w-0">
                         <span className="font-medium truncate">{user.name || 'Unnamed User'}</span>
                         {user.isSuperAdmin && (
-                            <Badge variant="default" className="text-xs flex-shrink-0">
+                            <Badge variant="default" className="text-xs shrink-0">
                                 Super Admin
                             </Badge>
                         )}

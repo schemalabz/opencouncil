@@ -267,7 +267,7 @@ export default function OfferLetter({ offer }: { offer: Offer }) {
 
 function ActionBar({ offer }: { offer: Offer }) {
     return (
-        <div className="sticky top-0 z-10 bg-white/80 backdrop-blur border-b border-neutral-200">
+        <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-sm border-b border-neutral-200">
             <div className="max-w-4xl mx-auto px-4 sm:px-8 py-3 flex items-center justify-between gap-2">
                 <a href="/" className="flex items-center gap-2 text-neutral-900">
                     <Image src="/logo.png" alt="OpenCouncil" width={28} height={28} />

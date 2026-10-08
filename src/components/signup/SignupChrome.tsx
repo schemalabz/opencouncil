@@ -166,7 +166,7 @@ export function SignupFooter({
     return (
         <div
             className={cn(
-                'z-10 border-t border-border bg-background/90 backdrop-blur lg:static lg:mx-0 lg:mt-10 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none',
+                'z-10 border-t border-border bg-background/90 backdrop-blur-sm lg:static lg:mx-0 lg:mt-10 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none',
                 pinned
                     ? 'fixed inset-x-0 bottom-0 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
                     : 'sticky bottom-0 -mx-4 mt-6 px-4 py-3',

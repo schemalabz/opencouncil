@@ -183,7 +183,7 @@ export function ReviewSessionsBreakdown({
                       {format(session.startTime, 'MMM d, h:mm a')} - {format(session.endTime, 'h:mm a')}
                     </div>
                     
-                    <Card className={session.isPrimaryReviewer ? 'border-primary/50 shadow-sm' : 'shadow-sm'}>
+                    <Card className={session.isPrimaryReviewer ? 'border-primary/50 shadow-xs' : 'shadow-xs'}>
                       <CardContent className="pt-4 pb-4">
                         <div className="space-y-3">
                           {/* Header */}

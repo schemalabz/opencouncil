@@ -163,7 +163,7 @@ export function DebugUtterances({ subjectId }: DebugUtterancesProps) {
                                     return (
                                         <div
                                             key={utterance.id}
-                                            className="bg-white dark:bg-gray-900 rounded border p-3 text-xs hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                                            className="bg-white dark:bg-gray-900 rounded-[4px] border p-3 text-xs hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                                         >
                                             <div className="flex items-start justify-between gap-2 mb-2">
                                                 <div className="flex items-center gap-2">

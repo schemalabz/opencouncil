@@ -50,7 +50,7 @@ export default function Hero({ realm, stage, shots, onContactClick }: HeroProps)
 
                     <motion.h1
                         {...rise(0.08)}
-                        className="text-[34px] font-normal leading-[1.08] tracking-[-0.025em] text-foreground text-balance sm:text-[44px] lg:text-[54px]"
+                        className="text-[34px] font-normal leading-[1.08] tracking-tight text-foreground text-balance sm:text-[44px] lg:text-[54px]"
                     >
                         {t('title')} <em>{t('titleHighlight')}</em>
                     </motion.h1>
@@ -89,7 +89,7 @@ export default function Hero({ realm, stage, shots, onContactClick }: HeroProps)
                     transition={{ duration: 0.8, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
                 >
                     <div className="animate-float">
-                        <div className="[transform:perspective(1400px)_rotateY(-6deg)_rotateX(2deg)] transition-transform duration-700 ease-out hover:[transform:none]">
+                        <div className="transform-[perspective(1400px)_rotateY(-6deg)_rotateX(2deg)] transition-transform duration-700 ease-out hover:transform-none">
                             <BrowserFrame url={frameUrl} className="shadow-[0_30px_60px_-28px_rgba(12,10,9,0.35),0_1px_2px_rgba(12,10,9,0.06)]">
                                 <Image
                                     src={heroShot.src}

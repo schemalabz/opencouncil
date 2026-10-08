@@ -23,11 +23,11 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 
 function EnvBadge({ present }: { present: boolean }) {
   return present ? (
-    <span className="rounded bg-green-600/10 px-1.5 py-0.5 font-sans text-[10px] font-medium text-green-700">
+    <span className="rounded-[4px] bg-green-600/10 px-1.5 py-0.5 font-sans text-[10px] font-medium text-green-700">
       ορισμένο
     </span>
   ) : (
-    <span className="rounded bg-destructive/10 px-1.5 py-0.5 font-sans text-[10px] font-medium text-destructive">
+    <span className="rounded-[4px] bg-destructive/10 px-1.5 py-0.5 font-sans text-[10px] font-medium text-destructive">
       λείπει
     </span>
   );

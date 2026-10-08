@@ -32,7 +32,7 @@ export function CloseButton({ id }: { id: string }) {
     <button
       onClick={close}
       disabled={busy}
-      className="rounded border px-2 py-1 text-xs transition-colors hover:bg-muted disabled:opacity-50"
+      className="rounded-[4px] border px-2 py-1 text-xs transition-colors hover:bg-muted disabled:opacity-50"
     >
       {busy ? "Κλείνει…" : "Κλείσιμο"}
     </button>

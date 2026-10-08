@@ -72,7 +72,7 @@ export function MunicipalitySearch({ value, onChange }: { value: string; onChang
                 onChange={(e) => onChange(e.target.value)}
                 placeholder={t('municipality.searchPlaceholder')}
                 aria-label={t('municipality.searchPlaceholder')}
-                className="min-w-0 flex-1 bg-transparent placeholder:text-muted-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                className="min-w-0 flex-1 bg-transparent placeholder:text-muted-foreground focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
             />
             {value && (
                 <button
@@ -117,7 +117,7 @@ export function PetitionedRow({
                 'flex items-center text-left transition-colors',
                 dense
                     ? 'gap-1.5 rounded-lg px-1 py-0.5 hover:enabled:bg-muted'
-                    : 'gap-2.5 rounded-xl border border-black/20 bg-card px-3 py-2 shadow-sm hover:enabled:border-black/50',
+                    : 'gap-2.5 rounded-xl border border-black/20 bg-card px-3 py-2 shadow-xs hover:enabled:border-black/50',
                 !focusable && 'cursor-default',
             )}
         >
@@ -212,7 +212,7 @@ export function MunicipalityCard({
             data-city-id={city.id}
             className={cn(
                 'group relative flex shrink-0 flex-col rounded-2xl border bg-card transition-colors',
-                strip ? 'h-full w-[280px] p-3 shadow-md' : 'p-4 shadow-sm',
+                strip ? 'h-full w-[280px] p-3 shadow-md' : 'p-4 shadow-xs',
                 selected
                     ? 'border-[hsl(var(--orange))] ring-1 ring-[hsl(var(--orange))]'
                     : strip

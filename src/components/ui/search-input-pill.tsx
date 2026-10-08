@@ -102,7 +102,7 @@ export function SearchInputPill({
                 aria-autocomplete={combobox ? "list" : undefined}
                 aria-activedescendant={combobox?.activeOptionId}
                 className={cn(
-                    "w-full bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 disabled:cursor-not-allowed",
+                    "w-full bg-transparent text-foreground outline-hidden placeholder:text-muted-foreground/70 disabled:cursor-not-allowed",
                     sizeStyles.input,
                 )}
                 placeholder={placeholder}

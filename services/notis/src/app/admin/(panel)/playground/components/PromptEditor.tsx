@@ -58,7 +58,7 @@ export function PromptEditor({
                 const v = e.target.value as (typeof EFFORTS)[number];
                 onEffort(v === "low" ? undefined : v);
               }}
-              className="h-8 rounded border bg-background px-2 text-xs"
+              className="h-8 rounded-[4px] border bg-background px-2 text-xs"
             >
               {EFFORTS.map((e) => (
                 <option key={e} value={e}>

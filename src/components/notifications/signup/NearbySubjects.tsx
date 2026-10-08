@@ -50,8 +50,8 @@ export function NearbySubjects({
                     <ul aria-hidden>
                         {[0, 1, 2].map((row) => (
                             <li key={row} className="flex flex-col gap-1.5 border-t border-border px-3.5 py-3">
-                                <span className="h-3.5 w-4/5 animate-pulse rounded bg-muted" />
-                                <span className="h-3 w-2/5 animate-pulse rounded bg-muted" />
+                                <span className="h-3.5 w-4/5 animate-pulse rounded-[4px] bg-muted" />
+                                <span className="h-3 w-2/5 animate-pulse rounded-[4px] bg-muted" />
                             </li>
                         ))}
                     </ul>
@@ -69,7 +69,7 @@ export function NearbySubjects({
                                     href={subject.path}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="group flex items-start gap-3 px-3.5 py-3 hover:no-underline focus-visible:bg-muted/60 focus-visible:outline-none"
+                                    className="group flex items-start gap-3 px-3.5 py-3 hover:no-underline focus-visible:bg-muted/60 focus-visible:outline-hidden"
                                 >
                                     <span className="min-w-0 flex-1">
                                         <span className="line-clamp-2 text-sm leading-snug transition-colors group-hover:text-[hsl(var(--orange))]">

@@ -129,7 +129,7 @@ export function SubjectCard({
                     : undefined
             }
             className={cn(
-                'relative flex flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-colors',
+                'relative flex flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-xs transition-colors',
                 clickable && 'cursor-pointer',
                 selected ? 'border-2 shadow-lg' : 'border-black/60',
                 className,
@@ -144,7 +144,7 @@ export function SubjectCard({
                         onClose();
                     }}
                     aria-label={t('common.close')}
-                    className="absolute right-2 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:bg-muted hover:text-foreground"
+                    className="absolute right-2 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-card/80 text-muted-foreground backdrop-blur-sm transition-colors hover:bg-muted hover:text-foreground"
                 >
                     <X className="h-4 w-4" />
                 </button>
@@ -153,11 +153,11 @@ export function SubjectCard({
             {/* hero — the illustration carries the topic, the place and the title; the card
                 below it holds the facts. The image box is reserved at 7:4 before the bytes
                 arrive, so the list does not jump as images load. */}
-            <div className="relative aspect-[7/4] w-full overflow-hidden bg-muted">
+            <div className="relative aspect-7/4 w-full overflow-hidden bg-muted">
                 <SubjectImage subjectId={subject.id} alt="" topic={subject.topic} />
                 <span
                     className={cn(
-                        'absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold shadow-sm',
+                        'absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold shadow-xs',
                         onClose ? 'max-w-[calc(100%-6.25rem)]' : 'max-w-[calc(100%-4.5rem)]',
                     )}
                     style={{ backgroundColor: topicBar.background, color: topicBar.icon }}
@@ -168,12 +168,12 @@ export function SubjectCard({
                 {/* The map preview is the one surface that spans municipalities, so the
                     logo stays there too: left of the × rather than under it. */}
                 {subject.cityLogo && (
-                    <span className={cn('absolute top-3 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-white p-1 shadow-sm', onClose ? 'right-10' : 'right-3')}>
+                    <span className={cn('absolute top-3 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-white p-1 shadow-xs', onClose ? 'right-10' : 'right-3')}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={subject.cityLogo} alt="" loading="lazy" className="h-full w-full object-contain" />
                     </span>
                 )}
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-4 pb-3 pt-12 text-white">
+                <div className="absolute inset-x-0 bottom-0 bg-linear-to-t/srgb from-black/85 via-black/45 to-transparent px-4 pb-3 pt-12 text-white">
                     {locationLine && (
                         <div className="mb-1 flex items-center gap-1 text-xs font-medium text-white/90">
                             <MapPin className="h-3.5 w-3.5 shrink-0" />
@@ -222,7 +222,7 @@ export function SubjectCard({
                 {!preview && description && (
                     <p
                         aria-busy={descriptionLoading || undefined}
-                        className={cn('text-sm text-foreground/80', clampDesc && 'max-h-[6.5rem] overflow-hidden')}
+                        className={cn('text-sm text-foreground/80', clampDesc && 'max-h-26 overflow-hidden')}
                         style={
                             clampDesc
                                 ? {

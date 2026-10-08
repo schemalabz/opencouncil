@@ -41,7 +41,7 @@ export default function StreetView({ address, lookup, overview, href, commentCou
                     <div className={cn(cardClass, "flex flex-col gap-2 p-5")}>
                         <div className="flex items-center gap-2.5">
                             <Dot color={zone.geoSet.color} className="h-3.5 w-3.5" />
-                            <h2 className={cn(headingClass, "!text-xl")}>Είστε στη {zone.geometry.name}</h2>
+                            <h2 className={cn(headingClass, "text-xl!")}>Είστε στη {zone.geometry.name}</h2>
                         </div>
                         {zone.geometry.description && (
                             <MarkdownContent content={zone.geometry.description} className="text-[17px] leading-relaxed text-stone-700" {...references} />

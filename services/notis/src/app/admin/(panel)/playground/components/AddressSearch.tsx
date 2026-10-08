@@ -73,7 +73,7 @@ export function AddressSearch({ token, proximity, placeholder, onPick }: Props) 
               else if (!token && query.trim()) pick({ text: query.trim(), lng: 0, lat: 0 });
             }
           }}
-          className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
+          className="h-9 w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground/70"
         />
         {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
       </div>

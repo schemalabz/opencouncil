@@ -56,9 +56,9 @@ export function AdminSection({ user, t }: AdminSectionProps) {
                     <li key={key}>
                         <Link
                             href={href}
-                            className="group flex items-center gap-3 rounded-xl px-2 py-2 no-underline transition-colors hover:bg-foreground/[0.04] hover:no-underline"
+                            className="group flex items-center gap-3 rounded-xl px-2 py-2 no-underline transition-colors hover:bg-foreground/4 hover:no-underline"
                         >
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--orange))]/[0.10] text-[hsl(var(--orange-deep))]">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--orange))]/10 text-[hsl(var(--orange-deep))]">
                                 <Icon className="h-4 w-4" aria-hidden />
                             </span>
                             <span className="min-w-0 flex-1">

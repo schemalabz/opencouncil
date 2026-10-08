@@ -86,7 +86,7 @@ export default function SubjectSlide({ subject, roleCity, timer }: SubjectSlideP
                 )}
             </div>
 
-            <div className="flex items-center justify-center h-[32vh] border-t border-border/40 flex-shrink-0">
+            <div className="flex items-center justify-center h-[32vh] border-t border-border/40 shrink-0">
                 <SpeakerTimer timer={timer} />
             </div>
         </div>

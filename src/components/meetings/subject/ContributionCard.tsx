@@ -156,7 +156,7 @@ export const ContributionCard = memo(function ContributionCard({
                     startTimestamp={utteranceInfo.startTimestamp}
                     endTimestamp={utteranceInfo.endTimestamp}
                     onPressPlay={() => captureCardAction('contribution_play')}
-                    className="h-11 gap-2 rounded-full border-border bg-card px-3.5 text-[13px] font-semibold tabular-nums text-foreground shadow-none hover:!bg-muted hover:!text-foreground sm:h-7 sm:gap-1.5 sm:px-2.5 sm:text-[11px] [&_svg]:!size-3.5 sm:[&_svg]:!size-3"
+                    className="h-11 gap-2 rounded-full border-border bg-card px-3.5 text-[13px] font-semibold tabular-nums text-foreground shadow-none hover:bg-muted! hover:text-foreground! sm:h-7 sm:gap-1.5 sm:px-2.5 sm:text-[11px] [&_svg]:size-3.5! sm:[&_svg]:size-3!"
                 >
                     {formatTimestamp(utteranceInfo.startTimestamp)}
                 </PlayPauseButton>
@@ -190,7 +190,7 @@ export const ContributionCard = memo(function ContributionCard({
         text={contribution.text} speakerName={speaker ? getLocalizedName(speaker, locale) : contribution.speakerName ?? null} speakerUnverified={speakerUnverified}
         subjectName={contextHeader?.subjectName}
     /> : null;
-    const speakerNameClass = cn("min-w-0 break-words font-semibold text-foreground", contextHeader ? "text-sm" : "text-base leading-6 sm:text-sm sm:leading-5");
+    const speakerNameClass = cn("min-w-0 wrap-break-word font-semibold text-foreground", contextHeader ? "text-sm" : "text-base leading-6 sm:text-sm sm:leading-5");
 
     const speakerRow = showSpeaker && (
         <div className={cn("flex min-w-0 items-center gap-3", contextHeader && "mt-3 gap-2")}>
@@ -234,11 +234,11 @@ export const ContributionCard = memo(function ContributionCard({
                 )}
                 {unverifiedLabel}
                 {isIntroducer && (
-                    <span className="inline-flex h-[18px] shrink-0 items-center rounded bg-muted px-1.5 text-[10px] font-bold text-muted-foreground">
+                    <span className="inline-flex h-[18px] shrink-0 items-center rounded-[4px] bg-muted px-1.5 text-[10px] font-bold text-muted-foreground">
                         {t("introducer")}
                     </span>
                 )}
-                {speakerLine && <span className="basis-full break-words text-xs leading-5 text-muted-foreground">{speakerLine}</span>}
+                {speakerLine && <span className="basis-full wrap-break-word text-xs leading-5 text-muted-foreground">{speakerLine}</span>}
             </span>
         </div>
     );
@@ -247,7 +247,7 @@ export const ContributionCard = memo(function ContributionCard({
         // The measure comes from the column on context pages (the card fills it);
         // only the subject page's wide main column needs the card to cap itself.
         <div className={cn(
-            'mt-3 min-w-0 break-words [&>.prose]:text-base [&>.prose]:leading-[1.65] [&>.prose]:text-foreground/90 sm:[&>.prose]:text-[14.5px]',
+            'mt-3 min-w-0 wrap-break-word [&>.prose]:text-base [&>.prose]:leading-[1.65] [&>.prose]:text-foreground/90 sm:[&>.prose]:text-[14.5px]',
             '[&>.prose>:first-child]:mt-0 [&>.prose>:last-child]:mb-0 [&>.prose_a]:decoration-foreground/40 [&>.prose_a]:underline-offset-4 [&>.prose_a:hover]:decoration-foreground',
             !contextHeader && 'max-w-[66ch]',
         )}>

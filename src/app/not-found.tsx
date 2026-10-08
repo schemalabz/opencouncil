@@ -14,7 +14,7 @@ export default function NotFound() {
             <div className="relative z-10 text-center px-4 sm:px-6 lg:px-8 max-w-2xl mx-auto">
                 {/* 404 Number with Gradient */}
                 <div className="mb-8">
-                    <h1 className="text-8xl sm:text-9xl font-bold bg-gradient-to-r from-[#fc550a] via-[#a4c0e1] to-[#fc550a] bg-clip-text text-transparent animate-gradientFlow">
+                    <h1 className="text-8xl sm:text-9xl font-bold bg-linear-to-r from-[#fc550a] via-[#a4c0e1] to-[#fc550a] bg-clip-text text-transparent animate-gradientFlow">
                         404
                     </h1>
                 </div>

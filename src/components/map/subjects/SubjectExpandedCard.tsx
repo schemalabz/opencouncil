@@ -36,7 +36,7 @@ export function SubjectExpandedCard({
     const topicBar = topicStyle(subject.topic.color);
     return (
         <div
-            className="absolute inset-x-3 bottom-[10px] z-[9] flex max-h-[68dvh] animate-in flex-col overflow-hidden rounded-2xl border-2 bg-card shadow-xl duration-300 fade-in slide-in-from-bottom-4"
+            className="absolute inset-x-3 bottom-[10px] z-9 flex max-h-[68dvh] animate-in flex-col overflow-hidden rounded-2xl border-2 bg-card shadow-xl duration-300 fade-in slide-in-from-bottom-4"
             style={{ borderColor: subject.topic.color }}
         >
             {/* full-width category bar: back · category */}
@@ -52,7 +52,7 @@ export function SubjectExpandedCard({
                     type="button"
                     onClick={onClose}
                     aria-label={t('common.back')}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-card/80 text-muted-foreground backdrop-blur transition-colors hover:bg-card hover:text-foreground"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-card/80 text-muted-foreground backdrop-blur-sm transition-colors hover:bg-card hover:text-foreground"
                 >
                     <X className="h-4 w-4" />
                 </button>
@@ -112,7 +112,7 @@ export function SubjectExpandedCard({
 
             {/* Δες τη συζήτηση (pinned) — an ombré fade above it hints the content scrolls beneath */}
             <div className="relative shrink-0">
-                <div className="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-gradient-to-t from-card to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-linear-to-t from-card to-transparent" />
                 <Link
                     href={subject.href}
                     onClick={() =>

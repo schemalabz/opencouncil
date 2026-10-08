@@ -28,7 +28,7 @@ export function DeltaChip({
   /** `percent` takes the two values as fractions (0,025 = 2,5%). */
   unit?: "count" | "percent";
 }) {
-  const base = "rounded px-1.5 py-0.5 text-[11px] font-medium";
+  const base = "rounded-[4px] px-1.5 py-0.5 text-[11px] font-medium";
   const delta: Delta = deltaFor({ current, previous, unit, invert });
   if (delta.kind === "none") {
     return <span className={`${base} text-muted-foreground/60`}>—</span>;

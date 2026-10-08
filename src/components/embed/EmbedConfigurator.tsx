@@ -213,11 +213,11 @@ export function EmbedConfigurator({ cityId, cityName, cityTimezone, cityAuthorit
                                 <HexColorInput
                                     color={accent}
                                     onChange={setAccent}
-                                    className="w-24 px-2 py-1 text-sm border rounded bg-background"
+                                    className="w-24 px-2 py-1 text-sm border rounded-[4px] bg-background"
                                 />
                             </div>
                             <div
-                                className="w-full h-8 rounded border"
+                                className="w-full h-8 rounded-[4px] border"
                                 style={{ backgroundColor: accent }}
                             />
                         </div>

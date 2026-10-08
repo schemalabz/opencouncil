@@ -246,7 +246,7 @@ export default function PlaygroundPage() {
     return (
       <div className="flex h-full flex-col overflow-hidden">
         <PageHeader title="Playground">
-          <span className="self-center rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+          <span className="self-center rounded-[4px] bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
             νέα προσομοίωση
           </span>
         </PageHeader>

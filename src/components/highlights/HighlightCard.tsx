@@ -197,7 +197,7 @@ export function HighlightCard({
             onMouseEnter={start}
             onMouseLeave={stop}
         >
-            <div ref={frameRef} className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
+            <div ref={frameRef} className="relative aspect-16/10 w-full overflow-hidden bg-muted">
                 {data.video ? (
                     <>
                         {/* Only for a portrait clip, which does not fill the frame:
@@ -254,17 +254,17 @@ export function HighlightCard({
                         )}
 
                         {/* Legibility floor for the pills, whatever the frame shows. */}
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 to-transparent" />
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/55 to-transparent" />
 
                         <span
                             className={cn(
                                 "pointer-events-none absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2",
-                                "items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm",
+                                "items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs",
                                 "transition-all duration-300",
                                 loaded ? "scale-90 opacity-0" : "opacity-100 group-hover/card:scale-110"
                             )}
                         >
-                            <Play className="h-5 w-5 translate-x-[1px] fill-current" />
+                            <Play className="h-5 w-5 translate-x-px fill-current" />
                         </span>
                     </>
                 ) : (
@@ -326,7 +326,7 @@ export function HighlightCard({
                         })}
                         // Stretches the link over the whole card, so anywhere that
                         // is not the download button opens the highlight.
-                        className="line-clamp-2 no-underline after:absolute after:inset-0 hover:no-underline focus:outline-none"
+                        className="line-clamp-2 no-underline after:absolute after:inset-0 hover:no-underline focus:outline-hidden"
                     >
                         {data.name}
                     </Link>

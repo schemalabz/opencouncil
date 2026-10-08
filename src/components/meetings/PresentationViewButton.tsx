@@ -15,7 +15,7 @@ export default async function PresentationViewButton({
     const t = await getTranslations("presentation");
 
     return (
-        <Button asChild variant="ghost" size="icon" title={t("openButton")} className="h-9 w-9 lg:w-auto lg:px-3 gap-1.5 rounded-full text-foreground/80 transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+        <Button asChild variant="ghost" size="icon" title={t("openButton")} className="h-9 w-9 lg:w-auto lg:px-3 gap-1.5 rounded-full text-foreground/80 transition-colors hover:bg-foreground/6 hover:text-foreground">
             <Link
                 href={`/present/${cityId}/${meetingId}`}
                 target="_blank"

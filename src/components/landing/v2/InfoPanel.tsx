@@ -96,7 +96,7 @@ export function InfoPanel({
                     }}
                     className={cn(
                         'group flex items-center gap-3 rounded-xl bg-[hsl(var(--orange))] px-3.5 py-3 text-left text-white shadow-md transition-colors duration-150 hover:bg-[hsl(var(--orange))]/90',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2',
+                        'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2',
                     )}
                 >
                     <DoorIcon className="bg-white/15 text-white group-hover:bg-white/25 group-hover:text-white">
@@ -144,7 +144,7 @@ function VideoOffer({ video, open, onOpenChange }: { video: AboutVideo; open: bo
             <DialogPrimitive.Trigger asChild>
                 <button
                     type="button"
-                    className="group -mt-1 flex shrink-0 items-center gap-3 self-start rounded-lg pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2"
+                    className="group -mt-1 flex shrink-0 items-center gap-3 self-start rounded-lg pr-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2"
                 >
                     <span className="relative aspect-video w-[88px] shrink-0 overflow-hidden rounded-lg border border-border bg-card">
                         <Image
@@ -174,7 +174,7 @@ function VideoOffer({ video, open, onOpenChange }: { video: AboutVideo; open: bo
                 {/* the overlay centres the player and scrolls if a very old browser cannot fit it */}
                 <DialogPrimitive.Overlay className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-3 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0">
                     <DialogPrimitive.Content
-                        className="flex w-[min(960px,calc(100vw-24px))] flex-col overflow-hidden bg-black text-white shadow-lg outline-none duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-xl"
+                        className="flex w-[min(960px,calc(100vw-24px))] flex-col overflow-hidden bg-black text-white shadow-lg outline-hidden duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-xl"
                         style={{ width: PLAYER_WIDTH }}
                     >
                         <div className="flex h-12 shrink-0 items-center gap-2 pl-4 pr-2">
@@ -182,7 +182,7 @@ function VideoOffer({ video, open, onOpenChange }: { video: AboutVideo; open: bo
                             <span className="font-mono-roboto text-xs text-white/60">{video.duration}</span>
                             <DialogPrimitive.Close
                                 aria-label={t('common.close')}
-                                className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                                className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70"
                             >
                                 <X className="h-4 w-4" />
                             </DialogPrimitive.Close>
@@ -427,7 +427,7 @@ function Step({
             <div className="relative flex justify-center" aria-hidden>
                 <span
                     className={cn(
-                        'relative z-[1] flex h-[22px] w-[22px] items-center justify-center rounded-full transition-colors duration-300',
+                        'relative z-1 flex h-[22px] w-[22px] items-center justify-center rounded-full transition-colors duration-300',
                         active ? 'bg-foreground text-background' : 'bg-muted text-foreground/70',
                     )}
                 >
@@ -481,7 +481,7 @@ function Wave({ ref, still }: { ref: Ref<HTMLDivElement>; still: boolean }) {
 function Speaker({ color, name, heard }: { color: string; name: string; heard: boolean }) {
     return (
         <span className="whitespace-nowrap font-semibold">
-            <span className="mr-1 inline-block h-[11px] w-[3px] translate-y-[1px] rounded-full" style={{ backgroundColor: color }} />
+            <span className="mr-1 inline-block h-[11px] w-[3px] translate-y-px rounded-full" style={{ backgroundColor: color }} />
             <span className={cn('rounded-[3px] transition-colors duration-200', !heard && 'bg-foreground/[0.07] text-transparent')}>{name}</span>
         </span>
     );
@@ -656,7 +656,7 @@ function DoorList({
     }, []);
 
     return (
-        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-xs">
             {cityLoop.length > 0 && (
                 <TickerDoor
                     beat={beat}
@@ -845,7 +845,7 @@ function TickerDoor<T>({
 // A row of the doors list. The ring is inset: the list clips its rows' outsides.
 const rowClass = cn(
     'group flex items-center gap-3 px-3.5 py-3 text-left no-underline transition-colors duration-150 hover:bg-muted/60 hover:no-underline active:bg-muted',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground',
+    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground',
 );
 
 function CityLogo({ src }: { src: string | null }) {

@@ -84,10 +84,10 @@ export function ContentShareDialog({ open, onOpenChange, title, description, url
 
     return <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent align="start" className={cn('grid-cols-1 justify-items-stretch rounded-2xl border-foreground/15 text-left [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] gap-0 overflow-y-auto p-0 sm:max-w-[620px] sm:rounded-2xl', showStory && 'sm:max-w-[760px]')}>
-            <DialogHeader className={cn('w-full px-6 pb-5 pt-7 text-left sm:px-8', showStory && '!space-y-0 !px-4 !py-3 sm:!px-6')}>
+            <DialogHeader className={cn('w-full px-6 pb-5 pt-7 text-left sm:px-8', showStory && 'space-y-0! px-4! py-3! sm:px-6!')}>
                 <div className="flex items-center gap-2">
                     {showStory && <Button variant="ghost" size="icon" onClick={() => setMode('link')} className="size-11 shrink-0 rounded-full text-muted-foreground" aria-label={t('storyBack')}><ArrowLeft className="size-4" /></Button>}
-                    <DialogTitle className="pr-8 !text-left !text-xl !font-semibold tracking-tight">{showStory ? t('storyTitle') : title}</DialogTitle>
+                    <DialogTitle className="pr-8 text-left! text-xl! font-semibold! tracking-tight">{showStory ? t('storyTitle') : title}</DialogTitle>
                 </div>
                 <DialogDescription className={showStory ? 'sr-only' : 'pt-1 leading-relaxed'}>{showStory ? t('storyDescription') : description}</DialogDescription>
             </DialogHeader>

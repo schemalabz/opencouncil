@@ -12,7 +12,7 @@ const countryLabel = (realm: Realm) => getRealmDisplayName(realm, REALMS[realm].
 function CountryTrigger({ item, isOpen }: { item: Realm | null; isOpen: boolean }) {
     return (
         <button type="button" aria-haspopup="dialog" aria-label={item ? countryLabel(item) : undefined} aria-expanded={isOpen}
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2">
             <Globe className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{item ? countryLabel(item) : ""}</span>
             <ChevronDown className="w-3 h-3" aria-hidden="true" />

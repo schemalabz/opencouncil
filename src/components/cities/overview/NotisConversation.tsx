@@ -127,7 +127,7 @@ export function NotisConversation() {
     return (
         <div>
             <div className="relative">
-            <span className="pointer-events-none absolute right-2.5 top-2.5 z-10 rounded-full bg-black/[0.06] px-2 py-0.5 text-[10px] text-[#667781]">
+            <span className="pointer-events-none absolute right-2.5 top-2.5 z-10 rounded-full bg-black/6 px-2 py-0.5 text-[10px] text-[#667781]">
                 {t('notisExampleLabel')}
             </span>
             <div
@@ -148,7 +148,7 @@ export function NotisConversation() {
                 // played a message it stays lit — they know what it is now.
                 className={cn(
                     'scrollbar-hide flex h-[190px] cursor-pointer flex-col gap-1.5 overflow-y-auto p-3 transition-opacity duration-500',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/40',
+                    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/40',
                     awake ? 'opacity-100' : 'opacity-[0.55] hover:opacity-100 focus-visible:opacity-100',
                 )}
                 style={CHAT_SURFACE_PATTERNED}
@@ -234,8 +234,8 @@ function Bubble({ from, text, animate }: { from: 'notis' | 'user'; text: string;
                 className={cn(
                     'absolute top-0 h-0 w-0',
                     notis
-                        ? '-left-[7px] border-l-[7px] border-t-[8px] border-l-transparent border-t-white'
-                        : '-right-[7px] border-r-[7px] border-t-[8px] border-r-transparent border-t-[#d9fdd3]',
+                        ? 'left-[-7px] border-l-[7px] border-t-8 border-l-transparent border-t-white'
+                        : 'right-[-7px] border-r-[7px] border-t-8 border-r-transparent border-t-[#d9fdd3]',
                 )}
                 aria-hidden
             />
@@ -248,7 +248,7 @@ function TypingBubble() {
     return (
         <div className="relative max-w-[86%] self-start rounded-[8px] rounded-tl-none bg-white px-3 py-2.5 shadow-[0_1px_1px_rgba(0,0,0,0.09)]">
             <span
-                className="absolute -left-[7px] top-0 h-0 w-0 border-l-[7px] border-t-[8px] border-l-transparent border-t-white"
+                className="absolute left-[-7px] top-0 h-0 w-0 border-l-[7px] border-t-8 border-l-transparent border-t-white"
                 aria-hidden
             />
             <span className="flex items-center gap-1" aria-hidden>

@@ -74,7 +74,7 @@ export function SignupsDashboard({
                             onClick={() => setChannel(value)}
                             className={cn(
                                 "h-7 rounded-sm px-3 text-sm font-medium transition-colors",
-                                channel === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                                channel === value ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
                             )}
                         >
                             {label}
@@ -176,7 +176,7 @@ function ChannelView({ channel, cities, summary }: { channel: SignupChannel; cit
                                                 style={{ left: `${(mark / scale) * 100}%` }}
                                             >
                                                 {i === 0 && (
-                                                    <span className="absolute -top-[18px] -left-2.5 text-[10px] text-muted-foreground">{mark}‰</span>
+                                                    <span className="absolute top-[-18px] -left-2.5 text-[10px] text-muted-foreground">{mark}‰</span>
                                                 )}
                                             </div>
                                         ))}

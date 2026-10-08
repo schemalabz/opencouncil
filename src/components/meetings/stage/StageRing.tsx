@@ -53,7 +53,7 @@ export function StageRing({ stage, size = 14, className }: { stage: Presentation
                 strokeDasharray={dashed ? '2.3 2' : undefined}
             />
             {fraction > 0 && (
-                <g className={spin ? 'origin-center [transform-box:view-box] motion-safe:animate-[spin_3.2s_linear_infinite]' : undefined}>
+                <g className={spin ? 'origin-center transform-view motion-safe:animate-[spin_3.2s_linear_infinite]' : undefined}>
                     <circle
                         cx="7" cy="7" r="5" fill="none" strokeWidth="2"
                         className={arc}

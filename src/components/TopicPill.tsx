@@ -98,7 +98,7 @@ export function TopicFilterPill({
                 color
                     ? active
                         ? 'ring-2 ring-foreground ring-offset-2 ring-offset-background'
-                        : 'border-border bg-background hover:bg-[var(--pill-wash)]'
+                        : 'border-border bg-background hover:bg-(--pill-wash)'
                     : active
                       ? 'border-foreground bg-foreground text-background'
                       : 'border-border bg-background text-muted-foreground hover:border-foreground/30',

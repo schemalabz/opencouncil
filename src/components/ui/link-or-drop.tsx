@@ -244,7 +244,7 @@ const LinkOrDrop = React.forwardRef<HTMLInputElement, LinkOrDropProps>(
                         </AnimatePresence>
                         <button
                             type="button"
-                            className="inline-flex h-6 w-6 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none"
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none"
                             onClick={() => fileInputRef.current?.click()}
                         >
                             <Upload className="h-4 w-4" />
@@ -258,7 +258,7 @@ const LinkOrDrop = React.forwardRef<HTMLInputElement, LinkOrDropProps>(
                         />
                     </div>
                     {isDragging && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+                        <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-xs">
                             <p className="text-sm text-muted-foreground">Drop file here to upload</p>
                         </div>
                     )}
@@ -283,21 +283,21 @@ const LinkOrDrop = React.forwardRef<HTMLInputElement, LinkOrDropProps>(
                         exit={{ opacity: 0, y: -10 }}
                         className="mt-2 flex items-start gap-2 text-sm text-destructive"
                     >
-                        <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                        <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
                         <div className="flex-1">
                             <p>{uploadError}</p>
                             <div className="mt-2 flex gap-2">
                                 <button
                                     type="button"
                                     onClick={retryUpload}
-                                    className="text-xs px-2 py-1 bg-destructive/10 hover:bg-destructive/20 rounded transition-colors"
+                                    className="text-xs px-2 py-1 bg-destructive/10 hover:bg-destructive/20 rounded-[4px] transition-colors"
                                 >
                                     Retry Upload
                                 </button>
                                 <button
                                     type="button"
                                     onClick={clearError}
-                                    className="text-xs px-2 py-1 bg-muted hover:bg-muted/80 rounded transition-colors"
+                                    className="text-xs px-2 py-1 bg-muted hover:bg-muted/80 rounded-[4px] transition-colors"
                                 >
                                     Clear Error
                                 </button>

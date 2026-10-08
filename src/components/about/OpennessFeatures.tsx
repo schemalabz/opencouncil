@@ -32,13 +32,13 @@ export function FeatureVisual({ feature, realm }: { feature: Feature; realm: Rea
 
     return (
         <BrowserFrame url={`${getRealmDomain(realm)}${demoUrlForRealm(feature, realm) ?? ''}`}>
-            <div className="aspect-[4/3] bg-gradient-to-br from-gray-50 to-white flex items-center justify-center">
+            <div className="aspect-4/3 bg-linear-to-br from-gray-50 to-white flex items-center justify-center">
                 <div className="text-center px-6">
-                    <div className="mx-auto mb-3 h-5 w-32 rounded bg-gray-200/70 animate-pulse" />
+                    <div className="mx-auto mb-3 h-5 w-32 rounded-[4px] bg-gray-200/70 animate-pulse" />
                     <div className="space-y-2 max-w-xs mx-auto">
-                        <div className="h-2.5 w-full rounded bg-gray-200/50 animate-pulse" />
-                        <div className="h-2.5 w-5/6 rounded bg-gray-200/50 animate-pulse" />
-                        <div className="h-2.5 w-3/5 rounded bg-gray-200/50 animate-pulse" />
+                        <div className="h-2.5 w-full rounded-[4px] bg-gray-200/50 animate-pulse" />
+                        <div className="h-2.5 w-5/6 rounded-[4px] bg-gray-200/50 animate-pulse" />
+                        <div className="h-2.5 w-3/5 rounded-[4px] bg-gray-200/50 animate-pulse" />
                     </div>
                 </div>
             </div>
@@ -93,7 +93,7 @@ export function FeatureBlock({
             <h3
                 className={
                     stacked
-                        ? '!text-left text-xl font-normal !leading-none sm:text-2xl'
+                        ? 'text-left! text-xl font-normal leading-none! sm:text-2xl'
                         : 'text-2xl md:text-3xl font-medium tracking-tight'
                 }
             >

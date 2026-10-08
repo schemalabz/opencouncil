@@ -87,8 +87,8 @@ export function SectionHeading({
             {kicker && <Kicker tone={dark ? 'dark' : 'orange'}>{kicker}</Kicker>}
             <h2
                 className={cn(
-                    '!text-[28px] !font-normal !leading-[1.12] tracking-[-0.02em] text-balance md:!text-[40px]',
-                    centered ? '!text-center' : '!text-left',
+                    'text-[28px]! font-normal! leading-[1.12]! tracking-[-0.02em] text-balance md:text-[40px]!',
+                    centered ? 'text-center!' : 'text-left!',
                     dark ? 'text-white' : 'text-foreground',
                 )}
             >
@@ -122,7 +122,7 @@ interface PillButtonProps {
 }
 
 const pillBase =
-    'inline-flex items-center justify-center gap-2.5 whitespace-nowrap rounded-full font-semibold no-underline transition-[background-color,color,opacity,transform,box-shadow] duration-200 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-2 active:scale-[0.98]'
+    'inline-flex items-center justify-center gap-2.5 whitespace-nowrap rounded-full font-semibold no-underline transition-[background-color,color,opacity,transform,box-shadow] duration-200 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-2 active:scale-[0.98]'
 
 const pillSize = {
     md: 'h-10 px-5 text-sm',
