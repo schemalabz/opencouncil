@@ -357,7 +357,7 @@
     color: var(--embed-text-muted);
 }
 .embed-single-widget {
-    font-family: var(--font-sans), sans-serif;
+    font-family: var(--font-inter), sans-serif;
     min-height: 100vh;
 }
 .embed-single-widget.dark .embed-footer-logo {

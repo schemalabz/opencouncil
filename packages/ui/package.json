@@ -6,8 +6,8 @@
     "*.css"
   ],
   "exports": {
-    "./tailwind-preset": "./tailwind-preset.ts",
     "./styles/tokens.css": "./src/styles/tokens.css",
+    "./styles/theme.css": "./src/styles/theme.css",
     "./hooks/use-mobile": "./src/hooks/use-mobile.tsx",
     "./hooks/use-toast": "./src/hooks/use-toast.ts",
     "./lib/utils": "./src/lib/utils.ts",
@@ -59,6 +59,6 @@
     "next": "^16.2.6",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
-    "tailwindcss": "^3.4.1"
+    "tailwindcss": "^4.3.3"
   }
 }
