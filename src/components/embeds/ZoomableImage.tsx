@@ -26,7 +26,7 @@ export function ZoomableImage({ src, alt, className }: { src: string; alt: strin
                     type="button"
                     onClick={() => setOpen(true)}
                     aria-label="Μεγέθυνση εικόνας"
-                    className="absolute right-2 top-2 rounded-lg bg-background/80 p-1.5 text-foreground shadow-sm ring-1 ring-border backdrop-blur transition-opacity hover:bg-background focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                    className="absolute right-2 top-2 rounded-lg bg-background/80 p-1.5 text-foreground shadow-xs ring-1 ring-border backdrop-blur-sm transition-opacity hover:bg-background focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                 >
                     <ZoomIn className="h-4 w-4" />
                 </button>

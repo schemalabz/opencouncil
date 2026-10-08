@@ -276,7 +276,7 @@ export function ConsentStep({
     return (
         <div>
             <StepHeading eyebrow={t('consent.eyebrow')} title={t('consent.title')} lead={t('consent.lead')} />
-            <p className="mt-5 text-[16px] leading-[1.5]">{t('consent.explain')}</p>
+            <p className="mt-5 text-[16px] leading-normal">{t('consent.explain')}</p>
             <div role="radiogroup" aria-label={t('consent.title')} className="mt-5 flex flex-col gap-3">
                 <ChoiceCard selected={choice === 'yes'} title={t('consent.yes')} hint={t('consent.yesHint')} onSelect={() => onChoice('yes')} />
                 <ChoiceCard selected={choice === 'no'} title={t('consent.no')} hint={t('consent.noHint')} onSelect={() => onChoice('no')} />

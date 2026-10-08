@@ -183,7 +183,7 @@ export default function QuickLogin({ isPreview = false }: { isPreview?: boolean 
           <div className="w-px bg-red-400/40 my-1.5" />
           <DialogTrigger asChild>
             <button className="flex items-center gap-2 px-3 py-1.5 hover:bg-red-700/50 transition-colors rounded-r-md">
-              <span className="text-[10px] font-bold bg-red-800 px-1.5 py-0.5 rounded">
+              <span className="text-[10px] font-bold bg-red-800 px-1.5 py-0.5 rounded-[4px]">
                 {isPreview ? 'PREVIEW' : 'DEV'}
               </span>
               <span className="text-xs">Quick Login</span>
@@ -214,13 +214,13 @@ export default function QuickLogin({ isPreview = false }: { isPreview?: boolean 
         <div className="space-y-4">
           {/* Current User Info */}
           {status === 'loading' && (
-            <div className="bg-muted p-3 rounded text-sm">
+            <div className="bg-muted p-3 rounded-[4px] text-sm">
               Loading session...
             </div>
           )}
           
           {status === 'authenticated' && session?.user && (
-            <div className="bg-muted p-3 rounded space-y-2">
+            <div className="bg-muted p-3 rounded-[4px] space-y-2">
               <div className="flex items-center justify-between">
                 <div className="text-sm font-medium">Currently logged in as:</div>
                 {session.user.isSuperAdmin && (
@@ -246,7 +246,7 @@ export default function QuickLogin({ isPreview = false }: { isPreview?: boolean 
           )}
 
           {status === 'unauthenticated' && (
-            <div className="bg-muted p-3 rounded text-sm text-muted-foreground flex items-center gap-2">
+            <div className="bg-muted p-3 rounded-[4px] text-sm text-muted-foreground flex items-center gap-2">
               <User className="h-4 w-4" />
               Not logged in
             </div>
@@ -316,7 +316,7 @@ export default function QuickLogin({ isPreview = false }: { isPreview?: boolean 
 
           {/* Message Display */}
           {message && (
-            <div className="text-xs bg-muted p-3 rounded border">
+            <div className="text-xs bg-muted p-3 rounded-[4px] border">
               {message}
             </div>
           )}

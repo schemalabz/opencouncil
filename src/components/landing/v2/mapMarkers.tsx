@@ -147,9 +147,9 @@ export function GeneralSubjectsBox({
     const { city } = data;
     return (
         <>
-            <div className="absolute inset-0 z-[14]" onClick={onClose} />
+            <div className="absolute inset-0 z-14" onClick={onClose} />
             <div
-                className="absolute z-[15] w-72 max-w-[calc(100%-1.5rem)]"
+                className="absolute z-15 w-72 max-w-[calc(100%-1.5rem)]"
                 style={{
                     left: data.x,
                     top: data.y,
@@ -218,9 +218,9 @@ export function CoLocatedBox({
     return (
         <>
             {/* transparent backdrop closes the box on an outside click */}
-            <div className="absolute inset-0 z-[14]" onClick={onClose} />
+            <div className="absolute inset-0 z-14" onClick={onClose} />
             <div
-                className="absolute z-[15] w-64 max-w-[calc(100%-1.5rem)] [--nudge:0px] lg:[--nudge:28px]"
+                className="absolute z-15 w-64 max-w-[calc(100%-1.5rem)] [--nudge:0px] lg:[--nudge:28px]"
                 style={{
                     left: data.x,
                     top: data.y,
@@ -310,7 +310,7 @@ export function createSubjectPin(
         badge.textContent = `+${group.length - 1}`;
         badge.setAttribute('aria-label', t('marker.seeSamePoint', { count: group.length }));
         badge.className =
-            'absolute -right-2 -top-2 z-[1] flex h-4 min-w-4 cursor-pointer items-center justify-center rounded-full border border-white bg-[hsl(var(--orange))] px-1 text-[10px] font-bold leading-none text-white shadow transition-all duration-200';
+            'absolute -right-2 -top-2 z-1 flex h-4 min-w-4 cursor-pointer items-center justify-center rounded-full border border-white bg-[hsl(var(--orange))] px-1 text-[10px] font-bold leading-none text-white shadow-sm transition-all duration-200';
         badge.addEventListener('click', (e) => {
             e.stopPropagation();
             opts.onOpenCoLocated(group);
@@ -670,7 +670,7 @@ export function createGeneralCityMarker(
     const badge = document.createElement('span');
     badge.textContent = String(city.subjects.length);
     badge.className =
-        'pointer-events-none absolute -right-2 -top-2 z-[1] flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-[#5b6b8c] px-1 text-[10px] font-bold leading-none text-white shadow';
+        'pointer-events-none absolute -right-2 -top-2 z-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-[#5b6b8c] px-1 text-[10px] font-bold leading-none text-white shadow-sm';
     rootEl.appendChild(badge);
 
     el.addEventListener('click', (e) => {

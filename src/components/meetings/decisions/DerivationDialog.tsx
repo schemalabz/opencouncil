@@ -117,7 +117,7 @@ export function DerivationDialog({ open, onOpenChange }: {
                                                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                                                             <span className="text-xs">{t(`issues.codes.${code}`)}</span>
                                                             {ISSUE_STAGES[code].filter(other => other !== stage).map(other => (
-                                                                <span key={other} className="rounded border px-1 text-[10px] text-muted-foreground">
+                                                                <span key={other} className="rounded-[4px] border px-1 text-[10px] text-muted-foreground">
                                                                     {t('derivation.alsoAtStep', { n: DERIVATION_STAGES.indexOf(other) })}
                                                                 </span>
                                                             ))}

@@ -133,7 +133,7 @@ export default function MobilePreviewButton() {
             </div>
 
             <div className="flex items-center gap-1.5">
-              <code className="flex-1 text-[10px] font-mono bg-muted p-1.5 rounded truncate">
+              <code className="flex-1 text-[10px] font-mono bg-muted p-1.5 rounded-[4px] truncate">
                 {lanUrl}
               </code>
               <Button
@@ -162,7 +162,7 @@ export default function MobilePreviewButton() {
                 {devices.map((device) => (
                   <div
                     key={device.id}
-                    className="bg-muted p-1.5 rounded text-[11px] space-y-0.5"
+                    className="bg-muted p-1.5 rounded-[4px] text-[11px] space-y-0.5"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-medium flex items-center gap-1">

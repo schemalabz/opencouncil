@@ -284,7 +284,7 @@ export function SendProductUpdateDialog() {
 
                     <div className="space-y-2">
                         <Label htmlFor="product-update-tags">{t('tagsLabel')}</Label>
-                        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-background p-2 min-h-[2.5rem]">
+                        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-background p-2 min-h-10">
                             <Badge variant="secondary" className="font-mono">{DEFAULT_TAG}</Badge>
                             {customTags.map((tag) => (
                                 <Badge key={tag} variant="outline" className="font-mono gap-1 pr-1">
@@ -292,7 +292,7 @@ export function SendProductUpdateDialog() {
                                     <button
                                         type="button"
                                         onClick={() => removeCustomTag(tag)}
-                                        className="rounded hover:bg-muted p-0.5"
+                                        className="rounded-[4px] hover:bg-muted p-0.5"
                                         aria-label={t('removeTagLabel', { tag })}
                                     >
                                         <X className="h-3 w-3" />
@@ -311,7 +311,7 @@ export function SendProductUpdateDialog() {
                                 onBlur={addTagFromInput}
                                 placeholder={customTags.length === 0 ? t('tagsPlaceholder') : ''}
                                 disabled={isLoading}
-                                className="flex-1 min-w-[8rem] bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                                className="flex-1 min-w-32 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground"
                             />
                         </div>
                         {tagError ? (

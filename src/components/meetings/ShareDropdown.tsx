@@ -224,7 +224,7 @@ export default function ShareDropdown({ meetingId, cityId, className }: ShareDro
                 <Button
                     variant="ghost"
                     size="icon"
-                    className={`h-9 w-9 lg:w-auto lg:px-3 gap-1.5 rounded-full text-foreground/80 transition-colors hover:bg-foreground/[0.06] hover:text-foreground shrink-0 ${className || ''}`}
+                    className={`h-9 w-9 lg:w-auto lg:px-3 gap-1.5 rounded-full text-foreground/80 transition-colors hover:bg-foreground/6 hover:text-foreground shrink-0 ${className || ''}`}
                     title={t('title')}
                 >
                     <Share2 className="h-4 w-4 shrink-0" />
@@ -234,7 +234,7 @@ export default function ShareDropdown({ meetingId, cityId, className }: ShareDro
             <DropdownMenuContent className="w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl p-2 shadow-xl shadow-black/10" align="end" sideOffset={8} collisionPadding={12}>
                 <DropdownMenuLabel className="px-3 pb-3 pt-2 font-normal">
                     <p className="text-base font-semibold leading-6 text-foreground">{subject ? tSharing('shareSubject') : t('title')}</p>
-                    <p className="mt-1 line-clamp-2 break-words text-sm leading-5 text-muted-foreground">{subject ? shareTitle : shareContext}</p>
+                    <p className="mt-1 line-clamp-2 wrap-break-word text-sm leading-5 text-muted-foreground">{subject ? shareTitle : shareContext}</p>
                 </DropdownMenuLabel>
 
                 {effectiveTime !== null && <DropdownMenuCheckboxItem

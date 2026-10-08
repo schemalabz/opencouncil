@@ -56,7 +56,7 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
                     <p className="text-sm text-muted-foreground mb-4">
                         Αν το πρόβλημα επιμένει, επικοινωνήστε μαζί μας
                         {error.digest ? (
-                            <> και αναφέρετε τον κωδικό: <code className="text-xs font-mono bg-background px-1.5 py-0.5 rounded">{error.digest}</code></>
+                            <> και αναφέρετε τον κωδικό: <code className="text-xs font-mono bg-background px-1.5 py-0.5 rounded-[4px]">{error.digest}</code></>
                         ) : '.'}
                     </p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">

@@ -54,7 +54,7 @@ export function McpTokenManager({ initialTokens, mcpBaseUrl }: { initialTokens: 
                 <p className="text-sm text-white/50">{t("empty")}</p>
             ) : (
                 <div>
-                    <h3 className="!text-left text-xs font-bold uppercase tracking-wider text-white/50">
+                    <h3 className="text-left! text-xs font-bold uppercase tracking-wider text-white/50">
                         {t("yourTokens")}
                     </h3>
                     <ul className="mt-2 divide-y divide-white/10 rounded-xl border border-white/10">

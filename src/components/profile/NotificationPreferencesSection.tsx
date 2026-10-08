@@ -337,11 +337,11 @@ export function NotificationPreferencesSection() {
                 <NotisSwitch hasPreferences={false} />
                 <SettingsCard>
                     <SettingsBody className="flex flex-col items-start gap-4 py-6 sm:py-8">
-                        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[hsl(var(--orange))]/[0.10] text-[hsl(var(--orange-deep))]" aria-hidden>
+                        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[hsl(var(--orange))]/10 text-[hsl(var(--orange-deep))]" aria-hidden>
                             <Bell className="h-5 w-5" />
                         </span>
                         <div className="flex flex-col gap-1.5">
-                            <p className="max-w-md text-[15px] leading-[1.5]">{t('noPreferencesDescription')}</p>
+                            <p className="max-w-md text-[15px] leading-normal">{t('noPreferencesDescription')}</p>
                             <p className="max-w-md text-[13px] leading-[1.45] text-muted-foreground">{t('sendTiming')}</p>
                         </div>
                         <CitySelector label={t('selectCityButton')} {...citySelectorProps} />
@@ -428,7 +428,7 @@ export function NotificationPreferencesSection() {
                                 </label>
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:bg-foreground/[0.06]" aria-label={t('actions')}>
+                                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:bg-foreground/6" aria-label={t('actions')}>
                                             <MoreVertical className="h-4 w-4" />
                                         </Button>
                                     </DropdownMenuTrigger>
@@ -468,7 +468,7 @@ export function NotificationPreferencesSection() {
             <SettingsCard>
                 <button
                     type="button"
-                    className="flex w-full items-center gap-2 px-4 py-4 text-left transition-colors hover:bg-foreground/[0.02] sm:px-5"
+                    className="flex w-full items-center gap-2 px-4 py-4 text-left transition-colors hover:bg-foreground/2 sm:px-5"
                     onClick={() => setHistoryOpen(prev => !prev)}
                     aria-expanded={historyOpen}
                 >
@@ -508,7 +508,7 @@ export function NotificationPreferencesSection() {
                                     <Link
                                         href={`/notifications/${notification.id}`}
                                         target="_blank"
-                                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground hover:no-underline"
+                                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/6 hover:text-foreground hover:no-underline"
                                         aria-label={t('viewNotification')}
                                         title={t('viewNotification')}
                                     >

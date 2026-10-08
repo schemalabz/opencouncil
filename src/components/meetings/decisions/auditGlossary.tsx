@@ -44,7 +44,7 @@ export function SeverityChip({ severity, className }: { severity: IssueSeverity;
     return (
         <span
             className={cn(
-                'shrink-0 rounded-[5px] border px-1.5 py-px text-[10px] uppercase leading-[1.5] tracking-[0.04em]',
+                'shrink-0 rounded-[5px] border px-1.5 py-px text-[10px] uppercase leading-normal tracking-[0.04em]',
                 CHIP[severity],
                 className,
             )}

@@ -42,7 +42,7 @@ export function OsektutuBanner({ neighbourhood, cityId }: OsektutuBannerProps) {
     };
 
     return (
-        <div className="rounded-lg border border-gray-200 bg-white p-3 text-left shadow-sm">
+        <div className="rounded-lg border border-gray-200 bg-white p-3 text-left shadow-xs">
             {/* Logo left, connected heading right — sized to match the small logo */}
             <div className="flex items-center gap-3">
                 <Image
@@ -88,7 +88,7 @@ export function OsektutuBanner({ neighbourhood, cityId }: OsektutuBannerProps) {
                     style={{ backgroundColor: '#1a1a1a' }}
                 >
                     Μπες στη γειτονιά σου
-                    <ArrowRight className="h-4 w-4 flex-shrink-0" />
+                    <ArrowRight className="h-4 w-4 shrink-0" />
                 </a>
             </div>
         </div>

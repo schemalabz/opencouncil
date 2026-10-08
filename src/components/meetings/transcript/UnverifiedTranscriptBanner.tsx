@@ -79,7 +79,7 @@ export function UnverifiedTranscriptBanner({ isScrolled, onBannerHeightChange }:
                 showFullBanner ? "items-start" : "items-center"
             )}>
                 <Bot className={cn(
-                    "text-yellow-600 dark:text-yellow-500 flex-shrink-0",
+                    "text-yellow-600 dark:text-yellow-500 shrink-0",
                     showFullBanner ? "h-5 w-5 mt-0.5" : "h-4 w-4"
                 )} />
                 <div className="flex-1 min-w-0">
@@ -91,7 +91,7 @@ export function UnverifiedTranscriptBanner({ isScrolled, onBannerHeightChange }:
                             {tTranscript('unverifiedBanner.title')}
                         </p>
                         {!showFullBanner && (
-                            <ChevronDown className="h-3 w-3 text-yellow-600 dark:text-yellow-500 flex-shrink-0" />
+                            <ChevronDown className="h-3 w-3 text-yellow-600 dark:text-yellow-500 shrink-0" />
                         )}
                     </div>
                     {showFullBanner && (
@@ -105,7 +105,7 @@ export function UnverifiedTranscriptBanner({ isScrolled, onBannerHeightChange }:
                         e.stopPropagation();
                         setIsBannerDismissed(true);
                     }}
-                    className="p-1 rounded hover:bg-yellow-200 dark:hover:bg-yellow-900/50 transition-colors flex-shrink-0"
+                    className="p-1 rounded-[4px] hover:bg-yellow-200 dark:hover:bg-yellow-900/50 transition-colors shrink-0"
                     aria-label="Dismiss banner"
                 >
                     <X className={cn(

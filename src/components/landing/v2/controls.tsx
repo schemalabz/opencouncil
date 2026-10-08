@@ -81,7 +81,7 @@ export function DateRangePill({
                 <button
                     type="button"
                     className={cn(
-                        'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border bg-card px-3 text-[13px] font-medium shadow-sm transition-colors',
+                        'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border bg-card px-3 text-[13px] font-medium shadow-xs transition-colors',
                         overridden
                             ? 'border-[hsl(var(--orange))] text-[hsl(var(--orange))] hover:bg-[hsl(var(--orange))]/10'
                             : 'border-black/40 text-muted-foreground hover:border-black/60',
@@ -254,7 +254,7 @@ function ScrollArrow({ dir, onClick }: { dir: 'left' | 'right'; onClick: () => v
             onClick={onClick}
             aria-label={dir === 'left' ? t('map.prevCategories') : t('map.nextCategories')}
             className={cn(
-                'absolute top-1/2 z-[2] flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition-colors hover:bg-muted',
+                'absolute top-1/2 z-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition-colors hover:bg-muted',
                 dir === 'left' ? '-left-1' : '-right-1',
             )}
         >
@@ -289,7 +289,7 @@ export function MapStyleToggle({
                     : { backgroundImage: satBg, backgroundSize: 'cover', backgroundPosition: 'center' }
             }
             className={cn(
-                'inline-flex h-10 items-center rounded-xl border text-[13px] font-semibold shadow-md backdrop-blur transition-all',
+                'inline-flex h-10 items-center rounded-xl border text-[13px] font-semibold shadow-md backdrop-blur-sm transition-all',
                 iconOnly ? 'w-10 justify-center' : 'gap-2 px-3',
                 satellite
                     ? 'border-border bg-card/95 text-foreground hover:bg-muted'
@@ -402,7 +402,7 @@ export function MunicipalityBar({
             </span>
             <span
                 className={cn(
-                    'inline-flex shrink-0 items-center justify-center gap-1.5 bg-[hsl(var(--orange))] font-semibold text-white shadow-sm transition group-hover:brightness-95',
+                    'inline-flex shrink-0 items-center justify-center gap-1.5 bg-[hsl(var(--orange))] font-semibold text-white shadow-xs transition group-hover:brightness-95',
                     compact ? 'h-9 w-9 rounded-full' : 'h-10 rounded-xl px-4 text-sm',
                 )}
             >

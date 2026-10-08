@@ -91,12 +91,12 @@ function Picker({ icon, label, options }: { icon: React.ReactNode; label: string
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger className="flex h-7 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">
+            <DropdownMenuTrigger className="flex h-7 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-foreground/6 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground/30">
                 {icon}
                 {label}
                 <ChevronDown className="h-3 w-3 opacity-60" aria-hidden />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="min-w-[10rem]">
+            <DropdownMenuContent align="start" className="min-w-40">
                 {options.map(option => (
                     <DropdownMenuItem
                         key={option.value}

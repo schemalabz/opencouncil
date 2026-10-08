@@ -89,7 +89,7 @@ export default function UserDropdown({ currentEntity, city, showExplain = false 
         // The avatar is the last thing in the header, so the greeting reads into
         // it rather than out of it.
         'cursor-pointer pr-1 md:pl-3',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30',
+        'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground/30',
     );
 
     // The notifications signup, MCP, the guide and the script switch: app-wide,

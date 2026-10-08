@@ -17,7 +17,7 @@ export function ChartTooltip({
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
-    <div className="rounded border bg-background px-2 py-1 text-[11px] shadow-sm">
+    <div className="rounded-[4px] border bg-background px-2 py-1 text-[11px] shadow-xs">
       <span className="text-muted-foreground">{point.label}</span>{" "}
       <span className="font-semibold tabular-nums">{fmtInt(point.value)}</span>
       {unit && <span className="text-muted-foreground"> {unit}</span>}

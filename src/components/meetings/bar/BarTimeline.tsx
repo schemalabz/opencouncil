@@ -236,7 +236,7 @@ export function BarTimeline({ mode, compact = false, announce = null, onAnnounce
                         {announce.mode === 'speakers'
                             ? <Users className={compact ? 'h-4 w-4' : 'h-5 w-5'} aria-hidden />
                             : <Shapes className={compact ? 'h-4 w-4' : 'h-5 w-5'} aria-hidden />}
-                        <span className={cn('-mr-[0.25em] font-black tracking-[0.25em]', compact ? 'text-sm' : 'text-lg')}>
+                        <span className={cn('mr-[-0.25em] font-black tracking-[0.25em]', compact ? 'text-sm' : 'text-lg')}>
                             {t(announce.mode === 'speakers' ? 'modeAnnounceSpeakers' : 'modeAnnounceSubjects')}
                         </span>
                     </div>
@@ -370,7 +370,7 @@ function NowLane({ bands, hidden }: { bands: BarBand[]; /** the lens is open: it
         <div className={cn('relative mb-1 h-8 transition-opacity duration-150', hidden && 'pointer-events-none opacity-0')}>
             {band && (
                 <div className="absolute inset-x-0 top-0 flex h-8 justify-start">
-                    <div className="flex min-w-0 items-center gap-1.5 rounded-[10px] border-2 border-border bg-card px-3 shadow-sm">
+                    <div className="flex min-w-0 items-center gap-1.5 rounded-[10px] border-2 border-border bg-card px-3 shadow-xs">
                         <SpeakerLine band={band} strong />
                         {band.speakerName && band.subjectId && band.subjectName && (
                             <span className="text-muted-foreground" aria-hidden>&middot;</span>

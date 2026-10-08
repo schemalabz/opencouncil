@@ -188,7 +188,7 @@ function RangePicker({ active }: { active: RangeKey }) {
           key={key}
           href={key === "7d" ? "/admin" : `/admin?range=${key}`}
           title={RANGES[key].label}
-          className={`rounded px-2 py-1 text-xs transition-colors ${
+          className={`rounded-[4px] px-2 py-1 text-xs transition-colors ${
             key === active
               ? "bg-foreground font-medium text-background"
               : "text-muted-foreground hover:text-foreground"
@@ -276,7 +276,7 @@ function DeliveryPanel({ current, previous }: { current: PeriodStats; previous: 
           </span>
           {failDelta.kind === "move" ? (
             <span
-              className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+              className={`rounded-[4px] px-1.5 py-0.5 text-[11px] font-medium ${
                 failDelta.improving ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
               }`}
               title="μεταβολή σε ποσοστιαίες μονάδες"
@@ -683,7 +683,7 @@ function RecentInboundList({ stats }: { stats: OverviewStats }) {
                     </span>
                   </span>
                   <span className="mt-1 inline-block max-w-full rounded-lg rounded-tl-none bg-muted px-3 py-1.5">
-                    <span className="line-clamp-2 break-words text-sm">{m.body.trim()}</span>
+                    <span className="line-clamp-2 wrap-break-word text-sm">{m.body.trim()}</span>
                   </span>
                 </span>
               </Link>
@@ -710,11 +710,11 @@ async function RailsStrip({
     <div className="flex items-stretch overflow-x-auto rounded-lg border bg-background py-2.5 text-xs [&>*+*]:border-l">
       <div className={cell}>
         {rails.settings.paused ? (
-          <span className="flex items-center gap-1 rounded bg-destructive/10 px-2 py-1 font-semibold uppercase tracking-wider text-destructive">
+          <span className="flex items-center gap-1 rounded-[4px] bg-destructive/10 px-2 py-1 font-semibold uppercase tracking-wider text-destructive">
             <OctagonAlert className="h-3 w-3" /> παύση
           </span>
         ) : (
-          <span className="rounded bg-green-600/10 px-2 py-1 font-semibold uppercase tracking-wider text-green-700">
+          <span className="rounded-[4px] bg-green-600/10 px-2 py-1 font-semibold uppercase tracking-wider text-green-700">
             ενεργό
           </span>
         )}
@@ -842,7 +842,7 @@ export default async function DashboardPage(props: {
           {RANGES[range].label}, σε σύγκριση με {RANGES[range].since}
         </span>
         {!liveData() && (
-          <span className="self-center rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+          <span className="self-center rounded-[4px] bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
             χωρίς βάση · μηδενικά
           </span>
         )}

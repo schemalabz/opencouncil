@@ -46,7 +46,7 @@ export function AccountSection() {
         <div className="flex flex-col gap-4">
             <SettingsCard title={t("yourData")}>
                 <SettingsBody className="pt-1">
-                    <p className="text-[14px] leading-[1.5] text-muted-foreground">
+                    <p className="text-[14px] leading-normal text-muted-foreground">
                         {t("yourDataDescription")}{" "}
                         <a href={`mailto:${DPO_EMAIL}`} className="underline underline-offset-2 text-foreground">
                             {DPO_EMAIL}

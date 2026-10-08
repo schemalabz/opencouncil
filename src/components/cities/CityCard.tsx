@@ -42,7 +42,7 @@ export function CityCard({ city }: CityCardProps) {
                                     fill
                                     className="opacity-20 object-contain"
                                 />
-                                <div className="absolute inset-0 bg-gradient-to-l from-transparent to-background"></div>
+                                <div className="absolute inset-0 bg-linear-to-l from-transparent to-background"></div>
                             </div>
                         </div>
                         <CardContent className="relative h-full flex flex-col justify-between p-6">

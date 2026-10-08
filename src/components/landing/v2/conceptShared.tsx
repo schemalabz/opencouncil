@@ -42,7 +42,7 @@ export function RankedListHint({
                     type="button"
                     className={cn(
                         'inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground',
-                        floating && 'rounded-full border border-border bg-card/95 px-3 py-1.5 shadow-md backdrop-blur',
+                        floating && 'rounded-full border border-border bg-card/95 px-3 py-1.5 shadow-md backdrop-blur-sm',
                     )}
                 >
                     <OrderingIcon className="h-3.5 w-3.5 text-[hsl(var(--orange))]" aria-hidden />
@@ -215,7 +215,7 @@ export function ControlButton({
             aria-label={label}
             title={label}
             className={cn(
-                'flex h-10 w-10 items-center justify-center bg-card/95 backdrop-blur transition-colors hover:bg-muted',
+                'flex h-10 w-10 items-center justify-center bg-card/95 backdrop-blur-sm transition-colors hover:bg-muted',
                 flush ? 'text-foreground/70' : 'rounded-xl border border-border shadow-md',
                 accent && 'text-primary',
             )}

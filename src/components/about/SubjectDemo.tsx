@@ -30,7 +30,7 @@ function MockPersonBadge({ name, initials, color, role }: {
     return (
         <div className="flex items-center gap-2.5">
             <div
-                className="flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-white text-[10px] font-semibold"
+                className="shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-white text-[10px] font-semibold"
                 style={{ backgroundColor: color }}
             >
                 {initials}
@@ -51,7 +51,7 @@ function AnnotationBox({ label, labelRight, children }: {
     return (
         <div className="group/anno relative rounded-lg border-2 border-dashed border-gray-300 hover:border-orange pt-5 p-3 md:pt-6 md:p-4 transition-colors">
             <span
-                className={`absolute top-[-1px] -translate-y-1/2 z-10 text-[10px] md:text-[11px] font-medium leading-none bg-white px-1.5 text-gray-400 group-hover/anno:text-orange transition-colors ${labelRight ? 'right-3' : 'left-3'}`}
+                className={`absolute -top-px -translate-y-1/2 z-10 text-[10px] md:text-[11px] font-medium leading-none bg-white px-1.5 text-gray-400 group-hover/anno:text-orange transition-colors ${labelRight ? 'right-3' : 'left-3'}`}
             >
                 {label}
             </span>
@@ -102,7 +102,7 @@ export default function SubjectDemo({ realm }: { realm: Realm }) {
                             <div className="space-y-0.5">
                                 {parties.map(p => (
                                     <div key={p.name} className="flex items-center gap-1.5">
-                                        <span className="h-2 w-2 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />
+                                        <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
                                         <span className="text-[11px] text-muted-foreground">{p.name}</span>
                                     </div>
                                 ))}
@@ -147,7 +147,7 @@ export default function SubjectDemo({ realm }: { realm: Realm }) {
                         ))}
                     </p>
                     <div className="mt-1.5">
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-50 text-violet-600 font-medium">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-[4px] bg-violet-50 text-violet-600 font-medium">
                             AI
                         </span>
                     </div>
@@ -171,11 +171,11 @@ export default function SubjectDemo({ realm }: { realm: Realm }) {
                                         role={t.has(`people.${key}.roleShort`) ? t(`people.${key}.roleShort`) : t(`people.${key}.role`)}
                                     />
                                     <div className="flex items-center gap-2">
-                                        <span className="flex items-center gap-1 text-[10px] text-muted-foreground px-1.5 py-0.5 rounded bg-gray-50">
+                                        <span className="flex items-center gap-1 text-[10px] text-muted-foreground px-1.5 py-0.5 rounded-[4px] bg-gray-50">
                                             <Play className="h-2.5 w-2.5" />
                                             {CONTRIBUTION_TIMESTAMPS[i]}
                                         </span>
-                                        <span className="flex items-center text-[10px] text-muted-foreground px-1.5 py-0.5 rounded bg-gray-50">
+                                        <span className="flex items-center text-[10px] text-muted-foreground px-1.5 py-0.5 rounded-[4px] bg-gray-50">
                                             <BookOpen className="h-2.5 w-2.5" />
                                         </span>
                                     </div>
@@ -196,15 +196,15 @@ export default function SubjectDemo({ realm }: { realm: Realm }) {
                     </div>
                     <div className="rounded-lg border border-border/50 p-3 text-[12px] space-y-1.5">
                         <div className="flex gap-2">
-                            <span className="text-muted-foreground w-20 flex-shrink-0">{t('decisionTitle')}</span>
+                            <span className="text-muted-foreground w-20 shrink-0">{t('decisionTitle')}</span>
                             <span className="font-medium">{t('decisionTitleText')}</span>
                         </div>
                         <div className="flex gap-2">
-                            <span className="text-muted-foreground w-20 flex-shrink-0">{t('decisionAda')}</span>
+                            <span className="text-muted-foreground w-20 shrink-0">{t('decisionAda')}</span>
                             <span className="font-mono text-blue-600">{DECISION_ADA}</span>
                         </div>
                         <div className="flex gap-2">
-                            <span className="text-muted-foreground w-20 flex-shrink-0">{t('decisionProtocol')}</span>
+                            <span className="text-muted-foreground w-20 shrink-0">{t('decisionProtocol')}</span>
                             <span>{DECISION_PROTOCOL}</span>
                         </div>
                     </div>

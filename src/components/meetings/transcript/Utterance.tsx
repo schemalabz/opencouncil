@@ -315,7 +315,7 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
                                 togglePlayPause();
                             }
                         }}
-                        className="w-full resize-none border border-gray-300 rounded px-2 py-1 pr-16 text-sm min-h-[2.5em] transcript-text"
+                        className="w-full resize-none border border-gray-300 rounded-[4px] px-2 py-1 pr-16 text-sm min-h-[2.5em] transcript-text"
                         // Deliberately inline: the changing identity makes React
                         // re-attach this on every render, which re-focuses the
                         // textarea. Every editor shortcut below hangs off its
@@ -383,7 +383,7 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
                 <div className="flex items-center justify-end gap-2 mt-1 pt-1 border-t border-gray-200">
                     <span className="text-[10px] text-gray-400 mr-1">⏱️</span>
                     <div className="flex items-center gap-0.5">
-                        <span className="px-1.5 py-0.5 text-[10px] font-mono bg-gray-50 rounded text-gray-500">
+                        <span className="px-1.5 py-0.5 text-[10px] font-mono bg-gray-50 rounded-[4px] text-gray-500">
                             {formatTimestamp(editedStartTime, true)}
                         </span>
                         <Tooltip>
@@ -405,7 +405,7 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
                     </div>
                     <span className="text-[10px] text-gray-300">→</span>
                     <div className="flex items-center gap-0.5">
-                        <span className="px-1.5 py-0.5 text-[10px] font-mono bg-gray-50 rounded text-gray-500">
+                        <span className="px-1.5 py-0.5 text-[10px] font-mono bg-gray-50 rounded-[4px] text-gray-500">
                             {formatTimestamp(editedEndTime, true)}
                         </span>
                         <Tooltip>

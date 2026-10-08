@@ -182,7 +182,7 @@ export function InspectorPane({ item, trace, profile, memory, sim }: Props) {
         {tab === "tools" &&
           (trace ? (
             trace.turns.map((turn, i) => (
-              <div key={i} className="rounded border p-2">
+              <div key={i} className="rounded-[4px] border p-2">
                 <p className="mb-1 text-xs text-muted-foreground">
                   turn {i + 1} · stop: {turn.stopReason}
                 </p>
@@ -226,7 +226,7 @@ export function InspectorPane({ item, trace, profile, memory, sim }: Props) {
           (trace ? (
             <>
               {trace.system.map((s, i) => (
-                <details key={i} className="rounded border p-2">
+                <details key={i} className="rounded-[4px] border p-2">
                   <summary className="cursor-pointer text-xs">
                     system[{i}] {s.cached && <Badge variant="outline">cached</Badge>} ·{" "}
                     {fmtInt(s.text.length)} chars
@@ -236,7 +236,7 @@ export function InspectorPane({ item, trace, profile, memory, sim }: Props) {
                   </pre>
                 </details>
               ))}
-              <details className="rounded border p-2" open>
+              <details className="rounded-[4px] border p-2" open>
                 <summary className="cursor-pointer text-xs">
                   user turn · {fmtInt(trace.userTurn.length)} chars
                 </summary>

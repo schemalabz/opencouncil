@@ -41,35 +41,35 @@ export function HighlightGuideDialog({ children, onOpenChange }: HighlightGuideD
                 </DialogHeader>
                 
                 <TabsPrimitive.Root defaultValue="quickstart" className="w-full flex-1 flex flex-col min-h-0">
-                    <TabsPrimitive.List className="grid w-full grid-cols-4 flex-shrink-0 h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground">
+                    <TabsPrimitive.List className="grid w-full grid-cols-4 shrink-0 h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground">
                         <TabsPrimitive.Trigger 
                             value="quickstart"
-                            className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm cursor-pointer"
+                            className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs cursor-pointer"
                         >
                             {t('tabs.quickStart')}
                         </TabsPrimitive.Trigger>
                         <TabsPrimitive.Trigger 
                             value="selection"
-                            className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm cursor-pointer"
+                            className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs cursor-pointer"
                         >
                             {t('tabs.selection')}
                         </TabsPrimitive.Trigger>
                         <TabsPrimitive.Trigger 
                             value="preview"
-                            className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm cursor-pointer"
+                            className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs cursor-pointer"
                         >
                             {t('tabs.preview')}
                         </TabsPrimitive.Trigger>
                         <TabsPrimitive.Trigger 
                             value="visual"
-                            className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm cursor-pointer"
+                            className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs cursor-pointer"
                         >
                             {t('tabs.visualGuide')}
                         </TabsPrimitive.Trigger>
                     </TabsPrimitive.List>
                     
                     {/* Tab 1: Quick Start */}
-                    <TabsPrimitive.Content value="quickstart" className="space-y-4 mt-4 overflow-y-auto flex-1 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                    <TabsPrimitive.Content value="quickstart" className="space-y-4 mt-4 overflow-y-auto flex-1 ring-offset-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                         <Card>
                             <CardHeader>
                                 <CardTitle className="text-lg">{t('quickStart.whatIsIt.title')}</CardTitle>
@@ -87,19 +87,19 @@ export function HighlightGuideDialog({ children, onOpenChange }: HighlightGuideD
                             </CardHeader>
                             <CardContent className="space-y-3">
                                 <div className="flex gap-3">
-                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0">1</Badge>
+                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center shrink-0">1</Badge>
                                     <p className="text-sm">{t('quickStart.workflow.step1')}</p>
                                 </div>
                                 <div className="flex gap-3">
-                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0">2</Badge>
+                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center shrink-0">2</Badge>
                                     <p className="text-sm">{t('quickStart.workflow.step2')}</p>
                                 </div>
                                 <div className="flex gap-3">
-                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0">3</Badge>
+                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center shrink-0">3</Badge>
                                     <p className="text-sm">{t('quickStart.workflow.step3')}</p>
                                 </div>
                                 <div className="flex gap-3">
-                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0">4</Badge>
+                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center shrink-0">4</Badge>
                                     <p className="text-sm">{t('quickStart.workflow.step4')}</p>
                                 </div>
                             </CardContent>
@@ -127,7 +127,7 @@ export function HighlightGuideDialog({ children, onOpenChange }: HighlightGuideD
                     </TabsPrimitive.Content>
                     
                     {/* Tab 2: Selection */}
-                    <TabsPrimitive.Content value="selection" className="space-y-4 mt-4 overflow-y-auto flex-1 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                    <TabsPrimitive.Content value="selection" className="space-y-4 mt-4 overflow-y-auto flex-1 ring-offset-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                         <Card>
                             <CardHeader>
                                 <CardTitle className="text-base">{t('selection.adding.title')}</CardTitle>
@@ -198,7 +198,7 @@ export function HighlightGuideDialog({ children, onOpenChange }: HighlightGuideD
                     </TabsPrimitive.Content>
                     
                     {/* Tab 3: Preview & Generate */}
-                    <TabsPrimitive.Content value="preview" className="space-y-3 mt-4 overflow-y-auto flex-1 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                    <TabsPrimitive.Content value="preview" className="space-y-3 mt-4 overflow-y-auto flex-1 ring-offset-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                         <Card>
                             <CardContent className="pt-6">
                                 <div className="space-y-4">
@@ -252,7 +252,7 @@ export function HighlightGuideDialog({ children, onOpenChange }: HighlightGuideD
                     </TabsPrimitive.Content>
                     
                     {/* Tab 4: Visual Indicators */}
-                    <TabsPrimitive.Content value="visual" className="space-y-4 mt-4 overflow-y-auto flex-1 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                    <TabsPrimitive.Content value="visual" className="space-y-4 mt-4 overflow-y-auto flex-1 ring-offset-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                         <Card className="border-l-4 border-l-amber-500">
                             <CardHeader>
                                 <CardTitle className="text-base flex items-center gap-2">
@@ -264,7 +264,7 @@ export function HighlightGuideDialog({ children, onOpenChange }: HighlightGuideD
                                 <p className="text-sm text-muted-foreground">
                                     {t('visual.selected.description')}
                                 </p>
-                                <div className="mt-3 p-3 bg-amber-50 rounded border border-amber-200">
+                                <div className="mt-3 p-3 bg-amber-50 rounded-[4px] border border-amber-200">
                                     <span className="font-bold underline">
                                         {t('visual.selected.example')}
                                     </span>
@@ -275,7 +275,7 @@ export function HighlightGuideDialog({ children, onOpenChange }: HighlightGuideD
                         <Card className="border-l-4 border-l-amber-400">
                             <CardHeader>
                                 <CardTitle className="text-base flex items-center gap-2">
-                                    <div className="h-3 w-8 rounded bg-amber-400"></div>
+                                    <div className="h-3 w-8 rounded-[4px] bg-amber-400"></div>
                                     {t('visual.timeline.title')}
                                 </CardTitle>
                             </CardHeader>
@@ -303,7 +303,7 @@ export function HighlightGuideDialog({ children, onOpenChange }: HighlightGuideD
                         <Card className="border-l-4 border-l-slate-400">
                             <CardHeader>
                                 <CardTitle className="text-base flex items-center gap-2">
-                                    <div className="h-3 w-3 rounded bg-slate-400"></div>
+                                    <div className="h-3 w-3 rounded-[4px] bg-slate-400"></div>
                                     {t('visual.modeBar.title')}
                                 </CardTitle>
                             </CardHeader>

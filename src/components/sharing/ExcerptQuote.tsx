@@ -22,7 +22,7 @@ export function excerptQuoteText(runs: ExcerptRun[], labels: { unknownSpeaker: s
 export function ExcerptQuote({ runs, unknownSpeaker }: { runs: ExcerptRun[]; unknownSpeaker: string }) {
     return <div className="space-y-6">
         {groupExcerptSpeakers(runs).map((group, index) => <figure key={`${group.key}-${index}`}>
-            <blockquote className="whitespace-pre-wrap break-words text-lg font-medium leading-relaxed tracking-tight sm:text-xl">
+            <blockquote className="whitespace-pre-wrap wrap-break-word text-lg font-medium leading-relaxed tracking-tight sm:text-xl">
                 <span className="text-[hsl(var(--orange-deep))] dark:text-[hsl(var(--orange))]">«</span>{group.text}<span className="text-[hsl(var(--orange-deep))] dark:text-[hsl(var(--orange))]">»</span>
             </blockquote>
             <figcaption className="mt-4 flex items-center gap-3 text-sm font-medium">

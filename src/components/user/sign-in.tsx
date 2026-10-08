@@ -106,7 +106,7 @@ export function SignIn({
                     <p>
                         {t.rich("checkEmail.description", {
                             email: sentTo,
-                            strong: (chunks) => <strong className="font-semibold break-words">{chunks}</strong>,
+                            strong: (chunks) => <strong className="font-semibold wrap-break-word">{chunks}</strong>,
                         })}
                     </p>
                     <p className="text-sm text-muted-foreground">{t("checkEmail.hint")}</p>

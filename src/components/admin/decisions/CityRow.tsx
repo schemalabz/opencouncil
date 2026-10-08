@@ -154,7 +154,7 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                         {label}
                     </button>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className={`w-fit rounded px-1.5 py-px text-[10px] font-semibold ${STATE_STYLE[state]}`}>{t(`state.${state}`)}</span>
+                        <span className={`w-fit rounded-[4px] px-1.5 py-px text-[10px] font-semibold ${STATE_STYLE[state]}`}>{t(`state.${state}`)}</span>
                         {city.diavgeiaUid && (
                             <a href={diavgeiaSearchUrl(city.diavgeiaUid)} target="_blank" rel="noopener noreferrer"
                                 title={t('bodies.openInDiavgeia')} onClick={e => e.stopPropagation()}
@@ -235,7 +235,7 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                         return (
                             <div>
                                 {shown.failedMeetings.length > 0 && (
-                                    <div className="mb-2 rounded border border-red-200 bg-red-50/50 px-2 py-1.5 text-xs dark:border-red-900 dark:bg-red-950/20">
+                                    <div className="mb-2 rounded-[4px] border border-red-200 bg-red-50/50 px-2 py-1.5 text-xs dark:border-red-900 dark:bg-red-950/20">
                                         <span className="mr-1 font-semibold text-red-700 dark:text-red-400">{t('row.stuck', { count: shown.failedMeetings.length })}:</span>
                                         {shown.failedMeetings.map((m, i) => (
                                             <span key={m.id}>

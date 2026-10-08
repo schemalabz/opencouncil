@@ -58,7 +58,7 @@ export function MunicipalFinanceChart() {
                     </svg>
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
                         <span className="text-2xl font-bold text-foreground">{focus?.display}</span>
-                        <span className="mt-0.5 max-w-[7rem] text-[11px] leading-tight text-muted-foreground">
+                        <span className="mt-0.5 max-w-28 text-[11px] leading-tight text-muted-foreground">
                             {focus?.label}
                         </span>
                     </div>

@@ -172,7 +172,7 @@ export function NeighborhoodIllustration({
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3 sm:p-4">
                         <a
                             href="#dioikisi-dimou"
-                            className="unstyled pointer-events-auto group flex items-center justify-between gap-3 rounded-xl border border-border bg-card/95 px-3.5 py-2.5 shadow-sm backdrop-blur-sm transition-colors hover:border-orange/40 sm:px-4 sm:py-3"
+                            className="unstyled pointer-events-auto group flex items-center justify-between gap-3 rounded-xl border border-border bg-card/95 px-3.5 py-2.5 shadow-xs backdrop-blur-xs transition-colors hover:border-orange/40 sm:px-4 sm:py-3"
                         >
                             <span className="min-w-0 font-semibold text-foreground">
                                 Δείτε περισσότερα για τα διοικητικά όργανα του Δήμου
@@ -187,7 +187,7 @@ export function NeighborhoodIllustration({
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3 sm:p-4">
                         <Link
                             href={activeSubject.url}
-                            className="unstyled pointer-events-auto group flex items-center gap-3 rounded-xl border border-border bg-card/95 px-3.5 py-2.5 shadow-sm backdrop-blur-sm transition-colors hover:border-orange/40 sm:px-4 sm:py-3"
+                            className="unstyled pointer-events-auto group flex items-center gap-3 rounded-xl border border-border bg-card/95 px-3.5 py-2.5 shadow-xs backdrop-blur-xs transition-colors hover:border-orange/40 sm:px-4 sm:py-3"
                         >
                             <div className="min-w-0 flex-1">
                                 {activeSubject.topicName && (

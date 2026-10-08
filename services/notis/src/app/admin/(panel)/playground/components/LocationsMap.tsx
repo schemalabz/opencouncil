@@ -101,7 +101,7 @@ export function LocationsMap({ token, points, focus, className }: Props) {
           which would zero out an inset-based size */}
       <div ref={container} className="absolute inset-0 h-full w-full" />
       {/* soft paper edge where the sheet meets the map */}
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-background to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-linear-to-r from-background to-transparent" />
       <style>{`
         .notis-pin {
           width: 14px; height: 14px;

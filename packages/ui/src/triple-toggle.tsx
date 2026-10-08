@@ -34,13 +34,13 @@ export function TripleToggle<T extends string>({
 
         switch (index) {
             case 0:
-                return "bg-gray-900 text-white shadow-sm";
+                return "bg-gray-900 text-white shadow-xs";
             case 1:
-                return "bg-green-600 text-white shadow-sm";
+                return "bg-green-600 text-white shadow-xs";
             case 2:
-                return "bg-blue-600 text-white shadow-sm";
+                return "bg-blue-600 text-white shadow-xs";
             default:
-                return "bg-gray-900 text-white shadow-sm";
+                return "bg-gray-900 text-white shadow-xs";
         }
     };
 

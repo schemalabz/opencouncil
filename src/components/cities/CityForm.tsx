@@ -597,7 +597,7 @@ export default function CityForm({ city, cityMessage, onSuccess }: CityFormProps
                 {/* Pinned: the sheet is six sections tall with everything open, and
                     the button that commits them should never be the thing you have
                     to scroll back to. */}
-                <div className="sticky bottom-0 -mx-6 -mb-6 flex items-center justify-end gap-2 border-t border-border bg-background/95 px-6 py-3 backdrop-blur">
+                <div className="sticky bottom-0 -mx-6 -mb-6 flex items-center justify-end gap-2 border-t border-border bg-background/95 px-6 py-3 backdrop-blur-sm">
                     <SheetClose asChild>
                         <Button type="button" variant="ghost">{t('cancel')}</Button>
                     </SheetClose>

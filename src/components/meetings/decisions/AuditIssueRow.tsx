@@ -47,7 +47,7 @@ export function AuditIssueRow({ id, issues, onClose, onExplainDerivation }: {
                     type="button"
                     onClick={onClose}
                     aria-label={t('audit.issueRow.close')}
-                    className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="rounded-[4px] p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                     <X className="h-3.5 w-3.5" aria-hidden />
                 </button>

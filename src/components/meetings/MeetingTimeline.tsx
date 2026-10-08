@@ -19,7 +19,7 @@ export function MeetingTimeline({ meetingStatus }: MeetingTimelineProps) {
             <div className="text-sm font-medium mb-3">Processing Timeline</div>
             {tasks.map((task, index) => (
                 <div key={task.key} className="flex items-center gap-2">
-                    <div className="flex-shrink-0">
+                    <div className="shrink-0">
                         {task.completed ? (
                             <CheckCircle className="h-4 w-4 text-green-600" />
                         ) : (
@@ -40,7 +40,7 @@ export function MeetingTimeline({ meetingStatus }: MeetingTimelineProps) {
             ))}
             <div className="pt-2 border-t">
                 <div className="flex items-center gap-2">
-                    <div className="flex-shrink-0">
+                    <div className="shrink-0">
                         {meetingStatus.ready ? (
                             <CheckCircle className="h-4 w-4 text-green-600" />
                         ) : (

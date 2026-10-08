@@ -28,7 +28,7 @@ function StatusBadge({ row }: { row: SupportRequestRow }) {
   const at = row.closedAt ?? row.withdrawnAt;
   return (
     <span
-      className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+      className={`rounded-[4px] px-1.5 py-0.5 text-[11px] font-medium ${
         row.status === "open" ? "bg-orange/10 text-orange" : "bg-muted text-muted-foreground"
       }`}
       title={at ? fmtDateTime(at.toISOString()) : undefined}

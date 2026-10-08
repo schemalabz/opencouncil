@@ -219,7 +219,7 @@ export default function PresentationView({
                     <NavClickZone side="left" onClick={goPrev} enabled={canGoPrev} />
                     <NavClickZone side="right" onClick={goNext} enabled={canGoNext} />
 
-                    <div className="relative z-10 pointer-events-none flex-shrink-0">
+                    <div className="relative z-10 pointer-events-none shrink-0">
                         <SlideHeader city={city} />
                     </div>
 
@@ -253,7 +253,7 @@ export default function PresentationView({
             )}
 
             {/* The logo stays off the clock-only screen: that screen shows the clock and nothing else. */}
-            <div className={`relative z-20 flex items-center justify-center gap-2 py-3 flex-shrink-0 pointer-events-none ${clockOnly ? "invisible" : ""}`}>
+            <div className={`relative z-20 flex items-center justify-center gap-2 py-3 shrink-0 pointer-events-none ${clockOnly ? "invisible" : ""}`}>
                 <div className="relative w-7 h-7">
                     <Image
                         src="/logo.png"

@@ -19,7 +19,7 @@ export async function ProfileHeader({ name, email, createdAt }: { name: string |
                 {name ? getInitials(name) : <UserIcon className="h-7 w-7" strokeWidth={1.75} />}
             </span>
             <div className="min-w-0">
-                <h1 className="break-words text-[26px] font-normal leading-[1.05] tracking-[-0.02em] sm:text-[30px] lg:text-[36px]">
+                <h1 className="wrap-break-word text-[26px] font-normal leading-[1.05] tracking-[-0.02em] sm:text-[30px] lg:text-[36px]">
                     {name || t("title")}
                 </h1>
                 <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[14px] leading-snug text-muted-foreground">

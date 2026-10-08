@@ -29,7 +29,7 @@ export default function ReviewsLoading() {
             <div className="p-6">
               <div className="flex items-center justify-between mb-4">
                 <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-4 rounded" />
+                <Skeleton className="h-4 w-4 rounded-[4px]" />
               </div>
               <Skeleton className="h-8 w-16 mb-2" />
               <Skeleton className="h-3 w-32" />

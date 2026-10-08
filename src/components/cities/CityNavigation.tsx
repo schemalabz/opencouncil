@@ -34,7 +34,7 @@ function NavLink({
     inactiveClassName = 'text-muted-foreground border-transparent hover:text-foreground',
 }: NavLinkProps) {
     const isActive = segment === matchSegment;
-    const className = `px-1 pb-3 text-sm md:text-base whitespace-nowrap transition-colors border-b-2 flex-shrink-0 hover:no-underline ${isActive ? activeClassName : inactiveClassName
+    const className = `px-1 pb-3 text-sm md:text-base whitespace-nowrap transition-colors border-b-2 shrink-0 hover:no-underline ${isActive ? activeClassName : inactiveClassName
         }`;
 
     return (

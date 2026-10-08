@@ -100,7 +100,7 @@ export function MiniVideo({ compact = false }: { compact?: boolean }) {
                 // it, and the reader would never hear which speed is in force.
                 aria-label={t('playbackSpeedValue', { speed: formatSpeed(speed) })}
                 className={cn(
-                    'absolute bottom-[3px] left-[3px] z-10 flex h-4 items-center rounded px-[5px] text-[9.5px] font-extrabold tabular-nums text-white',
+                    'absolute bottom-[3px] left-[3px] z-10 flex h-4 items-center rounded-[4px] px-[5px] text-[9.5px] font-extrabold tabular-nums text-white',
                     sameSpeed(speed, 1) ? 'bg-foreground/70' : 'bg-[hsl(var(--orange-deep))]',
                 )}
             >

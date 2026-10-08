@@ -110,7 +110,7 @@ export function MinutesPreviewContent({ data, debugMode = false }: MinutesPrevie
                             const isActive = debugCursor?.category === key;
                             return (
                                 <span key={key} className="flex items-center gap-1">
-                                    <span className="w-3 h-3 rounded border border-gray-400" style={{ backgroundColor: color }} />
+                                    <span className="w-3 h-3 rounded-[4px] border border-gray-400" style={{ backgroundColor: color }} />
                                     <span className={isActive ? 'font-bold' : ''}>{label}</span>
                                     {count > 0 && (
                                         <>
@@ -418,7 +418,7 @@ function SubjectSection({ subject, debugMode, debugCounterRef }: { subject: Minu
                 <TranscriptSection entries={subject.preDiscussionEntries} debugMode={debugMode} debugCounterRef={debugCounterRef} />
             )}
 
-            <h3 id={`subject-${subject.subjectId}`} className={`sticky z-[5] bg-white py-2 -mx-12 px-12 border-b border-gray-200 text-base font-bold mt-8 mb-3 ${debugMode ? 'top-10' : 'top-0'}`}>{headingText}</h3>
+            <h3 id={`subject-${subject.subjectId}`} className={`sticky z-5 bg-white py-2 -mx-12 px-12 border-b border-gray-200 text-base font-bold mt-8 mb-3 ${debugMode ? 'top-10' : 'top-0'}`}>{headingText}</h3>
 
             {subject.discussedWith && (
                 <p className="text-sm italic text-gray-500 mb-3">

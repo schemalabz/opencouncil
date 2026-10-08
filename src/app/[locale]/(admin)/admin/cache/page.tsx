@@ -17,7 +17,7 @@ export default async function CacheRevalidationPage() {
             
             <div className="bg-blue-50 p-4 rounded-lg mb-6">
                 <div className="flex">
-                    <div className="flex-shrink-0">
+                    <div className="shrink-0">
                         <Info className="h-5 w-5 text-blue-400" aria-hidden="true" />
                     </div>
                     <div className="ml-3">
@@ -50,7 +50,7 @@ export default async function CacheRevalidationPage() {
 
             <CacheStats />
 
-            <div className="bg-white rounded-lg shadow p-6">
+            <div className="bg-white rounded-lg shadow-sm p-6">
                 <CacheRevalidationForm />
             </div>
         </div>

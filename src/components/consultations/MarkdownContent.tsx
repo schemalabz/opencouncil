@@ -86,7 +86,7 @@ export default function MarkdownContent({
         "[&_code]:bg-muted",
         "[&_code]:px-1",
         "[&_code]:py-0.5",
-        "[&_code]:rounded",
+        "[&_code]:rounded-[4px]",
         "[&_code]:text-sm",
 
         "[&_pre]:bg-muted",

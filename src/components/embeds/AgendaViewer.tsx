@@ -122,7 +122,7 @@ export function AgendaViewer({
                                 alt={p.alt}
                                 loading="lazy"
                                 onClick={() => setOpenPage(p)}
-                                className="block w-full cursor-zoom-in rounded-md border border-border bg-white shadow-sm"
+                                className="block w-full cursor-zoom-in rounded-md border border-border bg-white shadow-xs"
                             />
                         ))}
                     </div>

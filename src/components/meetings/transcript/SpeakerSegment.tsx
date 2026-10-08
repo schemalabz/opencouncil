@@ -276,7 +276,7 @@ const SpeakerSegment = React.memo(function SpeakerSegment({ segment, isFirstSegm
                 <div className='w-full'>
                     <div
                         data-segment-header
-                        className='sticky flex flex-row items-center justify-between w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 z-30 transition-all duration-200'
+                        className='sticky flex flex-row items-center justify-between w-full border-b border-border/40 bg-background/95 backdrop-blur-sm supports-[backdrop-filter]:bg-background/60 z-30 transition-all duration-200'
                         style={{ top: 'var(--banner-offset, 0px)' }}
                     >
                         <div className='flex flex-col w-full'>
@@ -314,7 +314,7 @@ const SpeakerSegment = React.memo(function SpeakerSegment({ segment, isFirstSegm
                                 {/* Full header (always on desktop, conditional on mobile) */}
                                 <div className={`${isCollapsed ? 'hidden md:flex' : 'flex'} flex-col w-full space-y-2 py-2`}>
                                     <div className='grid grid-cols-[minmax(0,1fr)_auto] md:flex items-center justify-between w-full px-2.5 sm:px-4 gap-x-2 gap-y-1'>
-                                        <div className='flex-grow overflow-hidden min-w-0' {...speakerBarHover}>
+                                        <div className='grow overflow-hidden min-w-0' {...speakerBarHover}>
                                             {headerData.speakerTag && (
                                                 <PersonBadge
                                                     roleCity={city}
@@ -403,7 +403,7 @@ const SpeakerSegment = React.memo(function SpeakerSegment({ segment, isFirstSegm
                                                 )}
                                                 <div className='flex items-center gap-2 text-[10px] sm:text-xs text-muted-foreground'>
                                                     {summary?.type === 'procedural' && (
-                                                        <span className="bg-muted/50 px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-medium whitespace-nowrap">
+                                                        <span className="bg-muted/50 px-1.5 py-0.5 rounded-[4px] text-[9px] sm:text-[10px] font-medium whitespace-nowrap">
                                                             {tTranscript('procedural')}
                                                         </span>
                                                     )}

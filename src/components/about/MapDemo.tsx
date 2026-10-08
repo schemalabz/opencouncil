@@ -30,7 +30,7 @@ export default function MapDemo({ realm }: { realm: Realm }) {
     return (
         <BrowserFrame url={getRealmDomain(realm)} className="w-full">
             {/* Map area */}
-            <div className="relative aspect-[4/3] overflow-hidden bg-[#f2efe9]">
+            <div className="relative aspect-4/3 overflow-hidden bg-[#f2efe9]">
                 {/* Mapbox static tile background */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -62,7 +62,7 @@ export default function MapDemo({ realm }: { realm: Realm }) {
                             <div className="bg-white rounded-lg shadow-lg border border-border/40 p-2.5 w-48">
                                 <div className="flex items-center gap-1.5 mb-1">
                                     <span
-                                        className="h-2 w-2 rounded-full flex-shrink-0"
+                                        className="h-2 w-2 rounded-full shrink-0"
                                         style={{ backgroundColor: s.topicColor }}
                                     />
                                     <span className="text-[10px] font-medium text-muted-foreground">{tScenario(`subjects.${i}.topic`)}</span>
@@ -97,7 +97,7 @@ export default function MapDemo({ realm }: { realm: Realm }) {
 
                 {/* Subject count badge (bottom-right) */}
                 <div className="absolute bottom-3 right-3 z-10">
-                    <div className="bg-black/60 text-white rounded-full px-3 py-1 text-[10px] font-medium backdrop-blur-sm">
+                    <div className="bg-black/60 text-white rounded-full px-3 py-1 text-[10px] font-medium backdrop-blur-xs">
                         {t('subjectCount', { count: SUBJECT_POSITIONS.length })}
                     </div>
                 </div>

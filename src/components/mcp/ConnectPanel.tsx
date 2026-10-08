@@ -129,7 +129,7 @@ export function ConnectPanel({ serverUrl, videoUrl }: { serverUrl: string; video
                             </a>
                         )}
                         {client === "claude" && (
-                            <p className="mt-5 rounded-lg border border-orange/30 bg-orange/[0.06] px-3.5 py-2.5 text-sm leading-relaxed text-muted-foreground">
+                            <p className="mt-5 rounded-lg border border-orange/30 bg-orange/6 px-3.5 py-2.5 text-sm leading-relaxed text-muted-foreground">
                                 {t("clients.claude.mobileNotice")}
                             </p>
                         )}

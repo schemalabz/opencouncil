@@ -49,7 +49,7 @@ export const ImageOrInitials: React.FC<ImageOrInitialsProps> = ({ imageUrl, widt
                     alt={name ?? ''}
                     fill
                     sizes={`${Math.max(width, height)}px`}
-                    className={`object-cover ${square ? 'rounded' : 'rounded-full'}`}
+                    className={`object-cover ${square ? 'rounded-[4px]' : 'rounded-full'}`}
                     style={{ objectPosition: 'center center' }}
                 />
             ) : displayInitials ? (

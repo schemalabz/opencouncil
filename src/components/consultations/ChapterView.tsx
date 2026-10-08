@@ -39,7 +39,7 @@ export default function ChapterView({
     return (
         <section id={chapter.id} className={cn(cardClass, "scroll-mt-16 overflow-hidden sm:scroll-mt-24")}>
             <Collapsible open={isExpanded} onOpenChange={onToggle}>
-                <h2 className={cn(headingClass, "!m-0")}>
+                <h2 className={cn(headingClass, "m-0!")}>
                     <CollapsibleTrigger className="flex w-full items-center gap-3 px-5 py-4 text-left hover:bg-stone-50">
                         <span className="min-w-0 flex-1">
                             <span className="block text-[13px] font-normal text-stone-600">Κεφάλαιο {chapter.num}</span>

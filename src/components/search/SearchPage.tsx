@@ -589,7 +589,7 @@ export default function SearchPage() {
             <div>
                 <Link
                     href="/"
-                    className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                     <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{t('backToHome')}</span>
@@ -600,7 +600,7 @@ export default function SearchPage() {
             {SEARCH_TEMPORARILY_DISABLED && (
                 <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg">
                     <div className="flex items-center gap-3">
-                        <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0" />
+                        <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
                         <div>
                             <h3 className="font-medium text-amber-800">{ts('maintenanceTitle')}</h3>
                             <p className="text-sm text-amber-700 mt-1">
@@ -673,7 +673,7 @@ export default function SearchPage() {
                     </div>
 
                     {filtersOpen && (
-                        <div className="fixed inset-0 z-[60] flex flex-col bg-background md:hidden">
+                        <div className="fixed inset-0 z-60 flex flex-col bg-background md:hidden">
                             <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
                                 <button
                                     type="button"

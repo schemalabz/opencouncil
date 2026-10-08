@@ -45,7 +45,7 @@ export function HotTopicsCard({ cards, cityId, timezone, locale, scope, period, 
                         and that selector outranks a utility class. Without it
                         the phone's title stays 24px and takes a second line.
                         md keeps the 24px this has always rendered at. */}
-                    <h2 className="!text-left !text-xl tracking-tight md:mt-2.5 md:!text-2xl">{t('hotTopicsTitle')}</h2>
+                    <h2 className="text-left! text-xl! tracking-tight md:mt-2.5 md:text-2xl!">{t('hotTopicsTitle')}</h2>
                     <p className="mt-2 hidden max-w-[60ch] text-sm text-muted-foreground md:block">{t('hotTopicsExplainer')}</p>
                 </div>
                 <HotTopicsFilters scope={scope} period={period} availableScopes={availableScopes} authorityType={authorityType} />

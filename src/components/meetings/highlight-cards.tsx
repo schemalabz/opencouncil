@@ -47,14 +47,14 @@ export function HighlightCards({ subjects }: HighlightCardsProps) {
                 <div className="relative min-h-[500px] sm:min-h-[600px]">
                     <button
                         onClick={handlePrevious}
-                        className="absolute left-0 top-[250px] sm:top-[300px] -translate-y-1/2 -translate-x-2 sm:-translate-x-4 p-3 sm:p-2 rounded-full bg-background/80 backdrop-blur-sm hover:bg-muted transition-colors shadow-lg z-10"
+                        className="absolute left-0 top-[250px] sm:top-[300px] -translate-y-1/2 -translate-x-2 sm:-translate-x-4 p-3 sm:p-2 rounded-full bg-background/80 backdrop-blur-xs hover:bg-muted transition-colors shadow-lg z-10"
                         aria-label="Previous highlight"
                     >
                         <ChevronLeft className="w-6 h-6 sm:w-5 sm:h-5" />
                     </button>
                     <button
                         onClick={handleNext}
-                        className="absolute right-0 top-[250px] sm:top-[300px] -translate-y-1/2 translate-x-2 sm:translate-x-4 p-3 sm:p-2 rounded-full bg-background/80 backdrop-blur-sm hover:bg-muted transition-colors shadow-lg z-10"
+                        className="absolute right-0 top-[250px] sm:top-[300px] -translate-y-1/2 translate-x-2 sm:translate-x-4 p-3 sm:p-2 rounded-full bg-background/80 backdrop-blur-xs hover:bg-muted transition-colors shadow-lg z-10"
                         aria-label="Next highlight"
                     >
                         <ChevronRight className="w-6 h-6 sm:w-5 sm:h-5" />

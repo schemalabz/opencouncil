@@ -33,7 +33,7 @@ export function NotifyPrompt({
     const known = interest.kind === 'known';
     return (
         <div
-            className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/30 p-4 backdrop-blur-[1px]"
+            className="fixed inset-0 z-1100 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[1px]"
             onClick={onClose}
             role="dialog"
             aria-modal="true"

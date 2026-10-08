@@ -103,7 +103,7 @@ export default function MeetingPage() {
                     center={cityCenter}
                     zoom={12}
                 />
-                <div className="absolute bottom-0 left-0 right-0 h-36 sm:h-48 bg-gradient-to-t from-white via-white/70 to-transparent" />
+                <div className="absolute bottom-0 left-0 right-0 h-36 sm:h-48 bg-linear-to-t from-white via-white/70 to-transparent" />
                 <MeetingInfo stage={stage} now={now} />
             </div>
 

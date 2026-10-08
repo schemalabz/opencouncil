@@ -13,7 +13,7 @@ import { type PhoneRejection, isPhoneEmpty, toE164, toMobileE164 } from './lib/p
 const PHONE_INPUT_THEME = [
     '[--react-international-phone-height:2.75rem] md:[--react-international-phone-height:2.5rem]',
     '[--react-international-phone-font-size:1rem] md:[--react-international-phone-font-size:0.875rem]',
-    '[--react-international-phone-border-radius:calc(var(--radius)_-_2px)]',
+    '[--react-international-phone-border-radius:calc(var(--radius)-2px)]',
     '[--react-international-phone-border-color:hsl(var(--input))]',
     '[--react-international-phone-background-color:hsl(var(--background))]',
     '[--react-international-phone-text-color:hsl(var(--foreground))]',
@@ -102,7 +102,7 @@ export function PhoneField({
                         value={value}
                         onChange={(next) => onChange(next)}
                         inputProps={{ autoFocus: shouldAutoFocus, id, autoComplete: 'tel' }}
-                        inputClassName="flex h-11 md:h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 pr-8"
+                        inputClassName="flex h-11 md:h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 pr-8"
                         placeholder={activePlaceholder}
                     />
                     <button

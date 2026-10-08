@@ -122,7 +122,7 @@ function TwoSided({ entries, authorityType, timezone, locale }: { entries: Entry
                 <div className="w-[calc(50%-3.25rem)] pr-1 text-right">
                     <ColumnLabel entries={entries} side="left" fallback={t(authorityKey('scopeCommitteeFull', { authorityType }))} locale={locale} />
                 </div>
-                <div className="w-[6.5rem]" />
+                <div className="w-26" />
                 <div className="flex-1 pl-1">
                     <ColumnLabel entries={entries} side="right" fallback={t(authorityKey('scopeCouncilFull', { authorityType }))} locale={locale} />
                 </div>
@@ -146,7 +146,7 @@ function TwoSided({ entries, authorityType, timezone, locale }: { entries: Entry
                 {dashEnd < height && (
                     <span
                         aria-hidden
-                        className="absolute left-1/2 w-px -translate-x-1/2 bg-gradient-to-b from-border to-transparent"
+                        className="absolute left-1/2 w-px -translate-x-1/2 bg-linear-to-b from-border to-transparent"
                         style={{ top: Math.max(dashEnd, height - 36), height: 36 }}
                     />
                 )}
@@ -159,7 +159,7 @@ function TwoSided({ entries, authorityType, timezone, locale }: { entries: Entry
                             <span
                                 aria-hidden
                                 className={cn(
-                                    'absolute h-px w-[3.25rem] bg-border',
+                                    'absolute h-px w-13 bg-border',
                                     left ? 'left-[calc(50%-3.25rem)]' : 'left-1/2',
                                 )}
                                 style={{ top: top + TL.TICK_Y }}
@@ -216,13 +216,13 @@ function Rail({ entries, timezone, locale }: { entries: Entry[]; timezone: strin
         <ol className="m-0 list-none p-0">
             {entries.map((entry, i) => (
                 <li key={entry.meeting.id} className="flex gap-3">
-                    <div className="flex w-[4.75rem] shrink-0 flex-col items-center">
+                    <div className="flex w-19 shrink-0 flex-col items-center">
                         <DatePill entry={entry} timezone={timezone} locale={locale} />
                         {i < entries.length - 1 && (
                             <span
                                 aria-hidden
                                 className={cn(
-                                    'min-h-[1rem] w-0 flex-1 border-l',
+                                    'min-h-4 w-0 flex-1 border-l',
                                     entry.upcoming ? 'border-dashed border-border' : 'border-solid border-border',
                                 )}
                             />
@@ -258,7 +258,7 @@ function DatePill({
     return (
         <span
             className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 shadow-sm',
+                'inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 shadow-xs',
                 entry.upcoming ? 'border-dashed border-[hsl(var(--orange))]/60' : 'border-border',
                 className,
             )}
@@ -306,7 +306,7 @@ function MeetingBlock({ entry, timezone, locale }: { entry: Entry; timezone: str
             className={cn(
                 surfaceCardClass,
                 'block h-full px-4 pb-2.5 pt-3 text-foreground transition-shadow hover:shadow-md hover:no-underline',
-                entry.upcoming ? 'border-dashed border-[hsl(var(--orange))]/50' : 'shadow-sm',
+                entry.upcoming ? 'border-dashed border-[hsl(var(--orange))]/50' : 'shadow-xs',
             )}
         >
             <div className="mb-1.5 flex h-6 items-center justify-between gap-2">

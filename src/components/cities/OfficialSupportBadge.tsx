@@ -79,7 +79,7 @@ export function OfficialSupportBadge({
                 onClick={keepInsideBadge}
                 className={cn(
                     'inline-flex items-center gap-1.5 rounded-full text-muted-foreground transition-colors hover:text-foreground',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30',
+                    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground/30',
                     textSizes[size],
                     className
                 )}

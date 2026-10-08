@@ -339,7 +339,7 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
 
 
                 {Object.keys(form.formState.errors).length > 0 && (
-                    <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+                    <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-[4px] relative" role="alert">
                         <strong className="font-bold">{t('formErrors')}</strong>
                         <ul className="mt-2 list-disc list-inside">
                             {Object.entries(form.formState.errors).map(([key, error]) => (
@@ -644,7 +644,7 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
                                         <FormLabel>Equipment Description</FormLabel>
                                         <FormControl>
                                             <textarea
-                                                className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                                className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                                                 {...field}
                                                 placeholder="Detailed description of equipment included..."
                                             />

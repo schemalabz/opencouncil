@@ -111,14 +111,14 @@ export function DesktopLayout({
 
     return (
         // Full-viewport split: map fills the screen; rail + panel float on the left.
-        <div className="relative isolate h-[100dvh] w-full overflow-hidden bg-muted">
+        <div className="relative isolate h-dvh w-full overflow-hidden bg-muted">
             {mapNode}
 
             {/* subjects loading (initial / after a filter change) — a small pill centered over the
                 map area (~2/3 of the width, clear of the left panel), like the δήμος page button */}
             {loading && (
-                <div className="pointer-events-none absolute left-2/3 top-[116px] z-[6] -translate-x-1/2">
-                    <div className="flex items-center gap-2 rounded-full border border-border bg-card/95 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-md backdrop-blur">
+                <div className="pointer-events-none absolute left-2/3 top-[116px] z-6 -translate-x-1/2">
+                    <div className="flex items-center gap-2 rounded-full border border-border bg-card/95 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-md backdrop-blur-sm">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t('list.loading')}
                     </div>
                 </div>
@@ -126,7 +126,7 @@ export function DesktopLayout({
 
             {/* unified aside card: nav rail | vertical divider | collapsible list */}
             <aside
-                className="absolute bottom-4 left-4 top-4 z-[7] flex overflow-hidden rounded-2xl border border-black/40 bg-muted shadow-2xl ring-1 ring-black/5"
+                className="absolute bottom-4 left-4 top-4 z-7 flex overflow-hidden rounded-2xl border border-black/40 bg-muted shadow-2xl ring-1 ring-black/5"
             >
                 <LandingAside view={view} onSelect={selectView} infoOpen={infoOpen} onToggleInfo={onToggleInfo} infoHint={infoHint} realm={realm} />
 
@@ -232,7 +232,7 @@ export function DesktopLayout({
 
             {/* floating search + date range + topic filters (subjects view only) */}
             {view === 'subjects' && (
-                <div className={`pointer-events-none absolute right-4 top-4 z-[6] flex flex-col gap-3 ${floatLeft}`}>
+                <div className={`pointer-events-none absolute right-4 top-4 z-6 flex flex-col gap-3 ${floatLeft}`}>
                     {/* z-20 keeps the search dropdown above the category row below it */}
                     <div className="pointer-events-auto relative z-20 flex items-center gap-2.5">
                         <div className="min-w-0 flex-1">
@@ -279,7 +279,7 @@ export function DesktopLayout({
             )}
 
             {/* locate + zoom controls (bottom-right) */}
-            <div className="absolute bottom-4 right-4 z-[6] flex flex-col items-end gap-2">
+            <div className="absolute bottom-4 right-4 z-6 flex flex-col items-end gap-2">
                 <button
                     type="button"
                     onClick={locate}
@@ -297,7 +297,7 @@ export function DesktopLayout({
                 toggle. The block itself has pointer-events: none, so the map stays draggable
                 between the two controls. */}
             <div
-                className={`pointer-events-none absolute bottom-4 right-[72px] z-[6] flex flex-col-reverse items-start gap-3 xl:flex-row xl:items-end xl:gap-4 ${floatLeft}`}
+                className={`pointer-events-none absolute bottom-4 right-[72px] z-6 flex flex-col-reverse items-start gap-3 xl:flex-row xl:items-end xl:gap-4 ${floatLeft}`}
             >
                 <div className="pointer-events-auto shrink-0">
                     <MapStyleToggle satellite={satellite} onToggle={toggleMapStyle} />

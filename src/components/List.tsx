@@ -148,7 +148,7 @@ export default function List<T extends { id: string }, P = {}, F = string | unde
     );
 
     const carouselItemClasses = cn(
-        "flex-shrink-0 snap-start",
+        "shrink-0 snap-start",
         layout === 'carousel' && `w-[${carouselItemWidth}px]`
     );
 

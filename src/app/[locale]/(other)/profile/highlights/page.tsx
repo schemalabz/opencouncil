@@ -28,7 +28,7 @@ export default async function MyHighlightsPage() {
     ]);
 
     return (
-        <div className="container max-w-4xl py-8 space-y-8 !px-3 sm:!px-8">
+        <div className="container max-w-4xl py-8 space-y-8 px-3! sm:px-8!">
             <div>
                 <h1 className="text-3xl font-bold">{t("title")}</h1>
                 <p className="text-muted-foreground mt-2">{t("description")}</p>

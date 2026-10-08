@@ -96,7 +96,7 @@ export default function CityBoundaryEditor({ cityId, authorityType, onBoundaryCh
                 value={input}
                 onChange={(e) => handleChange(e.target.value)}
                 placeholder={t('boundaryPlaceholder')}
-                className="font-mono text-xs min-h-[6rem]"
+                className="font-mono text-xs min-h-24"
                 spellCheck={false}
             />
             <p className={error ? 'text-sm font-medium text-destructive' : 'text-sm text-muted-foreground'}>

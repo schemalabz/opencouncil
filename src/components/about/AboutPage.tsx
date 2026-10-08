@@ -101,7 +101,7 @@ function DesktopNav({ active, visible, scrollTo, sectionIds }: NavProps) {
             aria-hidden={!visible}
             className={cn(
                 // Just under the site header, which is sticky and 80px tall on this breakpoint: a pill on top of it was unclickable.
-                'fixed left-1/2 top-[92px] z-40 hidden -translate-x-1/2 items-center gap-1 rounded-full border border-border/60 bg-white/80 px-1.5 py-1 shadow-sm backdrop-blur-md transition-[opacity,transform] duration-300 md:flex',
+                'fixed left-1/2 top-[92px] z-40 hidden -translate-x-1/2 items-center gap-1 rounded-full border border-border/60 bg-white/80 px-1.5 py-1 shadow-xs backdrop-blur-md transition-[opacity,transform] duration-300 md:flex',
                 visible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0',
             )}
         >

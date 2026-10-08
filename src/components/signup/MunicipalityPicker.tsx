@@ -119,7 +119,7 @@ export function MunicipalityPicker({
                     placeholder={t('picker.searchPlaceholder')}
                     aria-label={t('picker.searchLabel')}
                     autoComplete="off"
-                    className="h-12 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+                    className="h-12 min-w-0 flex-1 bg-transparent text-[15px] outline-hidden placeholder:text-muted-foreground"
                 />
             </label>
 
