@@ -1,4 +1,4 @@
-import { routeCandidates, LIKELY_MATCH_THRESHOLD, isLikelyMatch, splitWaitingSubjects, attentionCount, estimateWork } from '../candidates';
+import { routeCandidates, LIKELY_MATCH_THRESHOLD, isLikelyMatch, splitWaitingSubjects, attentionCount, estimateWork, meetingDocumentQueues } from '../candidates';
 
 const candidate = (id: string, o: Partial<{ subjectId: string | null; conflict: { subjectId: string } | null }> = {}) =>
     ({ id, subjectId: null, conflict: null, ...o });
@@ -119,9 +119,8 @@ describe('splitWaitingSubjects', () => {
 
 describe('attentionCount and estimateWork', () => {
     const routed = {
-        proposalBySubject: new Map([['s1', { id: 'c1' }]]),
-        trayCandidates: [{ id: 'c2' }, { id: 'c3' }],
-        conflictsByHolder: new Map([['s9', { id: 'c4' }]]),
+        unplaced: [{ id: 'c2' }, { id: 'c3' }],
+        conflicts: [{ holderId: 's9', candidate: { id: 'c4' } }],
     };
     const waiting = { proposed: [{ id: 's1' }], plain: [{ id: 's2' }] };
 
@@ -136,13 +135,48 @@ describe('attentionCount and estimateWork', () => {
     });
 
     it('says less than a minute rather than round a small board up', () => {
-        const small = { proposalBySubject: new Map([['s1', { id: 'c1' }]]), trayCandidates: [], conflictsByHolder: new Map() };
+        const small = { unplaced: [], conflicts: [] };
         expect(estimateWork(small, { proposed: [{ id: 's1' }], plain: [] })).toEqual({ kind: 'underMinute' });
     });
 
     it('is empty and instant with nothing outstanding', () => {
-        const none = { proposalBySubject: new Map(), trayCandidates: [], conflictsByHolder: new Map() };
+        const none = { unplaced: [], conflicts: [] };
         expect(attentionCount(none, { proposed: [], plain: [] })).toBe(0);
         expect(estimateWork(none, { proposed: [], plain: [] })).toEqual({ kind: 'underMinute' });
+    });
+});
+
+describe('meetingDocumentQueues', () => {
+    const subject = (id: string, withdrawn = false) => ({ id, withdrawn });
+    const candidate = (id: string, subjectId: string | null, holder: string | null = null) =>
+        ({ id, subjectId, conflict: holder ? { subjectId: holder } : null });
+    const none = () => false;
+
+    test('a candidate proposing itself on a waiting subject is neither unplaced nor a conflict', () => {
+        const q = meetingDocumentQueues([candidate('c1', 's1')], [subject('s1')], none);
+        expect(q.unplaced).toEqual([]);
+        expect(q.conflicts).toEqual([]);
+        expect(q.proposalBySubject.get('s1')?.id).toBe('c1');
+    });
+
+    test('a conflict counts once, not also as an unplaced document', () => {
+        const q = meetingDocumentQueues([candidate('c1', 's1', 'holder')], [subject('s1')], none);
+        expect(q.conflicts.map(c => [c.holderId, c.candidate.id])).toEqual([['holder', 'c1']]);
+        expect(q.unplaced).toEqual([]);
+    });
+
+    test('a second claim on the same holder waits in the tray', () => {
+        const q = meetingDocumentQueues(
+            [candidate('c1', 's1', 'holder'), candidate('c2', 's2', 'holder')], [subject('s1'), subject('s2')], none);
+        expect(q.conflicts.map(c => c.candidate.id)).toEqual(['c1']);
+        expect(q.unplaced.map(c => c.id)).toEqual(['c2']);
+    });
+
+    test('a candidate with no subject, or one for a decided or withdrawn subject, waits in the tray', () => {
+        const decided = (id: string) => id === 's1';
+        const q = meetingDocumentQueues(
+            [candidate('c1', 's1'), candidate('c2', null), candidate('c3', 's3')],
+            [subject('s1'), subject('s3', true)], decided);
+        expect(q.unplaced.map(c => c.id)).toEqual(['c1', 'c2', 'c3']);
     });
 });

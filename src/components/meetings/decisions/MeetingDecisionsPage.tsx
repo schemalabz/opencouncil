@@ -28,7 +28,7 @@ import { normalizeText } from '@/lib/utils';
 import { TWO_COLUMN_GRID } from '@/components/ui/surface-card';
 import { CollapsibleMarkdown, NameList } from '@/components/meetings/decisions/shared';
 import { scrollElementToContainerTop } from '@/lib/utils/scrollAnchor';
-import { attentionCount, estimateWork, isLikelyMatch, routeCandidates, splitWaitingSubjects } from '@/components/meetings/decisions/candidates';
+import { attentionCount, estimateWork, isLikelyMatch, meetingPageQueues, splitWaitingSubjects } from '@/components/meetings/decisions/candidates';
 import { rowCandidates } from '@/components/meetings/decisions/rowCandidates';
 import { QuestionsCard, type Receipt } from '@/components/meetings/decisions/QuestionsCard';
 import { DecisionsTable, type DecisionsFilter, type TableRow } from '@/components/meetings/decisions/DecisionsTable';
@@ -513,8 +513,8 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
 
     const hasDecision = useCallback((id: string) => Boolean(decisions[id]), [decisions]);
     const routed = useMemo(
-        () => routeCandidates(candidates, recordSubjects, hasDecision),
-        [candidates, recordSubjects, hasDecision],
+        () => meetingPageQueues(candidates, subjects, hasDecision),
+        [candidates, subjects, hasDecision],
     );
     const waiting = useMemo(
         () => splitWaitingSubjects(orderedSubjects, hasDecision, routed.proposalBySubject),
@@ -637,10 +637,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
      * reset stays offered for a decision whose document yielded no vote. */
     const hasExtractions = decidableSubjects.some(s => decisions[s.id]?.excerpt || extractedData[s.id]);
 
-    /** Every candidate the card renders as a conflict, so the unmatched list
-     * below it does not offer the same decision a second time. */
-    const conflictCandidateIds = new Set([...routed.conflictsByHolder.values()].map(c => c.id));
-    const conflicts = [...routed.conflictsByHolder.entries()].map(([holderId, candidate]) => {
+    const conflicts = routed.conflicts.map(({ holderId, candidate }) => {
         const claimantId = candidate.subjectId && candidate.subjectId !== holderId ? candidate.subjectId : null;
         const claimantLabel = claimantId ? labelOfId(claimantId) : null;
         // A subject with no agenda number gets a full-name label too long for
@@ -666,18 +663,16 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
                 : null,
         };
     });
-    const unplacedCandidates = routed.trayCandidates.filter(c => !conflictCandidateIds.has(c.id));
+    // The unmatched list below the conflicts never offers a decision a conflict already shows.
+    const unplacedCandidates = routed.unplaced;
     const unplaced = unplacedCandidates.map(candidate => ({
         candidateId: candidate.id,
         number: candidateNumberOf(candidate),
         title: candidate.title,
         publishedOn: candidate.publishDate ? formatCalendarDate(candidate.publishDate, locale) : '',
     }));
-    // The card counts what it renders: a conflicting candidate is one question,
-    // not two, even though `routeCandidates` reports it in both buckets.
-    const attention = { trayCandidates: unplacedCandidates, conflictsByHolder: routed.conflictsByHolder };
-    const total = attentionCount(attention, waiting);
-    const estimate = estimateWork(attention, waiting);
+    const total = attentionCount(routed, waiting);
+    const estimate = estimateWork(routed, waiting);
 
     const pollState: DiavgeiaFooterState = pollCadence({
         noDecisions,
