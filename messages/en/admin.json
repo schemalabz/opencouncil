@@ -900,7 +900,6 @@
       "openInDiavgeia": "Open in Diavgeia",
       "all": "All bodies"
     },
-    "readIssues": "{count, plural, one {# read issue} other {# read issues}}",
     "meetings": {
       "tooFresh": "too recent to measure",
       "notCounted": "not counted in coverage",

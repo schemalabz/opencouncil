@@ -900,7 +900,6 @@
       "openInDiavgeia": "Ouvrir dans Diavgeia",
       "all": "Tous les organes"
     },
-    "readIssues": "{count, plural, one {# read issue} other {# read issues}}",
     "meetings": {
       "tooFresh": "trop récente pour être mesurée",
       "notCounted": "non comptée dans la couverture",

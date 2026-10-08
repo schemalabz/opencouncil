@@ -900,7 +900,6 @@
             "openInDiavgeia": "Отвори у Диавгији",
             "all": "Сви органи"
         },
-        "readIssues": "{count, plural, one {# read issue} other {# read issues}}",
         "meetings": {
             "tooFresh": "превише скоро за мерење",
             "notCounted": "не рачуна се у покривеност",

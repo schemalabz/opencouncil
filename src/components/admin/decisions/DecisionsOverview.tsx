@@ -6,7 +6,6 @@ import { useTranslations, useLocale } from 'next-intl';
 import { CalendarX2, Inbox, Info, Swords } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { CityDecisionHealth } from '@/lib/db/decisionHealth';
-import type { DecisionReadIssueCount } from '@/lib/db/decisions';
 import { cityState } from '@/lib/db/decisionHealthState';
 import { coverageBands, COVERAGE_BAND_ORDER, type CoverageBand } from '@/lib/db/decisionHealthDerive';
 import { convergenceTotals, sortCities } from './convergence';
@@ -31,11 +30,7 @@ const LEGEND_VALUE: Record<CoverageBand, string> = {
     ourGap: 'text-amber-700', theirGap: 'text-muted-foreground',
 };
 
-export function DecisionsOverview({ cities, readIssues = [] }: {
-    cities: CityDecisionHealth[];
-    /** Per meeting, the documents read with an incomplete read or an unmatched name. */
-    readIssues?: DecisionReadIssueCount[];
-}) {
+export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) {
     const t = useTranslations('admin.decisionsOverview');
     const locale = useLocale();
     const totals = convergenceTotals(cities);
@@ -71,11 +66,6 @@ export function DecisionsOverview({ cities, readIssues = [] }: {
     const notStarted = inScope.filter(c => cityState(c) === 'notStarted');
     const outOfScope = cities.filter(c => !c.inScope);
     const cityLabel = (c: CityDecisionHealth) => (locale === 'el' ? c.cityName : c.cityNameEn);
-    const readIssuesByCity = new Map<string, DecisionReadIssueCount[]>();
-    for (const row of readIssues) {
-        const rows = readIssuesByCity.get(row.cityId);
-        if (rows) rows.push(row); else readIssuesByCity.set(row.cityId, [row]);
-    }
 
     return (
         <div className="mx-auto max-w-5xl px-4 py-8">
@@ -156,7 +146,6 @@ export function DecisionsOverview({ cities, readIssues = [] }: {
                 <div>
                     {active.map(c => (
                         <CityRow key={c.cityId} city={c} state={cityState(c)} label={cityLabel(c)}
-                            readIssues={readIssuesByCity.get(c.cityId) ?? []}
                             openRequest={openRequest?.cityId === c.cityId ? openRequest : null} refreshKey={refreshKey} />
                     ))}
                 </div>
