@@ -824,11 +824,12 @@
     "detailError": "Loading the details failed",
     "loadingDetail": "Loading details…",
     "openMeeting": "Open meeting",
+    "newTab": "opens in a new tab",
     "hero": {
       "withDecision": "subjects with a decision",
       "unplaced": "unplaced decisions",
-      "unplaceable": "without a session",
-      "unplaceableExplain": "Read decisions that declare a session missing from our data — often an emergency one.",
+      "unplaceable": "without a meeting",
+      "unplaceableExplain": "Read decisions that declare a meeting missing from our data — often an emergency one.",
       "conflicts": "conflicts",
       "pending": "Pending",
       "nonePending": "Nothing pending"
@@ -854,32 +855,23 @@
       "stuck": "{count, plural, one {# meeting failing} other {# meetings failing}}",
       "conflicts": "{count, plural, one {# conflict} other {# conflicts}}",
       "unplaced": "{count, plural, one {# unplaced decision} other {# unplaced decisions}}",
-      "unplaceable": "{count, plural, one {# decision without a session} other {# decisions without a session}}",
+      "unplaceable": "{count, plural, one {# decision without a meeting} other {# decisions without a meeting}}",
       "lastPoll": "polled",
       "noMeetingsInRange": "no mature meetings — pending work only",
       "diavgeia": "Diavgeia"
     },
     "sections": {
-      "withoutDecision": "Subjects without a decision",
-      "nothingWaiting": "Nothing waiting",
-      "unreadBackfill": "{count, plural, one {# unread row from the backfill — no action needed} other {# unread rows from the backfill — no action needed}}"
+      "nothingWaiting": "Nothing waiting"
     },
     "missing": {
       "sameDayOtherBody": "same day, other body",
-      "nearbySessionMissing": "nearby session",
-      "sessionUnknown": "unknown session",
-      "hint": "Once the session is added, the matching decisions link up on the next pollDecisions."
-    },
-    "taxonomy": {
-      "notProcessed": "in meetings the current pipeline has not processed",
-      "candidatesUnmatched": "candidates were present, none matched",
-      "nothingFetched": "no published act (probable)",
-      "duplicateSubject": "duplicate subject in the same meeting",
-      "subjectCount": "{count, plural, one {# subject} other {# subjects}}",
-      "partial": "showing {listed} of {count}, the most recent"
+      "nearbySessionMissing": "nearby meeting",
+      "sessionUnknown": "unknown meeting",
+      "hint": "Once the meeting is added, the matching decisions link up on the next pollDecisions."
     },
     "conflict": {
       "claims": "claimed by “{subject}”",
+      "heldBy": "already linked to “{subject}”",
       "claimantMeeting": "Claimant's meeting",
       "holderMeeting": "Holder's meeting",
       "reassigned": "Decision moved",
@@ -889,24 +881,37 @@
     },
     "filters": {
       "pending": "All",
-      "pendingDesc": "Everything waiting for action — conflicts, unplaced, and no-session decisions together.",
+      "pendingDesc": "Every meeting with work: waiting decisions, a failed poll or a gap that is ours — {meetings, plural, one {# meeting} other {# meetings}}.",
       "conflicts": "Conflicts",
-      "conflictsDesc": "The same decision is claimed by one subject while already linked to another.",
+      "conflictsDesc": "Waiting decisions that are already linked to another subject, across {meetings, plural, one {# meeting} other {# meetings}}.",
       "unplaced": "Unplaced",
-      "unplacedDesc": "Read decisions of the session that matched no subject automatically.",
-      "noSession": "No session",
-      "noSessionDesc": "Read decisions declaring a session missing from our data."
+      "unplacedDesc": "Decisions not placed on a subject yet, across {meetings, plural, one {# meeting} other {# meetings}}.",
+      "noSession": "No meeting",
+      "noSessionDesc": "Read decisions that declare a meeting we do not hold. They belong to no meeting."
     },
     "bodies": {
       "noBody": "(no body)",
       "orgWide": "whole organization",
       "orgWideExplain": "Without units, polling searches the whole organization: more unrelated results and more candidates that do not match.",
-      "noMeetingsInRange": "no meetings in this range",
-      "orphansHidden": "Decisions without a session belong to no body — they show only in the city view.",
+      "noMeetingsInRange": "no mature meetings",
+      "orphansHidden": "Decisions without a meeting belong to no body — they show only in the city view.",
       "details": "Body details",
       "openInDiavgeia": "Open in Diavgeia",
       "all": "All bodies"
     },
+    "readIssues": "{count, plural, one {# read issue} other {# read issues}}",
+    "meetings": {
+      "tooFresh": "too recent to measure",
+      "notCounted": "not counted in coverage",
+      "noSubjects": "no eligible subjects",
+      "more": "+{count} more",
+      "surplusExplain": "{count, plural, one {# more unplaced decision than subjects without one} other {# more unplaced decisions than subjects without one}}. The agenda is probably missing items.",
+      "capped": "Showing the {shown} with the most work."
+    },
+    "noSession": {
+      "title": "Decisions without a meeting"
+    },
+    "subjectCount": "{count, plural, one {# subject} other {# subjects}}",
     "bandLabel": {
       "read": "matched, with text",
       "unread": "matched, no text yet",
@@ -918,8 +923,7 @@
       "unread": "The subject has its decision. We have not read the document body yet.",
       "ourGap": "The subject has no decision and the cause is on our side: a fetched document matched no subject, the meeting was never processed, or a duplicate subject holds the decision.",
       "theirGap": "We polled the meeting in the Diavgeia units we watch and found no act for this subject. The act may not be published, or it may be in another unit."
-    },
-    "readIssues": "{count, plural, one {# read issue} other {# read issues}}"
+    }
   },
   "conventions": {
     "rollCallLayout": {

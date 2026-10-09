@@ -1,8 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { DecisionsOverview } from '../DecisionsOverview';
+import { MeetingRows } from '../MeetingRows';
 import { CoverageStrip } from '../CoverageStrip';
 import { emptyCoverage, type CoverageMeasures } from '@/lib/db/decisionHealthDerive';
 import type { CityDecisionHealth } from '@/lib/db/decisionHealth';
+import type { CityMeetingRow } from '@/lib/db/decisionHealthDetail';
+import type { MeetingGroup } from '../meetingGroups';
 
 // Figures below are the real production readings of 2026-09-12, so the
 // rendering is checked against the shapes the
@@ -17,6 +20,15 @@ jest.mock('next-intl', () => ({
         { rich: (key: string) => key },
     ),
     useLocale: () => 'el',
+}));
+
+const refresh = jest.fn();
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+
+jest.mock('@/i18n/routing', () => ({
+    Link: ({ children, prefetch, ...props }: React.PropsWithChildren<Record<string, unknown>>) => (
+        <a {...props}>{children}</a>
+    ),
 }));
 
 // The city expansion pulls server actions, the toast hook and the confirm
@@ -44,7 +56,7 @@ const city = (
     cityId, cityName, cityNameEn: cityId, inScope: true, diavgeiaUid: 'UID',
     ...all,
     recent,
-    unplacedCandidates: 0, unplacedUnread: 0, conflicts: 0, failedMeetings: 0, ...queues,
+    unplacedCandidates: 0, conflicts: 0, failedMeetings: 0, ...queues,
     bodies: [],
     unplaceable: { sameDayOtherBody: 0, nearbySessionMissing: 0, sessionUnknown: 0, total: 0 },
     lastPollAt: new Date('2026-09-11T06:00:00Z'),
@@ -57,6 +69,17 @@ const CITIES: CityDecisionHealth[] = [
 ];
 
 describe('DecisionsOverview', () => {
+    test('coming back to the tab refreshes the page once, whatever the number of cities', () => {
+        refresh.mockReset();
+        render(<DecisionsOverview cities={CITIES} />);
+        // One return to the tab fires both events.
+        act(() => {
+            document.dispatchEvent(new Event('visibilitychange'));
+            window.dispatchEvent(new Event('focus'));
+        });
+        expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
     test('offers no window control: every number covers the same period', () => {
         render(<DecisionsOverview cities={CITIES} />);
         expect(screen.queryByText('window.d30')).toBeNull();
@@ -99,5 +122,88 @@ describe('CoverageStrip', () => {
     test('an empty scope draws no band rather than dividing by zero', () => {
         const { container } = render(<CoverageStrip coverage={emptyCoverage()} />);
         for (const i of container.querySelectorAll('i')) expect(i.getAttribute('style')).toContain('0%');
+    });
+});
+
+const meetingRow = (over: Partial<CityMeetingRow>): CityMeetingRow => ({
+    id: 'm', name: 'Δημοτικό Συμβούλιο', name_en: null, kind: null, urgent: false, sessionNumber: null, dateTime: new Date('2026-04-06T09:00:00Z'), surplus: 0, administrativeBodyId: 'b1', sessionDate: '2026-04-06',
+    coverage: 'tooFresh', unplaced: 0, conflicts: 0, pollFailed: false,
+    conflictDocuments: [], unplacedDocuments: [], ...over,
+});
+
+const group = (meeting: CityMeetingRow, rows: MeetingGroup['rows'] = []): MeetingGroup =>
+    ({ meeting, rows, hiddenRows: 0 });
+
+describe('MeetingRows', () => {
+    const renderRows = (groups: MeetingGroup[]) => render(
+        <MeetingRows cityId="samothraki" timezone="Europe/Athens" groups={groups}
+            onViewDoc={jest.fn()} onConflict={jest.fn()} />,
+    );
+
+    test('a meeting too recent to measure says so instead of drawing a bar', () => {
+        const { container } = renderRows([group(meetingRow({
+            id: 'fresh', sessionDate: '2026-09-01', name: 'Δημοτική Επιτροπή 01/09/26', unplaced: 4,
+        }))]);
+        expect(screen.getByText('meetings.tooFresh')).toBeInTheDocument();
+        expect(container.querySelectorAll('i')).toHaveLength(0);
+        // The queue still shows: an unplaced document is work the day it arrives.
+        expect(screen.getByText('4')).toBeInTheDocument();
+    });
+
+    test('a mature meeting shows its ratio and its bar', () => {
+        const { container } = renderRows([group(meetingRow({
+            id: 'mature', coverage: coverage(19, 0, 0, 19, 0),
+        }))]);
+        expect(screen.getByText('0')).toBeInTheDocument();
+        expect(screen.getByText('/ 19')).toBeInTheDocument();
+        expect(container.querySelectorAll('i')).toHaveLength(4);
+    });
+
+    test('explains each band in the bar instead of listing causes beside it', async () => {
+        renderRows([group(meetingRow({ coverage: coverage(19, 0, 0, 19, 0) }))]);
+        // The ledger of causes is gone; the bar carries the meaning, on focus as on hover.
+        expect(screen.queryByText(/taxonomy\./)).toBeNull();
+        fireEvent.focus(screen.getByRole('img'));
+        expect((await screen.findAllByText(/bandExplain\.ourGap/)).length).toBeGreaterThan(0);
+        expect((await screen.findAllByText(/bandExplain\.theirGap/)).length).toBeGreaterThan(0);
+    });
+
+    test('the whole heading opens the meeting, in a new tab', () => {
+        const { container } = renderRows([group(meetingRow({ id: 'm7', coverage: coverage(4, 4, 4, 0, 0) }))]);
+        const link = container.querySelector('a[href="/samothraki/m7/decisions"]');
+        expect(link).not.toBeNull();
+        expect(link?.getAttribute('target')).toBe('_blank');
+        // The date and the name both live inside the link, not beside it.
+        expect(link?.textContent).toContain('Δημοτικό Συμβούλιο');
+        expect(container.querySelectorAll('a[href="/samothraki/m7/decisions"]')).toHaveLength(1);
+    });
+
+    test('flags a meeting holding more loose decisions than subjects missing one', () => {
+        // The data layer computes the surplus; the row draws what it is given.
+        renderRows([group(meetingRow({
+            coverage: coverage(8, 6, 6, 2, 0), unplaced: 5, surplus: 3,
+        }))]);
+        expect(screen.getByText('+3')).toBeInTheDocument();
+        // The explanation is reachable by keyboard and screen reader, not only by hover.
+        const mark = screen.getByText('+3').closest('button');
+        expect(mark).not.toBeNull();
+        expect(mark?.textContent).toContain('meetings.surplusExplain');
+    });
+
+    test('stays quiet when the documents fit the subjects that lack one', () => {
+        renderRows([group(meetingRow({ coverage: coverage(8, 6, 6, 2, 0), unplaced: 2 }))]);
+        expect(screen.queryByText(/^\+\d/)).toBeNull();
+    });
+
+    test('renders one row per meeting, a fresh one included', () => {
+        const { container } = renderRows([
+            group(meetingRow({ id: 'a', sessionDate: '2026-08-24', name: 'Δημοτικό Συμβούλιο 24/08/26', unplaced: 7 })),
+            group(meetingRow({ id: 'b', sessionDate: '2026-04-06', name: 'Δημοτικό Συμβούλιο 06/04/26', coverage: coverage(19, 0, 0, 19, 0) })),
+            group(meetingRow({ id: 'c', sessionDate: '2026-07-21', name: 'Δημοτικό Συμβούλιο 21/07/26', coverage: coverage(16, 9, 8, 7, 0) })),
+            group(meetingRow({ id: 'd', sessionDate: '2026-05-06', name: 'Δημοτικό Συμβούλιο 06/05/26', coverage: coverage(18, 5, 5, 13, 0), conflicts: 1 })),
+        ]);
+        // Four rows: the fresh one on its queue alone, then three mature ones.
+        expect(container.querySelectorAll('li')).toHaveLength(4);
+        expect(container.innerHTML).toContain('24 Αυγ 2026');
     });
 });

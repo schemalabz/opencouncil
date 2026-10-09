@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 import { CalendarX2, Inbox, Info, Swords } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -18,6 +19,13 @@ import { BAND_CLASS, CoverageStrip } from './CoverageStrip';
  * loads on expansion; all actions except conflict resolution link out to the
  * per-meeting decisions page.
  */
+/**
+ * The shortest time between two refreshes. One return to the tab fires both
+ * `focus` and `visibilitychange`, and a reader can switch windows many times
+ * in a few seconds; each refresh derives every city again on the server.
+ */
+const REFRESH_MIN_INTERVAL_MS = 5_000;
+
 const LEGEND_VALUE: Record<CoverageBand, string> = {
     read: 'text-green-700', unread: '',
     ourGap: 'text-amber-700', theirGap: 'text-muted-foreground',
@@ -32,9 +40,31 @@ export function DecisionsOverview({ cities, readIssues = [] }: {
     const locale = useLocale();
     const totals = convergenceTotals(cities);
     const heroBands = coverageBands(totals);
-    const realUnplaced = totals.unplaced - totals.unplacedUnread;
     /** Set by the hero queue lines: which city to expand, on which filter. */
     const [openRequest, setOpenRequest] = useState<(OpenRequest & { cityId: string }) | null>(null);
+
+    // The meeting rows open their pages in a new tab, and the work happens
+    // there. Coming back to this tab refreshes the page once: the server
+    // counts through the router, and the open cities through `refreshKey`.
+    // One listener for the page, so ten open cities cost one refresh, not ten.
+    const router = useRouter();
+    const [refreshKey, setRefreshKey] = useState(0);
+    const lastRefreshAt = useRef(0);
+    useEffect(() => {
+        const refresh = () => {
+            const now = Date.now();
+            if (document.visibilityState !== 'visible' || now - lastRefreshAt.current < REFRESH_MIN_INTERVAL_MS) return;
+            lastRefreshAt.current = now;
+            setRefreshKey(key => key + 1);
+            router.refresh();
+        };
+        document.addEventListener('visibilitychange', refresh);
+        window.addEventListener('focus', refresh);
+        return () => {
+            document.removeEventListener('visibilitychange', refresh);
+            window.removeEventListener('focus', refresh);
+        };
+    }, [router]);
 
     const inScope = cities.filter(c => c.inScope);
     const active = sortCities(inScope.filter(c => cityState(c) !== 'notStarted'));
@@ -92,7 +122,7 @@ export function DecisionsOverview({ cities, readIssues = [] }: {
                         // and each line jumps to the first city carrying that queue.
                         const queues = [
                             { key: 'conflicts', Icon: Swords, filter: 'conflicts' as const, count: totals.conflicts, cls: 'text-amber-600', tip: null, has: (c: CityDecisionHealth) => c.conflicts > 0 },
-                            { key: 'unplaced', Icon: Inbox, filter: 'unplaced' as const, count: realUnplaced, cls: '', tip: null, has: (c: CityDecisionHealth) => c.unplacedCandidates - c.unplacedUnread > 0 },
+                            { key: 'unplaced', Icon: Inbox, filter: 'unplaced' as const, count: totals.unplaced, cls: '', tip: null, has: (c: CityDecisionHealth) => c.unplacedCandidates > 0 },
                             { key: 'unplaceable', Icon: CalendarX2, filter: 'noSession' as const, count: totals.unplaceable, cls: '', tip: t('hero.unplaceableExplain'), has: (c: CityDecisionHealth) => c.unplaceable.total > 0 },
                         ].filter(q => q.count > 0);
                         return queues.length === 0 ? (
@@ -127,7 +157,7 @@ export function DecisionsOverview({ cities, readIssues = [] }: {
                     {active.map(c => (
                         <CityRow key={c.cityId} city={c} state={cityState(c)} label={cityLabel(c)}
                             readIssues={readIssuesByCity.get(c.cityId) ?? []}
-                            openRequest={openRequest?.cityId === c.cityId ? openRequest : null} />
+                            openRequest={openRequest?.cityId === c.cityId ? openRequest : null} refreshKey={refreshKey} />
                     ))}
                 </div>
             </section>
@@ -137,7 +167,7 @@ export function DecisionsOverview({ cities, readIssues = [] }: {
                     {notStarted.length > 0 && (
                         <p>
                             <span className="mr-2 text-xs font-semibold uppercase tracking-widest">{t('cities.notStarted')}: </span>
-                            {notStarted.map(c => `${cityLabel(c)} (${t('taxonomy.subjectCount', { count: c.eligibleSubjects })})`).join(' · ')}
+                            {notStarted.map(c => `${cityLabel(c)} (${t('subjectCount', { count: c.eligibleSubjects })})`).join(' · ')}
                         </p>
                     )}
                     {outOfScope.length > 0 && (

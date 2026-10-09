@@ -1,0 +1,149 @@
+/**
+ * getCityDecisionDetail's worklist with no database: prisma and the conflict
+ * query are mocked, and fetchDecisionFacts returns fabricated facts. The rest
+ * is the production path: deriveMeetingDocuments, deriveMeetingRows, the
+ * meetingHasWork filter and the sort.
+ */
+jest.mock('@/lib/db/prisma', () => ({ __esModule: true, default: {} }));
+jest.mock('@/lib/db/decisionCandidates', () => ({ getConflictingCandidates: jest.fn() }));
+jest.mock('@/lib/db/decisionHealth', () => ({
+    ...jest.requireActual('@/lib/db/decisionHealth'),
+    fetchDecisionFacts: jest.fn(),
+}));
+
+import { getCityDecisionDetail } from '@/lib/db/decisionHealthDetail';
+import { fetchDecisionFacts, type DecisionFacts, type CandidateFacts } from '@/lib/db/decisionHealth';
+import { getConflictingCandidates } from '@/lib/db/decisionCandidates';
+import { DOCS_PER_MEETING_CAP, MEETING_ROW_CAP, meetingKey } from '@/lib/db/decisionHealthDerive';
+
+const DAY = 86_400_000;
+const ago = (days: number) => new Date(Date.now() - days * DAY);
+
+type M = DecisionFacts['meetings'][number];
+const meeting = (id: string, daysAgo: number, subjects: M['subjects'], kind: M['kind'] = null): M => ({
+    id, cityId: 'c', administrativeBodyId: 'b', name: `Meeting ${id}`, name_en: null, sessionNumber: null, urgent: false,
+    kind, continuationOf: null, scheduleStatus: 'scheduled', dateTime: ago(daysAgo),
+    localDate: ago(daysAgo).toISOString().slice(0, 10), subjects, administrativeBody: { tier: 'primary' },
+});
+
+const candidate = (id: string, councilMeetingId: string | null, over: Partial<CandidateFacts> = {}): CandidateFacts => ({
+    id, cityId: 'c', councilMeetingId, subjectId: null, decisionId: null, dismissedAt: null,
+    readStatus: 'ok', meetingDate: null, publishDate: null, ada: `A-${id}`, decisionNumber: null, title: null, pdfUrl: 'p',
+    ...over,
+});
+
+const facts = (
+    meetings: M[], candidates: CandidateFacts[] = [], failed: string[] = [],
+    heldAdas: Array<[string, DecisionFacts['subjectByHeldAda'] extends Map<string, infer H> ? H : never]> = [],
+): DecisionFacts => ({
+    cities: [], meetings, candidates,
+    linkedSubjectNameKeys: new Set(), excerptSubjectIds: new Set(), subjectByHeldAda: new Map(heldAdas),
+    latestPollByMeeting: new Map(failed.map(id => [meetingKey('c', id),
+        { cityId: 'c', councilMeetingId: id, status: 'failed', createdAt: new Date() }])),
+    succeededPollMeetings: new Set(), lastPollAtByCity: new Map(),
+});
+
+const unlinked = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `S${i}`, linked: false }));
+const linked = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `l${i}`, name: `L${i}`, linked: true }));
+
+beforeEach(() => {
+    (getConflictingCandidates as jest.Mock).mockResolvedValue([]);
+});
+
+const load = async (f: DecisionFacts) => {
+    (fetchDecisionFacts as jest.Mock).mockResolvedValue(f);
+    return getCityDecisionDetail('c');
+};
+
+describe('the city worklist', () => {
+    test('holds every meeting with work: the page caps what it renders, never the data', async () => {
+        // notProcessed (no read candidate) is our gap: every mature meeting qualifies.
+        const many = Array.from({ length: MEETING_ROW_CAP + 7 }, (_, i) => meeting(`m${i}`, 40 + i, unlinked(1)));
+        const d = await load(facts(many));
+        expect(d.meetings).toHaveLength(MEETING_ROW_CAP + 7);
+    });
+
+    test('a fully linked meeting with no queue is not in the list', async () => {
+        const d = await load(facts([meeting('done', 40, linked(3))]));
+        expect(d.meetings).toEqual([]);
+    });
+
+    test('a fresh meeting has no coverage and is listed only for its queue', async () => {
+        const d = await load(facts(
+            [meeting('fresh', 5, unlinked(3)), meeting('freshIdle', 5, unlinked(3))],
+            [candidate('u1', 'fresh')],
+        ));
+        expect(d.meetings.map(m => m.id)).toEqual(['fresh']);
+        expect(d.meetings[0].coverage).toBe('tooFresh');
+        expect(d.meetings[0].unplaced).toBe(1);
+    });
+
+    test('an unread document waits like a read one, as on the meeting page', async () => {
+        const d = await load(facts([meeting('m', 5, [])], [candidate('u1', 'm', { readStatus: 'unread' })]));
+        expect(d.meetings.map(m => [m.id, m.unplaced])).toEqual([['m', 1]]);
+    });
+
+    test('a document that proposes itself on a pending subject still counts as unplaced', async () => {
+        // The meeting page shows it on the subject's row; it is still work for a person.
+        const d = await load(facts([meeting('m', 40, unlinked(1))], [candidate('p', 'm', { subjectId: 's0' })]));
+        expect([d.meetings[0].unplaced, d.meetings[0].conflicts]).toEqual([1, 0]);
+    });
+
+    test('a holder that is the document\u2019s own suggested subject is a stale claim, not a conflict', async () => {
+        const holder = (subjectId: string) => ({ subjectId, subjectName: 'S', cityId: 'c', councilMeetingId: 'm' });
+        const d = await load(facts(
+            [meeting('m', 40, [{ id: 's0', name: 'S0', linked: true }, { id: 's1', name: 'S1', linked: false }])],
+            [candidate('stale', 'm', { subjectId: 's0' }), candidate('real', 'm', { subjectId: 's1' })],
+            [],
+            [['A-stale', holder('s0')], ['A-real', holder('s9')]],
+        ));
+        expect([d.meetings[0].conflicts, d.meetings[0].unplaced]).toEqual([1, 1]);
+        expect(d.meetings[0].conflictDocuments.map(cf => cf.document.id)).toEqual(['real']);
+    });
+
+    test('+N counts only documents that suggest no subject, and shows on a meeting with no eligible subject', async () => {
+        const d = await load(facts([
+            meeting('gap', 40, [{ id: 's0', name: 'S0', linked: true }, { id: 's1', name: 'S1', linked: false }]),
+            meeting('none', 40, []),
+        ], [
+            candidate('a', 'gap'), candidate('b', 'gap'), candidate('c', 'gap', { subjectId: 'before-agenda' }),
+            candidate('d', 'none'), candidate('e', 'none'),
+        ]));
+        const byId = Object.fromEntries(d.meetings.map(m => [m.id, m]));
+        // 2 documents with no subject against 1 subject without a decision; the
+        // document that names an item outside the eligible subjects does not count.
+        expect([byId.gap.unplaced, byId.gap.surplus]).toEqual([3, 1]);
+        expect([byId.none.coverage, byId.none.surplus]).toEqual(['noSubjects', 2]);
+    });
+
+    test('a read document filed to a meeting that no longer exists is a decision without a meeting', async () => {
+        const d = await load(facts([meeting('m', 40, linked(1))], [
+            candidate('gone', 'deleted-meeting', { meetingDate: new Date('2025-01-10T00:00:00Z') }),
+        ]));
+        expect(d.meetings).toEqual([]);
+        expect(d.missingSessions.flatMap(g => g.documents.map(x => x.ada))).toEqual(['A-gone']);
+    });
+
+    test('a Λογοδοσία meeting is listed for its documents only, and never measured', async () => {
+        const d = await load(facts([
+            meeting('lg', 40, unlinked(2), 'accountability'),
+            meeting('lgIdle', 40, unlinked(2), 'accountability'),
+        ], [candidate('u1', 'lg')]));
+        expect(d.meetings.map(m => [m.id, m.coverage, m.unplaced])).toEqual([['lg', 'notCounted', 1]]);
+    });
+
+    test('a failed latest poll lists the meeting, ranked by queue then gap then date', async () => {
+        const d = await load(facts([
+            meeting('gap', 40, unlinked(5)),
+            meeting('failed', 10, linked(1)),
+        ], [], ['failed']));
+        expect(d.meetings.map(m => [m.id, m.pollFailed])).toEqual([['gap', false], ['failed', true]]);
+    });
+
+    test('a row lists at most DOCS_PER_MEETING_CAP documents and counts them all', async () => {
+        const docs = Array.from({ length: DOCS_PER_MEETING_CAP + 3 }, (_, i) => candidate(`u${i}`, 'm'));
+        const d = await load(facts([meeting('m', 40, [])], docs));
+        expect(d.meetings[0].unplaced).toBe(DOCS_PER_MEETING_CAP + 3);
+        expect(d.meetings[0].unplacedDocuments).toHaveLength(DOCS_PER_MEETING_CAP);
+    });
+});

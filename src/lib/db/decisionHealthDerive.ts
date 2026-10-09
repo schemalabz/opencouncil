@@ -175,9 +175,8 @@ export interface CoverageMeasures {
  * belong to no meeting, so they belong to the city alone.
  */
 export interface MeetingQueues {
+    /** Documents waiting on a meeting of the scope that matched no subject, unread ones included. */
     unplacedCandidates: number;
-    /** Of those, candidates never read — mostly rows the legacy backfill created. */
-    unplacedUnread: number;
     conflicts: number;
     /**
      * Meetings whose most recent poll attempt failed. All-time failure counts are
@@ -188,7 +187,7 @@ export interface MeetingQueues {
 }
 
 export function emptyMeetingQueues(): MeetingQueues {
-    return { unplacedCandidates: 0, unplacedUnread: 0, conflicts: 0, failedMeetings: 0 };
+    return { unplacedCandidates: 0, conflicts: 0, failedMeetings: 0 };
 }
 
 export function emptyCoverage(): CoverageMeasures {
@@ -286,6 +285,70 @@ export function recentCoverage(
         .slice(0, limit)
         .forEach(e => accumulateMeeting(into, e.measured));
     return into;
+}
+
+/**
+ * The worklist is a page a person reads, not an export. Fifty meetings is more
+ * than anyone triages in one sitting, and a city that exceeds it has a pipeline
+ * problem its own numbers state better than a longer list.
+ */
+export const MEETING_ROW_CAP = 50;
+
+/** Documents listed under one meeting row before the rest are summarised. */
+export const DOCS_PER_MEETING_CAP = 25;
+
+/**
+ * Why a meeting has no coverage: it was postponed or cancelled, or it takes
+ * no decisions by its kind (a λογοδοσία, an απολογισμός), and is left out of
+ * every coverage count; it is younger than MATURITY_DAYS; or it has no
+ * eligible subject to measure.
+ */
+export type UnmeasuredMeeting = 'notCounted' | 'tooFresh' | 'noSubjects';
+
+/**
+ * One meeting as the worklist sees it. The coverage bar and the queue counts
+ * are different denominators — the bar measures subjects, the queues count
+ * documents — so they sit side by side and never sum. A meeting can hold every
+ * subject linked and still carry loose documents.
+ */
+export interface MeetingWork {
+    coverage: CoverageMeasures | UnmeasuredMeeting;
+    unplaced: number;
+    conflicts: number;
+    pollFailed: boolean;
+}
+
+/** Documents waiting on the meeting. Real work at any age. */
+export const meetingQueueSize = (w: MeetingWork): number =>
+    w.unplaced + w.conflicts;
+
+/** The scope's own gap, or zero while the meeting is too fresh to judge. */
+const ourGapOf = (w: MeetingWork): number =>
+    typeof w.coverage === 'string' ? 0 : coverageBands(w.coverage).ourGap;
+
+/**
+ * Whether the worklist shows the meeting. A waiting document or a failed poll
+ * always qualifies it: both are work the day they happen. A coverage gap qualifies it
+ * only once the meeting matures, and only when the gap is ours — a fresh
+ * meeting has published nothing yet, and a subject with no act found in the
+ * polled units gives this page nothing to act on.
+ */
+export function meetingHasWork(w: MeetingWork): boolean {
+    return meetingQueueSize(w) > 0 || w.pollFailed || ourGapOf(w) > 0;
+}
+
+/**
+ * Waiting documents first, then our gap, then the newest session. A failed poll
+ * puts a meeting on the list but does not move it up: what it costs is the
+ * subjects it leaves unprocessed, and our gap already counts those.
+ */
+export function compareMeetingWork(
+    a: MeetingWork & { sessionDate: string },
+    b: MeetingWork & { sessionDate: string },
+): number {
+    return meetingQueueSize(b) - meetingQueueSize(a)
+        || ourGapOf(b) - ourGapOf(a)
+        || b.sessionDate.localeCompare(a.sessionDate);
 }
 
 /** Folds many scopes into one coverage record — the hero's totals, and nothing else. */

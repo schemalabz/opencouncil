@@ -1,10 +1,13 @@
 import prisma from './prisma';
-import { Prisma, type BodyTier } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { localCalendarDate } from '../formatters/time';
 import { DECISION_KIND_SELECT, takesNoDecisions } from '@/lib/tasks/pollDecisionsBackoff';
+import { takesPlace } from '@/lib/meetingLifecycleRules';
 import { DECISION_ELIGIBLE_SUBJECT_WHERE } from './decisionEligibility';
 import { CUSTOMER_CITY_WHERE } from '../cityStatus';
-import { getConflictingCandidates } from './decisionCandidates';
+import { findAdaHolders, getConflictingCandidates, type CandidateConflict } from './decisionCandidates';
+import { conflictingHolder, type AdaHolder } from './decisionCandidateShape';
+import { meetingDocumentQueues } from '@/components/meetings/decisions/candidates';
 import { groupOrphanRows, unplaceableKind } from './decisionHealthState';
 import type { MissingSessionGroup, UnplaceableKind } from './decisionHealthState';
 import {
@@ -12,10 +15,8 @@ import {
     compareDecisionNumbers, declaredCalendarDate, emptyCoverage, emptyMeetingQueues, isMeasurable,
     meetingKey, nearestMeetingGapDays, recentCoverage, subjectNameKey,
     type CoverageMeasures, type MeasuredMeeting, type MeasuredSubject, type MeetingCandidateStats, type MeetingQueues,
-    type UnmatchedCause,
+    type UnmatchedCause, type UnmeasuredMeeting,
 } from './decisionHealthDerive';
-import { meetingLabel } from '@/lib/meetingName';
-import { takesPlace } from '@/lib/meetingLifecycleRules';
 import { isSecondaryBody, primaryMeetingWhere } from '@/lib/utils/bodyTier';
 export { cityState, type CityState, type MissingSessionGroup } from './decisionHealthState';
 
@@ -89,7 +90,6 @@ const meetingFactsSelect = {
     id: true, cityId: true, administrativeBodyId: true, name: true, name_en: true, sessionNumber: true, urgent: true, dateTime: true,
     scheduleStatus: true,
     ...DECISION_KIND_SELECT,
-    administrativeBody: { select: { name: true, name_en: true, tier: true } },
     subjects: {
         where: DECISION_ELIGIBLE_SUBJECT_WHERE,
         select: { id: true, name: true, decision: { select: { id: true } } },
@@ -97,20 +97,21 @@ const meetingFactsSelect = {
 } satisfies Prisma.CouncilMeetingSelect;
 type MeetingRow = Prisma.CouncilMeetingGetPayload<{ select: typeof meetingFactsSelect }>;
 
-export type MeetingFacts = Omit<MeetingRow, 'subjects' | 'name' | 'name_en' | 'sessionNumber' | 'urgent' | 'administrativeBody'> & {
-    /** The display name (lib/meetingName.ts). */
-    name: string;
+/**
+ * One meeting. `name`, `name_en`, `kind`, `urgent` and `sessionNumber` are
+ * the fields that lib/meetingName.ts derives a title from; a reader picks the
+ * form and the locale it prints.
+ */
+export type MeetingFacts = Omit<MeetingRow, 'subjects'> & {
     /** City-local calendar date, computed once with the city's timezone. */
     localDate: string;
     /** The meeting's decision-eligible subjects, with link status. */
     subjects: Array<{ id: string; name: string; linked: boolean }>;
-    /** What takesNoDecisions reads of the body. */
-    administrativeBody: { tier: BodyTier } | null;
 };
 
 const candidateFactsSelect = {
     id: true, cityId: true, councilMeetingId: true, subjectId: true,
-    decisionId: true, dismissedAt: true, readStatus: true, meetingDate: true,
+    decisionId: true, dismissedAt: true, readStatus: true, meetingDate: true, publishDate: true,
     ada: true, decisionNumber: true, title: true, pdfUrl: true,
 } satisfies Prisma.DecisionCandidateSelect;
 export type CandidateFacts = Prisma.DecisionCandidateGetPayload<{ select: typeof candidateFactsSelect }>;
@@ -124,6 +125,8 @@ const linkedSubjectSelect = {
     subject: { select: { name: true, cityId: true, councilMeetingId: true } },
 } satisfies Prisma.DecisionSelect;
 
+export type AdaHolderFacts = Omit<AdaHolder, 'ada'>;
+
 export interface DecisionFacts {
     cities: CityFacts[];
     /** Every meeting of the scope — including Λογοδοσία and future sessions,
@@ -134,6 +137,8 @@ export interface DecisionFacts {
     linkedSubjectNameKeys: Set<string>;
     /** Subjects whose decision carries its excerpt. */
     excerptSubjectIds: Set<string>;
+    /** The subject whose decision holds each ΑΔΑ — what makes a waiting document a conflict. */
+    subjectByHeldAda: Map<string, AdaHolderFacts>;
     candidates: CandidateFacts[];
     /** Latest poll per meeting (key: meetingKey) — a failed latest poll is queue work. */
     latestPollByMeeting: Map<string, PollFacts>;
@@ -171,12 +176,17 @@ export async function fetchDecisionFacts(cityId?: string): Promise<DecisionFacts
         prisma.decisionCandidate.findMany({
             where: cityId ? { cityId } : {},
             select: candidateFactsSelect,
+            // The order getUnresolvedCandidatesForMeeting gives the meeting
+            // page: routing is first-wins, so both must read the same order.
+            orderBy: [{ publishDate: 'asc' }, { ada: 'asc' }],
         }),
         prisma.taskStatus.findMany({
             where: { type: 'pollDecisions', ...(cityId ? { cityId } : {}) },
             select: pollFactsSelect,
         }),
     ]);
+
+    const holders = await findAdaHolders(candidates.filter(isUnplacedQueueCandidate).map(c => c.ada));
 
     const tzByCity = new Map(cities.map(c => [c.id, c.timezone]));
     const meetings: MeetingFacts[] = meetingRows
@@ -185,10 +195,11 @@ export async function fetchDecisionFacts(cityId?: string): Promise<DecisionFacts
         .filter(m => tzByCity.has(m.cityId))
         .map(m => ({
             id: m.id, cityId: m.cityId, administrativeBodyId: m.administrativeBodyId,
-            name: meetingLabel(m, 'el', tzByCity.get(m.cityId)!), kind: m.kind, continuationOf: m.continuationOf, scheduleStatus: m.scheduleStatus, dateTime: m.dateTime,
+            name: m.name, name_en: m.name_en, sessionNumber: m.sessionNumber, urgent: m.urgent,
+            kind: m.kind, continuationOf: m.continuationOf, scheduleStatus: m.scheduleStatus, dateTime: m.dateTime,
             localDate: localCalendarDate(m.dateTime, tzByCity.get(m.cityId)!),
             subjects: m.subjects.map(s => ({ id: s.id, name: s.name, linked: s.decision !== null })),
-            administrativeBody: m.administrativeBody && { tier: m.administrativeBody.tier },
+            administrativeBody: m.administrativeBody,
         }));
 
     const latestPollByMeeting = new Map<string, PollFacts>();
@@ -211,6 +222,7 @@ export async function fetchDecisionFacts(cityId?: string): Promise<DecisionFacts
         linkedSubjectNameKeys: new Set(linkedRows.map(r =>
             subjectNameKey(r.subject.cityId, r.subject.councilMeetingId, r.subject.name))),
         excerptSubjectIds: new Set(excerptRows.map(r => r.subjectId)),
+        subjectByHeldAda: new Map(holders.map(({ ada, ...holder }) => [ada, holder])),
         candidates,
         latestPollByMeeting,
         succeededPollMeetings,
@@ -223,14 +235,112 @@ export const isUnplacedQueueCandidate = (c: CandidateFacts): boolean =>
     c.councilMeetingId !== null && c.decisionId === null && c.dismissedAt === null
     && c.readStatus !== 'not_a_decision';
 
-/** True for read documents that declare a session we hold no meeting for. */
-export const isReadOrphanCandidate = (c: CandidateFacts): boolean =>
-    c.councilMeetingId === null && c.meetingDate !== null
-    && c.readStatus !== 'unread' && c.readStatus !== 'not_a_decision';
+/** One document waiting on a meeting whose ΑΔΑ another subject's decision already holds. */
+export interface MeetingConflictFacts {
+    candidate: CandidateFacts;
+    /** The subject holding the ΑΔΑ today. */
+    holder: AdaHolderFacts;
+    /** The claim as the reassign flow takes it, when the candidate names a subject without a decision. */
+    claim: CandidateConflict | null;
+}
 
-/** Classifier plumbing shared by the overview counts and the detail lists,
- * so the two always feed the classifier the same facts. */
-export function classifyUnmatchedIn(
+/** The documents waiting on one meeting: the conflicts, and every other waiting document. */
+export interface MeetingDocuments {
+    /** Waiting documents not shown as a conflict: a proposal or a document in the tray. */
+    unplaced: CandidateFacts[];
+    conflicts: MeetingConflictFacts[];
+}
+
+/**
+ * The documents waiting on every meeting of the facts, by meetingKey. A
+ * meeting with nothing waiting has no entry.
+ *
+ * Each meeting is routed with meetingDocumentQueues, the function its own
+ * decisions page routes with, over the rows that page loads: every unplaced
+ * queue candidate (unread ones included), in the page's publishDate, ΑΔΑ
+ * order. So the two pages cannot disagree about a meeting's conflicts. The
+ * overview counts a proposal as unplaced: the meeting page shows it on its
+ * subject's row, and it is still work that waits for a person.
+ *
+ * One addition the meeting page does not have: a claim recorded on a document
+ * that is already assigned (see getConflictingCandidates). The meeting page
+ * cannot show it, because it loads unassigned documents only. Only the
+ * overview's reassign flow resolves it, so the overview adds it as a conflict
+ * of the claiming subject's meeting. The two pages differ by these claims.
+ */
+export function deriveMeetingDocuments(
+    facts: DecisionFacts, claims: CandidateConflict[],
+): Map<string, MeetingDocuments> {
+    const claimByCandidate = new Map(claims.map(c => [c.candidateId, c]));
+    const waitingByMeeting = new Map<string, CandidateFacts[]>();
+    for (const c of facts.candidates) {
+        if (!isUnplacedQueueCandidate(c)) continue;
+        const key = meetingKey(c.cityId, c.councilMeetingId!);
+        const kept = waitingByMeeting.get(key);
+        if (kept) kept.push(c);
+        else waitingByMeeting.set(key, [c]);
+    }
+
+    const byMeeting = new Map<string, MeetingDocuments>();
+    const entryOf = (key: string): MeetingDocuments => {
+        let entry = byMeeting.get(key);
+        if (!entry) byMeeting.set(key, entry = { unplaced: [], conflicts: [] });
+        return entry;
+    };
+
+    for (const m of facts.meetings) {
+        const key = meetingKey(m.cityId, m.id);
+        const waiting = waitingByMeeting.get(key);
+        if (!waiting) continue;
+        const routable = waiting.map(c => ({ ...c, conflict: conflictingHolder(facts.subjectByHeldAda.get(c.ada), c.subjectId) }));
+        // The facts hold eligible subjects only. A candidate that suggests a
+        // withdrawn or ineligible subject lands in the tray here, as it does on
+        // the meeting page, which lists that subject but never as pending.
+        const linkedIds = new Set(m.subjects.filter(s => s.linked).map(s => s.id));
+        const queues = meetingDocumentQueues(
+            routable, m.subjects.map(s => ({ id: s.id, withdrawn: false })), id => linkedIds.has(id));
+        const unplaced = [...queues.unplaced, ...queues.proposalBySubject.values()];
+        if (unplaced.length === 0 && queues.conflicts.length === 0) continue;
+        const entry = entryOf(key);
+        entry.unplaced = unplaced;
+        entry.conflicts = queues.conflicts.map(({ candidate }) => ({
+            candidate, holder: candidate.conflict!,
+            claim: claimByCandidate.get(candidate.id) ?? null,
+        }));
+    }
+
+    const waitingIds = new Set(facts.candidates.filter(isUnplacedQueueCandidate).map(c => c.id));
+    const candidateById = new Map(facts.candidates.map(c => [c.id, c]));
+    for (const claim of claims) {
+        if (waitingIds.has(claim.candidateId)) continue;
+        const candidate = candidateById.get(claim.candidateId);
+        const holder = claim.existingDecision?.currentSubject;
+        if (!candidate || !holder) continue;
+        entryOf(meetingKey(claim.claimingSubject.cityId, claim.claimingSubject.councilMeetingId)).conflicts.push({
+            candidate, holder: { subjectId: holder.id, subjectName: holder.name, cityId: holder.cityId, councilMeetingId: holder.councilMeetingId }, claim,
+        });
+    }
+    return byMeeting;
+}
+
+/**
+ * True for read documents that declare a session we hold no meeting for. A
+ * document filed to a meeting that no longer exists counts too: the meeting
+ * was deleted, and the candidate has no foreign key to it.
+ */
+export function isReadOrphanCandidate(c: CandidateFacts, meetingKeys: ReadonlySet<string>): boolean {
+    const filed = c.councilMeetingId !== null && meetingKeys.has(meetingKey(c.cityId, c.councilMeetingId));
+    return !filed && c.meetingDate !== null
+        && c.readStatus !== 'unread' && c.readStatus !== 'not_a_decision';
+}
+
+/** The keys of every meeting of the facts, for isReadOrphanCandidate. */
+export const meetingKeysOf = (facts: DecisionFacts): Set<string> =>
+    new Set(facts.meetings.map(m => meetingKey(m.cityId, m.id)));
+
+/** Classifier plumbing for measureMeeting, which both the overview counts and
+ * the meeting rows read, so the two always feed the classifier the same facts. */
+function classifyUnmatchedIn(
     facts: DecisionFacts,
     stats: Map<string, MeetingCandidateStats>,
     meeting: MeetingFacts,
@@ -244,7 +354,7 @@ export function classifyUnmatchedIn(
 }
 
 /** Resolves one meeting's facts into the shape the accumulator folds — once per meeting, whatever the scope count. */
-function measureMeeting(
+export function measureMeeting(
     facts: DecisionFacts, stats: Map<string, MeetingCandidateStats>, m: MeetingFacts,
 ): MeasuredMeeting {
     return {
@@ -253,6 +363,21 @@ function measureMeeting(
             ? { linked: true, content: facts.excerptSubjectIds.has(s.id) }
             : { linked: false, cause: classifyUnmatchedIn(facts, stats, m, s) }),
     };
+}
+
+/**
+ * What one meeting contributes to coverage, or why it contributes nothing:
+ * the one rule that the city and body folds and the meeting rows all read,
+ * so a row can never show a bar for a meeting that the city bar leaves out.
+ */
+export function meetingMeasurement(
+    facts: DecisionFacts, stats: Map<string, MeetingCandidateStats>, m: MeetingFacts, now: Date,
+): MeasuredMeeting | UnmeasuredMeeting {
+    // A meeting that did not take place, or takes no decisions, has none to cover.
+    if (!takesPlace(m) || takesNoDecisions(m)) return 'notCounted';
+    if (!isMeasurable(m.dateTime, now)) return 'tooFresh';
+    if (m.subjects.length === 0) return 'noSubjects';
+    return measureMeeting(facts, stats, m);
 }
 
 /**
@@ -272,8 +397,9 @@ export async function getMissingSessionGroups(cityId: string): Promise<MissingSe
  */
 export function deriveMissingSessionGroups(facts: DecisionFacts): MissingSessionGroup[] {
     const meetingDatesByCity = collectMeetingDatesByCity(facts.meetings);
+    const meetingKeys = meetingKeysOf(facts);
     const rows = facts.candidates
-        .filter(isReadOrphanCandidate)
+        .filter(c => isReadOrphanCandidate(c, meetingKeys))
         .map(c => ({
             date: declaredCalendarDate(c.meetingDate!),
             days: nearestMeetingGapDays(declaredCalendarDate(c.meetingDate!), meetingDatesByCity.get(c.cityId) ?? []),
@@ -307,10 +433,8 @@ function collectMeetingDatesByCity(meetings: MeetingFacts[]): Map<string, string
  */
 export async function getDecisionHealth(cityId?: string): Promise<CityDecisionHealth[]> {
     const now = new Date();
-    const [facts, conflictList] = await Promise.all([
+    const [facts, claims] = await Promise.all([
         fetchDecisionFacts(cityId),
-        // The exact conflict queue, shared with the detail view — the count is
-        // the list's length, so the two can never drift apart.
         getConflictingCandidates(cityId ? { cityId } : undefined),
     ]);
     const stats = collectMeetingCandidateStats(facts.candidates);
@@ -374,11 +498,8 @@ export async function getDecisionHealth(cityId?: string): Promise<CityDecisionHe
     };
 
     for (const m of facts.meetings) {
-        // A meeting that did not take place, or takes no decisions, has none to cover.
-        if (!takesPlace(m) || takesNoDecisions(m)) continue;
-        if (!isMeasurable(m.dateTime, now)) continue;
-        if (m.subjects.length === 0) continue;
-        const measured = measureMeeting(facts, stats, m);
+        const measured = meetingMeasurement(facts, stats, m, now);
+        if (typeof measured === 'string') continue;
         const entry = { dateTime: m.dateTime, measured };
         const cityRow = rowByCity.get(m.cityId)!;
         accumulateMeeting(cityRow, measured);
@@ -396,13 +517,21 @@ export async function getDecisionHealth(cityId?: string): Promise<CityDecisionHe
     }
 
     // Work queues — always all-time, folded into the city and its body alike.
-    for (const c of conflictList) {
-        const { cityId: id, councilMeetingId } = c.claimingSubject;
-        const row = rowByCity.get(id);
+    // The documents are counted per meeting, by the derivation the city detail
+    // lists them with, so a city's count is the sum of its meeting rows.
+    const documents = deriveMeetingDocuments(facts, claims);
+    for (const m of facts.meetings) {
+        const docs = documents.get(meetingKey(m.cityId, m.id));
+        if (!docs) continue;
+        const row = rowByCity.get(m.cityId);
         if (!row) continue;
-        row.conflicts += 1;
-        const bodyRow = bodyRowOfMeeting(id, councilMeetingId);
-        if (bodyRow) bodyRow.conflicts += 1;
+        row.unplacedCandidates += docs.unplaced.length;
+        row.conflicts += docs.conflicts.length;
+        const bodyRow = bodyRowOfMeeting(m.cityId, m.id);
+        if (bodyRow) {
+            bodyRow.unplacedCandidates += docs.unplaced.length;
+            bodyRow.conflicts += docs.conflicts.length;
+        }
     }
     for (const latest of facts.latestPollByMeeting.values()) {
         if (latest.status !== 'failed') continue;
@@ -412,18 +541,11 @@ export async function getDecisionHealth(cityId?: string): Promise<CityDecisionHe
         const bodyRow = bodyRowOfMeeting(latest.cityId, latest.councilMeetingId);
         if (bodyRow) bodyRow.failedMeetings += 1;
     }
+    const meetingKeys = meetingKeysOf(facts);
     for (const c of facts.candidates) {
         const row = rowByCity.get(c.cityId);
         if (!row) continue;
-        if (isUnplacedQueueCandidate(c)) {
-            row.unplacedCandidates += 1;
-            if (c.readStatus === 'unread') row.unplacedUnread += 1;
-            const bodyRow = bodyRowOfMeeting(c.cityId, c.councilMeetingId!);
-            if (bodyRow) {
-                bodyRow.unplacedCandidates += 1;
-                if (c.readStatus === 'unread') bodyRow.unplacedUnread += 1;
-            }
-        } else if (isReadOrphanCandidate(c)) {
+        if (isReadOrphanCandidate(c, meetingKeys)) {
             const days = nearestMeetingGapDays(
                 declaredCalendarDate(c.meetingDate!), meetingDatesByCity.get(c.cityId) ?? []);
             row.unplaceable[unplaceableKind(days)] += 1;
@@ -438,10 +560,9 @@ export async function getDecisionHealth(cityId?: string): Promise<CityDecisionHe
     }
 
     // A city with neither mature eligible meetings nor queue work drops out.
-    // Unread backfill rows are a count, not triage work, so they hold no city.
     const kept = rows.filter(r =>
         r.eligibleSubjects > 0
-        || r.unplacedCandidates - r.unplacedUnread > 0
+        || r.unplacedCandidates > 0
         || r.unplaceable.total > 0
         || r.conflicts > 0
         || r.failedMeetings > 0);

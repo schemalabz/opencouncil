@@ -13,8 +13,11 @@ jest.mock('@/lib/auth', () => ({
 import prisma from '@/lib/db/prisma'
 import { getDecisionHealth, cityState } from '@/lib/db/decisionHealth'
 import { getCityDecisionDetail } from '@/lib/db/decisionHealthDetail'
-import { applyCandidateConflictResolution, getConflictingCandidates } from '@/lib/db/decisionCandidates'
+import {
+    applyCandidateConflictResolution, getConflictingCandidates, getUnresolvedCandidatesForMeeting,
+} from '@/lib/db/decisionCandidates'
 import { AWAITING_DECISIONS_MEETING_WHERE } from '@/lib/db/decisionEligibility'
+import { meetingPageQueues } from '@/components/meetings/decisions/candidates'
 import { resetDatabase } from '../helpers/test-db'
 import {
     createAdministrativeBody,
@@ -76,7 +79,6 @@ describe('getDecisionHealth', () => {
         expect(c.linkedSubjects).toBe(1)
         expect(c.failedMeetings).toBe(0)
         expect(c.unplacedCandidates).toBe(1)
-        expect(c.unplacedUnread).toBe(0)
         expect(c.unplaceable).toEqual({ sameDayOtherBody: 0, nearbySessionMissing: 0, sessionUnknown: 1, total: 1 })
         expect(c.unmatchedTaxonomy).toEqual({ notProcessed: 0, candidatesUnmatched: 1, nothingFetched: 0, duplicateSubject: 0 })
         // The decision has no excerpt: no content link.
@@ -147,9 +149,9 @@ describe('coverage window', () => {
         const rows = await getDecisionHealth('c1')
         expect(rows[0].meetings).toBe(1)
         expect(rows[0].eligibleSubjects).toBe(1)
+        // Only the meeting that took place has a gap, so only it is on the worklist.
         const detail = await getCityDecisionDetail('c1')
-        const unmatched = Object.values(detail!.unmatched).flat().map((s) => s.councilMeetingId)
-        expect(new Set(unmatched)).toEqual(new Set(['m-scheduled']))
+        expect(detail.meetings.map(m => m.id)).toEqual(['m-scheduled'])
     })
 })
 
@@ -301,7 +303,11 @@ describe('conflict detection', () => {
             id: 'm1', administrativeBodyId: body.id, dateTime: new Date('2025-01-10T10:00:00Z'),
         })
         const a = await createSubject(meeting.id, city.id, { name: 'A', agendaItemIndex: 1 })
-        const b = await createSubject(meeting.id, city.id, { name: 'B', agendaItemIndex: 2 })
+        // B sits on another meeting: a claim is filed under the claimant's meeting.
+        const claimantMeeting = await createMeeting(city.id, {
+            id: 'm2', administrativeBodyId: body.id, dateTime: new Date('2025-01-17T10:00:00Z'),
+        })
+        const b = await createSubject(claimantMeeting.id, city.id, { name: 'B', agendaItemIndex: 1 })
         const c = await createSubject(meeting.id, city.id, { name: 'C', agendaItemIndex: 3 })
         const d = await createSubject(meeting.id, city.id, { name: 'D', agendaItemIndex: 4 })
 
@@ -339,6 +345,120 @@ describe('conflict detection', () => {
 
         const rows = await getDecisionHealth('c1')
         expect(rows[0].conflicts).toBe(2)
+
+        // The counter-proposal sits on an assigned row, which the meeting page
+        // never loads: the overview lists it on the claimant's meeting, resolvable.
+        const detail = await getCityDecisionDetail('c1')
+        const conflictsOf = (id: string) => detail.meetings.find(m => m.id === id)!.conflictDocuments
+            .map(cf => [cf.document.ada, cf.claim?.claimingSubject.id])
+        expect(conflictsOf('m1')).toEqual([['ADA-Y', c.id]])
+        expect(conflictsOf('m2')).toEqual([['ADA-X', b.id]])
+    })
+})
+
+describe('waiting documents per meeting', () => {
+    beforeEach(async () => {
+        await resetDatabase(prisma)
+    })
+
+    test('the overview counts a meeting as its decisions page does, and the city sums the rows', async () => {
+        const city = await createCity({ id: 'c1', diavgeiaUid: 'DIAV-1', status: 'supported' })
+        const body = await createAdministrativeBody(city.id, { notificationBehavior: 'NOTIFICATIONS_DISABLED' })
+        const meeting = await createMeeting(city.id, {
+            id: 'm1', administrativeBodyId: body.id, dateTime: new Date('2025-01-10T10:00:00Z'),
+        })
+        const holder = await createSubject(meeting.id, city.id, { name: 'A', agendaItemIndex: 1 })
+        const open = await createSubject(meeting.id, city.id, { name: 'B', agendaItemIndex: 2 })
+        const claimed = await createSubject(meeting.id, city.id, { name: 'C', agendaItemIndex: 3 })
+        const otherHolder = await createSubject(meeting.id, city.id, { name: 'D', agendaItemIndex: 4 })
+        await prisma.decision.create({ data: { subjectId: holder.id, ada: 'ADA-A', pdfUrl: 'https://example.com/a.pdf' } })
+        await prisma.decision.create({ data: { subjectId: otherHolder.id, ada: 'ADA-B', pdfUrl: 'https://example.com/b.pdf' } })
+
+        const doc = (ada: string, day: number, data: { subjectId?: string; readStatus?: string; dismissedAt?: Date } = {}) =>
+            prisma.decisionCandidate.create({
+                data: {
+                    cityId: city.id, councilMeetingId: meeting.id, ada, pdfUrl: `https://example.com/${ada}.pdf`,
+                    readStatus: 'ok', publishDate: new Date(`2025-01-${String(day).padStart(2, '0')}T12:00:00Z`), ...data,
+                },
+            })
+        await doc('ADA-P1', 11, { subjectId: open.id })     // proposes itself on B: the overview counts it as unplaced
+        await doc('ADA-P2', 12, { subjectId: open.id })     // B is taken by P1: waits in the tray
+        await doc('ADA-U', 13, { readStatus: 'unread' })    // never read: still waits
+        await doc('ADA-A', 14, { subjectId: claimed.id })   // A holds ADA-A and C claims it: a resolvable conflict
+        await doc('ADA-B', 15)                              // D holds ADA-B, no claimant: a view-only conflict
+        await doc('ADA-D', 16, { dismissedAt: new Date() }) // dismissed: gone
+        await doc('ADA-N', 17, { readStatus: 'not_a_decision' })
+
+        // A Λογοδοσία meeting takes no decisions, but a document filed to it still waits.
+        const logodosia = await createMeeting(city.id, {
+            id: 'm-lg', administrativeBodyId: body.id, kind: 'accountability', dateTime: new Date('2025-02-01T10:00:00Z'),
+        })
+        await prisma.decisionCandidate.create({
+            data: { cityId: city.id, councilMeetingId: logodosia.id, ada: 'ADA-LG', pdfUrl: 'https://example.com/lg.pdf', readStatus: 'ok' },
+        })
+
+        // The meeting page's own count, as MeetingDecisionsPage computes it.
+        const candidates = await getUnresolvedCandidatesForMeeting(city.id, meeting.id)
+        const subjects = await prisma.subject.findMany({ where: { councilMeetingId: meeting.id }, include: { decision: true } })
+        const page = meetingPageQueues(candidates, subjects, id => subjects.some(s => s.id === id && s.decision !== null))
+
+        const detail = await getCityDecisionDetail(city.id)
+        const row = detail.meetings.find(m => m.id === meeting.id)!
+        // Same conflicts as the page; unplaced is the page's tray plus its proposals.
+        expect([row.conflicts, row.unplaced]).toEqual([page.conflicts.length, page.unplaced.length + page.proposalBySubject.size])
+        expect([row.conflicts, row.unplaced]).toEqual([2, 3])
+        expect(row.conflictDocuments.map(cf => [cf.document.ada, cf.holder.subjectId, cf.claim?.claimingSubject.id ?? null]))
+            .toEqual([['ADA-A', holder.id, claimed.id], ['ADA-B', otherHolder.id, null]])
+        expect(row.unplacedDocuments.map(d => d.ada).sort()).toEqual(['ADA-P1', 'ADA-P2', 'ADA-U'])
+
+        const lg = detail.meetings.find(m => m.id === logodosia.id)!
+        expect(lg.coverage).toBe('notCounted')
+        expect(lg.unplaced).toBe(1)
+
+        const [cityRow] = await getDecisionHealth(city.id)
+        const sum = (f: (m: typeof row) => number) => detail.meetings.reduce((n, m) => n + f(m), 0)
+        expect(cityRow.unplacedCandidates).toBe(sum(m => m.unplaced))
+        expect(cityRow.conflicts).toBe(sum(m => m.conflicts))
+        expect([cityRow.unplacedCandidates, cityRow.conflicts]).toEqual([4, 2])
+        expect(cityRow.bodies[0].unplacedCandidates).toBe(4)
+    })
+
+    test('a holder in another city makes a conflict here, as it does on the meeting page', async () => {
+        const city = await createCity({ id: 'c1', diavgeiaUid: 'DIAV-1', status: 'supported' })
+        const meeting = await createMeeting(city.id, { id: 'm1', dateTime: new Date('2025-01-10T10:00:00Z') })
+        await createSubject(meeting.id, city.id, { name: 'A', agendaItemIndex: 1 })
+        await prisma.decisionCandidate.create({
+            data: { cityId: city.id, councilMeetingId: meeting.id, ada: 'ADA-X', pdfUrl: 'https://example.com/x.pdf', readStatus: 'ok' },
+        })
+        const other = await createCity({ id: 'c2', diavgeiaUid: 'DIAV-2', status: 'supported' })
+        const otherMeeting = await createMeeting(other.id, { id: 'm2', dateTime: new Date('2025-01-10T10:00:00Z') })
+        const otherSubject = await createSubject(otherMeeting.id, other.id, { name: 'Z', agendaItemIndex: 1 })
+        await prisma.decision.create({ data: { subjectId: otherSubject.id, ada: 'ADA-X', pdfUrl: 'https://example.com/x.pdf' } })
+
+        const page = await getUnresolvedCandidatesForMeeting(city.id, meeting.id)
+        expect(page[0].conflict?.subjectId).toBe(otherSubject.id)
+
+        const [row] = (await getCityDecisionDetail(city.id)).meetings
+        expect([row.conflicts, row.unplaced]).toEqual([1, 0])
+        expect(row.conflictDocuments[0].holder).toMatchObject({ subjectId: otherSubject.id, cityId: other.id, councilMeetingId: otherMeeting.id })
+        expect((await getDecisionHealth(city.id))[0].conflicts).toBe(1)
+        expect((await getDecisionHealth()).find(r => r.cityId === city.id)!.conflicts).toBe(1)
+    })
+
+    test('a read document filed to a deleted meeting counts as a decision without a meeting', async () => {
+        const city = await createCity({ id: 'c1', diavgeiaUid: 'DIAV-1', status: 'supported' })
+        const meeting = await createMeeting(city.id, { id: 'm1', dateTime: new Date('2025-01-10T10:00:00Z') })
+        await createSubject(meeting.id, city.id, { name: 'A', agendaItemIndex: 1 })
+        await prisma.decisionCandidate.create({
+            data: {
+                cityId: city.id, councilMeetingId: 'deleted', ada: 'ADA-G', pdfUrl: 'https://example.com/g.pdf',
+                readStatus: 'ok', meetingDate: new Date('2025-03-01T00:00:00Z'),
+            },
+        })
+        const [row] = await getDecisionHealth(city.id)
+        expect([row.unplacedCandidates, row.unplaceable.total]).toEqual([0, 1])
+        const detail = await getCityDecisionDetail(city.id)
+        expect(detail.missingSessions.flatMap(g => g.documents.map(d => d.ada))).toEqual(['ADA-G'])
     })
 })
 
@@ -588,20 +708,22 @@ describe('per-body breakdown', () => {
         expect(row.bodies.map(b => b.body?.id ?? null)).toEqual([body.id])
     })
 
-    test('the detail maps every meeting of the city to its body', async () => {
+    test('each meeting row carries its body, and the body rows sum the meeting rows', async () => {
         const city = await seedCityWithBodies()
+        // A document on the committee meeting whose ΑΔΑ a council subject holds: a committee conflict.
+        await prisma.decisionCandidate.create({
+            data: { cityId: city.id, councilMeetingId: 'm2', ada: 'ADA-L', pdfUrl: 'https://example.com/l2.pdf', readStatus: 'ok' },
+        })
         const detail = await getCityDecisionDetail(city.id)
-        expect(detail.bodyIdByMeeting).toEqual({ m1: 'b-council', m2: 'b-committee', m3: null })
-        const referenced = [
-            ...detail.conflicts.map(c => c.claimingSubject.councilMeetingId),
-            ...detail.unplaced.map(u => u.councilMeetingId),
-            ...detail.failedMeetings.map(m => m.id),
-            ...detail.unmatched.candidatesUnmatched.map(s => s.councilMeetingId),
-            ...detail.unmatched.nothingFetched.map(s => s.councilMeetingId),
-            ...detail.unmatched.duplicateSubject.map(s => s.councilMeetingId),
-            ...detail.unmatched.notProcessed.map(m => m.councilMeetingId),
-        ]
-        expect(referenced.length).toBeGreaterThan(0)
-        expect(referenced.every(id => id in detail.bodyIdByMeeting)).toBe(true)
+        expect(Object.fromEntries(detail.meetings.map(m => [m.id, m.administrativeBodyId])))
+            .toEqual({ m1: 'b-council', m2: 'b-committee', m3: null })
+        const [row] = await getDecisionHealth(city.id)
+        for (const b of row.bodies) {
+            const meetings = detail.meetings.filter(m => m.administrativeBodyId === (b.body?.id ?? null))
+            expect(b.unplacedCandidates).toBe(meetings.reduce((n, m) => n + m.unplaced, 0))
+            expect(b.conflicts).toBe(meetings.reduce((n, m) => n + m.conflicts, 0))
+            expect(b.failedMeetings).toBe(meetings.filter(m => m.pollFailed).length)
+        }
+        expect(row.bodies.find(b => b.body?.id === 'b-committee')!.conflicts).toBe(1)
     })
 })

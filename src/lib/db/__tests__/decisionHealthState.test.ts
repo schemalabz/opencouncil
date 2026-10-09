@@ -1,7 +1,7 @@
 import { cityState } from '../decisionHealthState';
 
 const base = {
-    inScope: true, failedMeetings: 0, unplacedCandidates: 0, unplacedUnread: 0, conflicts: 0,
+    inScope: true, failedMeetings: 0, unplacedCandidates: 0, conflicts: 0,
     polledMeetings: 5, meetings: 5,
 };
 
@@ -17,11 +17,6 @@ describe('cityState', () => {
     it('reports work waiting for a human before drain progress', () => {
         expect(cityState({ ...base, unplacedCandidates: 3, polledMeetings: 1 })).toBe('needsTriage');
         expect(cityState({ ...base, conflicts: 1 })).toBe('needsTriage');
-    });
-
-    it('never demands triage for unread backfill rows alone', () => {
-        expect(cityState({ ...base, unplacedCandidates: 4, unplacedUnread: 4 })).toBe('drained');
-        expect(cityState({ ...base, unplacedCandidates: 4, unplacedUnread: 3 })).toBe('needsTriage');
     });
 
     it('separates a city never polled from one part-way through', () => {

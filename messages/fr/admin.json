@@ -824,6 +824,7 @@
     "detailError": "Le chargement des détails a échoué",
     "loadingDetail": "Chargement des détails…",
     "openMeeting": "Ouvrir la séance",
+    "newTab": "s'ouvre dans un nouvel onglet",
     "hero": {
       "withDecision": "sujets avec décision",
       "unplaced": "décisions non classées",
@@ -860,9 +861,7 @@
       "diavgeia": "Diavgeia"
     },
     "sections": {
-      "withoutDecision": "Sujets sans décision",
-      "nothingWaiting": "Rien en attente",
-      "unreadBackfill": "{count, plural, one {# ligne non lue issue du rattrapage — aucune action requise} other {# lignes non lues issues du rattrapage — aucune action requise}}"
+      "nothingWaiting": "Rien en attente"
     },
     "missing": {
       "sameDayOtherBody": "même jour, autre organe",
@@ -870,16 +869,9 @@
       "sessionUnknown": "séance inconnue",
       "hint": "Dès que la séance est ajoutée, les décisions correspondantes se lient au prochain pollDecisions."
     },
-    "taxonomy": {
-      "notProcessed": "dans des séances non traitées par le pipeline actuel",
-      "candidatesUnmatched": "des candidates existaient, aucune n'a correspondu",
-      "nothingFetched": "aucun acte publié (probable)",
-      "duplicateSubject": "sujet en double dans la même séance",
-      "subjectCount": "{count, plural, one {# sujet} other {# sujets}}",
-      "partial": "affichage de {listed} sur {count}, les plus récentes"
-    },
     "conflict": {
       "claims": "revendiquée par « {subject} »",
+      "heldBy": "déjà liée à « {subject} »",
       "claimantMeeting": "Séance du demandeur",
       "holderMeeting": "Séance du détenteur",
       "reassigned": "Décision déplacée",
@@ -889,24 +881,37 @@
     },
     "filters": {
       "pending": "Toutes",
-      "pendingDesc": "Tout ce qui attend une action — conflits, non classées et sans séance réunis.",
+      "pendingDesc": "Chaque séance avec du travail : décisions en attente, recherche échouée ou lacune de notre côté — {meetings, plural, one {# séance} other {# séances}}.",
       "conflicts": "Conflits",
-      "conflictsDesc": "La même décision est revendiquée par un sujet alors qu'elle est déjà liée à un autre.",
+      "conflictsDesc": "Décisions en attente déjà liées à un autre sujet, sur {meetings, plural, one {# séance} other {# séances}}.",
       "unplaced": "Non classées",
-      "unplacedDesc": "Décisions lues de la séance qu'aucun sujet n'a reprises automatiquement.",
+      "unplacedDesc": "Décisions pas encore placées sur un sujet, sur {meetings, plural, one {# séance} other {# séances}}.",
       "noSession": "Sans séance",
-      "noSessionDesc": "Décisions lues déclarant une séance absente de nos données."
+      "noSessionDesc": "Décisions lues déclarant une séance absente de nos données. Elles n’appartiennent à aucune séance."
     },
     "bodies": {
       "noBody": "(sans organe)",
       "orgWide": "organisme entier",
       "orgWideExplain": "Sans unités, la recherche couvre tout l'organisme : plus de résultats sans rapport et plus de candidates sans correspondance.",
-      "noMeetingsInRange": "aucune séance sur la période",
+      "noMeetingsInRange": "aucune séance mature",
       "orphansHidden": "Les décisions sans séance n'appartiennent à aucun organe — elles n'apparaissent que dans la vue de la commune.",
       "details": "Détails des organes",
       "openInDiavgeia": "Ouvrir dans Diavgeia",
       "all": "Tous les organes"
     },
+    "readIssues": "{count, plural, one {# read issue} other {# read issues}}",
+    "meetings": {
+      "tooFresh": "trop récente pour être mesurée",
+      "notCounted": "non comptée dans la couverture",
+      "noSubjects": "aucun sujet éligible",
+      "more": "+{count} de plus",
+      "surplusExplain": "{count, plural, one {# décision non classée de plus que les sujets sans décision} other {# décisions non classées de plus que les sujets sans décision}}. Des points manquent probablement à l’ordre du jour.",
+      "capped": "Affichage des {shown} avec le plus de travail."
+    },
+    "noSession": {
+      "title": "Décisions sans séance"
+    },
+    "subjectCount": "{count, plural, one {# sujet} other {# sujets}}",
     "bandLabel": {
       "read": "liées, avec texte",
       "unread": "liées, texte non lu",
@@ -918,8 +923,7 @@
       "unread": "Le sujet a sa décision. Nous n'avons pas encore lu le corps du document.",
       "ourGap": "Le sujet n'a pas de décision et la cause est de notre côté : un document récupéré n'a correspondu à aucun sujet, la séance n'a jamais été traitée, ou un sujet en double détient la décision.",
       "theirGap": "Nous avons interrogé la séance dans les unités Diavgeia que nous suivons et n'avons trouvé aucun acte pour ce sujet. L'acte n'a peut-être pas été publié, ou il l'a été dans une autre unité."
-    },
-    "readIssues": "{count, plural, one {# read issue} other {# read issues}}"
+    }
   },
   "conventions": {
     "rollCallLayout": {

@@ -12,8 +12,6 @@ export interface CityStateInput {
     /** Meetings whose most recent poll attempt failed. */
     failedMeetings: number;
     unplacedCandidates: number;
-    /** Unread backfill rows are counted but are not triage work. */
-    unplacedUnread: number;
     conflicts: number;
     polledMeetings: number;
     meetings: number;
@@ -27,9 +25,7 @@ export interface CityStateInput {
 export function cityState(c: CityStateInput): CityState {
     if (!c.inScope) return 'outOfScope';
     if (c.failedMeetings > 0) return 'blocked';
-    // Unread backfill rows are excluded: the UI shows them as a note, not as
-    // work, and a state must never demand attention with nothing actionable.
-    if (c.unplacedCandidates - c.unplacedUnread > 0 || c.conflicts > 0) return 'needsTriage';
+    if (c.unplacedCandidates > 0 || c.conflicts > 0) return 'needsTriage';
     if (c.polledMeetings === 0) return 'notStarted';
     if (c.polledMeetings < c.meetings) return 'draining';
     return 'drained';

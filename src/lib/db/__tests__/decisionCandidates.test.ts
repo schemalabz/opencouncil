@@ -21,7 +21,7 @@ function row(ada: string, overrides: Partial<Parameters<typeof shapeCandidates>[
 
 describe('shapeCandidates', () => {
     it('marks a candidate whose ADA is held by another subject as conflicting', () => {
-        const holders: AdaHolder[] = [{ ada: 'A1', subjectId: 'sub-9', subjectName: 'Έγκριση προϋπολογισμού' }];
+        const holders: AdaHolder[] = [{ ada: 'A1', subjectId: 'sub-9', subjectName: 'Έγκριση προϋπολογισμού', cityId: 'c', councilMeetingId: 'm-9' }];
         const shaped = shapeCandidates([row('A1'), row('A2')], holders, ATHENS);
         expect(shaped[0].conflict).toEqual({ subjectId: 'sub-9', subjectName: 'Έγκριση προϋπολογισμού' });
         expect(shaped[1].conflict).toBeNull();

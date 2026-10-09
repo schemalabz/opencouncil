@@ -1,10 +1,11 @@
 import {
     accumulateMeeting, bodyKey, classifyUnmatchedSubject, collectMeetingCandidateStats,
-    compareBodyRows, compareDecisionNumbers, coverageBands, declaredCalendarDate, emptyCoverage,
+    compareBodyRows, compareDecisionNumbers, compareMeetingWork, coverageBands, declaredCalendarDate,
+    emptyCoverage, meetingHasWork, meetingQueueSize, sumCoverage,
     isMeasurable, MATURITY_DAYS, meetingKey, nearestMeetingGapDays, recentCoverage,
-    RECENT_SESSIONS, subjectNameKey, sumCoverage,
+    RECENT_SESSIONS, subjectNameKey,
 } from '../decisionHealthDerive';
-import type { CoverageMeasures, MeasuredMeeting } from '../decisionHealthDerive';
+import type { CoverageMeasures, MeasuredMeeting, MeetingWork } from '../decisionHealthDerive';
 
 describe('classifyUnmatchedSubject', () => {
     const subject = { cityId: 'city1', councilMeetingId: 'm1', name: 'Θέμα Α' };
@@ -263,6 +264,82 @@ describe('recentCoverage', () => {
     });
 });
 
+describe('meetingHasWork', () => {
+    const coverage = (over: Partial<CoverageMeasures['unmatchedTaxonomy']>): CoverageMeasures => ({
+        ...emptyCoverage(),
+        meetings: 1, polledMeetings: 1, eligibleSubjects: 4, linkedSubjects: 1, contentLinks: 1,
+        unmatchedTaxonomy: { notProcessed: 0, candidatesUnmatched: 0, nothingFetched: 0, duplicateSubject: 0, ...over },
+    });
+    const work = (over: Partial<MeetingWork> = {}): MeetingWork =>
+        ({ coverage: 'tooFresh', unplaced: 0, conflicts: 0, pollFailed: false, ...over });
+
+    test('an unplaced document is work the day it arrives, however fresh the meeting', () => {
+        expect(meetingHasWork(work({ unplaced: 1 }))).toBe(true);
+        expect(meetingHasWork(work({ conflicts: 1 }))).toBe(true);
+        expect(meetingHasWork(work({ pollFailed: true }))).toBe(true);
+    });
+
+    test('a meeting too fresh to measure is not work on its gap alone', () => {
+        expect(meetingHasWork(work({ coverage: 'tooFresh' }))).toBe(false);
+    });
+
+    test('a Λογοδοσία meeting is work only for its documents', () => {
+        expect(meetingHasWork(work({ coverage: 'notCounted' }))).toBe(false);
+        expect(meetingHasWork(work({ coverage: 'notCounted', unplaced: 1 }))).toBe(true);
+    });
+
+    test('a mature gap that is theirs is nobody\u2019s task', () => {
+        expect(meetingHasWork(work({ coverage: coverage({ nothingFetched: 3 }) }))).toBe(false);
+    });
+
+    test('a mature gap that is ours is work', () => {
+        expect(meetingHasWork(work({ coverage: coverage({ candidatesUnmatched: 1 }) }))).toBe(true);
+        expect(meetingHasWork(work({ coverage: coverage({ notProcessed: 1 }) }))).toBe(true);
+        expect(meetingHasWork(work({ coverage: coverage({ duplicateSubject: 1 }) }))).toBe(true);
+    });
+
+    test('a fully covered meeting with no queue is done', () => {
+        expect(meetingHasWork(work({ coverage: coverage({}) }))).toBe(false);
+    });
+
+    test('the queue size counts documents only, never a failed poll', () => {
+        expect(meetingQueueSize(work({ unplaced: 2, conflicts: 1, pollFailed: true }))).toBe(3);
+    });
+});
+
+describe('compareMeetingWork', () => {
+    const row = (sessionDate: string, over: Partial<MeetingWork> = {}): MeetingWork & { sessionDate: string } =>
+        ({ sessionDate, coverage: 'tooFresh', unplaced: 0, conflicts: 0, pollFailed: false, ...over });
+    const gap = (ourGap: number): CoverageMeasures => ({
+        ...emptyCoverage(), eligibleSubjects: ourGap, 
+        unmatchedTaxonomy: { notProcessed: ourGap, candidatesUnmatched: 0, nothingFetched: 0, duplicateSubject: 0 },
+    });
+
+    test('queue size outranks everything else', () => {
+        const heavy = row('2020-01-01', { unplaced: 5 });
+        const recent = row('2026-09-01', { coverage: gap(99) });
+        expect([recent, heavy].sort(compareMeetingWork)[0]).toBe(heavy);
+    });
+
+    test('our gap breaks a queue tie', () => {
+        const wide = row('2020-01-01', { unplaced: 1, coverage: gap(9) });
+        const narrow = row('2026-09-01', { unplaced: 1, coverage: gap(1) });
+        expect([narrow, wide].sort(compareMeetingWork)[0]).toBe(wide);
+    });
+
+    test('the newest session breaks a full tie', () => {
+        const older = row('2026-01-01', { unplaced: 1 });
+        const newer = row('2026-09-01', { unplaced: 1 });
+        expect([older, newer].sort(compareMeetingWork)[0]).toBe(newer);
+    });
+
+    test('a failed poll does not move a meeting up, even when everything else ties', () => {
+        const olderFailed = row('2026-01-01', { unplaced: 1, coverage: gap(2), pollFailed: true });
+        const newer = row('2026-09-01', { unplaced: 1, coverage: gap(2) });
+        expect([olderFailed, newer].sort(compareMeetingWork)[0]).toBe(newer);
+    });
+});
+
 describe('sumCoverage', () => {
     const scope = (eligible: number, linked: number, content: number, nothingFetched: number): CoverageMeasures => ({
         meetings: 1, polledMeetings: 1, eligibleSubjects: eligible, linkedSubjects: linked, contentLinks: content,
@@ -287,5 +364,24 @@ describe('sumCoverage', () => {
 
     test('no scopes sums to nothing', () => {
         expect(sumCoverage([])).toEqual(emptyCoverage());
+    });
+});
+
+describe('a failed poll in the worklist', () => {
+    const gap = (ourGap: number): CoverageMeasures => ({
+        ...emptyCoverage(), eligibleSubjects: ourGap,
+        unmatchedTaxonomy: { notProcessed: ourGap, candidatesUnmatched: 0, nothingFetched: 0, duplicateSubject: 0 },
+    });
+    const row = (sessionDate: string, over: Partial<MeetingWork>): MeetingWork & { sessionDate: string } =>
+        ({ sessionDate, coverage: 'tooFresh', unplaced: 0, conflicts: 0, pollFailed: false, ...over });
+
+    test('qualifies a meeting that has nothing else', () => {
+        expect(meetingHasWork(row('2026-01-01', { pollFailed: true }))).toBe(true);
+    });
+
+    test('does not lift a small gap above a large one', () => {
+        const failedSmall = row('2026-09-01', { pollFailed: true, coverage: gap(1) });
+        const largeGap = row('2026-01-01', { coverage: gap(26) });
+        expect([failedSmall, largeGap].sort(compareMeetingWork)[0]).toBe(largeGap);
     });
 });

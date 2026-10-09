@@ -9,7 +9,6 @@ import { sumCoverage, type CoverageMeasures } from '@/lib/db/decisionHealthDeriv
  */
 export interface ConvergenceTotals extends CoverageMeasures {
     unplaced: number;
-    unplacedUnread: number;
     conflicts: number;
     unplaceable: number;
 }
@@ -20,7 +19,6 @@ export function convergenceTotals(cities: CityDecisionHealth[]): ConvergenceTota
     return {
         ...sumCoverage(inScope),
         unplaced: sum(c => c.unplacedCandidates),
-        unplacedUnread: sum(c => c.unplacedUnread),
         conflicts: sum(c => c.conflicts),
         unplaceable: sum(c => c.unplaceable.total),
     };

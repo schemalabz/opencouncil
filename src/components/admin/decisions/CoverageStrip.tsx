@@ -23,8 +23,14 @@ export const BAND_CLASS = {
  * so every band explains itself to a mouse, a keyboard and a touch alike, and
  * the bar needs no ledger of counts beside it.
  */
-export function CoverageStrip({ coverage, className }: {
+export function CoverageStrip({ coverage, surplus = 0, className }: {
     coverage: CoverageMeasures;
+    /**
+     * Loose documents beyond the subjects that lack one. It means the meeting
+     * holds more decisions than the agenda has room for, so the agenda is
+     * probably missing items rather than the documents being wrong.
+     */
+    surplus?: number;
     className?: string;
 }) {
     const t = useTranslations('admin.decisionsOverview');
@@ -59,6 +65,28 @@ export function CoverageStrip({ coverage, className }: {
                     </TooltipContent>
                 </Tooltip>
             </TooltipProvider>
+            <SurplusMark surplus={surplus} />
         </span>
+    );
+}
+
+/** The `+N` mark: more waiting documents than subjects without a decision. */
+export function SurplusMark({ surplus }: { surplus: number }) {
+    const t = useTranslations('admin.decisionsOverview');
+    const locale = useLocale();
+    if (surplus <= 0) return null;
+    return (
+        <TooltipProvider delayDuration={150}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <button type="button"
+                        className="shrink-0 text-[10px] font-semibold leading-none text-amber-700">
+                        <span aria-hidden>+{surplus.toLocaleString(locale)}</span>
+                        <span className="sr-only">{t('meetings.surplusExplain', { count: surplus })}</span>
+                    </button>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-64 text-xs">{t('meetings.surplusExplain', { count: surplus })}</TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
     );
 }
