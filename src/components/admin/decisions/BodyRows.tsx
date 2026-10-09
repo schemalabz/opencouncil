@@ -97,7 +97,7 @@ export function BodyRows({ city, selected, onSelect }: {
                                                 <b>{row.linkedSubjects.toLocaleString(locale)}</b>
                                                 <span className="text-muted-foreground"> / {row.eligibleSubjects.toLocaleString(locale)}</span>
                                             </span>
-                                            <CoverageStrip content={row.contentLinks} linked={row.linkedSubjects} eligible={row.eligibleSubjects} />
+                                            <CoverageStrip coverage={row} />
                                         </>
                                     )}
                                 </span>

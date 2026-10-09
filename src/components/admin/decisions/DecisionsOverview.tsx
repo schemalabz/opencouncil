@@ -7,9 +7,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import type { CityDecisionHealth } from '@/lib/db/decisionHealth';
 import type { DecisionReadIssueCount } from '@/lib/db/decisions';
 import { cityState } from '@/lib/db/decisionHealthState';
+import { coverageBands, COVERAGE_BAND_ORDER, type CoverageBand } from '@/lib/db/decisionHealthDerive';
 import { convergenceTotals, sortCities } from './convergence';
 import { CityRow, type OpenRequest } from './CityRow';
-import { CoverageStrip } from './CoverageStrip';
+import { BAND_CLASS, CoverageStrip } from './CoverageStrip';
 
 /**
  * The decisions overview: subjects converging with Diavgeia documents, then one
@@ -17,6 +18,11 @@ import { CoverageStrip } from './CoverageStrip';
  * loads on expansion; all actions except conflict resolution link out to the
  * per-meeting decisions page.
  */
+const LEGEND_VALUE: Record<CoverageBand, string> = {
+    read: 'text-green-700', unread: '',
+    ourGap: 'text-amber-700', theirGap: 'text-muted-foreground',
+};
+
 export function DecisionsOverview({ cities, readIssues = [] }: {
     cities: CityDecisionHealth[];
     /** Per meeting, the documents read with an incomplete read or an unmatched name. */
@@ -25,6 +31,7 @@ export function DecisionsOverview({ cities, readIssues = [] }: {
     const t = useTranslations('admin.decisionsOverview');
     const locale = useLocale();
     const totals = convergenceTotals(cities);
+    const heroBands = coverageBands(totals);
     const realUnplaced = totals.unplaced - totals.unplacedUnread;
     /** Set by the hero queue lines: which city to expand, on which filter. */
     const [openRequest, setOpenRequest] = useState<(OpenRequest & { cityId: string }) | null>(null);
@@ -60,16 +67,22 @@ export function DecisionsOverview({ cities, readIssues = [] }: {
                         <span className="text-2xl font-light tabular-nums text-muted-foreground">/ {totals.eligibleSubjects.toLocaleString(locale)}</span>
                         <span className="text-sm text-muted-foreground">{t('hero.withDecision')}</span>
                     </div>
-                    <CoverageStrip className="mt-3 h-1.5" content={totals.contentLinks} linked={totals.linkedSubjects} eligible={totals.eligibleSubjects} />
+                    <CoverageStrip className="mt-3 h-1.5" coverage={totals} />
+                    {/* The legend names the bar's bands in the bar's own order,
+                        from the same strings the bar's own tooltips use. */}
                     <dl className="mt-3 space-y-1 text-sm">
-                        <div className="flex items-baseline justify-between gap-6">
-                            <dt className="text-muted-foreground"><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-green-600" aria-hidden />{t('hero.withContent')}</dt>
-                            <dd className="font-semibold tabular-nums text-green-700">{totals.contentLinks.toLocaleString(locale)}</dd>
-                        </div>
-                        <div className="flex items-baseline justify-between gap-6">
-                            <dt className="text-muted-foreground"><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-muted" aria-hidden />{t('hero.withoutDecision')}</dt>
-                            <dd className="font-semibold tabular-nums">{totals.withoutDecision.toLocaleString(locale)}</dd>
-                        </div>
+                        {COVERAGE_BAND_ORDER.map(band => (
+                            <div key={band} className="flex items-baseline justify-between gap-6">
+                                <dt className="flex items-center gap-1.5 text-muted-foreground">
+                                    <span className={`inline-block h-2 w-2 rounded-full ${BAND_CLASS[band]}`} aria-hidden />
+                                    {t(`bandLabel.${band}`)}
+                                    <InfoTip text={t(`bandExplain.${band}`)} />
+                                </dt>
+                                <dd className={`font-semibold tabular-nums ${LEGEND_VALUE[band]}`}>
+                                    {heroBands[band].toLocaleString(locale)}
+                                </dd>
+                            </div>
+                        ))}
                     </dl>
                 </div>
                 <div className="min-w-52">

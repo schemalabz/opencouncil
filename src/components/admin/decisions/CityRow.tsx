@@ -173,7 +173,7 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                                 <b>{city.linkedSubjects.toLocaleString(locale)}</b>
                                 <span className="text-muted-foreground"> / {city.eligibleSubjects.toLocaleString(locale)} {t('row.withDecision')}</span>
                             </span>
-                            <CoverageStrip content={city.contentLinks} linked={city.linkedSubjects} eligible={city.eligibleSubjects} />
+                            <CoverageStrip coverage={city} />
                             <span className="text-xs tabular-nums text-muted-foreground">
                                 {t('row.quality', { content: city.contentLinks.toLocaleString(locale) })}
                             </span>

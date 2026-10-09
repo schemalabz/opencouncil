@@ -826,8 +826,6 @@
     "openMeeting": "Open meeting",
     "hero": {
       "withDecision": "subjects with a decision",
-      "withContent": "with decision text",
-      "withoutDecision": "without a decision",
       "unplaced": "unplaced decisions",
       "unplaceable": "without a session",
       "unplaceableExplain": "Read decisions that declare a session missing from our data — often an emergency one.",
@@ -908,6 +906,18 @@
       "details": "Body details",
       "openInDiavgeia": "Open in Diavgeia",
       "all": "All bodies"
+    },
+    "bandLabel": {
+      "read": "matched, with text",
+      "unread": "matched, no text yet",
+      "ourGap": "unmatched — ours to fix",
+      "theirGap": "no act found"
+    },
+    "bandExplain": {
+      "read": "The subject has its decision, and we read the document body.",
+      "unread": "The subject has its decision. We have not read the document body yet.",
+      "ourGap": "The subject has no decision and the cause is on our side: a fetched document matched no subject, the meeting was never processed, or a duplicate subject holds the decision.",
+      "theirGap": "We polled the meeting in the Diavgeia units we watch and found no act for this subject. The act may not be published, or it may be in another unit."
     },
     "readIssues": "{count, plural, one {# read issue} other {# read issues}}"
   },

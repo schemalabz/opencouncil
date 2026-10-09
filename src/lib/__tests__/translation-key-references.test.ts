@@ -319,6 +319,14 @@ const COMPUTED_GROUPS: { group: string; members?: MemberSource; why?: string }[]
         members: { file: 'src/lib/db/decisionHealthState.ts', type: 'CityState' },
     },
     {
+        group: 'admin.decisionsOverview.bandLabel.',
+        members: { file: 'src/lib/db/decisionHealthDerive.ts', type: 'CoverageBand' },
+    },
+    {
+        group: 'admin.decisionsOverview.bandExplain.',
+        members: { file: 'src/lib/db/decisionHealthDerive.ts', type: 'CoverageBand' },
+    },
+    {
         group: 'CityForm.boundaryError_',
         members: { file: 'src/lib/utils/geojson.ts', type: 'BoundaryParseError' },
     },

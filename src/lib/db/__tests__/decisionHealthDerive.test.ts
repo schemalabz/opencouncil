@@ -2,7 +2,7 @@ import {
     accumulateMeeting, bodyKey, classifyUnmatchedSubject, collectMeetingCandidateStats,
     compareBodyRows, compareDecisionNumbers, coverageBands, declaredCalendarDate, emptyCoverage,
     isMeasurable, MATURITY_DAYS, meetingKey, nearestMeetingGapDays, recentCoverage,
-    RECENT_SESSIONS, subjectNameKey,
+    RECENT_SESSIONS, subjectNameKey, sumCoverage,
 } from '../decisionHealthDerive';
 import type { CoverageMeasures, MeasuredMeeting } from '../decisionHealthDerive';
 
@@ -260,5 +260,32 @@ describe('recentCoverage', () => {
         const entries = Array.from({ length: 10 }, (_, i) =>
             at(`2026-0${(i % 9) + 1}-01`, 1, 1));
         expect(recentCoverage(entries).meetings).toBe(RECENT_SESSIONS);
+    });
+});
+
+describe('sumCoverage', () => {
+    const scope = (eligible: number, linked: number, content: number, nothingFetched: number): CoverageMeasures => ({
+        meetings: 1, polledMeetings: 1, eligibleSubjects: eligible, linkedSubjects: linked, contentLinks: content,
+        unmatchedTaxonomy: { notProcessed: 0, candidatesUnmatched: eligible - linked - nothingFetched, nothingFetched, duplicateSubject: 0 },
+    });
+
+    test('adds every field, taxonomy included', () => {
+        const total = sumCoverage([scope(4, 2, 1, 1), scope(6, 5, 5, 1)]);
+        expect(total.meetings).toBe(2);
+        expect(total.eligibleSubjects).toBe(10);
+        expect(total.linkedSubjects).toBe(7);
+        expect(total.contentLinks).toBe(6);
+        expect(total.unmatchedTaxonomy.nothingFetched).toBe(2);
+        expect(total.unmatchedTaxonomy.candidatesUnmatched).toBe(1);
+    });
+
+    test('the summed bands still sum to the summed denominator', () => {
+        const total = sumCoverage([scope(4, 2, 1, 1), scope(6, 5, 5, 1)]);
+        const b = coverageBands(total);
+        expect(b.read + b.unread + b.ourGap + b.theirGap).toBe(total.eligibleSubjects);
+    });
+
+    test('no scopes sums to nothing', () => {
+        expect(sumCoverage([])).toEqual(emptyCoverage());
     });
 });

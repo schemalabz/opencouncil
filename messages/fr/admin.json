@@ -826,8 +826,6 @@
     "openMeeting": "Ouvrir la séance",
     "hero": {
       "withDecision": "sujets avec décision",
-      "withContent": "avec texte de décision",
-      "withoutDecision": "sans décision",
       "unplaced": "décisions non classées",
       "unplaceable": "sans séance",
       "unplaceableExplain": "Décisions lues qui déclarent une séance absente de nos données — souvent extraordinaire.",
@@ -908,6 +906,18 @@
       "details": "Détails des organes",
       "openInDiavgeia": "Ouvrir dans Diavgeia",
       "all": "Tous les organes"
+    },
+    "bandLabel": {
+      "read": "liées, avec texte",
+      "unread": "liées, texte non lu",
+      "ourGap": "non liées — de notre côté",
+      "theirGap": "aucun acte trouvé"
+    },
+    "bandExplain": {
+      "read": "Le sujet a sa décision et nous avons lu le corps du document.",
+      "unread": "Le sujet a sa décision. Nous n'avons pas encore lu le corps du document.",
+      "ourGap": "Le sujet n'a pas de décision et la cause est de notre côté : un document récupéré n'a correspondu à aucun sujet, la séance n'a jamais été traitée, ou un sujet en double détient la décision.",
+      "theirGap": "Nous avons interrogé la séance dans les unités Diavgeia que nous suivons et n'avons trouvé aucun acte pour ce sujet. L'acte n'a peut-être pas été publié, ou il l'a été dans une autre unité."
     },
     "readIssues": "{count, plural, one {# read issue} other {# read issues}}"
   },

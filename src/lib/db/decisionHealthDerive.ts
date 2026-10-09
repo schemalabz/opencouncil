@@ -207,16 +207,20 @@ export function emptyCoverage(): CoverageMeasures {
  *
  * The four bands always sum to `eligibleSubjects`.
  */
-export interface CoverageBands {
+export type CoverageBand =
     /** Linked, and we read the document body. */
-    read: number;
+    | 'read'
     /** Linked, never read. */
-    unread: number;
+    | 'unread'
     /** Ours: never processed, a fetched document found no subject, or a twin subject holds it. */
-    ourGap: number;
+    | 'ourGap'
     /** Not found: the poll found no act for the subject in the units it reads. */
-    theirGap: number;
-}
+    | 'theirGap';
+
+export type CoverageBands = Record<CoverageBand, number>;
+
+/** Bar order, and the order the legend names them in. */
+export const COVERAGE_BAND_ORDER: CoverageBand[] = ['read', 'unread', 'ourGap', 'theirGap'];
 
 /** The band each unmatched cause draws in. A new cause does not compile until it has one. */
 const CAUSE_BAND: Record<UnmatchedCause, 'ourGap' | 'theirGap'> = {
@@ -281,6 +285,20 @@ export function recentCoverage(
         .sort((a, b) => b.dateTime.getTime() - a.dateTime.getTime())
         .slice(0, limit)
         .forEach(e => accumulateMeeting(into, e.measured));
+    return into;
+}
+
+/** Folds many scopes into one coverage record — the hero's totals, and nothing else. */
+export function sumCoverage(scopes: CoverageMeasures[]): CoverageMeasures {
+    const into = emptyCoverage();
+    for (const c of scopes) {
+        into.meetings += c.meetings;
+        into.polledMeetings += c.polledMeetings;
+        into.eligibleSubjects += c.eligibleSubjects;
+        into.linkedSubjects += c.linkedSubjects;
+        into.contentLinks += c.contentLinks;
+        for (const cause of UNMATCHED_CAUSES) into.unmatchedTaxonomy[cause] += c.unmatchedTaxonomy[cause];
+    }
     return into;
 }
 

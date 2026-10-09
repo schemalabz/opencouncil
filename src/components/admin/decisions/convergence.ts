@@ -1,12 +1,13 @@
 import type { CityDecisionHealth } from '@/lib/db/decisionHealth';
 import { cityState } from '@/lib/db/decisionHealthState';
+import { sumCoverage, type CoverageMeasures } from '@/lib/db/decisionHealthDerive';
 
-/** The header's aggregate figures, derived once from the per-city rows. */
-export interface ConvergenceTotals {
-    eligibleSubjects: number;
-    linkedSubjects: number;
-    withoutDecision: number;
-    contentLinks: number;
+/**
+ * The header's aggregate figures, derived once from the per-city rows. It is a
+ * coverage record like any scope, so the hero draws with the same bar the rows
+ * use, plus the queue counts the bar cannot express.
+ */
+export interface ConvergenceTotals extends CoverageMeasures {
     unplaced: number;
     unplacedUnread: number;
     conflicts: number;
@@ -16,13 +17,8 @@ export interface ConvergenceTotals {
 export function convergenceTotals(cities: CityDecisionHealth[]): ConvergenceTotals {
     const inScope = cities.filter(c => c.inScope);
     const sum = (f: (c: CityDecisionHealth) => number) => inScope.reduce((a, c) => a + f(c), 0);
-    const eligible = sum(c => c.eligibleSubjects);
-    const linked = sum(c => c.linkedSubjects);
     return {
-        eligibleSubjects: eligible,
-        linkedSubjects: linked,
-        withoutDecision: eligible - linked,
-        contentLinks: sum(c => c.contentLinks),
+        ...sumCoverage(inScope),
         unplaced: sum(c => c.unplacedCandidates),
         unplacedUnread: sum(c => c.unplacedUnread),
         conflicts: sum(c => c.conflicts),
