@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
+import { NewTabMark } from '@/components/ui/new-tab-mark';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { BadgePicker } from '@/components/ui/badge-picker';
 import type { BodyDecisionHealth, CityDecisionHealth } from '@/lib/db/decisionHealth';
@@ -142,6 +143,7 @@ function ConfigLine({ row, organizationUid }: { row: BodyDecisionHealth; organiz
                         <a key={entry} href={diavgeiaSearchUrl(organizationUid, scope)} target="_blank" rel="noopener noreferrer"
                             title={t('bodies.openInDiavgeia')} onClick={e => e.stopPropagation()} className="hover:text-foreground hover:underline">
                             {entry}
+                            <NewTabMark label={t('newTab')} />
                         </a>
                     ) : (
                         <span key={entry} title={error ?? undefined}

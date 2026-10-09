@@ -815,7 +815,8 @@
           "NO_ROLL_CALL": "Le calcul établit qui était présent à chaque sujet d’après les présences au début. Sans elles, personne ne serait présent à aucun sujet, et l’enregistrement viderait les lignes au lieu de les corriger."
         }
       }
-    }
+    },
+    "newTab": "s'ouvre dans un nouvel onglet"
   },
   "decisionsOverview": {
     "title": "Décisions",

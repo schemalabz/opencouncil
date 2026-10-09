@@ -815,7 +815,8 @@
           "NO_ROLL_CALL": "The derivation computes who was present for each subject from the attendance at the start. Without it, nobody would be present for any subject, and the save would empty the rows instead of correcting them."
         }
       }
-    }
+    },
+    "newTab": "opens in a new tab"
   },
   "decisionsOverview": {
     "title": "Decisions",

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 import { CalendarX2, ChevronDown, ChevronRight, ExternalLink, Inbox, Loader2, Swords } from 'lucide-react';
 import { Link } from '@/i18n/routing';
+import { NewTabMark } from '@/components/ui/new-tab-mark';
 import { useToast } from '@/hooks/use-toast';
 import { formatCalendarDate } from '@/lib/formatters/time';
 import { RelativeTime } from '@/components/RelativeTime';
@@ -167,6 +168,7 @@ export function CityRow({ city, state, label, openRequest, readIssues = [], refr
                                 title={t('bodies.openInDiavgeia')} onClick={e => e.stopPropagation()}
                                 className="font-mono text-[10px] text-muted-foreground hover:text-foreground hover:underline">
                                 {t('row.diavgeia')} {city.diavgeiaUid}
+                                <NewTabMark label={t('newTab')} />
                             </a>
                         )}
                     </span>

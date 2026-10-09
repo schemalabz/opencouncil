@@ -11,7 +11,7 @@ describe('DiavgeiaSourceLink', () => {
         // A named link reading "the municipality's decisions on Diavgeia" hid
         // the one thing a person checking a configuration came to read.
         render(<DiavgeiaSourceLink diavgeiaUid="50026" authorityType="municipality" pollScope={[]} dated />);
-        const link = screen.getByRole('link', { name: 'scope.org{"org":"50026"}' });
+        const link = screen.getByRole('link', { name: 'scope.org{"org":"50026"} (newTab)' });
         expect(link).toHaveAttribute('href', expect.stringContaining('50026'));
         expect(screen.getByText('scope.orgWide')).toHaveClass('text-amber-700');
     });
@@ -23,8 +23,8 @@ describe('DiavgeiaSourceLink', () => {
             pollScope={[{ entry: '84655', scope: { unit: '84655' }, error: null }]}
             dated
         />);
-        expect(screen.getByRole('link', { name: 'scope.org{"org":"50026"}' })).toBeInTheDocument();
-        const unit = screen.getByRole('link', { name: 'scope.unit{"unit":"84655"}' });
+        expect(screen.getByRole('link', { name: 'scope.org{"org":"50026"} (newTab)' })).toBeInTheDocument();
+        const unit = screen.getByRole('link', { name: 'scope.unit{"unit":"84655"} (newTab)' });
         expect(unit).toHaveAttribute('href', expect.stringContaining('unitUid'));
     });
 
@@ -33,8 +33,8 @@ describe('DiavgeiaSourceLink', () => {
             { entry: '84655', scope: { unit: '84655' }, error: null },
             { entry: '90001:7', scope: { unit: '90001', signer: '7' }, error: null },
         ]} dated />);
-        expect(screen.getByRole('link', { name: 'scope.unit{"unit":"84655"}' })).toBeInTheDocument();
-        const signed = screen.getByRole('link', { name: 'scope.unitSigner{"unit":"90001","signer":"7"}' });
+        expect(screen.getByRole('link', { name: 'scope.unit{"unit":"84655"} (newTab)' })).toBeInTheDocument();
+        const signed = screen.getByRole('link', { name: 'scope.unitSigner{"unit":"90001","signer":"7"} (newTab)' });
         expect(signed).toHaveAttribute('href', expect.stringContaining('signerUid'));
     });
 
@@ -46,7 +46,7 @@ describe('DiavgeiaSourceLink', () => {
         expect(bad).toHaveClass('text-amber-700');
         expect(bad).toHaveAttribute('title', 'bad entry');
         // The organization stays readable and linked beside the broken entry.
-        expect(screen.getByRole('link', { name: 'scope.org{"org":"50026"}' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'scope.org{"org":"50026"} (newTab)' })).toBeInTheDocument();
     });
 
     it('says so when the city has no Diavgeia organization, and links nothing', () => {
@@ -66,7 +66,8 @@ describe('DiavgeiaSourceLink', () => {
             pollScope={[{ entry: '84655', scope: { unit: '84655' }, error: null }]}
             dated
         />);
-        expect(container.textContent).toBe(', scope.org{"org":"50026"}, scope.unit{"unit":"84655"}');
+        // Each link ends with the words a screen reader hears for the new tab.
+        expect(container.textContent).toBe(', scope.org{"org":"50026"} (newTab), scope.unit{"unit":"84655"} (newTab)');
     });
 
     it('continues the never-checked sentence without one, which read as trailing metadata', () => {
@@ -79,6 +80,6 @@ describe('DiavgeiaSourceLink', () => {
             pollScope={[{ entry: '84655', scope: { unit: '84655' }, error: null }]}
             dated={false}
         />);
-        expect(container.textContent).toBe(' scope.org{"org":"50026"}, scope.unit{"unit":"84655"}');
+        expect(container.textContent).toBe(' scope.org{"org":"50026"} (newTab), scope.unit{"unit":"84655"} (newTab)');
     });
 });

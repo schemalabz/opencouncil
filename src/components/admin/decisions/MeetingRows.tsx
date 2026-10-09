@@ -1,8 +1,9 @@
 "use client";
 
 import { useLocale, useTranslations } from 'next-intl';
-import { ExternalLink, Inbox, Swords } from 'lucide-react';
+import { Inbox, Swords } from 'lucide-react';
 import { Link } from '@/i18n/routing';
+import { NewTabMark } from '@/components/ui/new-tab-mark';
 import { formatCalendarDate } from '@/lib/formatters/time';
 import { meetingDisplayName } from '@/lib/meetingName';
 import type { CityMeetingRow, MeetingConflictDocument, MeetingDocument } from '@/lib/db/decisionHealthDetail';
@@ -77,8 +78,8 @@ function MeetingHeader({ cityId, timezone, meeting, bodyName }: {
                 <span className="min-w-0 flex-1 truncate text-xs font-medium">
                     {bodyName && <span className="mr-1.5 font-normal text-muted-foreground">{bodyName} ·</span>}
                     {meetingDisplayName(meeting, locale, timezone)}
-                    <ExternalLink className="ml-1 inline h-3 w-3 shrink-0 align-baseline text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden />
-                    <span className="sr-only"> ({t('newTab')})</span>
+                    <NewTabMark label={t('newTab')}
+                        className="ml-1 h-3 w-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
                 </span>
             </Link>
 
