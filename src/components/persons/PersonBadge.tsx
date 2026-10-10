@@ -96,12 +96,6 @@ function PersonDisplay({ roleCity, person, speakerTag, label, segmentCount, shor
                     }
                 }}
             >
-                <div
-                    className={cn(
-                        "absolute inset-0 rounded-full opacity-20",
-                        party && `bg-[${partyColor}]`
-                    )}
-                />
                 <ImageOrInitials
                     imageUrl={person?.image || null}
                     name={person?.name}
