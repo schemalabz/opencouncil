@@ -540,7 +540,7 @@ function SubjectChip({ made, color, icon, topic, title }: { made: boolean; color
         <span
             data-state={made ? 'made' : 'pending'}
             className={cn(
-                'inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2.5 text-[11px] transition-[border-color,background-color,transform] duration-300',
+                'inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2.5 text-[11px] transition-[border-color,background-color,transform,translate,scale] duration-300',
                 made ? 'scale-100 border-border bg-card' : 'scale-[0.98] border-dashed border-foreground/20 bg-transparent',
             )}
         >
@@ -616,7 +616,7 @@ function MapDrop({
                 <span
                     data-state={placed ? 'placed' : 'pending'}
                     className={cn(
-                        'relative flex h-5 w-5 items-center justify-center rounded-full shadow-md transition-[opacity,transform] duration-300 ease-out',
+                        'relative flex h-5 w-5 items-center justify-center rounded-full shadow-md transition-[opacity,transform,translate,scale] duration-300 ease-out',
                         placed ? 'translate-y-0 scale-100 opacity-100' : '-translate-y-2 scale-90 opacity-0',
                     )}
                     style={{ backgroundColor: s.background, border: `1.5px solid ${s.border}`, color: s.icon }}
@@ -875,7 +875,7 @@ function DoorArrow({ className }: { className?: string }) {
     return (
         <ArrowRight
             className={cn(
-                'h-4 w-4 shrink-0 text-muted-foreground transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-foreground',
+                'h-4 w-4 shrink-0 text-muted-foreground transition-[transform,translate,scale,color] duration-150 group-hover:translate-x-0.5 group-hover:text-foreground',
                 className,
             )}
         />

@@ -122,7 +122,7 @@ interface PillButtonProps {
 }
 
 const pillBase =
-    'inline-flex items-center justify-center gap-2.5 whitespace-nowrap rounded-full font-semibold no-underline transition-[background-color,color,opacity,transform,box-shadow] duration-200 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-2 active:scale-[0.98]'
+    'inline-flex items-center justify-center gap-2.5 whitespace-nowrap rounded-full font-semibold no-underline transition-[background-color,color,opacity,transform,translate,scale,box-shadow] duration-200 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-2 active:scale-[0.98]'
 
 const pillSize = {
     md: 'h-10 px-5 text-sm',
