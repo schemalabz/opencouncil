@@ -160,7 +160,7 @@ export function PersonAvatarList({
        white: on anything tinted it turns into a halo around every circle. Surfaces that are not
        the card declare their own colour in `--avatar-ring`. The "+N" chip has the same job and
        takes a translucent tint instead of a fill, which composites on whatever is behind it. */
-    const stackedItem = "rounded-full ring-2 ring-(--avatar-ring,hsl(var(--card))) transition-[transform,opacity,box-shadow] duration-300 ease-out group-hover/avatars:opacity-50 hover:opacity-100! hover:z-30 hover:-translate-y-1 hover:scale-110 hover:shadow-md";
+    const stackedItem = "rounded-full ring-2 ring-(--avatar-ring,hsl(var(--card))) transition-[transform,translate,scale,opacity,box-shadow] duration-300 ease-out group-hover/avatars:opacity-50 hover:opacity-100! hover:z-30 hover:-translate-y-1 hover:scale-110 hover:shadow-md";
 
     const content = (
         <div
