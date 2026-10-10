@@ -303,10 +303,10 @@ export function MapStyleToggle({
 }
 
 /* city avatar — logo when available, first letter otherwise */
-export function CityAvatar({ city, size = 9 }: { city: { name: string; logoImage: string | null }; size?: number }) {
+export function CityAvatar({ city }: { city: { name: string; logoImage: string | null } }) {
     if (city.logoImage) {
         return (
-            <span className={`relative h-${size} w-${size} flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-card`}>
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-card">
                 <Image src={city.logoImage} alt={city.name} width={36} height={36} className="h-full w-full object-contain" />
             </span>
         );
