@@ -8,6 +8,7 @@
   "exports": {
     "./styles/tokens.css": "./src/styles/tokens.css",
     "./styles/theme.css": "./src/styles/theme.css",
+    "./postcss/tint-fallback": "./postcss/tint-fallback.cjs",
     "./hooks/use-mobile": "./src/hooks/use-mobile.tsx",
     "./hooks/use-toast": "./src/hooks/use-toast.ts",
     "./lib/utils": "./src/lib/utils.ts",
