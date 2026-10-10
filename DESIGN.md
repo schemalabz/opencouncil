@@ -225,6 +225,8 @@ The centered `container` pads at **2rem** and caps its width at **1400px** from 
 
 Square, plain, exact — with warmth reserved for action and hover.
 
+The components live in `packages/ui/src`, shared by the main app and Notis. They started as shadcn/ui's `default` style; newer ones come from its `new-york` style. Add a shadcn component with `npx shadcn add <name> -c packages/ui`, which writes it there (the shadcn config is `packages/ui/components.json`), then add a one-line re-export in `src/components/ui` if the app imports it from there.
+
 ### Buttons
 - **Shape:** Sharp corners (0px — the radius token is `0rem`); only the oversized `xl` marketing button earns 12px.
 - **Primary:** Civic Flame fill (#ff6600), white label (14px / 500), 40px tall, 16px horizontal padding, Lift shadow.
