@@ -91,7 +91,7 @@ export default function ServicesSection({ realm, shots }: { realm: Realm; shots:
                     className="mt-9 flex items-center gap-[18px] rounded-2xl bg-[hsl(24,100%,96%)] px-[22px] py-[22px] md:mt-14 md:px-9 md:py-7"
                 >
                     <Sparkles className="h-6 w-6 shrink-0 text-[hsl(var(--orange-deep))]" strokeWidth={1.6} aria-hidden />
-                    <p className="text-base leading-snug text-foreground text-pretty md:text-xl">{t('punchline')}</p>
+                    <p className="text-base leading-snug text-foreground text-pretty md:text-xl md:leading-7">{t('punchline')}</p>
                 </motion.div>
             </Container>
         </section>

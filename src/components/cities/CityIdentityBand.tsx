@@ -57,7 +57,7 @@ export function CityIdentityBand({
     return (
         <div className="space-y-6">
             <div className="min-w-0">
-                <h1 className="text-3xl leading-none tracking-tight sm:text-4xl md:text-5xl">
+                <h1 className="text-3xl leading-none tracking-tight sm:text-4xl sm:leading-10 md:text-5xl md:leading-none">
                     {getLocalizedMunicipalityName(city, locale)}
                 </h1>
 

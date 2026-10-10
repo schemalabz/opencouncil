@@ -81,7 +81,7 @@ export default function SubjectDemo({ realm }: { realm: Realm }) {
                     <p className="text-[11px] text-muted-foreground mb-1">
                         {t('meetingLabel')} · {t('subjectLabel')} #3
                     </p>
-                    <h3 className="text-base md:text-lg font-semibold leading-snug">
+                    <h3 className="text-base md:text-lg md:leading-7 font-semibold leading-snug">
                         {t('subjectName')}
                     </h3>
                 </AnnotationBox>

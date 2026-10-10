@@ -107,7 +107,7 @@ export function FeatureBlock({
                 className={
                     stacked
                         ? 'mt-2 text-base text-muted-foreground leading-relaxed'
-                        : 'mt-3 text-base md:text-lg text-muted-foreground leading-relaxed'
+                        : 'mt-3 text-base md:text-lg md:leading-7 text-muted-foreground leading-relaxed'
                 }
             >
                 {t(`features.${feature.id}.description`)}
@@ -172,7 +172,7 @@ export default function OpennessFeatures({ realm }: { realm: Realm }) {
                     {t('title')}{' '}
                     <span className="font-medium">{t('titleHighlight')}</span>
                 </h2>
-                <p className="mt-4 text-base md:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+                <p className="mt-4 text-base md:text-lg md:leading-7 text-muted-foreground max-w-2xl mx-auto leading-relaxed">
                     {t('subtitle')}
                 </p>
             </motion.div>
