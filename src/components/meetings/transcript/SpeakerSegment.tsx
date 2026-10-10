@@ -415,7 +415,7 @@ const SpeakerSegment = React.memo(function SpeakerSegment({ segment, isFirstSegm
                                 </div>
                         </div>
                     </div>
-                    <div className='font-mono px-2.5 sm:px-4 py-1.5 sm:py-3 text-left sm:text-justify w-full leading-relaxed group text-sm sm:text-base'>
+                    <div className='font-mono px-2.5 sm:px-4 py-1.5 sm:py-3 text-left sm:text-justify w-full leading-relaxed group text-sm sm:text-base sm:leading-6'>
                         {utterances.length === 0 && options.editable ? (
                             <EmptySegmentState segmentId={segment.id} />
                         ) : (

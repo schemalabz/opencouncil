@@ -43,7 +43,7 @@ export default function ChapterView({
                     <CollapsibleTrigger className="flex w-full items-center gap-3 px-5 py-4 text-left hover:bg-stone-50">
                         <span className="min-w-0 flex-1">
                             <span className="block text-[13px] font-normal text-stone-600">Κεφάλαιο {chapter.num}</span>
-                            <span className="block text-[17px] font-bold leading-snug lg:text-xl">{chapter.title || chapter.name}</span>
+                            <span className="block text-[17px] font-bold leading-snug lg:text-xl lg:leading-7">{chapter.title || chapter.name}</span>
                             {commentCount > 0 && (
                                 <span className="block pt-0.5 text-[13px] font-normal text-stone-600">{commentCount} {commentCount === 1 ? 'σχόλιο' : 'σχόλια'}</span>
                             )}

@@ -87,7 +87,7 @@ export function StepHeading({
             {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
             {leading}
             <h1 className="text-[30px] font-normal leading-none tracking-[-0.02em] lg:text-[36px]">{title}</h1>
-            <p className="text-[15px] leading-[1.45] text-muted-foreground lg:text-base">{lead}</p>
+            <p className="text-[15px] leading-[1.45] text-muted-foreground lg:text-base lg:leading-6">{lead}</p>
         </div>
     );
 }

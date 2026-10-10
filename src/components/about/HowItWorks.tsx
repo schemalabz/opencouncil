@@ -154,7 +154,7 @@ export default function HowItWorks({ title }: { title?: ReactNode } = {}) {
                             </>
                         )}
                     </h2>
-                    <p className="mt-4 text-base md:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+                    <p className="mt-4 text-base md:text-lg md:leading-7 text-muted-foreground max-w-2xl mx-auto leading-relaxed">
                         {t('subtitle')}
                     </p>
                 </motion.div>

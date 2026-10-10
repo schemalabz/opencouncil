@@ -64,7 +64,7 @@ export default function ClosingCta({ realm, stage, onContactClick }: ClosingCtaP
                     <h2 className="max-w-[760px] text-[28px]! font-normal! leading-[1.12]! tracking-[-0.02em] text-center! text-white text-balance md:text-[40px]!">
                         {t('title')}
                     </h2>
-                    <p className="max-w-[520px] text-base leading-relaxed text-white/60 text-pretty md:text-lg">{t('subtitle')}</p>
+                    <p className="max-w-[520px] text-base leading-relaxed text-white/60 text-pretty md:text-lg md:leading-7">{t('subtitle')}</p>
                     <div className="mt-1 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:justify-center sm:gap-3 md:mt-3">
                         {stage === 'pending' ? (
                             <PillButton icon={Rocket} dark onClick={onContactClick}>{tHero('becomePilot')}</PillButton>

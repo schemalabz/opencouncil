@@ -95,7 +95,7 @@ export function SectionHeading({
                 {title}
             </h2>
             {subtitle && (
-                <p className={cn('text-base leading-relaxed text-pretty md:text-lg', dark ? 'text-white/60' : 'text-muted-foreground')}>
+                <p className={cn('text-base leading-relaxed text-pretty md:text-lg md:leading-7', dark ? 'text-white/60' : 'text-muted-foreground')}>
                     {subtitle}
                 </p>
             )}

@@ -19,9 +19,9 @@ const TONE: Record<PresentationKey, string> = {
 
 const SIZE = {
     /** Beside the facts of a page header, or a title: 14px on a desktop, 12px on a phone. */
-    md: { text: 'text-xs sm:text-sm', gap: 'gap-1.5', ring: 14 },
+    md: { text: 'text-xs sm:text-sm', leading: 'leading-none sm:leading-5', gap: 'gap-1.5', ring: 14 },
     /** Beside the 12px facts of a card, a timeline block, a rail row. */
-    sm: { text: 'text-xs', gap: 'gap-1', ring: 12 },
+    sm: { text: 'text-xs', leading: 'leading-none', gap: 'gap-1', ring: 12 },
 } as const;
 
 interface MeetingStageChipProps {
@@ -41,11 +41,12 @@ interface MeetingStageChipProps {
  */
 export function MeetingStageChip({ stage, detail, size = 'md', className }: MeetingStageChipProps) {
     const t = useTranslations('meetingStage');
-    const { text, gap, ring } = SIZE[size];
+    const { text, leading, gap, ring } = SIZE[size];
 
-    // leading-none after the size class: tailwind-merge drops a line-height that precedes a font size.
+    // The line height after the size class: tailwind-merge drops a line-height that precedes a font size.
+    // From sm up, md keeps the 20px line height that Tailwind 3 gave it.
     return (
-        <span className={cn('inline-flex shrink-0 items-center whitespace-nowrap', text, 'leading-none', gap, className)}>
+        <span className={cn('inline-flex shrink-0 items-center whitespace-nowrap', text, leading, gap, className)}>
             <span className={cn('inline-flex', TONE[stage])}>
                 <StageRing stage={stage} size={ring} />
             </span>

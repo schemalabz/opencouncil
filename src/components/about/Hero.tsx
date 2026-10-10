@@ -55,7 +55,7 @@ export default function Hero({ realm, stage, shots, onContactClick }: HeroProps)
                         {t('title')} <em>{t('titleHighlight')}</em>
                     </motion.h1>
 
-                    <motion.ul {...rise(0.16)} className="m-0 flex list-none flex-col gap-2.5 p-0 text-base leading-relaxed text-muted-foreground md:gap-3 md:text-lg">
+                    <motion.ul {...rise(0.16)} className="m-0 flex list-none flex-col gap-2.5 p-0 text-base leading-relaxed text-muted-foreground md:gap-3 md:text-lg md:leading-7">
                         {HERO_AUDIENCES.map(({ id, icon: Icon }) => (
                             <li key={id} className="flex items-start gap-3">
                                 <Icon className="mt-[5px] h-[18px] w-[18px] shrink-0 text-[hsl(var(--orange-deep))]" strokeWidth={1.8} aria-hidden />

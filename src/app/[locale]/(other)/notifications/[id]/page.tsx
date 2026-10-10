@@ -168,7 +168,7 @@ export default async function NotificationPage(props: { params: Promise<{ id: st
                                         </CardHeader>
                                         {subject.description && (
                                             <CardContent className="pt-0">
-                                                <p className="text-[10px] sm:text-xs text-muted-foreground leading-relaxed group-hover:text-muted-foreground/80 transition-colors duration-300">
+                                                <p className="text-[10px] sm:text-xs sm:leading-4 text-muted-foreground leading-relaxed group-hover:text-muted-foreground/80 transition-colors duration-300">
                                                     {stripMarkdown(subject.description)}
                                                 </p>
                                             </CardContent>
@@ -229,7 +229,7 @@ export default async function NotificationPage(props: { params: Promise<{ id: st
                     {notification.type === 'beforeMeeting' && (
                         <Card className="bg-muted/30">
                             <CardContent className="pt-4 pb-4">
-                                <p className="text-center text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                                <p className="text-center text-xs sm:text-sm sm:leading-5 text-muted-foreground leading-relaxed">
                                     {noRecordingReason(meeting) === 'byCirculation' ? (
                                         <>Αυτή η συνεδρίαση θα γίνει δια περιφοράς, με γραπτή ψηφοφορία, στις {formatDate(meetingDate)}. Οι αποφάσεις θα εμφανιστούν στο OpenCouncil μόλις δημοσιευτούν στη Διαύγεια.</>
                                     ) : noRecordingReason(meeting) === 'notRecorded' ? (

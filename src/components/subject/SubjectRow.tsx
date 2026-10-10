@@ -170,7 +170,7 @@ export function SubjectRow({ subject, city, meeting, showContext = true, pending
                                 )}
                             </div>
 
-                            <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug transition-colors duration-300 group-hover/row:text-[hsl(var(--orange))] sm:text-base">
+                            <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug transition-colors duration-300 group-hover/row:text-[hsl(var(--orange))] sm:text-base sm:leading-6">
                                 {subjectTitle(subject, localize)}
                             </h3>
 

@@ -312,7 +312,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                         {topic && (
                             <TopicPill label={getLocalizedName(topic, locale)} icon={topic.icon} colorHex={topic.colorHex} />
                         )}
-                        <h1 className="mt-3 text-balance text-2xl font-bold leading-tight tracking-tight text-white md:text-3xl">
+                        <h1 className="mt-3 text-balance text-2xl font-bold leading-tight tracking-tight text-white md:text-3xl md:leading-9">
                             {localize(name)}
                         </h1>
                         <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
