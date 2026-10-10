@@ -5,7 +5,7 @@
  * that the colors read are defined in ./tokens.css.
  */
 
-@plugin "tailwindcss-animate";
+@import "tw-animate-css";
 
 /* Class strategy, as in v3. v4 defaults `dark:` to prefers-color-scheme,
    which would turn on dark styles for readers whose OS is in dark mode. */
