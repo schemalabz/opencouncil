@@ -457,7 +457,7 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
             onClick={handleClick}
         >
             {excerptHighlighted && !options.editable
-                ? <mark className="bg-[hsl(var(--orange)/0.16)] text-inherit dark:bg-[hsl(var(--orange)/0.25)]">{displayText}</mark>
+                ? <mark className="bg-[hsl(var(--orange)/0.16)] text-inherit">{displayText}</mark>
                 : displayText}
         </span>
     );

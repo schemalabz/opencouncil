@@ -100,7 +100,7 @@ export function StorySharePanel({ imageUrl, url, analytics }: { imageUrl: string
         <div className="flex min-w-0 flex-col justify-center gap-4 px-5 py-5 sm:gap-5 sm:px-7 sm:py-8">
             <ol className="space-y-5 sm:space-y-7">
                 <li className="space-y-2.5">
-                    <div className="flex items-center gap-2.5 text-sm font-semibold"><span aria-hidden className={cn('flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs text-muted-foreground', copied && 'bg-[hsl(var(--orange)/0.1)] text-orange-deep dark:text-orange')}>{copied ? <Check className="size-3.5" /> : '1'}</span>{t('storyStepLink')}</div>
+                    <div className="flex items-center gap-2.5 text-sm font-semibold"><span aria-hidden className={cn('flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs text-muted-foreground', copied && 'bg-[hsl(var(--orange)/0.1)] text-orange-deep')}>{copied ? <Check className="size-3.5" /> : '1'}</span>{t('storyStepLink')}</div>
                     <Button variant="outline" className={cn(actionClass, !copied && primaryClass)} disabled={!url || pending !== null} onClick={copyLink}>
                         {pending === 'copy' ? <Loader2 className="size-4 animate-spin" /> : copied ? <Check className="size-4" /> : <Link2 className="size-4" />}{t(copied ? 'storyLinkCopied' : 'copyLink')}
                     </Button>

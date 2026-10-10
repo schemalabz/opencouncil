@@ -27,7 +27,7 @@ export function NotificationOutcomeNote({ outcome, phase, className }: {
         <span className={cn(
             'flex items-start gap-1.5',
             // The one outcome that reaches subscribers without a second confirmation
-            outcome.kind === 'sends' ? 'text-amber-600 dark:text-amber-500' : 'text-muted-foreground',
+            outcome.kind === 'sends' ? 'text-amber-600' : 'text-muted-foreground',
             className,
         )}>
             <NotificationOutcomeIcon outcome={outcome} className="h-4 w-4 shrink-0 mt-0.5" />

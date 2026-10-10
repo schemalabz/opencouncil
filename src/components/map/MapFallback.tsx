@@ -50,7 +50,7 @@ export default function MapFallback({ className, center, features, authorityType
 
             {/* WebGL notice — top-right corner to not obscure map content */}
             <div className="absolute top-3 right-3 z-10 max-w-xs">
-                <Alert variant="warning" className="shadow-xs backdrop-blur-xs bg-yellow-50/90 dark:bg-yellow-950/80 py-3">
+                <Alert variant="warning" className="shadow-xs backdrop-blur-xs bg-yellow-50/90 py-3">
                     <AlertTriangle className="h-4 w-4" />
                     <AlertDescription className="text-xs">
                         {t('webglFallbackMessage')}
