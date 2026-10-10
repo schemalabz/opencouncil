@@ -146,7 +146,7 @@ A restrained warm-stone neutral field with one hot accent and one cool counterwe
 - **Warm Paper** (#fafaf9, `--primary-foreground`): Text on dark fills.
 - **Signal Red** (#ef4444, `--destructive`): Destructive actions and errors only. Never decorative.
 
-The canonical source of truth is the HSL custom-property set in `src/app/globals.css` (shadcn/stone convention, consumed as `hsl(var(--token))` via the shared theme in `packages/ui/src/styles/theme.css`). The hex values above are their sRGB equivalents.
+The canonical source of truth is the HSL custom-property set in `packages/ui/src/styles/tokens.css` (shadcn/stone convention, consumed as `hsl(var(--token))` via the shared theme in `packages/ui/src/styles/theme.css`). The hex values above are their sRGB equivalents.
 
 ### Named Rules
 **The Civic Flame Rule.** Orange appears only where the citizen acts or the record demands attention: primary buttons, links, live emphasis, highlights. It never tints backgrounds, borders-at-rest, icons-by-default, or any inactive state. If orange covers more than ~10% of a screen, the screen is wrong.

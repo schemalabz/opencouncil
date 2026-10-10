@@ -71,7 +71,6 @@
 
 @source '../**/*.{ts,tsx}';
 @source '../../packages/ui/src/**/*.{ts,tsx}';
-@source inline('animate-flow animate-arrow-pulse');
 
 /* 
  * Local fonts are loaded via next/font/local in src/lib/fonts.ts
@@ -110,13 +109,6 @@ blue: 164, 192, 225
     }
   }
 
-.promo a, .support a, .link {
-  @apply text-primary;
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
 /* In @layer base so that a utility on an <em> still wins, as it did in v3. */
 @layer base {
   em {
@@ -137,33 +129,6 @@ blue: 164, 192, 225
 h2:not(.prose h2) {
   @apply text-2xl font-normal text-center;
   line-height: 2rem;
-}
-
-.sound-wave {
-  margin: 0 auto;
-}
-
-.animate-typing {
-  overflow-x: hidden; /* Ensures the content is not revealed until the animation */
-  border-right: .15em solid hsl(var(--primary)); /* The typwriter cursor */
-  white-space: nowrap; /* Keeps the content on a single line */
-  margin: 0 auto; /* Gives that scrolling effect as the typing happens */
-  letter-spacing: .15em; /* Adjust as needed */
-  animation: 
-    typing 1s steps(10, end),
-    blink-caret .75s step-end infinite;
-}
-
-/* The typing effect */
-@keyframes typing {
-  from { width: 0 }
-  to { width: 100% }
-}
-
-/* The typewriter cursor effect */
-@keyframes blink-caret {
-  from, to { border-color: transparent }
-  50% { border-color: hsl(var(--primary)); }
 }
 
 /* HowItWorks flow animations */
@@ -259,14 +224,6 @@ h2:not(.prose h2) {
 /* Monospace font utility */
 .font-mono-roboto {
   font-family: var(--font-roboto-mono), 'Roboto Mono', monospace;
-}
-
-.largevideo {
-  width: 100%;
-
-  & > video {
-    width: 100%;
-  }
 }
 
 /* In @layer base so that `hover:no-underline` on a link still wins, as it did in v3. */

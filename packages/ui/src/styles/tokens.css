@@ -1,8 +1,8 @@
 /*
  * OpenCouncil design tokens — the CSS variables behind the shared Tailwind
- * preset (../../tailwind-preset.ts). Pure variable declarations only: no
- * @layer, no @apply, no @tailwind, so this file is safe to @import from any
- * app's globals regardless of its PostCSS pipeline.
+ * theme (./theme.css). Pure variable declarations only: no @layer, no
+ * @apply, no @theme, so this file is safe to @import from any app's
+ * globals regardless of its PostCSS pipeline.
  */
 :root {
   --orange: 24 100% 50%;
