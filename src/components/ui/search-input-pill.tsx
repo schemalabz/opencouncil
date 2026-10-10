@@ -81,13 +81,13 @@ export function SearchInputPill({
         <label
             style={style}
             className={cn(
-                "group flex flex-1 items-center rounded-2xl border focus-within:ring-2 focus-within:ring-[hsl(var(--orange))]/25",
+                "group flex flex-1 items-center rounded-2xl border focus-within:ring-2 focus-within:ring-orange/25",
                 sizeStyles.wrapper,
                 disabled && "opacity-60",
                 className,
             )}
         >
-            <SearchSpinIcon className={cn("shrink-0 text-[hsl(var(--orange))]", sizeStyles.icon)} />
+            <SearchSpinIcon className={cn("shrink-0 text-orange", sizeStyles.icon)} />
             <input
                 ref={ref}
                 autoFocus={autoFocus}

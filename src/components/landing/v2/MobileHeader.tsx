@@ -188,7 +188,7 @@ export function MobileHeader({
                             <SheetClose asChild>
                                 <Link
                                     href="/sign-in"
-                                    className="flex items-center justify-center gap-2 rounded-xl border-2 border-[hsl(var(--orange))] px-4 py-2.5 text-sm font-semibold text-[hsl(var(--orange))] no-underline transition-colors hover:bg-[hsl(var(--orange))]/10 hover:no-underline"
+                                    className="flex items-center justify-center gap-2 rounded-xl border-2 border-orange px-4 py-2.5 text-sm font-semibold text-orange no-underline transition-colors hover:bg-orange/10 hover:no-underline"
                                 >
                                     <LogIn className="h-[18px] w-[18px]" /> {t('account.signIn')}
                                 </Link>
@@ -220,7 +220,7 @@ export function MobileHeader({
                 className={cn(
                     'flex h-11 items-center rounded-2xl border bg-card shadow-xs transition-colors',
                     searchActive
-                        ? 'min-w-0 flex-3 justify-start gap-2 px-3 border-[hsl(var(--orange))] bg-[hsl(24,100%,96%)] text-[hsl(var(--orange))]'
+                        ? 'min-w-0 flex-3 justify-start gap-2 px-3 border-orange bg-orange-wash text-orange'
                         : 'w-11 shrink-0 justify-center border-black/40 text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
             >
@@ -242,7 +242,7 @@ function DrawerAction({ onClick, icon, children }: { onClick: () => void; icon?:
                 onClick={onClick}
                 // carries the brand accent rather than the muted grey of the links around it: this is
                 // the entry people went looking for and missed, so it should not read as one more link
-                className="flex w-full items-center gap-3 rounded-xl border border-[hsl(var(--orange))]/50 px-3 py-2.5 text-left text-sm font-medium text-[hsl(var(--orange))] transition-colors hover:bg-[hsl(var(--orange))]/10"
+                className="flex w-full items-center gap-3 rounded-xl border border-orange/50 px-3 py-2.5 text-left text-sm font-medium text-orange transition-colors hover:bg-orange/10"
             >
                 {icon && <span className="shrink-0">{icon}</span>}
                 {children}
@@ -296,7 +296,7 @@ function DrawerFooterLink({ link }: { link: FooterLink }) {
             <SheetClose asChild>
                 <Link
                     href={link.href!}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-[hsl(var(--orange))]/15 px-3 py-2 text-sm font-semibold text-[hsl(var(--orange))] no-underline transition-colors hover:bg-[hsl(var(--orange))]/25 hover:no-underline"
+                    className="flex items-center justify-between gap-2 rounded-lg bg-orange/15 px-3 py-2 text-sm font-semibold text-orange no-underline transition-colors hover:bg-orange/25 hover:no-underline"
                 >
                     {t(link.labelKey!)}
                     <ArrowRight className="h-4 w-4" />

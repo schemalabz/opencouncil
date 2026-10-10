@@ -124,7 +124,7 @@ export default function UserDropdown({ currentEntity, city, showExplain = false 
             {showExplain && (
                 <DropdownMenuItem asChild className="lg:hidden">
                     <Link href="/explain" className="cursor-pointer">
-                        <HelpCircle className="mr-2 h-4 w-4 text-[hsl(var(--orange))]" />
+                        <HelpCircle className="mr-2 h-4 w-4 text-orange" />
                         {t("explainShort")}
                     </Link>
                 </DropdownMenuItem>
@@ -190,8 +190,8 @@ export default function UserDropdown({ currentEntity, city, showExplain = false 
                     message carries both and only the invariant tail of the long
                     name is interpolated — the shape `searchSubjects` uses. */}
                 {canEdit && (
-                    <div className="mx-1 mb-1 flex items-start gap-2.5 rounded-[8px] bg-[hsl(var(--orange))]/[0.07] px-2.5 py-2">
-                        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--orange))]">
+                    <div className="mx-1 mb-1 flex items-start gap-2.5 rounded-[8px] bg-orange/[0.07] px-2.5 py-2">
+                        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange">
                             <Pencil className="h-3 w-3 text-white" aria-hidden />
                         </span>
                         <span className="min-w-0">
@@ -255,7 +255,7 @@ function Avatar({ name, imageUrl, canEdit = false }: { name: string | null; imag
                 </span>
             )}
             {canEdit && (
-                <span className="absolute -bottom-0.5 -right-0.5 flex h-[15px] w-[15px] items-center justify-center rounded-full border-2 border-background bg-[hsl(var(--orange))]">
+                <span className="absolute -bottom-0.5 -right-0.5 flex h-[15px] w-[15px] items-center justify-center rounded-full border-2 border-background bg-orange">
                     <Pencil className="h-[7px] w-[7px] text-white" aria-hidden />
                 </span>
             )}

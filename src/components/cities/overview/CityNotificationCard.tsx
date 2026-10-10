@@ -131,7 +131,7 @@ function SubscribedCard({
                 city the reader is looking at. */}
             <div className="flex items-center gap-3 border-t border-border bg-muted/40 px-4 py-2.5">
                 {/* Straight to the places and topics: this reader has read the explainer. */}
-                <Link href={`/${city.id}/notifications?step=2`} className="text-xs font-semibold text-[hsl(var(--orange))]">
+                <Link href={`/${city.id}/notifications?step=2`} className="text-xs font-semibold text-orange">
                     {t('changePreferences')}
                 </Link>
                 <FactDot className="text-border" />

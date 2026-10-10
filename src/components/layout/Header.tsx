@@ -436,7 +436,7 @@ const Header = ({ path, neighbours, showSidebarTrigger = false, currentEntity, c
                     className={cn(headerControlClass, 'hidden px-3 text-foreground ring-1 ring-border lg:flex')}
                     title={t('explain')}
                 >
-                    <HelpCircle className="h-4 w-4 shrink-0 text-[hsl(var(--orange))]" />
+                    <HelpCircle className="h-4 w-4 shrink-0 text-orange" />
                     <span className="text-sm">{t('explainShort')}</span>
                 </Link>
             )}

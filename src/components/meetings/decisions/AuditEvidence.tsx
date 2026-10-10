@@ -99,8 +99,8 @@ export function AuditEvidence(props: AuditEvidenceProps) {
     const listedIssues = tallyDiffs.length > 0 ? issues.filter(i => i.code !== 'TALLY_MISMATCH') : issues;
 
     return (
-        <div className="space-y-3 rounded-[7px] border border-[hsl(var(--orange))]/20 p-2.5">
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[hsl(var(--orange))]/70">
+        <div className="space-y-3 rounded-[7px] border border-orange/20 p-2.5">
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-orange/70">
                 {t('audit.title')}
             </div>
 

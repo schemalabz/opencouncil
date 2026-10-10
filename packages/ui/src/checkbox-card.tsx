@@ -52,7 +52,7 @@ export function CheckboxCard({
             className={cn(
                 "rounded-2xl border bg-card text-left transition-[border-color,box-shadow] duration-300 ease-out",
                 checked
-                    ? "border-[hsl(var(--orange))]/60 shadow-[0_0_0_2px_hsl(var(--orange)/0.08),0_6px_18px_-12px_hsl(var(--orange)/0.35)]"
+                    ? "border-orange/60 shadow-[0_0_0_2px_hsl(var(--orange)/0.08),0_6px_18px_-12px_hsl(var(--orange)/0.35)]"
                     : "border-foreground/15 shadow-none",
                 className
             )}
@@ -83,7 +83,7 @@ export function CheckboxCard({
                     )}
                 </span>
                 {badge && (
-                    <span className="shrink-0 rounded-full bg-[hsl(var(--orange))]/10 px-2 py-1 text-[11px] font-extrabold uppercase tracking-widest text-[hsl(var(--orange-deep))]">
+                    <span className="shrink-0 rounded-full bg-orange/10 px-2 py-1 text-[11px] font-extrabold uppercase tracking-widest text-orange-deep">
                         {badge}
                     </span>
                 )}

@@ -352,7 +352,7 @@ describe('DecisionsTable', () => {
             // One ground, the row's own: the line brings no second one.
             expect(auditLine.className).not.toMatch(/bg-/);
             expect(auditLine.className).not.toMatch(/repeating-linear-gradient/);
-            expect(auditLine).toHaveClass('border-[hsl(var(--orange))]/20', 'rounded-[7px]', 'inline-flex');
+            expect(auditLine).toHaveClass('border-orange/20', 'rounded-[7px]', 'inline-flex');
         });
 
         it('colours the dot and never the row', () => {

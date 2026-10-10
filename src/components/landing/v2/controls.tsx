@@ -83,7 +83,7 @@ export function DateRangePill({
                     className={cn(
                         'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border bg-card px-3 text-[13px] font-medium shadow-xs transition-colors',
                         overridden
-                            ? 'border-[hsl(var(--orange))] text-[hsl(var(--orange))] hover:bg-[hsl(var(--orange))]/10'
+                            ? 'border-orange text-orange hover:bg-orange/10'
                             : 'border-black/40 text-muted-foreground hover:border-black/60',
                     )}
                 >
@@ -158,13 +158,13 @@ export function FilterIconButton({
                 compact ? 'h-8 w-8 shadow-md' : 'h-11 w-11 shadow-lg',
                 // active filter matches the active search box: orange border/tint/text, with an orange dot
                 active
-                    ? 'border-[hsl(var(--orange))] bg-[hsl(24,100%,96%)] text-[hsl(var(--orange))]'
+                    ? 'border-orange bg-orange-wash text-orange'
                     : 'border-border text-muted-foreground hover:border-foreground/30',
             )}
         >
             <Filter className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
             {active && (
-                <span className="absolute right-[2px] top-[2px] h-1.5 w-1.5 rounded-full bg-[hsl(var(--orange))]" />
+                <span className="absolute right-[2px] top-[2px] h-1.5 w-1.5 rounded-full bg-orange" />
             )}
         </button>
     );
@@ -370,7 +370,7 @@ export function MunicipalityBar({
             prefetch={false}
             onClick={() => captureLandingAction('city_opened', { city_id: municipality.id, source: 'page_button' })}
             className={cn(
-                'group flex w-full items-center rounded-2xl border-2 border-[hsl(var(--orange))] bg-card no-underline shadow-lg transition-colors hover:bg-[hsl(24,100%,97%)] hover:no-underline',
+                'group flex w-full items-center rounded-2xl border-2 border-orange bg-card no-underline shadow-lg transition-colors hover:bg-[hsl(24,100%,97%)] hover:no-underline',
                 compact ? 'h-12 gap-2.5 px-1.5' : 'h-14 gap-3 px-2',
             )}
         >
@@ -383,7 +383,7 @@ export function MunicipalityBar({
                 {logo ? (
                     <Image src={logo} alt="" width={40} height={40} className="h-full w-full object-contain" />
                 ) : (
-                    <Landmark className={cn('text-[hsl(var(--orange))]', compact ? 'h-5 w-5' : 'h-6 w-6')} />
+                    <Landmark className={cn('text-orange', compact ? 'h-5 w-5' : 'h-6 w-6')} />
                 )}
             </span>
             <span className="min-w-0 flex-1 leading-tight">
@@ -402,7 +402,7 @@ export function MunicipalityBar({
             </span>
             <span
                 className={cn(
-                    'inline-flex shrink-0 items-center justify-center gap-1.5 bg-[hsl(var(--orange))] font-semibold text-white shadow-xs transition group-hover:brightness-95',
+                    'inline-flex shrink-0 items-center justify-center gap-1.5 bg-orange font-semibold text-white shadow-xs transition group-hover:brightness-95',
                     compact ? 'h-9 w-9 rounded-full' : 'h-10 rounded-xl px-4 text-sm',
                 )}
             >

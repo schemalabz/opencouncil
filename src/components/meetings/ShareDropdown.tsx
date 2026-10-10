@@ -244,7 +244,7 @@ export default function ShareDropdown({ meetingId, cityId, className }: ShareDro
                 >{t('startFrom', { timestamp: formatTimestamp(effectiveTime) })}</DropdownMenuCheckboxItem>}
 
                 <DropdownMenuItem
-                    className="min-h-12 cursor-pointer justify-center gap-2 rounded-full bg-[hsl(var(--orange-deep))] px-4 text-sm font-semibold text-white focus:bg-[color-mix(in_srgb,hsl(var(--orange-deep)),black_8%)] focus:text-white"
+                    className="min-h-12 cursor-pointer justify-center gap-2 rounded-full bg-orange-deep px-4 text-sm font-semibold text-white focus:bg-[color-mix(in_srgb,hsl(var(--orange-deep)),black_8%)] focus:text-white"
                     disabled={actionDisabled}
                     onSelect={event => { event.preventDefault(); void copyUrl(shareableUrl); }}
                 >

@@ -98,7 +98,7 @@ export async function BodyDirectory({ type, bodies, hotSubjects, upcoming, local
 
                     <section aria-labelledby="directory-hot">
                         <div className="flex items-center gap-2">
-                            <Flame className="h-5 w-5 text-[hsl(var(--orange))]" aria-hidden />
+                            <Flame className="h-5 w-5 text-orange" aria-hidden />
                             <h2 id="directory-hot" className={sectionTitleClass}>{t('hotTitle')}</h2>
                         </div>
                         <p className="mt-1 text-sm text-muted-foreground">{t('hotLead')}</p>
@@ -150,7 +150,7 @@ export async function BodyDirectory({ type, bodies, hotSubjects, upcoming, local
                                             prefetch={false}
                                             className="flex items-start gap-2.5 py-2.5 hover:no-underline"
                                         >
-                                            <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--orange))]" aria-hidden />
+                                            <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-orange" aria-hidden />
                                             <span className="min-w-0 flex-1">
                                                 <span className="block text-sm font-medium leading-snug text-foreground">{meeting.cityName}</span>
                                                 <span className="block text-xs text-muted-foreground">{meeting.name}</span>
@@ -170,7 +170,7 @@ export async function BodyDirectory({ type, bodies, hotSubjects, upcoming, local
                         <Link
                             href="/about"
                             prefetch={false}
-                            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[hsl(var(--orange-deep))] hover:underline"
+                            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-orange-deep hover:underline"
                         >
                             <Landmark className="h-4 w-4" aria-hidden />
                             {t('joinCta')}

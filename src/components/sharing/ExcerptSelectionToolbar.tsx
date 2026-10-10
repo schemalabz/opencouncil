@@ -144,7 +144,7 @@ export function ExcerptSelectionToolbar({ rootRef, disabled, editable }: { rootR
     const preferAbove = touchSelection === null ? hoverable : !touchSelection;
     return <>
         {visible && rect && <div className="fixed z-40 w-max max-w-[calc(100vw-2rem)]" style={toolbarPlacement(rect, { width: document.documentElement.clientWidth, height: window.innerHeight }, preferAbove)}>
-            <Button className="min-h-11 gap-2 rounded-full bg-[hsl(var(--orange-deep))] text-white shadow-lg hover:bg-[color-mix(in_srgb,hsl(var(--orange-deep)),black_8%)] hover:opacity-100" onMouseDown={event => event.preventDefault()} onClick={() => openSelection(selection)} disabled={pending}>
+            <Button className="min-h-11 gap-2 rounded-full bg-orange-deep text-white shadow-lg hover:bg-[color-mix(in_srgb,hsl(var(--orange-deep)),black_8%)] hover:opacity-100" onMouseDown={event => event.preventDefault()} onClick={() => openSelection(selection)} disabled={pending}>
                 {pending ? <Loader2 className="size-4 animate-spin" /> : <Share2 className="size-4" />}{t('shareExcerpt')}
             </Button>
         </div>}

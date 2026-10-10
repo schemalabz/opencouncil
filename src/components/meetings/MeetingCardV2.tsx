@@ -83,17 +83,17 @@ export default function MeetingCardV2({ item: meeting, cityTimezone, now }: Meet
             className={cn(
                 surfaceCardClass,
                 'group flex h-full flex-col overflow-hidden transition-shadow hover:shadow-md hover:no-underline',
-                upcoming && 'border-[hsl(var(--orange))]/50',
+                upcoming && 'border-orange/50',
             )}
         >
             <div
                 className={cn(
                     'flex items-center justify-between gap-2 border-b px-4 py-3',
-                    upcoming ? 'border-[hsl(var(--orange))]/25 bg-[hsl(var(--orange))]/[0.07]' : 'border-border bg-muted/40',
+                    upcoming ? 'border-orange/25 bg-orange/[0.07]' : 'border-border bg-muted/40',
                 )}
             >
                 <span className="flex items-baseline gap-2 tabular-nums">
-                    <span className={cn('text-2xl leading-none tracking-tight', upcoming && 'text-[hsl(var(--orange))]')}>
+                    <span className={cn('text-2xl leading-none tracking-tight', upcoming && 'text-orange')}>
                         {day}
                     </span>
                     <span className="text-[10px] font-extrabold tracking-[0.14em] text-muted-foreground">{monthYear}</span>
@@ -114,7 +114,7 @@ export default function MeetingCardV2({ item: meeting, cityTimezone, now }: Meet
             </div>
 
             <div className="flex flex-1 flex-col p-4">
-                <h3 className="text-left! text-lg leading-snug transition-colors group-hover:text-[hsl(var(--orange))]">
+                <h3 className="text-left! text-lg leading-snug transition-colors group-hover:text-orange">
                     {meetingDisplayName(meeting, locale, cityTimezone)}
                 </h3>
                 {/* Gaps, not dots, between the facts — the ring is its own separator, as an icon would be. */}

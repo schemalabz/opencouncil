@@ -48,7 +48,7 @@ type RoleWithPerson = Role & {
  */
 const underlineTabClass =
     '-mb-px rounded-none no-underline hover:no-underline border-b-2 border-transparent bg-transparent px-0 pb-2.5 pt-0 text-sm font-semibold text-muted-foreground shadow-none ' +
-    'data-[state=active]:border-[hsl(var(--orange-deep))] data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none';
+    'data-[state=active]:border-orange-deep data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none';
 
 // Party Members Tab Component
 function PartyMembersTab({
@@ -721,7 +721,7 @@ export default function PartyC({ city, party, administrativeBodies, seatTotals }
                                                 height={44}
                                             />
                                         </span>
-                                        <span className="min-w-0 text-sm font-semibold transition-colors group-hover:text-[hsl(var(--orange))]">
+                                        <span className="min-w-0 text-sm font-semibold transition-colors group-hover:text-orange">
                                             {partyLeader.person.name}
                                         </span>
                                     </Link>

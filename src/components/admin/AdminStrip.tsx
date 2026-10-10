@@ -27,7 +27,7 @@ export function AdminStrip({ className, children }: { className?: string; childr
     return (
         <div
             className={cn(
-                'flex flex-wrap items-center gap-1.5 rounded-xl border border-[hsl(var(--orange))]/20 p-1.5',
+                'flex flex-wrap items-center gap-1.5 rounded-xl border border-orange/20 p-1.5',
                 className,
             )}
             style={{ backgroundImage: adminStripes }}
@@ -45,7 +45,7 @@ export function AdminStrip({ className, children }: { className?: string; childr
  * same surface, warmer.
  */
 export const adminToolClass =
-    'h-8 rounded-[6px] px-2.5 text-xs text-muted-foreground hover:bg-[hsl(var(--orange))]/[0.14]! hover:text-foreground';
+    'h-8 rounded-[6px] px-2.5 text-xs text-muted-foreground hover:bg-orange/[0.14]! hover:text-foreground';
 
 /**
  * A control inside {@link AdminStrip}, wearing {@link adminToolClass} so no
@@ -80,7 +80,7 @@ export function AdminOnly({ label, className, children }: { label: string; class
     return (
         <div
             className={cn(
-                'relative rounded-xl border border-[hsl(var(--orange))]/20 p-1.5 pt-5',
+                'relative rounded-xl border border-orange/20 p-1.5 pt-5',
                 className,
             )}
             style={{ backgroundImage: adminStripes }}
@@ -89,7 +89,7 @@ export function AdminOnly({ label, className, children }: { label: string; class
                 and nothing more, so a card inside keeps the height the grid
                 gave it. */}
             <span
-                className="pointer-events-none absolute left-2.5 top-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[hsl(var(--orange))]/70"
+                className="pointer-events-none absolute left-2.5 top-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-orange/70"
             >
                 {label}
             </span>

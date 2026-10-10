@@ -258,7 +258,7 @@ function PickerRow({
                         </span>
                     )}
                 </span>
-                <span className="shrink-0 text-[13px] text-[hsl(var(--orange-deep))]">{action}</span>
+                <span className="shrink-0 text-[13px] text-orange-deep">{action}</span>
                 <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden />
             </Link>
         </li>

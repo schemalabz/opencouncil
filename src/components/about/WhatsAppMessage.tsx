@@ -43,7 +43,7 @@ export default function WhatsAppMessage() {
                     <div className="mt-1.5 flex flex-col gap-1.5">
                         {items.map((item) => (
                             <div key={item.title} className="flex items-start gap-1.5">
-                                <MapPin className="mt-[3px] h-3 w-3 shrink-0 text-[hsl(var(--orange-deep))]" strokeWidth={2} aria-hidden />
+                                <MapPin className="mt-[3px] h-3 w-3 shrink-0 text-orange-deep" strokeWidth={2} aria-hidden />
                                 <p>
                                     <span className="font-semibold">{item.title}</span>
                                     <br />

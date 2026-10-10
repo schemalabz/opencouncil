@@ -129,7 +129,7 @@ export const TimelineLens = forwardRef<LensHandle, TimelineLensProps>(function T
                     compact ? 'supports-backdrop-filter:backdrop-blur-md' : 'supports-backdrop-filter:backdrop-blur-lg',
                     'shadow-[0_18px_40px_-12px_rgba(0,0,0,0.35),0_2px_6px_-2px_rgba(0,0,0,0.15),inset_0_1px_0_0_rgba(255,255,255,0.95),inset_0_-1px_0_0_rgba(255,255,255,0.35)]',
                     'motion-safe:animate-[bar-lens-in_200ms_cubic-bezier(0.34,1.56,0.64,1)_both]',
-                    'data-fine:border-[hsl(var(--orange-deep))]',
+                    'data-fine:border-orange-deep',
                 )}
                 style={{ height }}
             >
@@ -146,7 +146,7 @@ export const TimelineLens = forwardRef<LensHandle, TimelineLensProps>(function T
                     <LensTrack ref={trackRef} open={open} bands={bands} chapters={chapters} mode={mode} duration={duration} lensWidth={lensWidth} rulerHeight={rulerHeight} />
                     {/* The frame writes this element's transform, so the centring translate sits on the child. */}
                     <div ref={markerRef} className="pointer-events-none absolute inset-y-0 left-0" style={{ zIndex: 3 }}>
-                        <div className="h-full w-[2px] -translate-x-1/2 bg-[hsl(var(--orange-deep))]" />
+                        <div className="h-full w-[2px] -translate-x-1/2 bg-orange-deep" />
                     </div>
                     {showHint && (
                         <div className="pointer-events-none absolute inset-x-0 bottom-1.5 flex justify-center" style={{ zIndex: 4 }}>

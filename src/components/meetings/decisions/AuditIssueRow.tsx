@@ -37,10 +37,10 @@ export function AuditIssueRow({ id, issues, onClose, onExplainDerivation }: {
         <section
             id={id}
             aria-labelledby={headingId}
-            className="rounded-[7px] border border-[hsl(var(--orange))]/20 px-3 py-2.5 text-[12px] leading-snug"
+            className="rounded-[7px] border border-orange/20 px-3 py-2.5 text-[12px] leading-snug"
         >
             <div className="flex items-center justify-between gap-3">
-                <h3 id={headingId} className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[hsl(var(--orange))]/70">
+                <h3 id={headingId} className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-orange/70">
                     {t('audit.issueRow.heading', { n: issues.length })}
                 </h3>
                 <button

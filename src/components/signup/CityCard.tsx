@@ -51,7 +51,7 @@ export function CityCard({
         '-my-3 inline-flex min-h-11 items-center whitespace-nowrap text-[13px]',
         line
             ? 'px-1 text-muted-foreground underline underline-offset-[3px] hover:text-foreground'
-            : 'pl-3 text-[hsl(var(--orange-deep))]',
+            : 'pl-3 text-orange-deep',
     );
     const locale = useLocale();
     const name = getLocalizedMunicipalityName(city, locale);

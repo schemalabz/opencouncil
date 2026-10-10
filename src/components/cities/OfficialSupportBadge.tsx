@@ -106,7 +106,7 @@ export function OfficialSupportBadge({
                 {realm && hasExplainPage(realm) && (
                     <Link
                         href="/explain#oc-pricing"
-                        className="mt-2 block border-t border-border pt-2 text-[12px] text-[hsl(var(--orange))]"
+                        className="mt-2 block border-t border-border pt-2 text-[12px] text-orange"
                     >
                         {t('supportBadgeLearnMore')}
                     </Link>

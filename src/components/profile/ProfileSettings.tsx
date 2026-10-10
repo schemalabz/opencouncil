@@ -82,10 +82,10 @@ export function ProfileSettings({
                         value={value}
                         className={cn(
                             railRowClass,
-                            "group w-auto justify-start data-[state=active]:border-[hsl(var(--orange))]/25 data-[state=active]:bg-[hsl(var(--orange))]/8 data-[state=active]:text-foreground data-[state=active]:shadow-none lg:w-full",
+                            "group w-auto justify-start data-[state=active]:border-orange/25 data-[state=active]:bg-orange/8 data-[state=active]:text-foreground data-[state=active]:shadow-none lg:w-full",
                         )}
                     >
-                        <Icon className="h-4 w-4 shrink-0 opacity-70 group-data-[state=active]:text-[hsl(var(--orange-deep))] group-data-[state=active]:opacity-100" aria-hidden />
+                        <Icon className="h-4 w-4 shrink-0 opacity-70 group-data-[state=active]:text-orange-deep group-data-[state=active]:opacity-100" aria-hidden />
                         {t(label)}
                     </TabsTrigger>
                 ))}

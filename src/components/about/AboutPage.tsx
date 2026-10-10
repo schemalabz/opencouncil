@@ -46,7 +46,7 @@ function ScrollProgressBar() {
         return () => window.removeEventListener('scroll', onScroll)
     }, [])
 
-    return <div ref={barRef} className="fixed left-0 right-0 top-0 z-50 h-0.5 origin-left bg-[hsl(var(--orange))]/60" style={{ transform: 'scaleX(0)' }} />
+    return <div ref={barRef} className="fixed left-0 right-0 top-0 z-50 h-0.5 origin-left bg-orange/60" style={{ transform: 'scaleX(0)' }} />
 }
 
 /** Which section is on screen, and whether the reader has scrolled past the hero. */

@@ -5,14 +5,14 @@ import { StageRing } from './StageRing';
 
 /** The colour the ring and the word take. Only the keys that need attention get one. */
 const TONE: Record<PresentationKey, string> = {
-    upcoming: 'text-[hsl(var(--orange-deep))]',
+    upcoming: 'text-orange-deep',
     live: 'text-red-700',
     waiting: 'text-muted-foreground',
     transcribing: 'text-muted-foreground',
     review: 'text-muted-foreground',
     complete: 'text-muted-foreground',
     archive: 'text-muted-foreground',
-    postponed: 'text-[hsl(var(--orange-deep))]',
+    postponed: 'text-orange-deep',
     cancelled: 'text-destructive',
     noRecording: 'text-muted-foreground',
 };

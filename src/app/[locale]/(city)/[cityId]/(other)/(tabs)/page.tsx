@@ -196,7 +196,7 @@ export default async function CityOverviewPage(
                         </div>
                         <Link
                             href={`/${cityId}/meetings`}
-                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[hsl(var(--orange))]"
+                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-orange"
                         >
                             {t('allMeetings')}
                             <ArrowRight className="h-4 w-4" aria-hidden />

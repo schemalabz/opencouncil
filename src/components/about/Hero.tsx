@@ -39,8 +39,8 @@ export default function Hero({ realm, stage, shots, onContactClick }: HeroProps)
                 <div className="flex flex-col items-start gap-[18px] md:gap-6">
                     <motion.div {...rise(0)}>
                         {pending ? (
-                            <div className="inline-flex items-start gap-2 rounded-2xl bg-[hsl(24,100%,96%)] py-[7px] pl-2.5 pr-3 text-[12.5px] font-semibold leading-snug text-[hsl(var(--orange-deep))]">
-                                <span aria-hidden className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full bg-[hsl(var(--orange))]" />
+                            <div className="inline-flex items-start gap-2 rounded-2xl bg-orange-wash py-[7px] pl-2.5 pr-3 text-[12.5px] font-semibold leading-snug text-orange-deep">
+                                <span aria-hidden className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full bg-orange" />
                                 <span>{t.has(`pilot.${realm}`) ? t(`pilot.${realm}`) : t('pilot.default')}</span>
                             </div>
                         ) : (
@@ -58,7 +58,7 @@ export default function Hero({ realm, stage, shots, onContactClick }: HeroProps)
                     <motion.ul {...rise(0.16)} className="m-0 flex list-none flex-col gap-2.5 p-0 text-base leading-relaxed text-muted-foreground md:gap-3 md:text-lg md:leading-7">
                         {HERO_AUDIENCES.map(({ id, icon: Icon }) => (
                             <li key={id} className="flex items-start gap-3">
-                                <Icon className="mt-[5px] h-[18px] w-[18px] shrink-0 text-[hsl(var(--orange-deep))]" strokeWidth={1.8} aria-hidden />
+                                <Icon className="mt-[5px] h-[18px] w-[18px] shrink-0 text-orange-deep" strokeWidth={1.8} aria-hidden />
                                 <span className="text-pretty">
                                     <span className="font-semibold text-foreground">{t(`audiences.${id}.lead`)}</span> {t(`audiences.${id}.text`)}
                                 </span>

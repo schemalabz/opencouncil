@@ -49,7 +49,7 @@ export function DerivationDialog({ open, onOpenChange }: {
                     <DialogHeader>
                         <div className="flex items-start justify-between gap-4">
                             <DialogTitle>{t('derivation.title')}</DialogTitle>
-                            <span className="mt-1 shrink-0 text-[10px] font-extrabold uppercase tracking-[.14em] text-[hsl(var(--orange))]/70">
+                            <span className="mt-1 shrink-0 text-[10px] font-extrabold uppercase tracking-[.14em] text-orange/70">
                                 {t('derivation.superadminOnly')}
                             </span>
                         </div>

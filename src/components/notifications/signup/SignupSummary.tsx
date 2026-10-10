@@ -86,7 +86,7 @@ export function SignupSummary({
             <button
                 type="button"
                 onClick={onEdit}
-                className="mt-4 inline-flex min-h-9 items-center text-[13px] text-[hsl(var(--orange-deep))] hover:underline"
+                className="mt-4 inline-flex min-h-9 items-center text-[13px] text-orange-deep hover:underline"
             >
                 {t('summaryEdit')}
             </button>

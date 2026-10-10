@@ -104,14 +104,14 @@ export function LandingAside({
                             infoOpen
                                 ? 'bg-foreground text-background'
                                 : infoHint
-                                  ? 'bg-[hsl(var(--orange))] text-white shadow-md'
-                                  : 'bg-[hsl(var(--orange))]/10 text-[hsl(var(--orange))] hover:bg-[hsl(var(--orange))]/20',
+                                  ? 'bg-orange text-white shadow-md'
+                                  : 'bg-orange/10 text-orange hover:bg-orange/20',
                         )}
                     >
                         <HelpCircle className="h-7 w-7" />
                     </span>
                     {infoHint && (
-                        <span className="text-center text-[12px] font-bold leading-tight text-[hsl(var(--orange))]">
+                        <span className="text-center text-[12px] font-bold leading-tight text-orange">
                             {t('info.title')}
                         </span>
                     )}
@@ -193,7 +193,7 @@ export function LandingAside({
                                         <DropdownMenuItem
                                             key={link.label}
                                             asChild
-                                            className="rounded-lg bg-[hsl(var(--orange))]/15 font-semibold text-[hsl(var(--orange))] focus:bg-[hsl(var(--orange))]/25 focus:text-[hsl(var(--orange))]"
+                                            className="rounded-lg bg-orange/15 font-semibold text-orange focus:bg-orange/25 focus:text-orange"
                                         >
                                             <Link href={link.href!} className="flex items-center justify-between gap-2">
                                                 {t(link.labelKey!)}
@@ -290,7 +290,7 @@ export function LandingAside({
                     <Link
                         href="/sign-in"
                         aria-label={t('account.signInAria')}
-                        className="flex h-14 w-14 flex-col items-center justify-center gap-1 rounded-xl text-[hsl(var(--orange))] no-underline transition-colors hover:bg-muted hover:no-underline"
+                        className="flex h-14 w-14 flex-col items-center justify-center gap-1 rounded-xl text-orange no-underline transition-colors hover:bg-muted hover:no-underline"
                     >
                         <LogIn className="h-5 w-5" />
                         <span className="text-[12px] font-medium leading-none">{t('account.signIn')}</span>

@@ -393,6 +393,9 @@
 	--color-sidebar-border: hsl(var(--sidebar-border));
 	--color-sidebar-ring: hsl(var(--sidebar-ring));
 	--color-orange: hsl(var(--orange));
+	--color-orange-deep: hsl(var(--orange-deep));
+	/* The pale orange behind highlighted rows and notices. */
+	--color-orange-wash: hsl(24,100%,96%);
 
 	--radius-lg: var(--radius);
 	--radius-md: calc(var(--radius) - 2px);

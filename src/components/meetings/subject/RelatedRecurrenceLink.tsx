@@ -46,7 +46,7 @@ export function RelatedRecurrenceLink({ subjectId, cityId, meetingId, count }: {
             })}
             className="mt-3.5 inline-flex h-8 items-center gap-2 rounded-full border border-white/40 bg-white/15 pl-3 pr-3.5 text-[13px] font-medium text-white hover:bg-white/25 hover:no-underline"
         >
-            <History className="h-[15px] w-[15px] shrink-0 text-[hsl(var(--orange))]" aria-hidden />
+            <History className="h-[15px] w-[15px] shrink-0 text-orange" aria-hidden />
             <span>{t("relatedRecurring")}</span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/70" aria-hidden />
         </a>

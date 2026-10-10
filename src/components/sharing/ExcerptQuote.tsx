@@ -23,10 +23,10 @@ export function ExcerptQuote({ runs, unknownSpeaker }: { runs: ExcerptRun[]; unk
     return <div className="space-y-6">
         {groupExcerptSpeakers(runs).map((group, index) => <figure key={`${group.key}-${index}`}>
             <blockquote className="whitespace-pre-wrap wrap-break-word text-lg font-medium leading-relaxed tracking-tight sm:text-xl sm:leading-7">
-                <span className="text-[hsl(var(--orange-deep))] dark:text-[hsl(var(--orange))]">«</span>{group.text}<span className="text-[hsl(var(--orange-deep))] dark:text-[hsl(var(--orange))]">»</span>
+                <span className="text-orange-deep dark:text-orange">«</span>{group.text}<span className="text-orange-deep dark:text-orange">»</span>
             </blockquote>
             <figcaption className="mt-4 flex items-center gap-3 text-sm font-medium">
-                <span className="h-px w-5 bg-[hsl(var(--orange))]" aria-hidden />{group.speakerName ?? unknownSpeaker}
+                <span className="h-px w-5 bg-orange" aria-hidden />{group.speakerName ?? unknownSpeaker}
                 {group.speakerName && group.speakerUnverified && <UnverifiedSpeakerLabel />}
             </figcaption>
         </figure>)}

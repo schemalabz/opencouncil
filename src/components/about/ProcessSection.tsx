@@ -20,7 +20,7 @@ export default function ProcessSection() {
                         return (
                             <motion.div key={step.id} {...revealDelayed(index * 0.12)} className="flex flex-col gap-3 border-t border-border pt-5">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[13px] font-semibold tracking-[0.08em] text-[hsl(var(--orange-deep))]" style={recordFont}>
+                                    <span className="text-[13px] font-semibold tracking-[0.08em] text-orange-deep" style={recordFont}>
                                         0{index + 1}
                                     </span>
                                     <Icon className="h-5 w-5 text-muted-foreground" strokeWidth={1.7} aria-hidden />

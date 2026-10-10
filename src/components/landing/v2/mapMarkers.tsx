@@ -52,7 +52,7 @@ export function ExplainTooltip({ onView, onClose }: { onView: () => void; onClos
     const t = useTranslations('landingV2');
     return (
         <div className="relative w-[280px] max-w-[80vw] font-relative">
-            <div className="rounded-2xl border border-[hsl(var(--orange))]/40 bg-card shadow-xl">
+            <div className="rounded-2xl border border-orange/40 bg-card shadow-xl">
                 <button
                     type="button"
                     onClick={onClose}
@@ -67,14 +67,14 @@ export function ExplainTooltip({ onView, onClose }: { onView: () => void; onClos
                     <button
                         type="button"
                         onClick={onView}
-                        className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-[hsl(var(--orange))] underline"
+                        className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-orange underline"
                     >
                         {t('common.learnMore')} <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                 </div>
             </div>
             {/* tail pointing down toward the badge */}
-            <span className="absolute left-1/2 top-full h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-[hsl(var(--orange))]/40 bg-card" />
+            <span className="absolute left-1/2 top-full h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-orange/40 bg-card" />
         </div>
     );
 }
@@ -96,7 +96,7 @@ export function MunicipalityTooltip({
     const t = useTranslations('landingV2');
     return (
         <div className="relative w-[280px] max-w-[80vw] font-relative">
-            <div className="rounded-2xl border border-[hsl(var(--orange))]/40 bg-card shadow-xl">
+            <div className="rounded-2xl border border-orange/40 bg-card shadow-xl">
                 <button
                     type="button"
                     onClick={onClose}
@@ -119,14 +119,14 @@ export function MunicipalityTooltip({
                             captureLandingAction('petition_started', { source: 'map', city_name: name });
                             onView();
                         }}
-                        className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-[hsl(var(--orange))] underline"
+                        className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-orange underline"
                     >
                         {t('common.requestToAdd')} <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                 </div>
             </div>
             {/* tail pointing down toward the municipality */}
-            <span className="absolute left-1/2 top-full h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-[hsl(var(--orange))]/40 bg-card" />
+            <span className="absolute left-1/2 top-full h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-orange/40 bg-card" />
         </div>
     );
 }
@@ -310,7 +310,7 @@ export function createSubjectPin(
         badge.textContent = `+${group.length - 1}`;
         badge.setAttribute('aria-label', t('marker.seeSamePoint', { count: group.length }));
         badge.className =
-            'absolute -right-2 -top-2 z-1 flex h-4 min-w-4 cursor-pointer items-center justify-center rounded-full border border-white bg-[hsl(var(--orange))] px-1 text-[10px] font-bold leading-none text-white shadow-sm transition-all duration-200';
+            'absolute -right-2 -top-2 z-1 flex h-4 min-w-4 cursor-pointer items-center justify-center rounded-full border border-white bg-orange px-1 text-[10px] font-bold leading-none text-white shadow-sm transition-all duration-200';
         badge.addEventListener('click', (e) => {
             e.stopPropagation();
             opts.onOpenCoLocated(group);
