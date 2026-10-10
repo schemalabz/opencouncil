@@ -216,13 +216,13 @@ h2:not(.prose h2) {
 
 /* Allow the browser to skip rendering for off-screen speaker segments.
    This provides native virtualization without any DOM swapping or layout shifts. */
-.content-visibility-auto {
+@utility content-visibility-auto {
   content-visibility: auto;
   contain-intrinsic-size: auto 300px;
 }
 
 /* Monospace font utility */
-.font-mono-roboto {
+@utility font-mono-roboto {
   font-family: var(--font-roboto-mono), 'Roboto Mono', monospace;
 }
 
@@ -285,41 +285,24 @@ h2:not(.prose h2) {
     z-index: 1500;
 }
 
-/* Gradient animation */
-@keyframes gradientFlow {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-/* Add button gradient animation properties */
-.animate-gradientFlow {
-  background-size: 200% 200%;
-  animation: gradientFlow 3s ease infinite;
-}
-
-/* Custom scrollbar styling for horizontal scrolling */
-.scrollbar-thin::-webkit-scrollbar {
-  height: 6px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.scrollbar-thin::-webkit-scrollbar-thumb {
-  background-color: rgba(156, 163, 175, 0.3);
-  border-radius: 20px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(156, 163, 175, 0.5);
-}
-
-/* Hide scrollbar for Firefox */
-.scrollbar-thin {
+/* Thin scrollbar: the standard properties, plus the WebKit pseudo-elements for Safari. */
+@utility scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: rgba(156, 163, 175, 0.3) transparent;
+
+  &::-webkit-scrollbar {
+    height: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: rgba(156, 163, 175, 0.3);
+    border-radius: 20px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(156, 163, 175, 0.5);
+  }
 }
 
 /* For mobile devices, make sure horizontal scrolling is smooth */
