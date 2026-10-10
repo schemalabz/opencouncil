@@ -38,7 +38,7 @@ export function SubjectPageLink({
     const track = () =>
         captureMapAction(surface, 'subject_opened', { source: source ?? null, subject_id: subjectId, city_id: cityId });
     const cls = cn(
-        'inline-flex w-fit items-center gap-1 self-start text-[13px] font-semibold text-[hsl(var(--orange))] underline',
+        'inline-flex w-fit items-center gap-1 self-start text-[13px] font-semibold text-orange underline',
         className,
     );
     const label = (

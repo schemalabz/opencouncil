@@ -67,7 +67,7 @@ export function ContentShareDialog({ open, onOpenChange, title, description, url
         finally { setPending(null); }
     }
     const shareDisabled = !url || pending !== null;
-    const shareButton = <Button className="min-h-11 gap-2 rounded-full bg-[hsl(var(--orange-deep))] font-semibold text-white hover:bg-[color-mix(in_srgb,hsl(var(--orange-deep)),black_8%)] hover:opacity-100" disabled={shareDisabled} onClick={nativeShare ? share : undefined}>
+    const shareButton = <Button className="min-h-11 gap-2 rounded-full bg-orange-deep font-semibold text-white hover:bg-[color-mix(in_srgb,hsl(var(--orange-deep)),black_8%)] hover:opacity-100" disabled={shareDisabled} onClick={nativeShare ? share : undefined}>
         {pending === 'share' ? <Loader2 className="size-4 animate-spin" /> : <Share2 className="size-4" />}{t('share')}
     </Button>;
     const destinations = [

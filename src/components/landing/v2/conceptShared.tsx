@@ -45,7 +45,7 @@ export function RankedListHint({
                         floating && 'rounded-full border border-border bg-card/95 px-3 py-1.5 shadow-md backdrop-blur-sm',
                     )}
                 >
-                    <OrderingIcon className="h-3.5 w-3.5 text-[hsl(var(--orange))]" aria-hidden />
+                    <OrderingIcon className="h-3.5 w-3.5 text-orange" aria-hidden />
                     {title}
                     <Info className="h-3.5 w-3.5 opacity-60" aria-hidden />
                 </button>
@@ -62,7 +62,7 @@ export function RankedListHint({
                     <Link
                         href={searchHref}
                         onClick={() => captureLandingAction('search_handoff', { query_length: searchQuery.length, surface: 'explainer' })}
-                        className="mt-2 flex items-center gap-1.5 border-t border-border pt-2 font-semibold text-foreground no-underline transition-colors hover:text-[hsl(var(--orange))] hover:no-underline"
+                        className="mt-2 flex items-center gap-1.5 border-t border-border pt-2 font-semibold text-foreground no-underline transition-colors hover:text-orange hover:no-underline"
                     >
                         {t('search.everywhere')}
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden />

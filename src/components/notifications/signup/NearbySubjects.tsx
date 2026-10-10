@@ -72,7 +72,7 @@ export function NearbySubjects({
                                     className="group flex items-start gap-3 px-3.5 py-3 hover:no-underline focus-visible:bg-muted/60 focus-visible:outline-hidden"
                                 >
                                     <span className="min-w-0 flex-1">
-                                        <span className="line-clamp-2 text-sm leading-snug transition-colors group-hover:text-[hsl(var(--orange))]">
+                                        <span className="line-clamp-2 text-sm leading-snug transition-colors group-hover:text-orange">
                                             {subject.name}
                                         </span>
                                         <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -96,7 +96,7 @@ export function NearbySubjects({
                                     <span className="flex shrink-0 items-center gap-1 pt-px text-xs tabular-nums text-muted-foreground">
                                         {formatDistance(subject.distanceMeters, locale)}
                                         <ArrowUpRight
-                                            className="h-3.5 w-3.5 transition-colors group-hover:text-[hsl(var(--orange))]"
+                                            className="h-3.5 w-3.5 transition-colors group-hover:text-orange"
                                             aria-hidden
                                         />
                                     </span>

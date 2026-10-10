@@ -259,7 +259,7 @@ function DatePill({
         <span
             className={cn(
                 'inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 shadow-xs',
-                entry.upcoming ? 'border-dashed border-[hsl(var(--orange))]/60' : 'border-border',
+                entry.upcoming ? 'border-dashed border-orange/60' : 'border-border',
                 className,
             )}
             style={{ height: TL.NODE_H, ...style }}
@@ -268,7 +268,7 @@ function DatePill({
                 aria-hidden
                 className={cn(
                     'h-[7px] w-[7px] shrink-0 rounded-full',
-                    entry.upcoming ? 'border-[1.5px] border-[hsl(var(--orange))] bg-card' : 'bg-[hsl(var(--orange))]',
+                    entry.upcoming ? 'border-[1.5px] border-orange bg-card' : 'bg-orange',
                 )}
             />
             <span className="whitespace-nowrap text-[11px] font-bold tabular-nums tracking-tight">
@@ -306,7 +306,7 @@ function MeetingBlock({ entry, timezone, locale }: { entry: Entry; timezone: str
             className={cn(
                 surfaceCardClass,
                 'block h-full px-4 pb-2.5 pt-3 text-foreground transition-shadow hover:shadow-md hover:no-underline',
-                entry.upcoming ? 'border-dashed border-[hsl(var(--orange))]/50' : 'shadow-xs',
+                entry.upcoming ? 'border-dashed border-orange/50' : 'shadow-xs',
             )}
         >
             <div className="mb-1.5 flex h-6 items-center justify-between gap-2">

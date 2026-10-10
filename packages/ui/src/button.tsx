@@ -9,15 +9,15 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[hsl(var(--orange))] text-white hover:bg-[hsl(var(--orange))] hover:opacity-90 shadow-md",
+        default: "bg-orange text-white hover:bg-orange hover:opacity-90 shadow-md",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
           "border border-input bg-background hover:bg-accent/10 hover:text-accent-foreground",
         secondary:
-          "bg-[hsl(var(--accent))] text-accent-foreground hover:bg-[hsl(var(--accent))] hover:opacity-90 shadow-md",
+          "bg-accent text-accent-foreground hover:bg-accent hover:opacity-90 shadow-md",
         ghost: "hover:bg-background hover:text-accent-foreground",
-        link: "text-[hsl(var(--orange))] underline-offset-4 hover:underline",
+        link: "text-orange underline-offset-4 hover:underline",
         gradient: "border-0 before:absolute before:inset-0 before:rounded-md before:p-px before:bg-linear-to-r/srgb before:from-[#fc550a] before:via-[#a4c0e1] before:to-[#fc550a] before:-z-10 before:animate-gradientFlow bg-background hover:bg-accent/5"
       },
       size: {

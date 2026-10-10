@@ -41,7 +41,7 @@ export default function ResidentsSection({ shots }: { shots: RealmShots }) {
                             )}
                             <div className="flex flex-1 flex-col gap-2 px-5 pb-5 pt-5 md:px-[22px] md:pb-[22px]">
                                 <h3 className="flex items-center gap-2 text-[17px] font-semibold leading-tight text-foreground">
-                                    <Icon className="h-[18px] w-[18px] shrink-0 text-[hsl(var(--orange-deep))]" strokeWidth={1.9} aria-hidden />
+                                    <Icon className="h-[18px] w-[18px] shrink-0 text-orange-deep" strokeWidth={1.9} aria-hidden />
                                     {t(`features.${feature.id}.title`)}
                                 </h3>
                                 <p className="text-sm leading-relaxed text-muted-foreground">{t(`features.${feature.id}.description`)}</p>

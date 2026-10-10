@@ -54,7 +54,7 @@ export function SignupProgress({ step, total, label }: { step: number; total: nu
                     key={i}
                     className={cn(
                         'h-[3px] flex-1 rounded-full transition-colors',
-                        i < step ? 'bg-[hsl(var(--orange))]' : 'bg-border',
+                        i < step ? 'bg-orange' : 'bg-border',
                     )}
                     aria-hidden
                 />

@@ -40,10 +40,10 @@ export function SearchChip({
             // labels read straight through the text.
             className={cn(
                 'inline-flex h-8 shrink-0 max-w-[16rem] items-center gap-1.5 rounded-full border px-3',
-                'border-[hsl(var(--orange))]/40 bg-card text-sm shadow-md',
+                'border-orange/40 bg-card text-sm shadow-md',
             )}
         >
-            <Search className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--orange))]" aria-hidden="true" />
+            <Search className="h-3.5 w-3.5 shrink-0 text-orange" aria-hidden="true" />
             <span className="min-w-0 truncate text-muted-foreground">
                 {t('search.searchingFor')}{' '}
                 <span className="font-semibold text-foreground">“{search.query}”</span>

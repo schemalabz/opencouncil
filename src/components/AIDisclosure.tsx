@@ -46,7 +46,7 @@ export function AIDisclosurePopover({ kind, children }: { kind: AIDisclosureKind
             </PopoverTrigger>
             <PopoverContent side="top" align="end" onClick={stopClick} className="w-72 text-left">
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-foreground">
-                    <Bot className="h-3.5 w-3.5 text-[hsl(var(--orange))]" aria-hidden />
+                    <Bot className="h-3.5 w-3.5 text-orange" aria-hidden />
                     {t('aiDisclosure.title')}
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
@@ -54,7 +54,7 @@ export function AIDisclosurePopover({ kind, children }: { kind: AIDisclosureKind
                 </p>
                 <a
                     href={learnMoreHref}
-                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[hsl(var(--orange))]"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-orange"
                 >
                     {t('aiDisclosure.learnMore')}
                     <ArrowRight className="h-3 w-3" aria-hidden />

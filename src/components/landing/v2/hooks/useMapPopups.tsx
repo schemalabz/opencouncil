@@ -202,7 +202,7 @@ export function useMapPopups({
         // No hover scale: Mapbox positions the marker with an inline transform, which
         // overrode a scale class, and its own .mapboxgl-marker transition wins over ours.
         el.className =
-            'flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-[hsl(var(--orange))] bg-white shadow-md';
+            'flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-orange bg-white shadow-md';
         const img = document.createElement('img');
         img.src = '/logo.png';
         img.alt = 'OpenCouncil';

@@ -115,7 +115,7 @@ export function EmailStep({
                 />
             </div>
             {suggestion && (
-                <div className="mt-3 rounded-xl border border-[hsl(var(--orange))]/40 bg-[hsl(var(--orange))]/5 p-3">
+                <div className="mt-3 rounded-xl border border-orange/40 bg-orange/5 p-3">
                     <p className="text-[15px] leading-snug">{t('email.suggestion', { email: suggestion })}</p>
                     <Button type="button" variant="outline" className="mt-2 h-10" onClick={() => onChange(suggestion)}>
                         {t('email.useSuggestion')}
@@ -170,8 +170,8 @@ export function SentStep({
         <div>
             <StepHeading
                 leading={
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[hsl(var(--orange))]/10" aria-hidden>
-                        <Mail className="h-5 w-5 text-[hsl(var(--orange-deep))]" />
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-orange/10" aria-hidden>
+                        <Mail className="h-5 w-5 text-orange-deep" />
                     </span>
                 }
                 title={t('sent.title')}
@@ -237,14 +237,14 @@ function ChoiceCard({
             className={cn(
                 'flex w-full items-start gap-3 rounded-2xl border bg-card p-4 text-left transition-[border-color,box-shadow] duration-300',
                 selected
-                    ? 'border-[hsl(var(--orange))]/60 shadow-[0_0_0_2px_hsl(var(--orange)/0.08),0_6px_18px_-12px_hsl(var(--orange)/0.35)]'
+                    ? 'border-orange/60 shadow-[0_0_0_2px_hsl(var(--orange)/0.08),0_6px_18px_-12px_hsl(var(--orange)/0.35)]'
                     : 'border-foreground/15',
             )}
         >
             <span
                 className={cn(
                     'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2',
-                    selected ? 'border-[hsl(var(--orange-deep))] bg-[hsl(var(--orange-deep))]' : 'border-foreground/30',
+                    selected ? 'border-orange-deep bg-orange-deep' : 'border-foreground/30',
                 )}
                 aria-hidden
             >

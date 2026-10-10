@@ -130,7 +130,7 @@ export function DecisionCard({ decision, locale, onView, collapsible = false, cl
                         <button
                             type="button"
                             onClick={onView}
-                            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] bg-[hsl(var(--orange-deep))] px-3 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+                            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] bg-orange-deep px-3 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
                         >
                             <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />
                             {t("viewDecision")}

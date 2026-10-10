@@ -34,7 +34,7 @@ import { RailCard } from '@/components/ui/rail-card';
 
 export const underlineTabClass =
     '-mb-px rounded-none no-underline hover:no-underline border-b-2 border-transparent bg-transparent px-0 pb-2.5 pt-0 text-sm font-semibold text-muted-foreground shadow-none ' +
-    'data-[state=active]:border-[hsl(var(--orange-deep))] data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none';
+    'data-[state=active]:border-orange-deep data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none';
 
 export interface BodyPageProps {
     /** The realm decides the fields of the meeting form: a Greek city records a kind, an urgency and a session number. */
@@ -120,7 +120,7 @@ export default function BodyPage({ city, body, meetings, people, formBodies, par
                 <EntityHeader
                     avatar={(
                         <span
-                            className="flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-[21.5%] bg-[hsl(var(--orange))]/[0.10] text-[hsl(var(--orange-deep))]"
+                            className="flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-[21.5%] bg-[hsl(var(--orange))]/[0.10] text-orange-deep"
                             aria-hidden
                         >
                             <Landmark className="h-9 w-9" />

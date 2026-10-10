@@ -187,12 +187,12 @@ export function MobileLayout({
                                 pointer-events-none keeps the map behind it interactive. */}
                             {infoHint && listCollapsed && !coLocated && !generalBox && !barVisible && (
                                 <div className="pointer-events-none absolute bottom-[58px] left-3 z-10">
-                                    <div className="relative rounded-full bg-[hsl(var(--orange))] px-3 py-1.5 text-[13px] font-bold text-white shadow-lg">
+                                    <div className="relative rounded-full bg-orange px-3 py-1.5 text-[13px] font-bold text-white shadow-lg">
                                         {t('info.title')}
                                         {/* pointer toward the "?" button below */}
                                         <span
                                             aria-hidden
-                                            className="absolute -bottom-1 left-[19px] h-2.5 w-2.5 rotate-45 bg-[hsl(var(--orange))]"
+                                            className="absolute -bottom-1 left-[19px] h-2.5 w-2.5 rotate-45 bg-orange"
                                         />
                                     </div>
                                 </div>
@@ -205,8 +205,8 @@ export function MobileLayout({
                                 className={cn(
                                     'absolute bottom-[10px] left-5 z-10 flex h-10 w-10 items-center justify-center rounded-full border shadow-md',
                                     infoHint
-                                        ? 'border-[hsl(var(--orange))] bg-[hsl(var(--orange))] text-white'
-                                        : 'border-[hsl(var(--orange))]/50 text-[hsl(var(--orange))]',
+                                        ? 'border-orange bg-orange text-white'
+                                        : 'border-orange/50 text-orange',
                                 )}
                                 // opaque wash rather than the `/10` tint used on the desktop rail: this
                                 // one floats over the map, and a translucent fill would pick up the
@@ -566,7 +566,7 @@ function MobileExplainPreview({ onClose }: { onClose: () => void }) {
     const t = useTranslations('landingV2');
     return (
         <div className="absolute inset-x-3 bottom-[10px] z-9">
-            <div className="relative rounded-2xl border border-[hsl(var(--orange))]/40 bg-card/95 shadow-xl backdrop-blur-sm">
+            <div className="relative rounded-2xl border border-orange/40 bg-card/95 shadow-xl backdrop-blur-sm">
                 <button
                     type="button"
                     onClick={onClose}
@@ -578,7 +578,7 @@ function MobileExplainPreview({ onClose }: { onClose: () => void }) {
                 <Link href="/explain" className="flex flex-col gap-1.5 p-3 pr-9 no-underline hover:no-underline">
                     <span className="text-[15px] font-bold leading-snug text-foreground">{t('explain.title')}</span>
                     <span className="text-xs text-muted-foreground">{t('explain.body')}</span>
-                    <span className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-[hsl(var(--orange))]">
+                    <span className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-orange">
                         {t('common.learnMore')} <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                 </Link>

@@ -72,10 +72,10 @@ export function CtaButton(props: CtaButtonProps) {
         variant === 'solid'
             ? cn(
                   BASE,
-                  'gap-2 rounded-[10px] bg-[hsl(var(--orange-deep))] text-sm font-medium text-white hover:bg-[hsl(var(--orange-deep))]/90',
+                  'gap-2 rounded-[10px] bg-orange-deep text-sm font-medium text-white hover:bg-orange-deep/90',
                   size === 'md' ? 'h-12 px-5 text-[15px]' : 'h-10 px-4',
               )
-            : 'inline-flex min-h-11 items-center gap-1.5 self-start text-sm text-[hsl(var(--orange-deep))]',
+            : 'inline-flex min-h-11 items-center gap-1.5 self-start text-sm text-orange-deep',
         className,
     );
 

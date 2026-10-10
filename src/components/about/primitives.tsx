@@ -41,13 +41,13 @@ export function Kicker({
         <div
             className={cn(
                 'flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.16em]',
-                tone === 'orange' && 'text-[hsl(var(--orange-deep))]',
+                tone === 'orange' && 'text-orange-deep',
                 tone === 'muted' && 'text-muted-foreground',
                 tone === 'dark' && 'text-white/60',
                 className,
             )}
         >
-            {tone !== 'muted' && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-[hsl(var(--orange))]" />}
+            {tone !== 'muted' && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-orange" />}
             <span>{children}</span>
         </div>
     )
@@ -195,7 +195,7 @@ export function ArrowLink({
     className?: string
 }) {
     const classes = cn(
-        'group/link inline-flex items-center gap-1.5 text-[13px] font-semibold text-[hsl(var(--orange-deep))] no-underline transition-colors hover:text-[hsl(var(--orange))] hover:no-underline',
+        'group/link inline-flex items-center gap-1.5 text-[13px] font-semibold text-orange-deep no-underline transition-colors hover:text-orange hover:no-underline',
         className,
     )
     const arrow = (

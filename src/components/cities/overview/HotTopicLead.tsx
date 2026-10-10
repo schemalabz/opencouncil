@@ -80,7 +80,7 @@ export function HotTopicLead({ card, rank, cityId, timezone, locale }: HotTopicL
                                 href={href}
                                 prefetch={false}
                                 onClick={captureOpen}
-                                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-[hsl(var(--orange))]"
+                                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-orange"
                             >
                                 {t('viewSubject')}
                                 <ArrowRight className="h-3.5 w-3.5" aria-hidden />

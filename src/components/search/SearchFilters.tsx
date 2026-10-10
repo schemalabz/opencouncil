@@ -301,7 +301,7 @@ export default function SearchFilters({
                                         className={cn(
                                             "h-7 rounded-full px-2.5 text-xs font-normal",
                                             active
-                                                ? "border-[hsl(var(--orange))]/40 bg-[hsl(var(--orange))]/10 text-foreground hover:bg-[hsl(var(--orange))]/15"
+                                                ? "border-orange/40 bg-orange/10 text-foreground hover:bg-orange/15"
                                                 : "text-muted-foreground"
                                         )}
                                         onClick={() => applyDateRange({ from: subMonths(new Date(), months), to: new Date() })}

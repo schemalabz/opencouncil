@@ -95,7 +95,7 @@ export function InfoPanel({
                         onExploreMap();
                     }}
                     className={cn(
-                        'group flex items-center gap-3 rounded-xl bg-[hsl(var(--orange))] px-3.5 py-3 text-left text-white shadow-md transition-colors duration-150 hover:bg-[hsl(var(--orange))]/90',
+                        'group flex items-center gap-3 rounded-xl bg-orange px-3.5 py-3 text-left text-white shadow-md transition-colors duration-150 hover:bg-orange/90',
                         'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2',
                     )}
                 >
@@ -471,7 +471,7 @@ function Wave({ ref, still }: { ref: Ref<HTMLDivElement>; still: boolean }) {
                 {bars(true)}
             </div>
             <span
-                className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-[hsl(var(--orange))]"
+                className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-orange"
                 style={{ left: 'calc(var(--p) * 100%)', opacity: 'var(--ph)' }}
             />
         </div>

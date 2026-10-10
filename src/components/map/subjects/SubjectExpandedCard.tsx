@@ -122,7 +122,7 @@ export function SubjectExpandedCard({
                             city_id: subject.cityId,
                         })
                     }
-                    className="mx-4 mb-3 mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[hsl(var(--orange))] no-underline hover:underline"
+                    className="mx-4 mb-3 mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-orange no-underline hover:underline"
                 >
                     {t('subject.view')} <ArrowRight className="h-4 w-4" />
                 </Link>

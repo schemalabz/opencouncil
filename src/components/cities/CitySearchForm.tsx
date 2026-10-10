@@ -54,13 +54,13 @@ export async function CitySearchForm({ city, subjectCount, locale }: CitySearchF
                 surfaceCardClass,
                 // A tighter corner than the resting card: this is a control, not a
                 // surface something sits on.
-                'group flex items-center gap-2 rounded-xl py-1.5 pl-3.5 pr-1.5 shadow-xs sm:gap-3 sm:pl-4 transition-colors focus-within:border-[hsl(var(--orange))]/70 focus-within:shadow-md hover:border-foreground/25',
+                'group flex items-center gap-2 rounded-xl py-1.5 pl-3.5 pr-1.5 shadow-xs sm:gap-3 sm:pl-4 transition-colors focus-within:border-orange/70 focus-within:shadow-md hover:border-foreground/25',
             )}
         >
             <input type="hidden" name="cityId" value={city.id} />
             {/* One magnifier at a time: below `sm` the submit button carries it, and
                 a decorative second one would cost the field 30px it does not have. */}
-            <SearchSpinIcon className="hidden h-[18px] w-[18px] shrink-0 text-muted-foreground transition-colors group-focus-within:text-[hsl(var(--orange))] sm:block" />
+            <SearchSpinIcon className="hidden h-[18px] w-[18px] shrink-0 text-muted-foreground transition-colors group-focus-within:text-orange sm:block" />
             <input
                 type="search"
                 name="query"
@@ -75,7 +75,7 @@ export async function CitySearchForm({ city, subjectCount, locale }: CitySearchF
             <button
                 type="submit"
                 aria-label={tCommon('search')}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] bg-[hsl(var(--orange-deep))] text-sm font-medium text-white transition-opacity hover:opacity-85 sm:w-auto sm:px-4"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] bg-orange-deep text-sm font-medium text-white transition-opacity hover:opacity-85 sm:w-auto sm:px-4"
             >
                 <Search className="h-[18px] w-[18px] sm:hidden" aria-hidden />
                 <span className="hidden sm:inline">{tCommon('search')}</span>

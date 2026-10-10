@@ -337,7 +337,7 @@ export function NotificationPreferencesSection() {
                 <NotisSwitch hasPreferences={false} />
                 <SettingsCard>
                     <SettingsBody className="flex flex-col items-start gap-4 py-6 sm:py-8">
-                        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[hsl(var(--orange))]/10 text-[hsl(var(--orange-deep))]" aria-hidden>
+                        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-orange/10 text-orange-deep" aria-hidden>
                             <Bell className="h-5 w-5" />
                         </span>
                         <div className="flex flex-col gap-1.5">

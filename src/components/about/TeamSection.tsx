@@ -26,7 +26,7 @@ interface TeamSectionProps {
 
 const card = 'flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card'
 const cardTitle = 'flex items-center gap-2 text-base font-semibold leading-tight text-foreground'
-const cardIcon = 'h-[18px] w-[18px] shrink-0 text-[hsl(var(--orange-deep))]'
+const cardIcon = 'h-[18px] w-[18px] shrink-0 text-orange-deep'
 
 /** Who is behind it, who owns it, and where to find us: what a public buyer asks before signing. */
 export default function TeamSection({ githubStats, realm }: TeamSectionProps) {
@@ -125,7 +125,7 @@ export default function TeamSection({ githubStats, realm }: TeamSectionProps) {
                                 <span aria-hidden className="absolute bottom-1.5 left-[3px] top-1.5 w-px bg-border" />
                                 {roadmap.map((id) => (
                                     <li key={id} className="relative text-sm text-foreground">
-                                        <span aria-hidden className="absolute -left-5 top-[5px] h-[9px] w-[9px] rounded-full border-2 border-[hsl(var(--orange))] bg-card" />
+                                        <span aria-hidden className="absolute -left-5 top-[5px] h-[9px] w-[9px] rounded-full border-2 border-orange bg-card" />
                                         {t(`roadmap.items.${id}.title`)}
                                     </li>
                                 ))}

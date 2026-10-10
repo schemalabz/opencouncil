@@ -504,7 +504,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                                                 <Link
                                                     href="/explain#domi-synedriasis"
                                                     onClick={() => captureSubjectAction('why_no_decision')}
-                                                    className="font-semibold text-[hsl(var(--orange-deep))] hover:underline"
+                                                    className="font-semibold text-orange-deep hover:underline"
                                                 >
                                                     {t("learnWhy")}
                                                 </Link>

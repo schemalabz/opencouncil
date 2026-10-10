@@ -410,7 +410,7 @@ function ConsentCard({
             className={cn(
                 "rounded-2xl border bg-card p-4 transition-[border-color,box-shadow] duration-300 ease-out",
                 checked
-                    ? "border-[hsl(var(--orange))]/60 shadow-[0_0_0_2px_hsl(var(--orange)/0.08),0_6px_18px_-12px_hsl(var(--orange)/0.35)]"
+                    ? "border-orange/60 shadow-[0_0_0_2px_hsl(var(--orange)/0.08),0_6px_18px_-12px_hsl(var(--orange)/0.35)]"
                     : "border-foreground/15",
             )}
         >

@@ -96,7 +96,7 @@ export default function FilterPill({
             className={cn(
                 "inline-flex shrink-0 grow items-center rounded-full border shadow-xs transition-colors",
                 isActive
-                    ? "border-[hsl(var(--orange))]/40 bg-[hsl(var(--orange))]/5 text-foreground"
+                    ? "border-orange/40 bg-orange/5 text-foreground"
                     : "border-input bg-background text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                 disabled && "opacity-50",
                 widthClassName
