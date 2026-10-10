@@ -283,20 +283,11 @@
 
 	--animate-search-spin: search-spin 0.85s cubic-bezier(0.4, 0, 0.2, 1);
 	--animate-municipality-pulse: municipality-pulse 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
-	--animate-accordion-down: accordion-down 0.2s ease-out;
-	--animate-accordion-up: accordion-up 0.2s ease-out;
 	--animate-collapsible-down: collapsible-down 0.2s ease-out;
 	--animate-collapsible-up: collapsible-up 0.2s ease-out;
-	--animate-shimmer: shimmer 8s infinite;
 	--animate-gradientFlow: gradientFlow 3s ease infinite;
 	--animate-bounce: bounce 2s ease-in-out infinite;
-	--animate-aurora: aurora 60s linear infinite;
 	--animate-float: float 5s ease-in-out infinite;
-	--animate-flow: flow 2.5s ease-in-out infinite;
-	--animate-arrow-pulse: arrow-pulse 2.5s ease-in-out infinite;
-	--animate-orb-1: orb-1 25s ease-in-out infinite;
-	--animate-orb-2: orb-2 30s ease-in-out infinite;
-	--animate-orb-3: orb-3 20s ease-in-out infinite;
 
 	/* The magnifier's spin when a search field takes focus. Uneven
 	   stops rather than an even sweep: it hangs, whips round, goes
@@ -317,14 +308,6 @@
 		35% { transform: scale(1.035); box-shadow: 0 0 0 12px hsl(24 100% 50% / 0); }
 		100% { transform: scale(1); box-shadow: 0 0 0 0 hsl(24 100% 50% / 0); }
 	}
-	@keyframes accordion-down {
-		from { height: 0; }
-		to { height: var(--radix-accordion-content-height); }
-	}
-	@keyframes accordion-up {
-		from { height: var(--radix-accordion-content-height); }
-		to { height: 0; }
-	}
 	@keyframes collapsible-down {
 		from { height: 0; }
 		to { height: var(--radix-collapsible-content-height); }
@@ -332,15 +315,6 @@
 	@keyframes collapsible-up {
 		from { height: var(--radix-collapsible-content-height); }
 		to { height: 0; }
-	}
-	@keyframes shine-pulse {
-		0% { background-position: 0% 0%; }
-		50% { background-position: 100% 100%; }
-		to { background-position: 0% 0%; }
-	}
-	@keyframes shimmer {
-		0%, 90%, 100% { background-position: calc(-100% - var(--shimmer-width)) 0; }
-		30%, 60% { background-position: calc(100% + var(--shimmer-width)) 0; }
 	}
 	@keyframes marquee {
 		from { transform: translateX(0); }
@@ -358,25 +332,6 @@
 	@keyframes bounce {
 		0%, 100% { transform: translateY(0); }
 		50% { transform: translateY(5px); }
-	}
-	@keyframes aurora {
-		from { background-position: 50% 50%, 50% 50%; }
-		to { background-position: 350% 50%, 350% 50%; }
-	}
-	@keyframes orb-1 {
-		0%, 100% { transform: translate(0%, 0%); }
-		25% { transform: translate(30%, -20%); }
-		50% { transform: translate(-20%, 30%); }
-		75% { transform: translate(20%, 20%); }
-	}
-	@keyframes orb-2 {
-		0%, 100% { transform: translate(0%, 0%) rotate(0deg); }
-		33% { transform: translate(-25%, 15%) rotate(120deg); }
-		66% { transform: translate(25%, -10%) rotate(240deg); }
-	}
-	@keyframes orb-3 {
-		0%, 100% { transform: translate(0%, 0%); }
-		50% { transform: translate(-30%, -25%); }
 	}
 	/* The edge fade that travels with auto-scroll's cut. Masks do not
 	   interpolate, so each state holds until a hair before the next
@@ -399,17 +354,6 @@
 	@keyframes float {
 		0%, 100% { transform: translateY(0); }
 		50% { transform: translateY(-8px); }
-	}
-	@keyframes flow {
-		0% { stroke-dashoffset: 1; opacity: 0; }
-		10% { opacity: 1; }
-		80% { opacity: 1; }
-		100% { stroke-dashoffset: 0; opacity: 0; }
-	}
-	@keyframes arrow-pulse {
-		0%, 70% { stroke: #d4d4d8; }
-		85% { stroke: hsl(24, 90%, 55%); }
-		100% { stroke: #d4d4d8; }
 	}
 }
 
@@ -440,8 +384,6 @@
 	--color-popover-foreground: hsl(var(--popover-foreground));
 	--color-card: hsl(var(--card));
 	--color-card-foreground: hsl(var(--card-foreground));
-	--color-transcript: hsl(var(--transcript));
-	--color-transcript-foreground: hsl(var(--transcript-foreground));
 	--color-sidebar: hsl(var(--sidebar-background));
 	--color-sidebar-foreground: hsl(var(--sidebar-foreground));
 	--color-sidebar-primary: hsl(var(--sidebar-primary));
