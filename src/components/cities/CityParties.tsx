@@ -65,7 +65,7 @@ export default function CityParties({
             />
             {peopleWithoutParties && peopleWithoutParties.length > 0 && (
                 <div className="mt-8 px-4">
-                    <p className="text-gray-600 dark:text-gray-400">
+                    <p className="text-gray-600">
                         {t('peopleWithoutParties')}{' '}
                         {peopleWithoutParties.map((person, index) => (
                             // The key belongs on the mapped child, which is the
@@ -73,7 +73,7 @@ export default function CityParties({
                             <Fragment key={person.id}>
                                 <a
                                     href={`/${cityId}/people/${person.id}`}
-                                    className="hover:underline text-blue-600 dark:text-blue-400"
+                                    className="hover:underline text-blue-600"
                                 >
                                     {person.name}
                                 </a>

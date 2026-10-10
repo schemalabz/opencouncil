@@ -28,7 +28,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
                         showSidebarTrigger={true}
                         inset={true}
                         noContainer={true}
-                        className="relative z-10 bg-white dark:bg-gray-950"
+                        className="relative z-10 bg-white"
                     />
                     <main id="main-content" className="relative flex-1 overflow-auto">
                         {children}

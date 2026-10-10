@@ -243,7 +243,7 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                                 {isTranscribeTask ? (
                                     <div>
                                         <p>{t('transcribe.description')}</p>
-                                        <p className="mt-2 text-orange-600 dark:text-orange-400 font-medium">
+                                        <p className="mt-2 text-orange-600 font-medium">
                                             {t('transcribe.warning')}
                                         </p>
                                     </div>
@@ -260,14 +260,14 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                     </DialogHeader>
 
                     {reprocessSuccess && (
-                        <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
+                        <div className="flex items-center gap-2 text-green-600">
                             <CheckCircle2 className="h-4 w-4" />
                             <span>{t('feedback.success')}</span>
                         </div>
                     )}
 
                     {reprocessError && (
-                        <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
+                        <div className="flex items-center gap-2 text-red-600">
                             <XCircle className="h-4 w-4" />
                             <span className="text-sm">{reprocessError}</span>
                         </div>

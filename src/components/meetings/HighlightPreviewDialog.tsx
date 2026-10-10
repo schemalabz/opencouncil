@@ -230,7 +230,7 @@ export function HighlightPreviewDialog() {
               <p
                 className={cn(
                   "flex items-start gap-1.5 pl-[26px] pb-1 text-xs leading-snug",
-                  isTranscriptVerified ? "text-green-700 dark:text-green-400" : "text-yellow-700 dark:text-yellow-500"
+                  isTranscriptVerified ? "text-green-700" : "text-yellow-700"
                 )}
               >
                 {isTranscriptVerified

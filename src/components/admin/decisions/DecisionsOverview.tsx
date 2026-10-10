@@ -81,7 +81,7 @@ export function DecisionsOverview({ cities, range, readIssues = [] }: {
                     <dl className="mt-3 space-y-1 text-sm">
                         <div className="flex items-baseline justify-between gap-6">
                             <dt className="text-muted-foreground"><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-green-600" aria-hidden />{t('hero.withContent')}</dt>
-                            <dd className="font-semibold tabular-nums text-green-700 dark:text-green-400">{totals.contentLinks.toLocaleString(locale)}</dd>
+                            <dd className="font-semibold tabular-nums text-green-700">{totals.contentLinks.toLocaleString(locale)}</dd>
                         </div>
                         <div className="flex items-baseline justify-between gap-6">
                             <dt className="text-muted-foreground"><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-muted" aria-hidden />{t('hero.withoutDecision')}</dt>
@@ -95,7 +95,7 @@ export function DecisionsOverview({ cities, range, readIssues = [] }: {
                         // The icons double as the legend for the city-row badges,
                         // and each line jumps to the first city carrying that queue.
                         const queues = [
-                            { key: 'conflicts', Icon: Swords, filter: 'conflicts' as const, count: totals.conflicts, cls: 'text-amber-600 dark:text-amber-500', tip: null, has: (c: CityDecisionHealth) => c.conflicts > 0 },
+                            { key: 'conflicts', Icon: Swords, filter: 'conflicts' as const, count: totals.conflicts, cls: 'text-amber-600', tip: null, has: (c: CityDecisionHealth) => c.conflicts > 0 },
                             { key: 'unplaced', Icon: Inbox, filter: 'unplaced' as const, count: realUnplaced, cls: '', tip: null, has: (c: CityDecisionHealth) => c.unplacedCandidates - c.unplacedUnread > 0 },
                             { key: 'unplaceable', Icon: CalendarX2, filter: 'noSession' as const, count: totals.unplaceable, cls: '', tip: t('hero.unplaceableExplain'), has: (c: CityDecisionHealth) => c.unplaceable.total > 0 },
                         ].filter(q => q.count > 0);
@@ -106,7 +106,7 @@ export function DecisionsOverview({ cities, range, readIssues = [] }: {
                                 {queues.map(q => (
                                     <div key={q.key} className="flex items-baseline justify-between gap-8">
                                         <dt className="flex items-center gap-1.5 text-muted-foreground">
-                                            <q.Icon className="h-3.5 w-3.5 text-amber-700 dark:text-amber-500" aria-hidden />
+                                            <q.Icon className="h-3.5 w-3.5 text-amber-700" aria-hidden />
                                             <button type="button" className="hover:text-foreground hover:underline"
                                                 onClick={() => {
                                                     const target = active.find(q.has);

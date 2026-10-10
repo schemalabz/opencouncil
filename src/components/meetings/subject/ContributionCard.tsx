@@ -270,7 +270,7 @@ export const ContributionCard = memo(function ContributionCard({
             <article ref={articleRef} id={`contribution-${contribution.id}`} data-shared-contribution={highlighted || undefined}
                 className={cn("scroll-mt-40 py-5", highlighted && "bg-[hsl(var(--orange)/0.05)] px-4")} {...cardBarHover}>
                 <div className="min-w-0 flex-1">
-                    {highlighted && <p className="mb-2 text-xs font-medium text-orange-deep dark:text-orange">{sharing('sharedContribution')}</p>}
+                    {highlighted && <p className="mb-2 text-xs font-medium text-orange-deep">{sharing('sharedContribution')}</p>}
                     <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                         <div className="min-w-0">{speakerRow}</div>
                         {shareButton && <div className="col-start-2 row-start-1 sm:col-start-3">{shareButton}</div>}

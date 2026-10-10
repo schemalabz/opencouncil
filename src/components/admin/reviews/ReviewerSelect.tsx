@@ -59,7 +59,7 @@ export function ReviewerSelect({ review, superAdmins }: ReviewerSelectProps) {
   };
 
   const triggerTone = warn
-    ? 'border-amber-500 font-medium text-amber-700 dark:border-amber-600 dark:text-amber-500'
+    ? 'border-amber-500 font-medium text-amber-700'
     : assignedReviewer
       ? 'font-medium'
       : 'text-muted-foreground';

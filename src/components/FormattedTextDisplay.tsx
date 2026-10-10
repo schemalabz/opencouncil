@@ -98,7 +98,7 @@ export const FormattedTextDisplay = memo(function FormattedTextDisplay({
     };
 
     return (
-        <div className="prose prose-sm max-w-none dark:prose-invert">
+        <div className="prose prose-sm max-w-none">
             <ReactMarkdown
                 urlTransform={(url) => url.startsWith('REF:') || /^(https?:\/\/|\/(?!\/)|#)/i.test(url) ? url : ''}
                 rehypePlugins={rehypePlugins}
