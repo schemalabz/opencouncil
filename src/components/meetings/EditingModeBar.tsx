@@ -28,14 +28,15 @@ export function EditingModeBar() {
     const [isReviewCompleted, setIsReviewCompleted] = useState(false);
     const router = useRouter();
 
-    // Check if humanReview is already completed
+    // The button goes when a person completed the review. `tasks.humanReview` also
+    // reads true after fixFromMinutes, and a person can still review that transcript.
     useEffect(() => {
         const checkReviewStatus = async () => {
             try {
                 const response = await fetch(`/api/cities/${meeting.cityId}/meetings/${meeting.id}/status`);
                 if (response.ok) {
                     const status = await response.json();
-                    setIsReviewCompleted(status.tasks?.humanReview === true);
+                    setIsReviewCompleted(status.tasks?.reviewedByPerson === true);
                 }
             } catch (error) {
                 console.error('Failed to fetch meeting status:', error);
