@@ -6,6 +6,8 @@ import { CUSTOMER_CITY_WHERE } from '../cityStatus';
 import { unattendedMeetingWhere } from '@/lib/utils/youthCouncil';
 import { withUserAuthorizedToEdit } from '@/lib/auth';
 import { meetingDisplayName, meetingLabel } from '@/lib/meetingName';
+import { reviewerUserSelect, type ReviewerUser } from './meetingReviewers';
+import { peopleOnly } from './types/user';
 
 // ============================================================================
 // SHARED PRISMA PATTERNS
@@ -75,6 +77,18 @@ const includePattern = {
       where: { kind: 'transcript', status: 'sent' } satisfies Prisma.DocumentSendWhereInput,
       select: { id: true },
     },
+  }),
+
+  /**
+   * The review list of the superadmin dashboard: the meeting info plus the
+   * assigned reviewer. The assignment is team-internal, so the city-scoped
+   * detail (getReviewProgressForMeeting) does not load it. A relation
+   * include, so Prisma loads it in its own small query and the edit
+   * aggregation in getAggregatedMeetingStatsBatch stays unchanged.
+   */
+  reviewListItem: () => ({
+    ...includePattern.meetingWithReviewInfo(),
+    meetingReviewer: { select: { user: { select: reviewerUserSelect } } },
   }),
 
   /** Utterances with user edits for session calculation */
@@ -162,6 +176,8 @@ export interface ReviewListItem {
   progressPercentage: number;
   reviewers: ReviewerInfo[];
   primaryReviewer: ReviewerInfo | null;
+  /** The superadmin assigned on the dashboard. When set, the dashboard shows this person as the reviewer. */
+  assignedReviewer: ReviewerUser | null;
   firstEditAt: Date | null;
   lastEditAt: Date | null;
   meetingDurationMs: number;
@@ -172,7 +188,8 @@ export interface ReviewListItem {
 /**
  * Full review data with session calculations (for detail view)
  */
-export interface ReviewDetail extends ReviewListItem {
+/** The detail of one meeting. City admins can read it, so it leaves out the team-internal assignment. */
+export interface ReviewDetail extends Omit<ReviewListItem, 'assignedReviewer'> {
   estimatedReviewTimeMs: number;
   reviewSessions: number;
   unifiedReviewSessions: UnifiedReviewSession[];
@@ -581,8 +598,8 @@ function calculateSessionData(
 //
 // STAGE 2: JAVASCRIPT FILTERING (after fetch)
 //   - Calculates detailed review progress for each meeting
-//   - Applies the reviewer filter: verifies user is PRIMARY reviewer
-//     (most edits), not just any contributor
+//   - Applies the reviewer filter: matches the ASSIGNED reviewer, else the
+//     PRIMARY reviewer (most edits), not just any contributor
 //   - Excludes meetings that don't meet final criteria
 //
 // FILTER OPTIONS:
@@ -590,7 +607,8 @@ function calculateSessionData(
 //         'all' - Has transcribe (any humanReview status)
 //         'completed' - Has both transcribe AND humanReview
 //   
-//   reviewerId: Filter to show only meetings where specified user is primary reviewer
+//   reviewerId: Filter to show only meetings where specified user is the
+//               assigned reviewer, or the primary reviewer if nobody is assigned
 //
 // ============================================================================
 
@@ -724,7 +742,7 @@ async function getAggregatedMeetingStats(
 
 type AggregatedMeetingStats = Omit<
   ReviewListItem,
-  'meetingId' | 'cityId' | 'cityName' | 'administrativeBodyName' | 'meetingName' | 'meetingDate' | 'status'
+  'meetingId' | 'cityId' | 'cityName' | 'administrativeBodyName' | 'meetingName' | 'meetingDate' | 'status' | 'assignedReviewer'
 >;
 
 function getMeetingMapKey(meeting: MeetingId): string {
@@ -955,7 +973,7 @@ export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}
   // Fetch meetings from database (lightweight - no nested data)
   const meetings = await prisma.councilMeeting.findMany({
     where: reviewQueueWhere(show, last30Days),
-    include: includePattern.meetingWithReviewInfo(),
+    include: includePattern.reviewListItem(),
     orderBy: {
       dateTime: 'desc'
     }
@@ -970,9 +988,12 @@ export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}
   const items: ReviewListItem[] = [];
   for (const m of meetings) {
     const stats = statsByMeeting.get(getMeetingMapKey({ cityId: m.cityId, meetingId: m.id })) ?? getEmptyAggregatedMeetingStats();
+    const assignedReviewer = m.meetingReviewer?.user ?? null;
 
-    // If filtering by reviewer, verify they are the PRIMARY reviewer
-    if (reviewerId && stats.primaryReviewer?.userId !== reviewerId) {
+    // The filter matches the reviewer that the table shows: the assigned
+    // person, else the primary reviewer.
+    const shownReviewerId = assignedReviewer?.id ?? stats.primaryReviewer?.userId;
+    if (reviewerId && shownReviewerId !== reviewerId) {
       continue;
     }
 
@@ -1001,6 +1022,7 @@ export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}
       meetingDate: m.dateTime,
       status,
       ...stats,
+      assignedReviewer,
       reviewDurationMs,
       transcriptSent: hasTranscriptSent,
     });
@@ -1155,24 +1177,26 @@ export async function getReviewProgressForMeeting(
 }
 
 /**
- * Get list of all reviewers who have worked on transcripts
- * Returns unique list of users who have made edits
+ * Get the people for the reviewer filter: every superadmin who is a person,
+ * who can be assigned before they edit, and every user who has edited a
+ * transcript.
  */
-export async function getReviewers(): Promise<Array<{ id: string; name: string | null; email: string }>> {
+export async function getReviewers(): Promise<ReviewerUser[]> {
   await withUserAuthorizedToEdit({});
   const users = await prisma.user.findMany({
     where: {
-      utteranceEdits: {
-        some: {
-          editedBy: 'user'
+      OR: [
+        { isSuperAdmin: true, ...peopleOnly },
+        {
+          utteranceEdits: {
+            some: {
+              editedBy: 'user'
+            }
+          }
         }
-      }
+      ]
     },
-    select: {
-      id: true,
-      name: true,
-      email: true
-    },
+    select: reviewerUserSelect,
     orderBy: {
       name: 'asc'
     }
