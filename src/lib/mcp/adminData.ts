@@ -46,7 +46,7 @@ import type {
     UpdateAdministrativeBodyToolArgs,
 } from './adminToolSchemas';
 import { NO_DECISION_GIVEN_MESSAGE } from './adminToolSchemas';
-import { requireAdminAccess, requireBodyAdmin, requireCityAdmin, requireMeetingAdmin, requireSuperadmin } from './adminAccess';
+import { requireAdminAccess, requireBodyRight, requireCityRight, requireMeetingRight, requireSuperadmin } from './adminAccess';
 import { requireVisibleMeeting } from './gate';
 import { mcpTaskSummary } from './taskSummary';
 import { requireCityBodies, requireRealmCity } from './realmGuards';
@@ -97,9 +97,9 @@ export async function mcpCreateMeeting(identity: McpIdentity, args: CreateMeetin
     // A body admin creates meetings of their body only; a meeting with no
     // body is the city admin's.
     if (args.administrativeBodyId) {
-        await requireBodyAdmin(identity, args.cityId, args.administrativeBodyId);
+        await requireBodyRight(identity, 'meeting.manage', args.cityId, args.administrativeBodyId);
     } else {
-        await requireCityAdmin(identity, args.cityId);
+        await requireCityRight(identity, 'meeting.manage', args.cityId);
     }
     const locale = REALMS[await requireRealmCity(args.cityId)].defaultLocale;
     if (args.administrativeBodyId) {
@@ -139,7 +139,8 @@ export async function mcpCreateMeeting(identity: McpIdentity, args: CreateMeetin
 }
 
 export async function mcpUpdateMeeting(identity: McpIdentity, args: UpdateMeetingToolArgs) {
-    await requireMeetingAdmin(identity, args.cityId, args.meetingId);
+    // A call with `released` changes the visibility only and returns below.
+    await requireMeetingRight(identity, args.released !== undefined ? 'meeting.release' : 'meeting.manage', args.cityId, args.meetingId);
     // Realm-scoped, and an administrator of the meeting passes it for a draft.
     const current = await requireVisibleMeeting(args.cityId, args.meetingId, identity);
     if (args.released !== undefined) {
@@ -170,9 +171,9 @@ export async function mcpUpdateMeeting(identity: McpIdentity, args: UpdateMeetin
     // meeting of another body: the new body needs its own right.
     if (args.administrativeBodyId !== undefined && args.administrativeBodyId !== current.administrativeBodyId) {
         if (args.administrativeBodyId === null) {
-            await requireCityAdmin(identity, args.cityId);
+            await requireCityRight(identity, 'meeting.manage', args.cityId);
         } else {
-            await requireBodyAdmin(identity, args.cityId, args.administrativeBodyId);
+            await requireBodyRight(identity, 'meeting.manage', args.cityId, args.administrativeBodyId);
         }
     }
     if (args.administrativeBodyId) {
@@ -214,14 +215,15 @@ const TASK_NOTIFICATIONS_NOTE = 'processAgenda and summarize email the subscribe
     + 'meeting that is still news. get_meeting\'s `notifications` says what they would do now.';
 
 /**
- * The scope of the task type decides who starts it, as on the site: a body
- * admin runs the steps of a meeting, but may not poll decisions. The switch
- * has no default case, so a new scope does not compile until it has a case.
+ * The scope of the task type decides where the caller needs `tasks.run`, as
+ * on the site: a body grant runs the steps of a meeting, but may not poll
+ * decisions. The switch has no default case, so a new scope does not compile
+ * until it has a case.
  */
 function requireTaskStarter(identity: McpIdentity, scope: TaskConfig['scope'], cityId: string, meetingId: string): Promise<void> {
     switch (scope) {
-        case 'meeting': return requireMeetingAdmin(identity, cityId, meetingId);
-        case 'city': return requireCityAdmin(identity, cityId);
+        case 'meeting': return requireMeetingRight(identity, 'tasks.run', cityId, meetingId);
+        case 'city': return requireCityRight(identity, 'tasks.run', cityId);
         case 'superadmin': return requireSuperadmin(identity);
     }
 }
@@ -617,7 +619,7 @@ const UPLOAD_NEXT_STEP: Record<CreateUploadUrlToolArgs['kind'], string> = {
  * limits as the upload of the meeting admin page (lib/uploads).
  */
 export async function mcpCreateUploadUrl(identity: McpIdentity, args: CreateUploadUrlToolArgs) {
-    await requireCityAdmin(identity, args.cityId);
+    await requireCityRight(identity, 'meeting.manage', args.cityId);
     await requireRealmCity(args.cityId);
     if (args.kind === 'municipalMinutes' && !args.meetingId) {
         throw new BadRequestError('Minutes need a meetingId: the task server reads only the minutes that were uploaded '
@@ -640,7 +642,7 @@ export async function mcpCreateUploadUrl(identity: McpIdentity, args: CreateUplo
 }
 
 export async function mcpCompleteUpload(identity: McpIdentity, args: CompleteUploadToolArgs) {
-    await requireCityAdmin(identity, args.cityId);
+    await requireCityRight(identity, 'meeting.manage', args.cityId);
     await requireRealmCity(args.cityId);
     if (!args.key.startsWith(`uploads/${args.cityId}_`)) {
         throw new BadRequestError(`The key ${args.key} is not an upload of ${args.cityId}`);
@@ -667,7 +669,7 @@ function describeEdit(cityId: string, meetingId: string, edit: Awaited<ReturnTyp
 }
 
 export async function mcpListTranscriptEdits(identity: McpIdentity, args: ListTranscriptEditsToolArgs) {
-    await requireMeetingAdmin(identity, args.cityId, args.meetingId);
+    await requireMeetingRight(identity, 'admin', args.cityId, args.meetingId);
     await requireVisibleMeeting(args.cityId, args.meetingId, identity);
     const edits = await listTranscriptEdits(args.cityId, args.meetingId, args.taskId);
     return {
@@ -679,7 +681,7 @@ export async function mcpListTranscriptEdits(identity: McpIdentity, args: ListTr
 }
 
 export async function mcpRevertTranscriptEdit(identity: McpIdentity, args: RevertTranscriptEditToolArgs) {
-    await requireMeetingAdmin(identity, args.cityId, args.meetingId);
+    await requireMeetingRight(identity, 'admin', args.cityId, args.meetingId);
     await requireVisibleMeeting(args.cityId, args.meetingId, identity);
     const userId = identity?.userId ?? null;
     const revert = await revertTranscriptEdit(args.cityId, args.meetingId, args.editId, userId);

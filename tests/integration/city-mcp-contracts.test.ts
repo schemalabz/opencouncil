@@ -12,14 +12,15 @@ import { Realm } from '@prisma/client';
 import { mcpRealmStore, requestContext } from '@/lib/mcp/realm-context';
 import { resolveAdminAccess } from '@/lib/mcp/adminAccess';
 import { citySettingsSelect } from '@/lib/db/types/city';
+import { superadmin } from '@/lib/auth/__tests__/fixtures';
 import { resetDatabase } from '../helpers/test-db';
-import { createAdministrativeBody, createCity, createMeeting, createUser } from '../helpers/factories';
+import { createAdministrativeBody, createCity, createGrant, createMeeting, createUser } from '../helpers/factories';
 
 const polygon: GeoJSON.Polygon = { type: 'Polygon', coordinates: [[[23, 38], [24, 38], [24, 39], [23, 38]]] };
 const reversed: GeoJSON.Polygon = { type: 'Polygon', coordinates: [[[23, 38], [24, 39], [24, 38], [23, 38]]] };
 let identity: { userId: string };
 const asRequest = <T>(fn: () => Promise<T>) => mcpRealmStore.run(requestContext(Realm.greece, 'opencouncil.gr', identity, {
-    adminAccess: { superadmin: true, cityIds: new Set(), bodyIds: new Set() },
+    adminAccess: superadmin(identity.userId),
 }), fn);
 // A read with the access that the route resolves for the caller.
 const readCity = async (cityId: string, caller: { userId: string }) => mcpRealmStore.run(
@@ -150,8 +151,13 @@ it('gives the admin block to the editors of the city, with the bodies of that ci
     await createAdministrativeBody('other-city', { id: 'other-council', type: 'council' });
     await createMeeting('contract-city', { id: 'contract-meeting', administrativeBodyId: 'contract-council', released: true });
     await createMeeting('other-city', { id: 'other-meeting', administrativeBodyId: 'other-council', released: true });
-    const cityAdmin = { userId: (await createUser('city-admin@test.example', { administers: { create: { cityId: 'contract-city' } } })).id };
-    const bodyAdmin = { userId: (await createUser('body-admin@test.example', { administers: { create: { administrativeBodyId: 'contract-council' } } })).id };
+    const cityAdmin = { userId: (await createUser('city-admin@test.example')).id };
+    await createGrant(cityAdmin.userId, { cityId: 'contract-city' });
+    const bodyAdmin = { userId: (await createUser('body-admin@test.example')).id };
+    await createGrant(bodyAdmin.userId, { administrativeBodyId: 'contract-council' });
+    // A viewer sees the drafts of the city, and none of its settings.
+    const viewer = { userId: (await createUser('viewer@test.example')).id };
+    await createGrant(viewer.userId, { cityId: 'contract-city' }, { role: 'viewer' });
 
     for (const editor of [identity, cityAdmin]) {
         const profile = cityProfileSchema.parse(await readCity('contract-city', editor));
@@ -164,6 +170,10 @@ it('gives the admin block to the editors of the city, with the bodies of that ci
     const ofBodyAdmin = await readCity('contract-city', bodyAdmin);
     expect(ofBodyAdmin).not.toHaveProperty('admin');
     expect(bodyIds(ofBodyAdmin.administrativeBodies)).toEqual(['contract-council']);
+
+    const ofViewer = await readCity('contract-city', viewer);
+    expect(ofViewer).not.toHaveProperty('admin');
+    expect(bodyIds(ofViewer.administrativeBodies)).toEqual(['contract-council', 'contract-committee']);
 
     const ofOtherCity = await readCity('other-city', cityAdmin);
     expect(ofOtherCity).not.toHaveProperty('admin');

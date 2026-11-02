@@ -35,6 +35,8 @@ import { getTaskNotificationOutcome } from '@/lib/notifications/meetingNotificat
 import { notificationOutcomeEn } from '@/lib/notifications/outcomeTextEn';
 import { mcpTaskSummary } from './taskSummary';
 import { upsertHighlightCore, canUserEditCity, canActorManageHighlight, getUserCityRights, type UserCityRights } from '@/lib/db/highlights-core';
+import { loadActor } from '@/lib/auth/grants.server';
+import { emptyReach } from '@/lib/auth/rights';
 import { requestGenerateHighlightCore } from '@/lib/tasks/generateHighlight-core';
 import { NotFoundError, UnauthorizedError, BadRequestError, ForbiddenError } from '@/lib/api/errors';
 import { canSeeUnreleased, requirePublicTranscript, requireVisibleMeeting } from './gate';
@@ -205,17 +207,18 @@ export async function mcpGetCity(cityId: string, identity: McpIdentity): Promise
 /** Shared projection for a read or the city snapshot captured by a write. */
 export async function projectCityProfile(city: CityWithCounts, boundary: CityBoundarySummary | null, identity: McpIdentity): Promise<CityProfile> {
     const cityId = city.id;
-    // canSeeUnreleased is true for the people who may edit the city: a
-    // superadmin or an admin of the city, not the admin of one body.
-    const [parties, canEdit] = await Promise.all([
+    // Two rights on the city, and a body grant passes neither: `drafts.read`
+    // for the bodies whose meetings are all drafts, `admin` for the settings.
+    const [parties, seesDrafts, canEdit] = await Promise.all([
         getPartiesForCity(cityId),
         canSeeUnreleased(identity, cityId),
+        identity ? canUserEditCity(identity.userId, cityId, 'admin') : false,
     ]);
 
     // The bodies carry the ids list_meetings filters by, so a body whose
     // meetings are all drafts would be a dead filter option for anyone who
     // cannot see drafts — offer it only to the callers who can.
-    const administrativeBodies = canEdit
+    const administrativeBodies = seesDrafts
         ? await getPublicAdministrativeBodiesForCity(cityId)
         : await getAdministrativeBodiesWithPublicMeetings(cityId);
     // A caller reads every setting that it may change, and nobody else gets them.
@@ -477,7 +480,7 @@ export async function mcpGetMeeting(cityId: string, meetingId: string, identity:
         getMeetingTaskStatus(cityId, meetingId),
         Promise.resolve(visible.editor ?? canSeeUnreleased(identity, cityId))
             .then(async editor => editor && identity
-                ? getTasksForMeetingDirect(cityId, meetingId, { superadmin: (await getUserCityRights(identity.userId)).all })
+                ? getTasksForMeetingDirect(cityId, meetingId, { superadmin: (await loadActor(identity.userId))?.isSuperAdmin ?? false })
                 : null),
     ]);
     // The rule of the public meeting stage (stageSignalsFromMeetingData in
@@ -1082,8 +1085,8 @@ export async function mcpSearch(
  * `search` does not: it returns released subjects only, for every identity.
  */
 async function editableCities(identity: McpIdentity): Promise<UserCityRights> {
-    if (!identity) return { all: false, cityIds: new Set(), bodies: new Map() };
-    return getUserCityRights(identity.userId);
+    if (!identity) return emptyReach();
+    return getUserCityRights(identity.userId, 'highlight.manage');
 }
 
 // --- Fetch (OpenAI deep-research compatible) ------------------------------
@@ -1340,7 +1343,7 @@ export async function mcpSetHighlightShowcase(identity: McpIdentity, highlightId
     if (!highlight) throw new NotFoundError('Highlight not found');
     await requireRealmCity(highlight.cityId);
 
-    const canEdit = await canUserEditCity(identity.userId, highlight.cityId);
+    const canEdit = await canUserEditCity(identity.userId, highlight.cityId, 'highlight.manage');
     if (!canEdit) {
         throw new ForbiddenError('Only city administrators can showcase highlights');
     }
