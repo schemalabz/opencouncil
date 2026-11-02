@@ -7,11 +7,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { surfaceCardClass } from '@/components/ui/surface-card';
-import type { BodyAdmin } from '@/lib/db/bodyAdmins';
+import type { GrantRow, InvitedGrant } from '@/lib/db/grants';
 import { formatDate } from '@/lib/formatters/time';
 import { cn } from '@/lib/utils';
 import { authorityKey } from '@/lib/utils/authority';
 import { apiErrorMessage } from '@/lib/utils/validationIssues';
+import { isGrantErrorCode } from '@/lib/zod-schemas/user';
 import type { AuthorityType } from '@prisma/client';
 
 interface BodyAdminsCardProps {
@@ -22,28 +23,39 @@ interface BodyAdminsCardProps {
     canRemoveLast: boolean;
 }
 
-/** The admins of the body (#828): the accounts that run it, and a form that invites one more by email. */
+const GRANTS_URL = '/api/admin/grants';
+
+/**
+ * The admins of the body (#828): the accounts that run it, and a form that
+ * invites one more by email. The other roles on the body are not listed here.
+ */
 export function BodyAdminsCard({ cityId, authorityType, bodyId, canRemoveLast }: BodyAdminsCardProps) {
     const t = useTranslations('body');
+    const tTeam = useTranslations('team');
     const locale = useLocale();
     const { toast } = useToast();
-    const [admins, setAdmins] = useState<BodyAdmin[] | null>(null);
+    const [admins, setAdmins] = useState<GrantRow[] | null>(null);
     const [email, setEmail] = useState('');
     const [name, setName] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const url = `/api/cities/${cityId}/administrative-bodies/${bodyId}/admins`;
-
     const load = useCallback(async () => {
-        const response = await fetch(url);
-        if (response.ok) setAdmins(await response.json());
-    }, [url]);
+        const response = await fetch(`${GRANTS_URL}?cityId=${encodeURIComponent(cityId)}`);
+        if (!response.ok) return;
+        const grants: GrantRow[] = await response.json();
+        // The list has the newest grant first; the card shows the oldest admin first.
+        setAdmins(grants.filter(grant => grant.administrativeBodyId === bodyId && grant.role === 'admin').reverse());
+    }, [cityId, bodyId]);
 
     useEffect(() => { load(); }, [load]);
 
     async function failure(response: Response, fallback: string): Promise<string> {
-        return apiErrorMessage(await response.json().catch(() => null), response.status, fallback);
+        const body: unknown = await response.json().catch(() => null);
+        const code = typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined;
+        if (code === 'last-admin') return t(authorityKey('lastAdmin', { authorityType }));
+        if (isGrantErrorCode(code)) return tTeam(`errors.${code}`);
+        return apiErrorMessage(body, response.status, fallback);
     }
 
     async function invite(event: React.FormEvent) {
@@ -51,14 +63,15 @@ export function BodyAdminsCard({ cityId, authorityType, bodyId, canRemoveLast }:
         setError(null);
         setBusy(true);
         try {
-            const response = await fetch(url, {
+            const response = await fetch(GRANTS_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: email.trim(), name: name.trim() || null }),
+                body: JSON.stringify({ email: email.trim(), name: name.trim() || null, role: 'admin', scope: { administrativeBodyId: bodyId } }),
             });
             if (!response.ok) throw new Error(await failure(response, t('inviteFailed')));
-            const result: { created: boolean; inviteEmailSent: boolean } = await response.json();
-            toast({ title: result.created ? t('inviteSent') : t('adminAdded') });
+            const result: InvitedGrant = await response.json();
+            // No email was due for an account that existed.
+            toast({ title: result.inviteEmailSent === null ? t('adminAdded') : t('inviteSent') });
             setEmail('');
             setName('');
             await load();
@@ -69,15 +82,15 @@ export function BodyAdminsCard({ cityId, authorityType, bodyId, canRemoveLast }:
         }
     }
 
-    async function remove(admin: BodyAdmin) {
-        if (!window.confirm(t('removeConfirm', { name: admin.name || admin.email }))) return;
+    async function remove(admin: GrantRow) {
+        if (!window.confirm(t('removeConfirm', { name: admin.user.name || admin.user.email }))) return;
         setError(null);
         setBusy(true);
         try {
-            const response = await fetch(url, {
+            const response = await fetch(GRANTS_URL, {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userId: admin.userId }),
+                body: JSON.stringify({ grantId: admin.id }),
             });
             if (!response.ok) throw new Error(await failure(response, t('removeFailed')));
             toast({ title: t('removed') });
@@ -102,13 +115,13 @@ export function BodyAdminsCard({ cityId, authorityType, bodyId, canRemoveLast }:
             ) : (
                 <ul className="divide-y divide-border rounded-lg border">
                     {admins.map(admin => (
-                        <li key={admin.userId} className="flex items-center justify-between gap-3 px-3 py-2">
+                        <li key={admin.id} className="flex items-center justify-between gap-3 px-3 py-2">
                             <div className="min-w-0">
-                                <div className="truncate text-sm font-medium">{admin.name || admin.email}</div>
+                                <div className="truncate text-sm font-medium">{admin.user.name || admin.user.email}</div>
                                 <div className="truncate text-xs text-muted-foreground">
-                                    {admin.name ? `${admin.email} · ` : ''}
-                                    {admin.onboarded
-                                        ? t('adminSince', { date: formatDate(new Date(admin.since), undefined, locale) })
+                                    {admin.user.name ? `${admin.user.email} · ` : ''}
+                                    {admin.status === 'active'
+                                        ? t('adminSince', { date: formatDate(new Date(admin.createdAt), undefined, locale) })
                                         : t('invitePending')}
                                 </div>
                             </div>
