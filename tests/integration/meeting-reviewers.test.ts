@@ -83,7 +83,7 @@ describe('setMeetingReviewer', () => {
 
     it('rejects a caller who is not a superadmin', async () => {
         const cityAdmin = await createUser('cityadmin@example.com', {
-            administers: { create: { cityId: 'city1' } },
+            administers: { create: { cityId: 'city1', acceptedAt: new Date() } },
         })
         const target = await createUser('target@example.com', { isSuperAdmin: true })
         __setSessionEmail(cityAdmin.email)

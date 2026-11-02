@@ -7,7 +7,7 @@ import { mcpGetMeeting } from '@/lib/mcp/data'
 import { mcpRealmStore, requestContext } from '@/lib/mcp/realm-context'
 import { __setSessionEmail } from '../mocks/auth'
 import { resetDatabase } from '../helpers/test-db'
-import { createCity, createMeeting, createPerson, createTaskStatus, createUser, signInAsSuperAdmin } from '../helpers/factories'
+import { createCity, createGrant, createMeeting, createPerson, createTaskStatus, createUser, signInAsSuperAdmin } from '../helpers/factories'
 
 /**
  * A voiceprint task holds a person's voice in its bodies, and its existence
@@ -37,7 +37,7 @@ describe('who sees a voiceprint task', () => {
 
     test('a city admin sees no voiceprint task, on the site or on the MCP server', async () => {
         const admin = await createUser('city-admin@integration.test')
-        await prisma.administers.create({ data: { userId: admin.id, cityId: 'c1' } })
+        await createGrant(admin.id, { cityId: 'c1' })
         __setSessionEmail(admin.email)
 
         expect(await siteTypes()).toEqual(['transcribe'])

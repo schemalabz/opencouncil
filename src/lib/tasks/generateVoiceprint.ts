@@ -23,7 +23,7 @@ const VOICEPRINT_DURATION = 30;
 const voiceprintConsentSelect = {
     roles: { select: { administrativeBody: { select: { type: true } } } },
     voicePrintConsents: { where: { ...openPeriodWhere, source: 'PERSON' as const }, select: { userId: true } },
-    administrators: { where: { claimedAt: { not: null } }, select: { userId: true } },
+    administrators: { where: { claimedAt: { not: null }, revokedAt: null }, select: { userId: true } },
 } satisfies Prisma.PersonSelect;
 
 function mayStartVoiceprint(person: Prisma.PersonGetPayload<{ select: typeof voiceprintConsentSelect }>): boolean {
