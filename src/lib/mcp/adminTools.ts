@@ -2,6 +2,7 @@ import type { McpServer, ServerContext } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import { identityFromContext } from './auth';
 import type { McpAdminAccess } from './adminAccess';
+import { adminRealms } from '@/lib/auth/rights';
 import {
     mcpCompleteUpload,
     mcpInspectMedia,
@@ -62,15 +63,19 @@ import { cityPopulationSchema } from '@/lib/zod-schemas/cityPopulation';
 /**
  * The admin suite. The access decides what is registered, and so what is
  * advertised: meeting tools for anyone with admin access (a grant that
- * manages meetings or runs tasks), city tools for a superadmin only. The
- * access comes from the route handler and is a display decision — each
- * handler authorizes again in adminData.
+ * manages meetings or runs tasks), city tools for a superadmin or an admin
+ * of a realm, who onboards cities, and the body, decision and contract tools
+ * for a superadmin only. The access comes from the route handler
+ * and is a display decision — each handler authorizes again in adminData.
  */
 export function registerAdminTools(server: McpServer, access: McpAdminAccess) {
     registerMeetingAdminTools(server);
     registerTaskAdminTools(server);
-    if (access.isSuperAdmin) {
+    if (access.isSuperAdmin || adminRealms(access).length > 0) {
         registerCityAdminTools(server);
+    }
+    if (access.isSuperAdmin) {
+        registerBodyAdminTools(server);
         registerDecisionAdminTools(server);
         registerContractAdminTools(server);
     }
@@ -515,8 +520,8 @@ function registerCityAdminTools(server: McpServer) {
             title: 'Update a city',
             annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
             _meta: category('admin'),
-            description: 'Superadmin only. Update a city boundary with geojson, publish a pending city with status: "demo", '
-                + 'or change its settings: the names, the time zone, notifications, consultations, who may create highlights '
+            description: 'Update a city boundary with geojson (an admin of the city), publish a pending city with status: "demo" (an admin of its realm), '
+                + 'or change its settings (superadmin only): the names, the time zone, notifications, consultations, who may create highlights '
                 + 'and the Diavgeia uid. A setting that you omit stays as it is; pass diavgeiaUid: null to clear it. '
                 + 'Send boundary and publication changes in separate calls; a setting can go with either. Empty calls and unsupported fields are refused. '
                 + 'Status supported, the realm and the content language change on the admin page of the city only. '
@@ -540,7 +545,7 @@ function registerCityAdminTools(server: McpServer) {
             annotations: { readOnlyHint: true, openWorldHint: false },
             _meta: category('admin'),
             description:
-                'Superadmin only. List the realms (one per country and domain): the country, the domain, the '
+                'For the admins of a realm. List the realms you administer, every realm for a superadmin (one per country and domain): the country, the domain, the '
                 + 'language of the site, whether the realm has paying municipalities yet, how many cities it '
                 + 'has in each status and how many active topics. Call it before you add a city.',
             inputSchema: z.object({}),
@@ -555,7 +560,7 @@ function registerCityAdminTools(server: McpServer) {
             annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
             _meta: category('admin'),
             description:
-                'Superadmin only. Add topics to the taxonomy of a realm. processAgenda and summarize give each '
+                'For the admins of the realm. Add topics to the taxonomy of a realm. processAgenda and summarize give each '
                 + 'subject one topic of its city\'s realm, so a realm needs its topics before its first meeting is '
                 + 'processed. A topic with a name or English name that a topic of the realm already has, in any letter case and deprecated or not, is skipped. '
                 + `At most ${MAX_TOPICS_PER_CALL} per call. Topics are shared by every `
@@ -573,7 +578,7 @@ function registerCityAdminTools(server: McpServer) {
             annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
             _meta: category('admin'),
             description:
-                'Superadmin only. Create a municipality or a region in the realm of this domain, or in the realm '
+                'For the admins of a realm. Create a municipality or a region in the realm of this domain, or in the realm '
                 + 'you name. The city is saved as '
                 + 'pending, so it is not public, and it has no logo and no boundary. Pass diavgeiaUid for a Greek city, so that '
                 + 'its decisions can be polled. Add the logo on the site '
@@ -592,7 +597,7 @@ function registerCityAdminTools(server: McpServer) {
             annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
             _meta: category('admin'),
             description:
-                'Superadmin only. Save the parties, administrative bodies, people and roles of a city in one '
+                'For the admins of the city. Save the parties, administrative bodies, people and roles of a city in one '
                 + 'call. It works only on a city that has no parties, people, roles or meetings, so it runs '
                 + 'one time for each city: collect the complete council before you call. A role names its '
                 + 'party or its administrative body by the exact `name` of an entry in this same call. '
@@ -602,7 +607,9 @@ function registerCityAdminTools(server: McpServer) {
         },
         (args, ctx: ServerContext) => run(() => mcpPopulateCity(identityFromContext(ctx), args))
     );
+}
 
+function registerBodyAdminTools(server: McpServer) {
     server.registerTool(
         'create_administrative_body',
         {

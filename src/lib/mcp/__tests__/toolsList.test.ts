@@ -22,7 +22,7 @@ import { mcpRealmStore, requestContext } from '@/lib/mcp/realm-context';
 import type { McpIdentity } from '@/lib/mcp/auth';
 import type { McpAdminAccess } from '@/lib/mcp/adminAccess';
 import { connectInMemory, type ListedTool } from './inMemoryClient';
-import { actorWith, bodyGrant, cityGrant, superadmin } from '@/lib/auth/__tests__/fixtures';
+import { actorWith, bodyGrant, cityGrant, realmGrant, superadmin } from '@/lib/auth/__tests__/fixtures';
 
 /**
  * tools/list as a client sees it, through the SDK, for every kind of caller
@@ -41,7 +41,10 @@ const PUBLIC_TOOLS = [
 ];
 const HIGHLIGHT_TOOLS = ['create_highlight', 'generate_highlight_video', 'list_highlights', 'set_highlight_showcase', 'get_highlight'];
 const MEETING_ADMIN_TOOLS = ['create_meeting', 'update_meeting', 'create_upload_url', 'complete_upload', 'list_transcript_edits', 'revert_transcript_edit', 'inspect_media', 'start_task'];
-const SUPERADMIN_TOOLS = ['list_realms', 'create_topics', 'create_city', 'populate_city', 'update_city', 'create_administrative_body', 'update_administrative_body', 'get_meeting_decisions', 'get_decision_reading', 'rederive_meeting', 'reset_decision_reading', 'link_decision', 'unlink_decision', 'dismiss_candidate', 'list_contracts', 'get_contract_usage', 'list_offers', 'create_offer', 'update_offer'];
+// The city tools: the admin of a realm onboards cities, as a superadmin does.
+const REALM_ADMIN_TOOLS = ['list_realms', 'create_topics', 'create_city', 'populate_city', 'update_city'];
+// The tools that came after the roles stay with the superadmin: bodies, decisions, contracts.
+const SUPERADMIN_TOOLS = ['create_administrative_body', 'update_administrative_body', 'get_meeting_decisions', 'get_decision_reading', 'rederive_meeting', 'reset_decision_reading', 'link_decision', 'unlink_decision', 'dismiss_candidate', 'list_contracts', 'get_contract_usage', 'list_offers', 'create_offer', 'update_offer'];
 
 const USER: McpIdentity = { userId: 'u1' };
 
@@ -61,10 +64,16 @@ const CALLERS: { caller: string; identity: McpIdentity; adminAccess: McpAdminAcc
         tools: [...PUBLIC_TOOLS, ...HIGHLIGHT_TOOLS, ...MEETING_ADMIN_TOOLS],
     },
     {
+        caller: 'a realm administrator',
+        identity: USER,
+        adminAccess: actorWith([realmGrant(Realm.poland)]),
+        tools: [...PUBLIC_TOOLS, ...HIGHLIGHT_TOOLS, ...MEETING_ADMIN_TOOLS, ...REALM_ADMIN_TOOLS],
+    },
+    {
         caller: 'a superadmin',
         identity: USER,
         adminAccess: superadmin(),
-        tools: [...PUBLIC_TOOLS, ...HIGHLIGHT_TOOLS, ...MEETING_ADMIN_TOOLS, ...SUPERADMIN_TOOLS],
+        tools: [...PUBLIC_TOOLS, ...HIGHLIGHT_TOOLS, ...MEETING_ADMIN_TOOLS, ...REALM_ADMIN_TOOLS, ...SUPERADMIN_TOOLS],
     },
 ];
 
