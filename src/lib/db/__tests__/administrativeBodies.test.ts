@@ -373,7 +373,7 @@ describe('a write to a body that does not exist', () => {
     });
 
     it('delete throws a NotFoundError', async () => {
-        await expect(deleteAdministrativeBody('missing')).rejects.toBeInstanceOf(NotFoundError);
+        await expect(deleteAdministrativeBody('missing', 'zografou')).rejects.toBeInstanceOf(NotFoundError);
     });
 });
 
@@ -393,9 +393,9 @@ describe('deleteAdministrativeBody of a body that is not empty', () => {
         ['meetings', { meetings: 2, roles: 0 }],
         ['member roles', { meetings: 0, roles: 3 }],
     ])('throws a ConflictError for a body with %s, and deletes nothing', async (_label, counts) => {
-        mockFindUniqueOrThrow.mockResolvedValue({ id: 'body-1', _count: counts });
+        mockFindUniqueOrThrow.mockResolvedValue({ cityId: 'zografou', _count: counts });
 
-        const refusal = deleteAdministrativeBody('body-1');
+        const refusal = deleteAdministrativeBody('body-1', 'zografou');
 
         await expect(refusal).rejects.toBeInstanceOf(ConflictError);
         await expect(refusal).rejects.toThrow(`${counts.meetings} meeting(s) and ${counts.roles} member role(s)`);
@@ -407,9 +407,9 @@ describe('deleteAdministrativeBody of a body that is not empty', () => {
     });
 
     it('deletes a body with no meetings and no roles', async () => {
-        mockFindUniqueOrThrow.mockResolvedValue({ id: 'body-1', _count: { meetings: 0, roles: 0 } });
+        mockFindUniqueOrThrow.mockResolvedValue({ cityId: 'zografou', _count: { meetings: 0, roles: 0 } });
 
-        await deleteAdministrativeBody('body-1');
+        await deleteAdministrativeBody('body-1', 'zografou');
 
         expect(mockFindUniqueOrThrow).toHaveBeenCalledWith(expect.objectContaining({
             select: expect.objectContaining({ _count: { select: { meetings: true, roles: true } } }),

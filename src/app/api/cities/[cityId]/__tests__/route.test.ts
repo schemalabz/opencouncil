@@ -3,11 +3,12 @@
 jest.mock('next/cache', () => ({ revalidatePath: jest.fn(), revalidateTag: jest.fn() }));
 jest.mock('@/lib/auth', () => ({
     isUserAuthorizedToEdit: jest.fn().mockResolvedValue(true),
+    hasRight: jest.fn().mockResolvedValue(true),
     getCurrentUser: jest.fn().mockResolvedValue({ isSuperAdmin: true }),
 }));
 jest.mock('@/lib/db/cities', () => ({
     deleteCity: jest.fn(),
-    getCity: jest.fn(),
+    getCity: jest.fn().mockResolvedValue({ id: 'athens', realm: 'greece' }),
     updateCityGeometry: jest.fn(),
 }));
 jest.mock('@/lib/db/cityMessages', () => ({
@@ -25,10 +26,10 @@ jest.mock('@/lib/db/voiceprintsDelete', () => ({
 }));
 
 import { DELETE, PUT } from '@/app/api/cities/[cityId]/route';
-import { getCurrentUser, isUserAuthorizedToEdit } from '@/lib/auth';
+import { getCurrentUser, hasRight, isUserAuthorizedToEdit } from '@/lib/auth';
 import { deleteCity } from '@/lib/db/cities';
 import { assertDemoChangeAllowed, editCityDirect } from '@/lib/db/citiesAdmin';
-import { ConflictError } from '@/lib/api/errors';
+import { ConflictError, ForbiddenError } from '@/lib/api/errors';
 import { deleteVoiceDataWithoutConsent } from '@/lib/db/voiceprintsDelete';
 import { deleteCityMessage, upsertCityMessage } from '@/lib/db/cityMessages';
 import { uploadFile } from '@/lib/s3';
@@ -87,16 +88,35 @@ describe('PUT /api/cities/[cityId]', () => {
         expect(upsertCityMessage).not.toHaveBeenCalled();
     });
 
-    it('leaves the message as it is when the editor is not a superadmin', async () => {
+    it('writes the message, the status and the language for a realm admin who is not a superadmin', async () => {
         jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
-        jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
-        const saved = await put({ name: 'Αθήνα' });
-        const sent = await put({ name: 'Αθήνα', ...MESSAGE });
-        expect(saved.status).toBe(200);
+        const sent = await put({ name: 'Αθήνα', status: 'demo', language: 'el', ...MESSAGE });
         expect(sent.status).toBe(200);
-        expect(editCityDirect).toHaveBeenCalledTimes(2);
-        expect(deleteCityMessage).not.toHaveBeenCalled();
-        expect(upsertCityMessage).not.toHaveBeenCalled();
+        expect(hasRight).toHaveBeenCalledWith('admin', { realm: 'greece' });
+        expect(editCityDirect).toHaveBeenCalledWith('athens', expect.objectContaining({ status: 'demo', language: 'el' }));
+        expect(upsertCityMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the status and the language for a city admin: they decide whether the city is a customer', async () => {
+        jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
+        jest.mocked(hasRight).mockResolvedValueOnce(false);
+        const sent = await put({ name: 'Αθήνα', status: 'demo', language: 'el', ...MESSAGE });
+        expect(sent.status).toBe(200);
+        const written = jest.mocked(editCityDirect).mock.calls[0][1];
+        expect(written).not.toHaveProperty('status');
+        expect(written).not.toHaveProperty('language');
+        expect(upsertCityMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the realm for a city admin who is not a superadmin: it decides whose city this is', async () => {
+        jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
+        const sent = await put({ name: 'Αθήνα', realm: 'poland' });
+        expect(sent.status).toBe(200);
+        expect(jest.mocked(editCityDirect).mock.calls[0][1]).not.toHaveProperty('realm');
+
+        // The default mock: a superadmin.
+        await put({ name: 'Αθήνα', realm: 'poland' });
+        expect(jest.mocked(editCityDirect).mock.calls[1][1]).toMatchObject({ realm: 'poland' });
     });
 
     // The kind is set when the city is created (#993): no editor changes it.
@@ -179,8 +199,16 @@ describe('PUT /api/cities/[cityId] demo policy', () => {
         expect(await response.json()).toEqual({ error: 'Cannot publish "athens" as a demo: realm greece already has a supported city (Chania).' });
     });
 
+    it('checks the status of a realm admin, and not the realm that only a superadmin writes', async () => {
+        jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
+        expect((await put({ status: 'demo', realm: 'cyprus' })).status).toBe(200);
+        expect(assertDemoChangeAllowed).toHaveBeenCalledWith('athens', { status: 'demo', realm: undefined });
+        expect(editCityDirect).toHaveBeenCalledWith('athens', { status: 'demo' });
+    });
+
     it('ignores the status of a city admin, so it needs no check', async () => {
         jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
+        jest.mocked(hasRight).mockResolvedValueOnce(false);
         expect((await put({ status: 'demo' })).status).toBe(200);
         expect(assertDemoChangeAllowed).not.toHaveBeenCalled();
         expect(editCityDirect).toHaveBeenCalledWith('athens', {});
@@ -194,6 +222,13 @@ describe('DELETE /api/cities/[cityId]', () => {
         jest.clearAllMocks();
         order.length = 0;
         jest.mocked(deleteCity).mockImplementation(async () => { order.push('city'); });
+    });
+
+    it('answers 403 and deletes nothing more when the viewer does not administer the realm of the city', async () => {
+        jest.mocked(deleteCity).mockRejectedValueOnce(new ForbiddenError('Not authorized'));
+        expect((await remove()).status).toBe(403);
+        expect(deleteVoiceDataWithoutConsent).not.toHaveBeenCalled();
+        expect(revalidateTag).not.toHaveBeenCalled();
     });
 
     it("deletes the city, then the voice data in the city's clip folder", async () => {
@@ -216,7 +251,7 @@ describe('DELETE /api/cities/[cityId]', () => {
 
     it('deletes no voice data and keeps the city list when the city delete fails', async () => {
         jest.mocked(deleteCity).mockRejectedValueOnce(new Error('Failed to delete city'));
-        await expect(remove()).rejects.toThrow('Failed to delete city');
+        expect((await remove()).status).toBe(500);
         expect(deleteVoiceDataWithoutConsent).not.toHaveBeenCalled();
         expect(revalidateTag).not.toHaveBeenCalled();
     });

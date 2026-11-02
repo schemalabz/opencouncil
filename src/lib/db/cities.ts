@@ -3,10 +3,11 @@ import { City, CityStatus, CouncilMeeting, Prisma, Realm } from '@prisma/client'
 import { revalidateTag } from 'next/cache';
 import prisma from "./prisma";
 import { createCache } from "../cache";
-import { withUserAuthorizedToEdit, getCurrentUser } from "@/lib/auth";
+import { withUserAuthorizedToEdit, getCurrentUser, getAdminRealms } from "@/lib/auth";
 import { actorOf, emptyReach, reachOf } from "@/lib/auth/rights";
-import { ApiError, UnauthorizedError } from "../api/errors";
+import { ApiError, ForbiddenError, UnauthorizedError } from "../api/errors";
 import { getRealm } from "../realm.server";
+import { getCityRealm } from "./cityRealm";
 import { createCityDirect, updateCityGeometryDirect, getCityWithCountsDirect } from "./citiesAdmin";
 import { CUSTOMER_CITY_WHERE, OUT_OF_NETWORK_CITY_WHERE, PUBLIC_CITY_WHERE, PUBLIC_THROUGH_SECONDARY_WHERE } from "../cityStatus";
 import { countMeetingHours, releasedMeetingsWhere } from "./meetingsList";
@@ -47,7 +48,11 @@ export type CityWithCounts = City & {
  * the city API route does.
  */
 export async function deleteCity(id: string): Promise<void> {
-    await withUserAuthorizedToEdit({});
+    // The realm's admin, not the city's: the delete cascades to every
+    // meeting, person and transcript of the city, and cannot be undone. An
+    // unknown city falls to a superadmin, and then to the delete's error.
+    const realm = await getCityRealm(id);
+    await withUserAuthorizedToEdit(realm ? { realm } : {});
     try {
         await prisma.city.delete({
             where: { id },
@@ -58,8 +63,12 @@ export async function deleteCity(id: string): Promise<void> {
     }
 }
 
+/** A superadmin creates a city in any realm; a realm admin in a realm they administer. */
 export async function createCity(cityData: Omit<City, 'createdAt' | 'updatedAt' | 'peopleOrdering'>): Promise<City> {
-    await withUserAuthorizedToEdit({});
+    const realms = await getAdminRealms();
+    if (realms && !realms.includes(cityData.realm)) {
+        throw new ForbiddenError(`You do not administer the realm ${cityData.realm}`);
+    }
     try {
         return await createCityDirect(cityData);
     } catch (error) {

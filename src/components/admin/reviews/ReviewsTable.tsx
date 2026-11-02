@@ -5,6 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { useLocale } from 'next-intl';
+import { realmPageUrl } from '@/lib/utils/realmPageUrl';
 import { formatDurationMs, formatNumericDate } from '@/lib/formatters/time';
 import { ExternalLink, AlertCircle, Clock, Info, Eye, CheckCircle, Loader2 } from 'lucide-react';
 import {
@@ -42,11 +44,14 @@ interface ReviewsTableProps {
   /** When the server read the reviews, in epoch milliseconds. */
   readAt: number;
   superAdmins: ReviewerUser[];
+  /** The viewer may send the transcript by hand, which only a superadmin may. */
+  canSendDocuments: boolean;
 }
 
 const CLOCK_TICK_MS = 60 * 1000;
 
-export function ReviewsTable({ reviews, readAt, superAdmins }: ReviewsTableProps) {
+export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }: ReviewsTableProps) {
+  const locale = useLocale();
   // The page can stay open across a deadline, and Back restores an old list,
   // so the waits follow a client clock from the time of the read.
   const elapsedMs = useElapsedSince(readAt, CLOCK_TICK_MS);
@@ -413,15 +418,17 @@ export function ReviewsTable({ reviews, readAt, superAdmins }: ReviewsTableProps
               onSuccess={handleCloseDetail}
             />
 
-            <SendDocumentButton
-              cityId={selectedReviewDetail.cityId}
-              meetingId={selectedReviewDetail.meetingId}
-              kind="transcript"
-              isSent={selectedReviewDetail.transcriptSent}
-              onSuccess={handleCloseDetail}
-            />
+            {canSendDocuments && (
+              <SendDocumentButton
+                cityId={selectedReviewDetail.cityId}
+                meetingId={selectedReviewDetail.meetingId}
+                kind="transcript"
+                isSent={selectedReviewDetail.transcriptSent}
+                onSuccess={handleCloseDetail}
+              />
+            )}
 
-            <Link href={`/${selectedReviewDetail.cityId}/${selectedReviewDetail.meetingId}/transcript`}>
+            <Link href={realmPageUrl(selectedReviewDetail.siteUrl, locale, `/${selectedReviewDetail.cityId}/${selectedReviewDetail.meetingId}/transcript`)}>
               <Button variant="outline" className="w-full">
                 <ExternalLink className="h-4 w-4 mr-2" />
                 Go to Transcript Review

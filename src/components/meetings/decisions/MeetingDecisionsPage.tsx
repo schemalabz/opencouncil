@@ -158,8 +158,11 @@ const writeFailure = async (response: Response): Promise<DecisionWriteError> => 
     return new DecisionWriteError(causeFromPayload(payload), `HTTP ${response.status}`);
 };
 
-export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: minutesSendAtLoad }: {
+export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySettings, minutesSend: minutesSendAtLoad }: {
+    /** The viewer holds the `admin` right on the city: the audit mode and the extraction actions. */
     isSuperAdmin: boolean;
+    /** The viewer may send the minutes by hand, which only a superadmin may. */
+    canSendDocuments: boolean;
     /** Where the minutes stand with the back office of the body, at the server render. Null when the body does not send its minutes. */
     minutesSend: DocumentState | null;
     /** The settings of the meeting's body. The page reads them for an editor; the public meeting does not carry them. */
@@ -1745,7 +1748,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
                         isRederiving={isRederiving}
                         onExplainDerivation={explainDerivation}
                         minutesSend={minutesSend && (
-                            <MinutesSendLine minutes={minutesSend} cityId={meeting.cityId} meetingId={meeting.id} timezone={city.timezone} isSuperAdmin={isSuperAdmin} />
+                            <MinutesSendLine minutes={minutesSend} cityId={meeting.cityId} meetingId={meeting.id} timezone={city.timezone} isSuperAdmin={canSendDocuments} />
                         )}
                         auditMode={auditMode}
                         onAuditModeChange={setAuditMode}

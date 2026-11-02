@@ -2,7 +2,7 @@
 
 import { Realm } from '@prisma/client'
 import prisma from '@/lib/db/prisma'
-import { getTasksForMeeting, getVoiceprintTasksForPerson } from '@/lib/db/tasks'
+import { getActiveTasks, getRecentTasks, getTasksForMeeting, getVoiceprintTasksForPerson } from '@/lib/db/tasks'
 import { mcpGetMeeting } from '@/lib/mcp/data'
 import { mcpRealmStore, requestContext } from '@/lib/mcp/realm-context'
 import { __setSessionEmail } from '../mocks/auth'
@@ -12,9 +12,9 @@ import { createCity, createGrant, createMeeting, createPerson, createTaskStatus,
 /**
  * A voiceprint task holds a person's voice in its bodies, and its existence
  * tells that the person consented. Every list of tasks shows it to a
- * superadmin only: the meeting's task list on the site, the person's
- * voiceprint tasks, and get_meeting on the MCP server. The real guard chain
- * decides, from the seeded accounts.
+ * superadmin only: the meeting's task list on the site, the two lists of the
+ * /admin/tasks panel, the person's voiceprint tasks, and get_meeting on the
+ * MCP server. The real guard chain decides, from the seeded accounts.
  */
 describe('who sees a voiceprint task', () => {
     let personId: string
@@ -28,6 +28,20 @@ describe('who sees a voiceprint task', () => {
         await createTaskStatus('m1', 'c1', { type: 'transcribe' })
         await createTaskStatus('m1', 'c1', { type: 'generateVoiceprint', requestBody: JSON.stringify({ personId }), responseBody: '{"voiceprint":"[0.1]"}' })
     })
+
+    /**
+     * The types in the two lists of the /admin/tasks panel: the tasks that
+     * run, and the tasks that ended. The tasks of beforeEach run, so one
+     * ended task of each type joins them first.
+     */
+    const panelTypes = async () => {
+        await createTaskStatus('m1', 'c1', { type: 'transcribe', status: 'succeeded' })
+        await createTaskStatus('m1', 'c1', { type: 'generateVoiceprint', status: 'succeeded', requestBody: JSON.stringify({ personId }), responseBody: '{"voiceprint":"[0.1]"}' })
+        return {
+            active: (await getActiveTasks()).map((task) => task.type).sort(),
+            recent: (await getRecentTasks()).tasks.map((task) => task.type).sort(),
+        }
+    }
 
     const siteTypes = async () => (await getTasksForMeeting('c1', 'm1')).map((task) => task.type).sort()
     const mcpTypes = async (userId: string) => {
@@ -43,6 +57,21 @@ describe('who sees a voiceprint task', () => {
         expect(await siteTypes()).toEqual(['transcribe'])
         await expect(getVoiceprintTasksForPerson(personId)).rejects.toThrow()
         expect(await mcpTypes(admin.id)).toEqual(['transcribe'])
+    })
+
+    test('a realm admin sees no voiceprint task in the /admin/tasks panel', async () => {
+        const admin = await createUser('realm-admin@integration.test')
+        await createGrant(admin.id, { realm: Realm.greece })
+        __setSessionEmail(admin.email)
+
+        expect(await panelTypes()).toEqual({ active: ['transcribe'], recent: ['transcribe'] })
+    })
+
+    test('a superadmin sees it in the /admin/tasks panel', async () => {
+        await signInAsSuperAdmin()
+
+        const both = ['generateVoiceprint', 'transcribe']
+        expect(await panelTypes()).toEqual({ active: both, recent: both })
     })
 
     test('a superadmin sees it everywhere', async () => {

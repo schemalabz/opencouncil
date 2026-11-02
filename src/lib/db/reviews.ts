@@ -1,14 +1,25 @@
 'use server'
-import { Prisma } from '@prisma/client';
+import { Prisma, Realm } from '@prisma/client';
 import prisma from './prisma';
 import { buildDateFilter } from './reviews/dateFilters';
 import { CUSTOMER_CITY_WHERE } from '../cityStatus';
 import { unattendedMeetingWhere } from '@/lib/utils/youthCouncil';
-import { withUserAuthorizedToEdit } from '@/lib/auth';
+import { getAdminRealms, withUserAuthorizedToEdit } from '@/lib/auth';
 import { meetingDisplayName, meetingLabel } from '@/lib/meetingName';
+import { realmBaseUrl } from '@/lib/utils/realmBaseUrl';
 import { reviewerUserSelect, type ReviewerUser } from './meetingReviewers';
 import { peopleOnly } from './types/user';
 import { REVIEW_DEADLINE_MS } from '@/lib/reviews/sortReviews';
+
+/**
+ * The cities the review dashboard covers: customer cities of the realms the
+ * viewer administers (null: every realm). The dashboard functions are Server
+ * Actions, so each reads the viewer's realms itself through getAdminRealms.
+ */
+const reviewCityWhere = (realms: Realm[] | null): Prisma.CityWhereInput => ({
+  ...CUSTOMER_CITY_WHERE,
+  ...(realms ? { realm: { in: realms } } : {}),
+});
 
 // ============================================================================
 // SHARED PRISMA PATTERNS
@@ -54,8 +65,8 @@ const selectPattern = {
   /** User info for reviewers */
   user: { id: true, name: true, email: true } as const,
 
-  /** City name */
-  cityName: { name: true, timezone: true } as const,
+  /** City name, and the realm whose domain the links to the meeting use */
+  cityName: { name: true, timezone: true, realm: true } as const,
 };
 
 /**
@@ -167,6 +178,8 @@ export interface ReviewListItem {
   meetingId: string;
   cityId: string;
   cityName: string;
+  /** The base URL of the city's realm domain, where the meeting pages live. */
+  siteUrl: string;
   administrativeBodyName: string | null;
   meetingName: string;
   meetingDate: Date;
@@ -738,10 +751,10 @@ function buildStatusWhereConditions(show: ReviewFilterOptions['show']): Prisma.C
  * has no review step: its transcript goes out under the unreviewed banner
  * (#829), so it never leaves the queue and is not in it.
  */
-function reviewQueueWhere(show: ReviewFilterOptions['show'], last30Days: boolean): Prisma.CouncilMeetingWhereInput {
+function reviewQueueWhere(show: ReviewFilterOptions['show'], last30Days: boolean, realms: Realm[] | null): Prisma.CouncilMeetingWhereInput {
   return {
     AND: [
-      { city: CUSTOMER_CITY_WHERE },
+      { city: reviewCityWhere(realms) },
       { NOT: unattendedMeetingWhere },
       buildStatusWhereConditions(show),
       buildDateFilter(last30Days),
@@ -799,7 +812,7 @@ async function getAggregatedMeetingStats(
 
 type AggregatedMeetingStats = Omit<
   ReviewListItem,
-  | 'meetingId' | 'cityId' | 'cityName' | 'administrativeBodyName' | 'meetingName' | 'meetingDate' | 'status'
+  | 'meetingId' | 'cityId' | 'cityName' | 'siteUrl' | 'administrativeBodyName' | 'meetingName' | 'meetingDate' | 'status'
   | 'assignedReviewer' | 'transcribedAt' | 'reviewWaitMs' | 'reviewedAt' | 'deadlineLeftMs'
 >;
 
@@ -1018,7 +1031,7 @@ async function getAggregatedMeetingStatsBatch(
  * Optimized for list views - uses aggregations, no session detection
  */
 export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}): Promise<ReviewListItem[]> {
-  await withUserAuthorizedToEdit({});
+  const realms = await getAdminRealms();
   const { show = 'needsAttention', reviewerId, last30Days = false } = filters;
 
   // The reviewerId filter is applied after aggregation (primary-reviewer
@@ -1029,7 +1042,7 @@ export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}
 
   // Fetch meetings from database (lightweight - no nested data)
   const meetings = await prisma.councilMeeting.findMany({
-    where: reviewQueueWhere(show, last30Days),
+    where: reviewQueueWhere(show, last30Days, realms),
     include: includePattern.reviewListItem(),
     orderBy: {
       dateTime: 'desc'
@@ -1071,6 +1084,7 @@ export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}
       meetingId: m.id,
       cityId: m.cityId,
       cityName: m.city.name,
+      siteUrl: realmBaseUrl(m.city.realm),
       administrativeBodyName: m.administrativeBody?.name ?? null,
       // The table shows the body and the date in their own lines.
       meetingName: meetingDisplayName(m, 'el', m.city.timezone),
@@ -1091,7 +1105,7 @@ export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}
  * Get high-level review statistics
  */
 export async function getReviewStats(): Promise<ReviewStats> {
-  await withUserAuthorizedToEdit({});
+  const realms = await getAdminRealms();
   // Candidate-first (issue #560): pick the needs-attention meetings via the
   // small, indexed TaskStatus relation, then split them by presence of user
   // edits with an indexed probe per candidate. Expressing that split as
@@ -1103,7 +1117,7 @@ export async function getReviewStats(): Promise<ReviewStats> {
   // excluded because they cannot need review yet. The widget states the
   // window and links the list with last30Days=false to show the same set.
   const candidates = await prisma.councilMeeting.findMany({
-    where: reviewQueueWhere('needsAttention', false),
+    where: reviewQueueWhere('needsAttention', false, realms),
     select: { cityId: true, id: true },
   });
 
@@ -1122,7 +1136,7 @@ export async function getReviewStats(): Promise<ReviewStats> {
     where: {
       type: 'humanReview',
       status: 'succeeded',
-      councilMeeting: { city: CUSTOMER_CITY_WHERE },
+      councilMeeting: { city: reviewCityWhere(realms) },
       createdAt: {
         gte: startOfWeek
       }
@@ -1205,6 +1219,7 @@ export async function getReviewProgressForMeeting(
     meetingId: meetingRecord.id,
     cityId: meetingRecord.cityId,
     cityName: meetingRecord.city.name,
+    siteUrl: realmBaseUrl(meetingRecord.city.realm),
     administrativeBodyName: meetingRecord.administrativeBody?.name ?? null,
     meetingName: meetingLabel(meetingRecord, 'el', meetingRecord.city.timezone),
     meetingDate: meetingRecord.dateTime,
@@ -1228,20 +1243,26 @@ export async function getReviewProgressForMeeting(
 }
 
 /**
- * Get the people for the reviewer filter: every superadmin who is a person,
- * who can be assigned before they edit, and every user who has edited a
- * transcript.
+ * Get the people for the reviewer filter. For a superadmin: every superadmin
+ * who is a person, who can be assigned before they edit, and every user who
+ * has edited a transcript. For a realm admin: the people assigned to a
+ * meeting of the viewer's realms and the people who edited one. A reviewer
+ * of another realm is not theirs to see.
  */
 export async function getReviewers(): Promise<ReviewerUser[]> {
-  await withUserAuthorizedToEdit({});
+  const realms = await getAdminRealms();
+  const inRealms: Prisma.CouncilMeetingWhereInput = realms ? { city: { realm: { in: realms } } } : {};
   const users = await prisma.user.findMany({
     where: {
       OR: [
-        { isSuperAdmin: true, ...peopleOnly },
+        realms
+          ? { meetingReviewerAssignments: { some: { meeting: inRealms } } }
+          : { isSuperAdmin: true, ...peopleOnly },
         {
           utteranceEdits: {
             some: {
-              editedBy: 'user'
+              editedBy: 'user',
+              ...(realms ? { utterance: { speakerSegment: { meeting: inRealms } } } : {}),
             }
           }
         }

@@ -8,6 +8,8 @@ jest.mock('../meetingLifecycle', () => ({ setMeetingReleased: jest.fn(), deleteM
 jest.mock('../../notifications/meetingNotifications', () => ({ notifySubscribersOnRelease: jest.fn() }));
 jest.mock('next/cache', () => ({ revalidateTag: jest.fn(), revalidatePath: jest.fn() }));
 jest.mock('next/server', () => ({ after: jest.fn() }));
+// realmBaseUrl reads the env module, which jest cannot load.
+jest.mock('../../utils/realmBaseUrl', () => ({ realmBaseUrl: (realm: string) => 'https://' + realm + '.test' }));
 
 import { after } from 'next/server';
 import { revalidateTag, revalidatePath } from 'next/cache';

@@ -1,7 +1,7 @@
 'use server'
-import { isUserAuthorizedToEdit, withUserAuthorizedToEdit } from "../auth";
+import { getAdminRealms, isUserAuthorizedToEdit, withUserAuthorizedToEdit } from "../auth";
 import prisma from "./prisma";
-import { TaskStatus } from '@prisma/client';
+import { Prisma, Realm, TaskStatus } from '@prisma/client';
 import { CORE_PROCESSING_TASKS, MeetingTaskType, SUPERADMIN_TASK_TYPES, TASK_CONFIG, taskScope } from "@/lib/tasks/types";
 import { getHighlightPermissions } from "./highlights";
 import { findVoiceprintTasks } from "./voiceprintTasks";
@@ -11,11 +11,24 @@ export type MeetingTaskStatus = {
     [K in MeetingTaskType]: boolean;
 };
 
+/**
+ * The tasks of the realms the viewer administers (null: every realm, for a
+ * superadmin). A TaskStatus reaches its city through its meeting. A realm
+ * admin gets no superadmin-scope task (a voiceprint), as in the task list of
+ * a meeting.
+ */
+const tasksInRealms = (realms: Realm[] | null): Prisma.TaskStatusWhereInput =>
+    realms ? { councilMeeting: { city: { realm: { in: realms } } }, type: { notIn: SUPERADMIN_TASK_TYPES } } : {};
+
+// The two list functions are Server Actions of the /admin/tasks panel, so they
+// read the viewer's realms themselves instead of taking them from the caller.
+
 export async function getActiveTasks(): Promise<TaskStatus[]> {
-    await withUserAuthorizedToEdit({});
+    const realms = await getAdminRealms();
     return prisma.taskStatus.findMany({
         where: {
             status: { notIn: ['succeeded', 'failed'] },
+            ...tasksInRealms(realms),
         },
         orderBy: { updatedAt: 'desc' },
     });
@@ -24,10 +37,11 @@ export async function getActiveTasks(): Promise<TaskStatus[]> {
 const RECENT_TASKS_PAGE_SIZE = 20;
 
 export async function getRecentTasks(offset: number = 0): Promise<{ tasks: TaskStatus[]; hasMore: boolean }> {
-    await withUserAuthorizedToEdit({});
+    const realms = await getAdminRealms();
     const tasks = await prisma.taskStatus.findMany({
         where: {
             status: { in: ['succeeded', 'failed'] },
+            ...tasksInRealms(realms),
         },
         orderBy: { updatedAt: 'desc' },
         skip: offset,

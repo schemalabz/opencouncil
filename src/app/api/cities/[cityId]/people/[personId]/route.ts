@@ -104,12 +104,9 @@ export async function DELETE(
     props: { params: Promise<{ cityId: string, personId: string }> }
 ) {
     const params = await props.params;
-    const authorizedToDelete = await isUserAuthorizedToEdit({})
-    if (!authorizedToDelete) {
-        return notAuthorizedErrorResponse(Boolean(await getCurrentUser()));
-    }
     try {
-        await deletePerson(params.personId)
+        // deletePerson checks the right of the admin of the city.
+        await deletePerson(params.personId, params.cityId)
         await deleteVoiceDataWithoutConsent({ personId: params.personId }, `person ${params.personId} deleted`)
         revalidateTag(`city:${params.cityId}:people`, 'max');
         revalidateTag(`city:${params.cityId}:parties`, 'max');
@@ -121,7 +118,6 @@ export async function DELETE(
         revalidatePath(`/admin/people`);
         return NextResponse.json({ message: 'Person deleted successfully' })
     } catch (error) {
-        console.error('Error deleting person:', error)
-        return NextResponse.json({ error: 'Failed to delete person' }, { status: 500 })
+        return handleApiError(error, 'Failed to delete person')
     }
 }

@@ -29,7 +29,9 @@ function editCountLabel(count: number) {
  * the assigned superadmin, else the primary reviewer (most edits) in muted
  * text. Hovering lists the other people who edited the transcript. The
  * dropdown turns amber when anyone besides the assigned person edited,
- * because one owner per meeting is the point of the assignment.
+ * because one owner per meeting is the point of the assignment. Only a
+ * superadmin assigns a review: a realm admin gets no list, and the dropdown
+ * is read-only.
  */
 export function ReviewerSelect({ review, superAdmins }: ReviewerSelectProps) {
   const router = useRouter();
@@ -68,7 +70,7 @@ export function ReviewerSelect({ review, superAdmins }: ReviewerSelectProps) {
     <Select
       value={assignedReviewer?.id ?? UNASSIGNED}
       onValueChange={handleChange}
-      disabled={isPending}
+      disabled={isPending || superAdmins.length === 0}
     >
       <SelectTrigger className={`h-8 w-full text-sm ${triggerTone}`}>
         {/* !flex: the trigger's [&>span]:line-clamp-1 would stack the icon over the name.
