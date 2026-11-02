@@ -12,6 +12,7 @@ import { registerOpenCouncilServer } from '../server';
 import { mcpGetCity } from '../data';
 import { mcpUpdateCity } from '../adminData';
 import { connectInMemory } from './inMemoryClient';
+import { superadmin } from '@/lib/auth/__tests__/fixtures';
 import { mcpRealmStore, requestContext } from '../realm-context';
 import { Realm } from '@prisma/client';
 import { BadRequestError } from '@/lib/api/errors';
@@ -22,7 +23,7 @@ import { cityProfile } from './cityProfileFixture';
 async function connect() {
     const server = new McpServer({ name: 'test', version: '1' });
     mcpRealmStore.run(requestContext(Realm.sweden, null, { userId: 'bot' }, {
-        adminAccess: { superadmin: true, cityIds: new Set(), bodyIds: new Set() },
+        adminAccess: superadmin('bot'),
     }), () => registerOpenCouncilServer(server));
     return connectInMemory(server);
 }
