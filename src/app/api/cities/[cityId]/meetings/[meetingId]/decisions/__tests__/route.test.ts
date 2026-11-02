@@ -112,11 +112,12 @@ describe('POST resetExtraction', () => {
         expect(resetReading).toHaveBeenCalledWith('athens', 'm1', 's1');
     });
 
-    it('is refused to an administrator of the city', async () => {
+    // The route guard holds the `admin` right on the city; the reset needs no more.
+    it('clears the reading for an administrator of the city', async () => {
         jest.mocked(getCurrentUser).mockResolvedValue({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
 
-        expect((await reset()).status).toBe(403);
-        expect(resetReading).not.toHaveBeenCalled();
+        expect((await reset()).status).toBe(200);
+        expect(resetReading).toHaveBeenCalledWith('athens', 'm1', 's1');
     });
 
     it('answers a subject outside the meeting with 404', async () => {

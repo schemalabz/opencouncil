@@ -1,6 +1,7 @@
-import type { Prisma } from '@prisma/client';
+import type { Prisma, Realm } from '@prisma/client';
 
-export type TopicInput = Pick<Prisma.TopicCreateInput, 'name' | 'name_en' | 'colorHex' | 'icon' | 'description' | 'deprecated' | 'realm'>;
+// The realm is required, not defaulted: createTopic checks it against the viewer's realms.
+export type TopicInput = Pick<Prisma.TopicCreateInput, 'name' | 'name_en' | 'colorHex' | 'icon' | 'description' | 'deprecated'> & { realm: Realm };
 
 /** A topic of a realm that the caller names: the realm comes once, and a new topic is never deprecated. */
 export type RealmTopicInput = Omit<TopicInput, 'realm' | 'deprecated'>;

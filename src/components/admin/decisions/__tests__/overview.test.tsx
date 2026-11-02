@@ -56,7 +56,7 @@ const city = (
     cityId: string, cityName: string, all: CoverageMeasures, recent: CoverageMeasures,
     queues: Partial<Pick<CityDecisionHealth, 'unplacedCandidates' | 'conflicts' | 'failedMeetings'>> = {},
 ): CityDecisionHealth => ({
-    cityId, cityName, cityNameEn: cityId, inScope: true, diavgeiaUid: 'UID',
+    cityId, cityName, cityNameEn: cityId, realm: 'greece', siteUrl: 'https://opencouncil.gr', inScope: true, diavgeiaUid: 'UID',
     ...all,
     recent,
     unplacedCandidates: 0, conflicts: 0, failedMeetings: 0, ...queues,
@@ -301,7 +301,7 @@ const group = (meeting: CityMeetingRow, rows: MeetingGroup['rows'] = []): Meetin
 
 describe('MeetingRows', () => {
     const renderRows = (groups: MeetingGroup[]) => render(
-        <MeetingRows cityId="samothraki" timezone="Europe/Athens" groups={groups}
+        <MeetingRows cityId="samothraki" siteUrl="https://opencouncil.gr" timezone="Europe/Athens" groups={groups}
             onViewDoc={jest.fn()} onConflict={jest.fn()} />,
     );
 
@@ -335,12 +335,12 @@ describe('MeetingRows', () => {
 
     test('the whole heading opens the meeting, in a new tab', () => {
         const { container } = renderRows([group(meetingRow({ id: 'm7', coverage: coverage(4, 4, 4, 0, 0) }))]);
-        const link = container.querySelector('a[href="/samothraki/m7/decisions"]');
+        const link = container.querySelector('a[href="https://opencouncil.gr/samothraki/m7/decisions"]');
         expect(link).not.toBeNull();
         expect(link?.getAttribute('target')).toBe('_blank');
         // The date and the name both live inside the link, not beside it.
         expect(link?.textContent).toContain('Δημοτικό Συμβούλιο');
-        expect(container.querySelectorAll('a[href="/samothraki/m7/decisions"]')).toHaveLength(1);
+        expect(container.querySelectorAll('a[href="https://opencouncil.gr/samothraki/m7/decisions"]')).toHaveLength(1);
     });
 
     test('flags a meeting holding more loose decisions than subjects missing one', () => {

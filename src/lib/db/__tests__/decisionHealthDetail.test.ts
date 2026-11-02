@@ -5,6 +5,8 @@
  * meetingHasWork filter and the sort.
  */
 jest.mock('@/lib/db/prisma', () => ({ __esModule: true, default: {} }));
+// decisionHealth reads the realm's base URL, and that module reads the environment.
+jest.mock('@/lib/utils/realmBaseUrl', () => ({ realmBaseUrl: () => 'https://opencouncil.gr' }));
 jest.mock('@/lib/db/decisionCandidates', () => ({ getConflictingCandidates: jest.fn() }));
 jest.mock('@/lib/db/decisionHealth', () => ({
     ...jest.requireActual('@/lib/db/decisionHealth'),

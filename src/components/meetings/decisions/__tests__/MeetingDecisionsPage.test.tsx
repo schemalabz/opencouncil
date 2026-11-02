@@ -207,7 +207,7 @@ afterAll(() => { global.fetch = originalFetch; });
 const renderPage = async () => {
     render(
         <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
-            <MeetingDecisionsPage isSuperAdmin={false} bodySettings={null} minutesSend={null} />
+            <MeetingDecisionsPage isSuperAdmin={false} canSendDocuments={false} bodySettings={null} minutesSend={null} />
         </NextIntlClientProvider>,
     );
     await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
@@ -667,7 +667,7 @@ describe('MeetingDecisionsPage — the names an issue prints', () => {
     const renderAsSuperAdmin = async () => {
         render(
             <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
-                <MeetingDecisionsPage isSuperAdmin bodySettings={null} minutesSend={null} />
+                <MeetingDecisionsPage isSuperAdmin canSendDocuments bodySettings={null} minutesSend={null} />
             </NextIntlClientProvider>,
         );
         await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
@@ -700,7 +700,7 @@ describe('MeetingDecisionsPage — from the issues card to the subject', () => {
     const renderAsSuperAdmin = async () => {
         render(
             <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
-                <MeetingDecisionsPage isSuperAdmin bodySettings={null} minutesSend={null} />
+                <MeetingDecisionsPage isSuperAdmin canSendDocuments bodySettings={null} minutesSend={null} />
             </NextIntlClientProvider>,
         );
         await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
@@ -936,7 +936,7 @@ describe('MeetingDecisionsPage — the minutes send line follows the server', ()
         await withFakeTimers(async () => {
             render(
                 <NextIntlClientProvider locale="el" messages={{ admin, Subject: el.Subject }}>
-                    <MeetingDecisionsPage isSuperAdmin={false} bodySettings={null} minutesSend={waiting} />
+                    <MeetingDecisionsPage isSuperAdmin={false} canSendDocuments={false} bodySettings={null} minutesSend={waiting} />
                 </NextIntlClientProvider>,
             );
             await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
@@ -955,7 +955,7 @@ describe('MeetingDecisionsPage — the minutes send line follows the server', ()
         await withFakeTimers(async () => {
             render(
                 <NextIntlClientProvider locale="el" messages={{ admin, Subject: el.Subject }}>
-                    <MeetingDecisionsPage isSuperAdmin bodySettings={null} minutesSend={{ ...waiting, state: 'pending', waitReason: null, dueAt: null }} />
+                    <MeetingDecisionsPage isSuperAdmin canSendDocuments bodySettings={null} minutesSend={{ ...waiting, state: 'pending', waitReason: null, dueAt: null }} />
                 </NextIntlClientProvider>,
             );
             await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
@@ -967,10 +967,10 @@ describe('MeetingDecisionsPage — the minutes send line follows the server', ()
         });
     });
 
-    it('shows a city editor where the minutes stand, without the send button', async () => {
+    it('shows an admin of the city where the minutes stand, without the send button', async () => {
         render(
             <NextIntlClientProvider locale="el" messages={{ admin, Subject: el.Subject }}>
-                <MeetingDecisionsPage isSuperAdmin={false} bodySettings={null} minutesSend={sent} />
+                <MeetingDecisionsPage isSuperAdmin canSendDocuments={false} bodySettings={null} minutesSend={sent} />
             </NextIntlClientProvider>,
         );
         await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });

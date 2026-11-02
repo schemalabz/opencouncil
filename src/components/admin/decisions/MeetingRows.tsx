@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { Inbox, Swords } from 'lucide-react';
-import { Link } from '@/i18n/routing';
+import { realmPageUrl } from '@/lib/utils/realmPageUrl';
 import { NewTabMark } from '@/components/ui/new-tab-mark';
 import { formatCalendarDate } from '@/lib/formatters/time';
 import { meetingDisplayName, meetingLabel, type MeetingNameFields } from '@/lib/meetingName';
@@ -21,8 +21,10 @@ import { QueueBadges } from './QueueBadges';
  * columns and never sum. A meeting can hold every subject linked and still
  * carry loose documents.
  */
-export function MeetingRows({ cityId, timezone, groups, bodyOf, onViewDoc, onConflict }: {
+export function MeetingRows({ cityId, siteUrl, timezone, groups, bodyOf, onViewDoc, onConflict }: {
     cityId: string;
+    /** The base URL of the city's realm: the meeting pages are on that host, not on the admin host. */
+    siteUrl: string;
     /** The city's timezone, which the derived meeting titles read. */
     timezone: string;
     groups: MeetingGroup[];
@@ -39,7 +41,7 @@ export function MeetingRows({ cityId, timezone, groups, bodyOf, onViewDoc, onCon
         <ul className="mt-2">
             {groups.map(g => (
                 <li key={g.meeting.id} className="border-b border-border/60 py-1.5">
-                    <MeetingHeader cityId={cityId} timezone={timezone} meeting={g.meeting} bodyOf={bodyOf} />
+                    <MeetingHeader cityId={cityId} siteUrl={siteUrl} timezone={timezone} meeting={g.meeting} bodyOf={bodyOf} />
                     {g.rows.length > 0 && (
                         <ul className="mt-1">
                             {g.rows.map(r => r.kind === 'conflict' ? (
@@ -64,8 +66,8 @@ type MeetingBody = NonNullable<MeetingNameFields['administrativeBody']>;
 
 const UNMEASURED_LABEL = { tooFresh: 'meetings.tooFresh', notCounted: 'meetings.notCounted', noSubjects: 'meetings.noSubjects' } as const;
 
-function MeetingHeader({ cityId, timezone, meeting, bodyOf }: {
-    cityId: string; timezone: string; meeting: CityMeetingRow;
+function MeetingHeader({ cityId, siteUrl, timezone, meeting, bodyOf }: {
+    cityId: string; siteUrl: string; timezone: string; meeting: CityMeetingRow;
     bodyOf?: (bodyId: string | null) => MeetingBody | null;
 }) {
     const t = useTranslations('admin.decisionsOverview');
@@ -80,7 +82,7 @@ function MeetingHeader({ cityId, timezone, meeting, bodyOf }: {
     return (
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1">
             {/* The heading is the link: the meeting page is where the work happens. */}
-            <Link href={`/${cityId}/${meeting.id}/decisions`} target="_blank" rel="noopener noreferrer"
+            <a href={realmPageUrl(siteUrl, locale, `/${cityId}/${meeting.id}/decisions`)} target="_blank" rel="noopener noreferrer"
                 title={t('openMeeting')}
                 className="group flex min-w-0 flex-1 items-baseline gap-x-3 hover:underline">
                 <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
@@ -92,7 +94,7 @@ function MeetingHeader({ cityId, timezone, meeting, bodyOf }: {
                     <NewTabMark label={t('newTab')}
                         className="ml-1 h-3 w-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
                 </span>
-            </Link>
+            </a>
 
             {typeof c === 'string' ? (
                 <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">

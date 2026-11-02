@@ -140,7 +140,7 @@ describe('review queries', () => {
             await seedMeeting({ cityId: 'city1', meetingId: 'm-youth-next', transcribe: false, administrativeBodyId: youth.id, dateTime: future })
             await seedMeeting({ cityId: 'city1', meetingId: 'm-next', transcribe: false, dateTime: future })
 
-            const { needsUpload, scheduled } = await getMeetingUploadLists(false)
+            const { needsUpload, scheduled } = await getMeetingUploadLists(false, null)
             expect(needsUpload.map(m => m.id).sort()).toEqual(['m-company', 'm-no-body'])
             expect(scheduled.map(m => m.id)).toEqual(['m-next'])
         })

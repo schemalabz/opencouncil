@@ -3,7 +3,7 @@ import { isTimeZone } from '@/lib/formatters/time';
 import { AuthorityType, CityStatus, HighlightCreationPermission, CityLanguage, Realm, type City } from '@prisma/client';
 import { blankToNull, logoFile, queryFlag, stringBoolean, webUrl } from './primitives';
 import { vmsg } from './messages';
-import { CITY_SETTINGS_KEYS, CITY_SUPERADMIN_KEYS } from '@/lib/db/types/city';
+import { CITY_REALM_ADMIN_KEYS, CITY_SETTINGS_KEYS, CITY_SUPERADMIN_KEYS } from '@/lib/db/types/city';
 import { definedFields } from '@/lib/utils/pickFields';
 
 // Prisma enum schemas
@@ -49,7 +49,7 @@ type NewCityRow = Omit<City, 'createdAt' | 'updatedAt' | 'peopleOrdering'>;
  * a superadmin, and the fields that only a new city has.
  */
 const NEW_CITY_KEYS = [
-  ...CITY_SETTINGS_KEYS, ...CITY_SUPERADMIN_KEYS, 'id', 'authorityType', 'logoImage', 'wikipediaId', 'population',
+  ...CITY_SETTINGS_KEYS, ...CITY_REALM_ADMIN_KEYS, ...CITY_SUPERADMIN_KEYS, 'id', 'authorityType', 'logoImage', 'wikipediaId', 'population',
 ] as const satisfies ReadonlyArray<keyof NewCityRow>;
 
 /** The fields that a new city must name. Every other field takes CITY_DEFAULTS, or null. */

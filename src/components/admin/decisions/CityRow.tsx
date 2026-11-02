@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 import { CalendarX2, ChevronDown, ChevronRight, ExternalLink, Inbox, Loader2, Swords } from 'lucide-react';
-import { Link } from '@/i18n/routing';
 import { NewTabMark } from '@/components/ui/new-tab-mark';
 import { useToast } from '@/hooks/use-toast';
+import { realmPageUrl } from '@/lib/utils/realmPageUrl';
 import { formatCalendarDate } from '@/lib/formatters/time';
 import { RelativeTime } from '@/components/RelativeTime';
 import type { CityDecisionHealth, CityState } from '@/lib/db/decisionHealth';
@@ -295,6 +295,7 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
                                         {shownGroups.length > 0 && (
                                             <MeetingRows
                                                 cityId={city.cityId}
+                                                siteUrl={city.siteUrl}
                                                 timezone={shown.timezone}
                                                 groups={shownGroups}
                                                 bodyOf={selectedBody === null ? bodyOf : undefined}
@@ -392,18 +393,18 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
                     meetingLink={(sheet.meetingId || sheet.holderMeetingId) ? (
                         <>
                             {sheet.meetingId && (
-                                <Link href={`/${city.cityId}/${sheet.meetingId}/decisions`}
+                                <a href={realmPageUrl(city.siteUrl, locale, `/${city.cityId}/${sheet.meetingId}/decisions`)}
                                     className="inline-flex items-center gap-1 text-xs text-[#fc550a] hover:underline">
                                     {t(sheet.action === 'reassign' ? 'conflict.claimantMeeting' : 'openMeeting')}
                                     <ExternalLink className="h-3 w-3" />
-                                </Link>
+                                </a>
                             )}
                             {sheet.holderMeetingId && (sheet.holderMeetingId !== sheet.meetingId || holderCityId !== city.cityId) && (
-                                <Link href={`/${holderCityId}/${sheet.holderMeetingId}/decisions`}
+                                <a href={realmPageUrl(city.siteUrl, locale, `/${holderCityId}/${sheet.holderMeetingId}/decisions`)}
                                     className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline">
                                     {t('conflict.holderMeeting')}
                                     <ExternalLink className="h-3 w-3" />
-                                </Link>
+                                </a>
                             )}
                         </>
                     ) : undefined}

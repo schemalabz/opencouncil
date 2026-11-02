@@ -1,4 +1,4 @@
-import { withUserAuthorizedToEdit } from '@/lib/auth';
+import { getAdminRealms } from '@/lib/auth';
 import { getDecisionHealth } from '@/lib/db/decisionHealth';
 import { DecisionsOverview } from '@/components/admin/decisions/DecisionsOverview';
 import { Metadata } from 'next';
@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function DecisionsAdminPage() {
-    await withUserAuthorizedToEdit({});
-    return <DecisionsOverview cities={await getDecisionHealth()} />;
+    const realms = await getAdminRealms();
+    return <DecisionsOverview cities={await getDecisionHealth(realms)} />;
 }

@@ -93,9 +93,10 @@ export async function POST(
 
         const body = decisionActionSchema.parse(await request.json().catch(() => null));
 
-        // The extraction operations and the re-derive on request are superadmin-only;
-        // the city-admin tier only manages links (assign/dismiss, and PUT/DELETE above).
-        if (body.action === 'clearExtractedData' || body.action === 'resetExtraction' || body.action === 'rederive') {
+        // The extraction operations, like the links, are the city admin's: the
+        // guard above holds the `admin` right on the city. The re-derive on
+        // request stays a superadmin's.
+        if (body.action === 'rederive') {
             const user = await getCurrentUser();
             if (!user?.isSuperAdmin) {
                 return NextResponse.json({ error: 'Superadmin required' }, { status: 403 });
