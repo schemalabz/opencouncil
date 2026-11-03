@@ -11,7 +11,7 @@ import { AdministrativeBodyType, Prisma, Realm } from '@prisma/client';
 import { revalidateAfterResponse } from '../cache/afterResponse';
 import { after } from 'next/server';
 import prisma from "./prisma";
-import { withUserAuthorizedToEdit, hasRight } from '../auth';
+import { withRight, hasRight } from '../auth';
 import { buildDateFilter } from './reviews/dateFilters';
 import { formatDateAsMeetingId } from '../utils/meetingId';
 import { parseVideoId } from '@/lib/utils/youtube';
@@ -24,7 +24,7 @@ import { createCache } from '../cache/index';
 import { getCityRealm } from "./cityRealm";
 import { getCityTimezone } from "./cityTimezone";
 import { realmBaseUrl } from "@/lib/utils/realmBaseUrl";
-import { deleteMeetingRecord, setMeetingReleased } from "./meetingLifecycle";
+import { setMeetingReleased } from "./meetingLifecycle";
 import { LifecycleRuleError, PUBLIC_RECORDING_WHERE, TAKES_PLACE_WHERE } from "@/lib/meetingLifecycleRules";
 import { hideLinks } from "@/lib/meetingPublic";
 import { meetingNameSelect, meetingWithAdminBodyInclude } from "./types/meeting";
@@ -39,8 +39,6 @@ export type { CouncilMeetingWithAdminBodyAndSubjects, CouncilMeetingWithSubjectP
 export type CouncilMeetingWithAdminBody = Prisma.CouncilMeetingGetPayload<{
     include: typeof meetingWithAdminBodyInclude
 }>;
-
-
 
 /**
  * What the extraction of a pasted agenda needs to know about the meeting
@@ -62,18 +60,6 @@ export async function getMeetingForAgendaText(cityId: string, id: string) {
             taskStatuses: { where: { type: 'summarize', status: 'succeeded' }, select: { id: true }, take: 1 },
         },
     });
-}
-export async function deleteCouncilMeeting(cityId: string, id: string): Promise<void> {
-    // The city's, not the body admin's: deletion is not among their rights (#828).
-    await withUserAuthorizedToEdit({ cityId });
-    const meeting = await getCouncilMeetingDirect(cityId, id);
-    await deleteMeetingRecord(cityId, id);
-    // The last public meeting of a secondary body can be the city's only route
-    // to the public lists.
-    if (meeting?.released && isSecondaryBody(meeting.administrativeBody)) {
-        const realm = await getCityRealm(cityId);
-        if (realm) revalidateAfterResponse({ tags: cityListTags(realm) });
-    }
 }
 
 /**
@@ -233,7 +219,7 @@ export async function getUpcomingMeetingsCached(realm: Realm, { limit = 10, scop
 }
 
 export async function toggleMeetingRelease(cityId: string, id: string, released: boolean): Promise<CouncilMeetingWithAdminBody> {
-    await withUserAuthorizedToEdit({ councilMeetingId: id, cityId: cityId });
+    await withRight('meeting.release', { councilMeetingId: id, cityId: cityId });
     return (await setMeetingReleaseDirect(cityId, id, released)).meeting;
 }
 

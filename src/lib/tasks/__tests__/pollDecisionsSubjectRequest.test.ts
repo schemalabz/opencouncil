@@ -42,6 +42,7 @@ jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
 const mockReadsDrafts = jest.fn();
 jest.mock('@/lib/auth', () => ({
     withUserAuthorizedToEdit: jest.fn(),
+    withRight: jest.fn(),
     getCurrentUser: jest.fn(),
     hasRight: (...args: unknown[]) => mockReadsDrafts(...args),
 }));
