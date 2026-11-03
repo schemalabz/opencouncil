@@ -2,7 +2,7 @@
 jest.mock('@/lib/tasks/registry', () => ({ taskHandlers: { transcribe: jest.fn() }, taskTerminalHooks: {} }));
 jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
 jest.mock('@/lib/notifications/meetingNotifications', () => ({ notifySubscribersOfTask: jest.fn() }));
-jest.mock('@/lib/auth', () => ({ withUserAuthorizedToEdit: jest.fn() }));
+jest.mock('@/lib/auth', () => ({ withUserAuthorizedToEdit: jest.fn(), withRight: jest.fn() }));
 
 import prisma from '@/lib/db/prisma';
 import { handleTaskUpdate, processTaskResponse, checkTaskIdempotency } from '@/lib/tasks/tasks';

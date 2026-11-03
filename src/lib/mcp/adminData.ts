@@ -216,12 +216,16 @@ const TASK_NOTIFICATIONS_NOTE = 'processAgenda and summarize email the subscribe
 
 /**
  * The scope of the task type decides where the caller needs `tasks.run`, as
- * on the site: a body grant runs the steps of a meeting, but may not poll
- * decisions. The switch has no default case, so a new scope does not compile
- * until it has a case.
+ * on the site: a body grant runs the steps of a meeting. The decisions poll
+ * has the meeting scope on the site, for the records keeper of a body. Here
+ * it stays the city admin's, as the decision tools stay a superadmin's. The
+ * switch has no default case, so a new scope does not compile until it has a
+ * case.
  */
-function requireTaskStarter(identity: McpIdentity, scope: TaskConfig['scope'], cityId: string, meetingId: string): Promise<void> {
-    switch (scope) {
+function requireTaskStarter(identity: McpIdentity, type: StartTaskToolArgs['type'], cityId: string, meetingId: string): Promise<void> {
+    if (type === 'pollDecisions') return requireCityRight(identity, 'admin', cityId);
+    const config: TaskConfig = TASK_CONFIG[type];
+    switch (config.scope) {
         case 'meeting': return requireMeetingRight(identity, 'tasks.run', cityId, meetingId);
         case 'city': return requireCityRight(identity, 'tasks.run', cityId);
         case 'superadmin': return requireSuperadmin(identity);
@@ -230,7 +234,7 @@ function requireTaskStarter(identity: McpIdentity, scope: TaskConfig['scope'], c
 
 export async function mcpStartTask(identity: McpIdentity, args: StartTaskToolArgs) {
     const { cityId, meetingId, ...request } = args;
-    await requireTaskStarter(identity, TASK_CONFIG[request.type].scope, cityId, meetingId);
+    await requireTaskStarter(identity, request.type, cityId, meetingId);
     await requireVisibleMeeting(cityId, meetingId, identity);
 
     const task = await startMeetingTask(cityId, meetingId, request);
