@@ -2,7 +2,7 @@
 
 jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
 jest.mock('@/auth', () => ({ auth: jest.fn().mockResolvedValue({ user: { id: 'u1' } }) }));
-jest.mock('@/lib/auth', () => ({ getCurrentUser: jest.fn(), withUserAuthorizedToEdit: jest.fn() }));
+jest.mock('@/lib/auth', () => ({ getCurrentUser: jest.fn(), withRight: jest.fn() }));
 jest.mock('@/lib/db/decisions', () => ({ clearExtractedDataForMeeting: jest.fn() }));
 jest.mock('@/lib/db/decisionLinks', () => ({
     saveDecision: jest.fn().mockResolvedValue({ id: 'd1' }),
@@ -15,7 +15,7 @@ jest.mock('@/lib/derivation/rederive', () => ({ rederiveMeetingOnRequest: jest.f
 jest.mock('@/lib/db/meetingDecisionsView', () => ({ getMeetingDecisionsView: jest.fn() }));
 
 import { DELETE, GET, POST, PUT } from '@/app/api/cities/[cityId]/meetings/[meetingId]/decisions/route';
-import { getCurrentUser, withUserAuthorizedToEdit } from '@/lib/auth';
+import { getCurrentUser, withRight } from '@/lib/auth';
 import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors';
 import { resetReading, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks';
@@ -112,7 +112,7 @@ describe('POST resetExtraction', () => {
         expect(resetReading).toHaveBeenCalledWith('athens', 'm1', 's1');
     });
 
-    // The route guard holds the `admin` right on the city; the reset needs no more.
+    // The reset needs the `admin` right on the city, and no more.
     it('clears the reading for an administrator of the city', async () => {
         jest.mocked(getCurrentUser).mockResolvedValue({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
 
@@ -172,13 +172,13 @@ describe('GET decisions', () => {
         const response = await get();
 
         expect(response.status).toBe(200);
-        expect(withUserAuthorizedToEdit).toHaveBeenCalledWith({ cityId: 'athens' });
+        expect(withRight).toHaveBeenCalledWith('records.read', { cityId: 'athens', councilMeetingId: 'm1' });
         expect(mockView).toHaveBeenCalledWith('athens', 'm1');
         expect(await response.json()).toEqual(view);
     });
 
-    it('reads nothing for a caller who cannot edit the city', async () => {
-        jest.mocked(withUserAuthorizedToEdit).mockRejectedValueOnce(new ForbiddenError('Not authorized'));
+    it('reads nothing for a caller without the right to read the records', async () => {
+        jest.mocked(withRight).mockRejectedValueOnce(new ForbiddenError('Not authorized'));
 
         const response = await get();
 

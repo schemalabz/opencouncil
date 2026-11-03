@@ -18,7 +18,7 @@ import { sortSubjectsByDiscussionOrder } from "@/lib/minutes/builders";
 import { AWAITING_DECISIONS_MEETING_WHERE, decisionPollCandidateWhere } from "@/lib/db/decisionEligibility";
 import { isCustomer } from "@/lib/cityStatus";
 import { upsertDecision, deleteDecision, DECISION_ELIGIBLE_SUBJECT_WHERE } from "@/lib/db/decisions";
-import { isUserAuthorizedToEdit, withUserAuthorizedToEdit } from "@/lib/auth";
+import { hasRight, withRight } from "@/lib/auth";
 import { claimClientWorkAt, claimSharedBudget } from "@/lib/rate-limit/publicWork";
 import { RATE_LIMIT_KEY_PREFIX } from "@/lib/rate-limit/limiter";
 import { claimAlertWindow } from "@/lib/cache/alertWindow";
@@ -53,19 +53,21 @@ const pollOptionsSchema = z.object({
 export type PollOptions = { forceExtract?: boolean; lookupAdas?: string[] };
 
 /**
- * The manual poll of the decisions page: the session must administer the
- * city. The plain poll stays city-admin: a manual link starts extraction
- * automatically through this path. Cache-busting re-extraction is a
- * superadmin cost operation, matching the decisions-page UI tiering.
+ * The manual poll of the decisions page: the session must hold
+ * `records.edit` on the meeting. A manual link starts extraction
+ * automatically through this path.
  */
 export async function requestPollDecisions(
     cityId: string,
     councilMeetingId: string,
     rawOptions?: PollOptions,
 ): Promise<PollStart> {
-    // The poll and the cache-busting re-extraction (forceExtract), which is
-    // billed, are both the city admin's, as on the decisions page.
-    await withUserAuthorizedToEdit({ cityId });
+    // The poll is the records keeper's, as the links on the decisions page.
+    // The cache-busting re-extraction (forceExtract) is billed, so it stays
+    // the city admin's. The options are untrusted input: any value that is
+    // not absent or false asks for the forced extraction.
+    await withRight('records.edit', { cityId, councilMeetingId });
+    if (rawOptions?.forceExtract) await withRight('admin', { cityId });
     const start = await startDecisionPoll(cityId, councilMeetingId, rawOptions);
     return start.status === 'started' ? { status: 'started', taskId: start.task.id } : start;
 }
@@ -524,9 +526,9 @@ export async function requestPollDecisionForSubject(subjectId: string, client: s
         return refuseNoPoll('no-diavgeia-uid', subject.id, "City does not have a Diavgeia UID configured");
     }
 
-    // The page of an unreleased meeting shows the button to its editors only.
+    // The page of an unreleased meeting opens to a holder of `drafts.read` only.
     // Anyone can send a subject id, so the rule of the page is checked here.
-    if (!subject.councilMeeting.released && !(await isUserAuthorizedToEdit({ cityId: subject.cityId, councilMeetingId: subject.councilMeetingId }))) {
+    if (!subject.councilMeeting.released && !(await hasRight('drafts.read', { cityId: subject.cityId, councilMeetingId: subject.councilMeetingId }))) {
         return { status: 'refused' };
     }
 
@@ -681,12 +683,25 @@ export async function resolveCandidateConflict(
 ) {
     const candidate = await prisma.decisionCandidate.findUnique({
         where: { id: candidateId },
-        select: { cityId: true },
+        select: { cityId: true, councilMeetingId: true, ada: true },
     });
     if (!candidate) {
         throw new Error('Candidate not found');
     }
-    await withUserAuthorizedToEdit({ cityId: candidate.cityId });
+    // A candidate of no meeting is the city's: `records.edit` on the city resolves it.
+    await withRight('records.edit', candidate.councilMeetingId
+        ? { cityId: candidate.cityId, councilMeetingId: candidate.councilMeetingId }
+        : { cityId: candidate.cityId });
+    if (resolution === 'reassign') {
+        // The move deletes the decision that holds the ADA, with the derived
+        // facts of its subject. That subject may sit on a meeting of another
+        // body of the city, so the resolver needs the right there too.
+        const holding = await prisma.decision.findUnique({
+            where: { ada: candidate.ada },
+            select: { subject: { select: { cityId: true, councilMeetingId: true } } },
+        });
+        if (holding) await withRight('records.edit', holding.subject);
+    }
     return applyCandidateConflictResolution(candidateId, resolution);
 }
 
