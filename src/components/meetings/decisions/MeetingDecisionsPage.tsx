@@ -10,6 +10,7 @@ import { AdminStrip, AdminToolButton } from '@/components/admin/AdminStrip';
 import { useCouncilMeetingData } from '../CouncilMeetingDataContext';
 import { MinutesSendLine } from './rail/MinutesSendLine';
 import type { DocumentState } from '@/lib/documents/status';
+import { useTranscriptOptions } from '../options/OptionsContext';
 import { DecisionWithSource, SubjectExtractedData } from '@/lib/db/decisions';
 import { MeetingCandidate } from '@/lib/db/decisionCandidateShape';
 import type { AdaLookupOutcome, AdministrativeBodySettings } from '@/lib/db/types';
@@ -158,9 +159,9 @@ const writeFailure = async (response: Response): Promise<DecisionWriteError> => 
     return new DecisionWriteError(causeFromPayload(payload), `HTTP ${response.status}`);
 };
 
-export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySettings, minutesSend: minutesSendAtLoad }: {
+export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings, minutesSend: minutesSendAtLoad }: {
     /** The viewer holds the `admin` right on the city: the audit mode and the extraction actions. */
-    isSuperAdmin: boolean;
+    cityAdmin: boolean;
     /** The viewer may send the minutes by hand, which only a superadmin may. */
     canSendDocuments: boolean;
     /** Where the minutes stand with the back office of the body, at the server render. Null when the body does not send its minutes. */
@@ -172,9 +173,14 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
     // table and the sheet read it too, and a superadmin's choice must never
     // reach a page rendered for anyone else.
     const [auditModePreference, setAuditMode] = useAuditMode();
-    const auditMode = isSuperAdmin && auditModePreference;
+    const auditMode = cityAdmin && auditModePreference;
     const { toast } = useToast();
     const { subjects, meeting, city, getPerson } = useCouncilMeetingData();
+    // A viewer reads the table; a records keeper links the decisions and
+    // produces the minutes. The destructive controls stay the city admin's.
+    const { options: { can } } = useTranscriptOptions();
+    const canEdit = can('records.edit');
+    const canExport = can('minutes.export');
     // A λογοδοσία or an απολογισμός has no decisions on Diavgeia: the page offers no poll for it.
     const noDecisions = takesNoDecisions(meeting);
     const t = useTranslations('admin.adminActions');
@@ -191,9 +197,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
     );
     // The rules the derivation read this body's documents by, for the rail.
     // getMeetingBodySettings parsed them: an unparseable record is null, as
-    // good as none, and the section says so. Nothing routes to a body on its own — its fields sit
-    // in the city form — so the edit link goes to the city's own page, whose
-    // admin strip opens that form.
+    // good as none, and the section says so. The rail edits them in place.
     const conventionsPanel = useMemo<ConventionsPanel | null>(() => {
         const body = meeting.administrativeBody;
         if (!body) return null;
@@ -201,7 +205,8 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
             rules: bodySettings?.decisionConventions ?? null,
             bodyName: getLocalizedName(body, locale),
             cityName: getLocalizedMunicipalityName(city, locale),
-            editHref: `/${city.id}`,
+            cityId: city.id,
+            bodyId: body.id,
         };
     }, [meeting.administrativeBody, bodySettings?.decisionConventions, city, locale]);
 
@@ -221,7 +226,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
     // offer the link only when they are handed one, so withholding the callback
     // is what keeps the glossary out of a city admin's reach — no second
     // permission check down there to keep in step with this one.
-    const explainDerivation = isSuperAdmin ? openDerivation : undefined;
+    const explainDerivation = cityAdmin ? openDerivation : undefined;
     const [pollingStatus, setPollingStatus] = useState<Awaited<ReturnType<typeof getPollingHistoryForMeeting>> | null>(null);
     const [isPolling, setIsPolling] = useState(false);
     const [isClearing, setIsClearing] = useState(false);
@@ -303,6 +308,8 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
     // The minutes route is the one source of the discussion order and the
     // per-subject minutes facts, so the page and the DOCX cannot drift apart.
     const fetchMinutes = useCallback(async () => {
+        // The minutes route answers a `minutes.export` holder only.
+        if (!canExport) return;
         setMinutesFailed(false);
         try {
             const response = await fetch(`/api/cities/${meeting.cityId}/meetings/${meeting.id}/minutes?format=json`);
@@ -311,7 +318,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
         } catch {
             setMinutesFailed(true);
         }
-    }, [meeting.cityId, meeting.id]);
+    }, [meeting.cityId, meeting.id, canExport]);
 
     useEffect(() => {
         fetchDecisions();
@@ -1223,7 +1230,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
     const panelSubjects: PanelSubject[] = orderedSubjects.map(subject => ({ id: subject.id, label: labelOf(subject) }));
 
     const renderPanel = (subjectId: string): ReactNode => {
-        if (!panel || panel.subjectId !== subjectId) return null;
+        if (!canEdit || !panel || panel.subjectId !== subjectId) return null;
         const subject = subjectById.get(subjectId);
         if (!subject) return null;
         const current = panel.mode === 'change' ? decisions[subjectId] : undefined;
@@ -1296,7 +1303,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
 
     const renderPicker = (candidateId: string): ReactNode => {
         const candidate = candidates.find(c => c.id === candidateId);
-        if (!candidate) return null;
+        if (!canEdit || !candidate) return null;
         const waitingIds = new Set([...waiting.proposed, ...waiting.plain].map(s => s.id));
         const pickerQueryText = normalizeText(pickerQuery.trim());
         const options = orderedSubjects
@@ -1462,7 +1469,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
 
                 {auditEvidence}
 
-                {isSuperAdmin && (
+                {cityAdmin && (
                     <AdminStrip>
                         <AdminToolButton
                             destructive
@@ -1496,7 +1503,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
                 subjectId: null,
                 subjectName: null,
                 // A candidate set aside is no longer offered, so it opens to be read only.
-                target: live && viewing.targetSubjectId ? { subjectId: viewing.targetSubjectId, candidate: live } : null,
+                target: canEdit && live && viewing.targetSubjectId ? { subjectId: viewing.targetSubjectId, candidate: live } : null,
             };
         }
         const entry = Object.entries(decisions).find(([, decision]) => decision.id === viewing.id);
@@ -1564,6 +1571,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
                     ) : (
                         <>
                             <QuestionsCard
+                                canEdit={canEdit}
                                 waiting={{ proposed: waiting.proposed.length, plain: waiting.plain.length }}
                                 onJumpToTable={handleJumpToTable}
                                 conflicts={conflicts}
@@ -1594,6 +1602,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
 
                             <div ref={tableRef}>
                                 <DecisionsTable
+                                    canEdit={canEdit}
                                     rows={visibleRows}
                                     beforeAgenda={beforeAgenda}
                                     filter={effectiveFilter}
@@ -1714,11 +1723,11 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
                             open={previewOpen}
                             onOpenChange={setPreviewOpen}
                             data={minutes}
-                            isSuperAdmin={isSuperAdmin}
+                            cityAdmin={cityAdmin}
                         />
                     )}
 
-                    {isSuperAdmin && (
+                    {cityAdmin && (
                         <DerivationDialog open={derivationOpen} onOpenChange={setDerivationOpen} />
                     )}
                 </div>
@@ -1726,7 +1735,9 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
                     <DecisionsRail
                         minutes={minutes}
                         timeline={timeline}
-                        isSuperAdmin={isSuperAdmin}
+                        cityAdmin={cityAdmin}
+                        canEdit={canEdit}
+                        canExport={canExport}
                         minutesAvailable={authorityHasDocument(city, 'minutes')}
                         authorityType={city.authorityType}
                         onPreviewMinutes={() => setPreviewOpen(true)}
