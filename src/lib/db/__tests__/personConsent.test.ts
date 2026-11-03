@@ -82,40 +82,38 @@ describe('setVoicePrintConsent', () => {
         expect(mockDeleteVoiceDataWithoutConsent).not.toHaveBeenCalled();
     });
 
-    it('accepts a delegate account too: the consent follows the permission, not the claim', async () => {
+    it('refuses a delegate account: the consent follows the claim, not the permission', async () => {
         mockGetCurrentUser.mockResolvedValue(delegate);
-        await setVoicePrintConsent('person-1', true);
-        expect(txCreate).toHaveBeenCalledWith(created('assistant'));
+        await expect(setVoicePrintConsent('person-1', true)).rejects.toThrow(/claimed the person/);
+        await expect(setVoicePrintConsent('person-1', false)).rejects.toThrow(/claimed the person/);
+        expect(mockTransaction).not.toHaveBeenCalled();
     });
 
-    // A youth council has members under 18: only the member, from the account
-    // that claimed their page, says yes. A delegate a superadmin added cannot.
+    // A youth council has members under 18 (#829). The rule of the claim covers
+    // them as it covers every person: a delegate a superadmin added cannot consent.
     it('refuses a delegate for a person whose every role is on a youth council, and accepts the claimed account (#829)', async () => {
         txPersonFindUnique.mockResolvedValue(youthOnlyRoles);
         mockGetCurrentUser.mockResolvedValue(delegate);
-        txAdministers.mockResolvedValue({ id: 'row-1', claimedAt: null });
-        await expect(setVoicePrintConsent('person-1', true)).rejects.toThrow('claimed their page');
+        await expect(setVoicePrintConsent('person-1', true)).rejects.toThrow(/claimed the person/);
         expect(txCreate).not.toHaveBeenCalled();
 
         mockGetCurrentUser.mockResolvedValue(owner);
-        txAdministers.mockResolvedValue({ id: 'row-1', claimedAt });
-        txPersonFindUnique.mockClear();
         await setVoicePrintConsent('person-1', true);
         expect(txCreate).toHaveBeenCalledWith(created('user-1'));
         // The claimed account asks nothing of the roles.
         expect(txPersonFindUnique).not.toHaveBeenCalled();
     });
 
-    it('keeps the open period on a repeat tick, whoever opened it, so the original time stands', async () => {
-        mockGetCurrentUser.mockResolvedValue(delegate);
+    it('keeps the open period on a repeat tick, so the original time stands', async () => {
+        mockGetCurrentUser.mockResolvedValue(owner);
         txFindFirst.mockResolvedValue(open('PERSON'));
         await setVoicePrintConsent('person-1', true);
         expect(txCreate).not.toHaveBeenCalled();
         expect(txUpdate).not.toHaveBeenCalled();
     });
 
-    it('closes the open period on withdrawal, whoever opened it, keeps the period, and deletes the voiceprints after the commit', async () => {
-        mockGetCurrentUser.mockResolvedValue(delegate);
+    it('closes the open period on withdrawal, keeps the period, and deletes the voiceprints after the commit', async () => {
+        mockGetCurrentUser.mockResolvedValue(owner);
         txFindFirst.mockResolvedValue(open('PERSON'));
         const order: string[] = [];
         mockTransaction.mockImplementation(async (fn: (client: typeof tx) => unknown) => { const result = await fn(tx); order.push('commit'); return result; });
@@ -170,13 +168,13 @@ describe('setVoicePrintConsent', () => {
     it('checks the permission inside the write: a row revoked meanwhile refuses it', async () => {
         mockGetCurrentUser.mockResolvedValue(owner);
         txAdministers.mockResolvedValue(null);
-        await expect(setVoicePrintConsent('person-1', true)).rejects.toThrow(/administers the person/);
-        await expect(setVoicePrintConsent('person-1', false)).rejects.toThrow(/administers the person/);
+        await expect(setVoicePrintConsent('person-1', true)).rejects.toThrow(/claimed the person/);
+        await expect(setVoicePrintConsent('person-1', false)).rejects.toThrow(/claimed the person/);
         expect(txCreate).not.toHaveBeenCalled();
         expect(txUpdate).not.toHaveBeenCalled();
         expect(txAdministers).toHaveBeenCalledWith({
-            where: { userId: 'user-1', personId: 'person-1', acceptedAt: { not: null }, revokedAt: null },
-            select: { id: true, claimedAt: true },
+            where: { userId: 'user-1', personId: 'person-1', claimedAt: { not: null }, acceptedAt: { not: null }, revokedAt: null },
+            select: { id: true },
         });
     });
 
@@ -192,13 +190,13 @@ describe('setVoicePrintConsent', () => {
 
     it('refuses an account that administers another person only', async () => {
         mockGetCurrentUser.mockResolvedValue({ ...owner, administers: [{ personId: 'person-2', claimedAt }] });
-        await expect(setVoicePrintConsent('person-1', true)).rejects.toThrow(/administers the person/);
+        await expect(setVoicePrintConsent('person-1', true)).rejects.toThrow(/claimed the person/);
         expect(mockTransaction).not.toHaveBeenCalled();
     });
 
     it('refuses a superadmin who was not given the person: this box is not theirs', async () => {
         mockGetCurrentUser.mockResolvedValue(superadmin);
-        await expect(setVoicePrintConsent('person-1', true)).rejects.toThrow(/administers the person/);
+        await expect(setVoicePrintConsent('person-1', true)).rejects.toThrow(/claimed the person/);
     });
 
     it('refuses when signed out', async () => {

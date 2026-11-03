@@ -137,6 +137,17 @@ export function truncateField(s: string, limit = DISCORD_FIELD_LIMIT): string {
     return s.substring(0, limit - suffix.length) + suffix;
 }
 
+/** The lines in as few field values as hold them all: a value breaks between lines, never inside one. */
+export function linesToFieldValues(lines: string[], limit = DISCORD_FIELD_LIMIT): string[] {
+    const values: string[] = [];
+    for (const line of lines.map((text) => truncateField(text, limit))) {
+        const last = values.at(-1);
+        if (last !== undefined && last.length + 1 + line.length <= limit) values[values.length - 1] = `${last}\n${line}`;
+        else values.push(line);
+    }
+    return values;
+}
+
 /**
  * Generic error alert for unexpected failures anywhere in the app.
  * Context entries are rendered as inline fields for quick triage.
