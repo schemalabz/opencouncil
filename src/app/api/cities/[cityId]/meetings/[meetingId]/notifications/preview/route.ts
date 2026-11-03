@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { withUserAuthorizedToEdit } from '@/lib/auth';
+import { withRight } from '@/lib/auth';
 import { handleApiError } from '@/lib/api/errors';
 import { previewNotificationImpact } from '@/lib/db/notifications';
 import { notificationImpactPreviewRequestSchema } from '@/lib/zod-schemas/notification';
@@ -10,9 +10,9 @@ export async function POST(
 ) {
     const params = await props.params;
     try {
-        // A superadmin only, as on the send. The guard comes before the
-        // parse, so a caller without rights learns nothing of the schema.
-        await withUserAuthorizedToEdit({});
+        // The right of the send. The guard comes before the parse, so a
+        // caller without the right learns nothing of the schema.
+        await withRight('notification.send', { cityId: params.cityId, councilMeetingId: params.meetingId });
 
         const { subjectImportances } = notificationImpactPreviewRequestSchema.parse(await request.json());
 
