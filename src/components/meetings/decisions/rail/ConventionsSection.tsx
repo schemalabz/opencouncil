@@ -1,11 +1,17 @@
 "use client";
 
 import { useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import type * as z from 'zod';
 import { ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Link } from '@/i18n/routing';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import DecisionConventionsFields from '@/components/cities/DecisionConventionsFields';
+import { useValidationMessage } from '@/hooks/useLocalizedValidation';
 import { cn } from '@/lib/utils';
+import { apiErrorMessage } from '@/lib/utils/validationIssues';
+import type { confirmConventionsRequestSchema } from '@/lib/zod-schemas/administrativeBody';
 import { CONVENTION_FIELDS, CONVENTION_FLAGS, normalizeAnchors, type DecisionConventions } from '@/lib/decisionConventions';
 
 /**
@@ -19,9 +25,9 @@ export interface ConventionsPanel {
     rules: DecisionConventions | null;
     bodyName: string;
     cityName: string;
-    /** Where the rules are edited. Nothing addresses a body on its own — the
-     * fields live inside the city form — so this is the city's page. */
-    editHref: string;
+    /** The body the rules belong to, for the confirm request of the editor. */
+    cityId: string;
+    bodyId: string;
 }
 
 /** The fields that hold a value, in the order the admin form lists them. */
@@ -55,6 +61,62 @@ function Disclosure({ label, description }: { label: string; description: ReactN
 }
 
 /**
+ * The rules form of the city admin page, in a dialog. The section shows only to
+ * a `records.edit` holder, who may confirm the rules but not open the city
+ * form. A confirm stamps who confirmed, starts the re-derivation of the body's
+ * meetings, and refreshes the page so the rail reads the new record.
+ */
+function ConventionsEditor({ panel }: { panel: ConventionsPanel }) {
+    const tRail = useTranslations('admin.decisionsPage.rail');
+    const tBodies = useTranslations('AdministrativeBodiesList');
+    const validationMessage = useValidationMessage();
+    const router = useRouter();
+    const [open, setOpen] = useState(false);
+    const [value, setValue] = useState<DecisionConventions | null>(panel.rules);
+    const [confirming, setConfirming] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const confirm = async (conventions: DecisionConventions) => {
+        setConfirming(true);
+        setError(null);
+        try {
+            const response = await fetch(`/api/cities/${panel.cityId}/administrative-bodies/${panel.bodyId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ confirmConventions: true, decisionConventions: conventions } satisfies z.input<typeof confirmConventionsRequestSchema>),
+            });
+            if (!response.ok) {
+                throw new Error(apiErrorMessage(await response.json(), response.status, tBodies('failedToSave'), validationMessage));
+            }
+            const updated: { decisionConventions: DecisionConventions | null } = await response.json();
+            setValue(updated.decisionConventions);
+            router.refresh();
+        } catch (e) {
+            setError(e instanceof Error ? e.message : tBodies('unexpectedError'));
+        } finally {
+            setConfirming(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={next => { setOpen(next); if (next) { setValue(panel.rules); setError(null); } }}>
+            <DialogTrigger asChild>
+                <button type="button" className="mt-2 inline-block text-left text-[11px] text-muted-foreground hover:text-foreground hover:underline">
+                    {`${tRail('conventionsEdit')} →`}
+                </button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>{`${tRail('conventionsTitle')} · ${panel.bodyName}`}</DialogTitle>
+                </DialogHeader>
+                <DecisionConventionsFields value={value} onChange={setValue} onConfirm={confirm} confirming={confirming} />
+                {error && <p className="text-sm text-destructive">{error}</p>}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/**
  * How this body's decision documents read, as the derivation was told to read
  * them — collapsed to the four shaped values, expanded to all nine fields.
  *
@@ -78,7 +140,7 @@ export function ConventionsSection({ panel }: { panel: ConventionsPanel }) {
     // reads the same three shapes.
     const text = (...key: string[]) => t(key.join('.'));
 
-    const { rules, bodyName, cityName, editHref } = panel;
+    const { rules, bodyName, cityName } = panel;
     const anchors = rules ? normalizeAnchors(rules.attendanceChangeAnchors ?? []) : [];
 
     const heading = (
@@ -88,11 +150,7 @@ export function ConventionsSection({ panel }: { panel: ConventionsPanel }) {
         </>
     );
 
-    const editLink = (
-        <Link href={editHref} className="mt-2 inline-block text-[11px] text-muted-foreground hover:text-foreground hover:underline">
-            {`${tRail('conventionsEdit')} →`}
-        </Link>
-    );
+    const editLink = <ConventionsEditor panel={panel} />;
 
     if (!rules) {
         return (
