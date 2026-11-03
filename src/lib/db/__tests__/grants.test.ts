@@ -185,11 +185,11 @@ describe('inviteGrant', () => {
         expect(result).toMatchObject({ status: 'pending', inviteEmailSent: true });
     });
 
-    it('names the city of a body in the invite, and sends the reader to the meetings of the city', async () => {
+    it('names the city of a body in the invite, and sends the reader to the page of the body', async () => {
         signIn([cityGrant('athens')]);
         await inviteGrant({ ...invite, scope: { administrativeBodyId: 'youth' } });
         expect(mockSendInviteEmail).toHaveBeenCalledWith(expect.objectContaining({
-            grant: { role: 'records', scopeName: 'Youth, Athens', path: '/athens/meetings' },
+            grant: { role: 'records', scopeName: 'Youth, Athens', path: '/athens/bodies/youth' },
         }));
     });
 

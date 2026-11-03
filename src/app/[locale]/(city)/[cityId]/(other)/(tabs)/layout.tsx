@@ -10,7 +10,7 @@ import { stageChipDetail } from "@/components/meetings/stage/stageDetail";
 import { getAdministrativeBodiesWithPublicMeetingsCached, getCityCached, getCityMessageCached, getCityPetitionBucketCached, getCityPublicThroughSecondaryCached, getCouncilMeetingsPreviewPublicCached, getSubjectCountForCityCached } from "@/lib/cache";
 import { isOutOfNetwork, isPetitionable } from "@/lib/cityStatus";
 import { isSecondaryBody } from "@/lib/utils/bodyTier";
-import { getCurrentUser, hasRight, isUserAuthorizedToEdit } from "@/lib/auth";
+import { canManageTeam, getCurrentUser, hasRight, isUserAuthorizedToEdit } from "@/lib/auth";
 import type { CouncilMeetingWithSubjectPreview } from "@/lib/db/meetings";
 import { getNotificationPreferenceForCity } from "@/lib/db/notifications";
 import { countOpenConsultationsForCity } from "@/lib/db/consultations";
@@ -50,11 +50,13 @@ export default async function TabsLayout(
     const currentUserPromise = getCurrentUser();
     // The secondary tier (#829) gets its own pair and its own card: the two
     // scopes above never include it.
-    const [city, cityMessage, currentUser, canEdit, upcoming, past, councilUpcoming, councilPast, secondaryUpcoming, secondaryPast, publicBodies, subjectCount, petitionBucket, publicThroughSecondary, tStage, notificationPreference, openConsultations] = await Promise.all([
+    const [city, cityMessage, currentUser, canEdit, showTeam, upcoming, past, councilUpcoming, councilPast, secondaryUpcoming, secondaryPast, publicBodies, subjectCount, petitionBucket, publicThroughSecondary, tStage, notificationPreference, openConsultations] = await Promise.all([
         cityPromise,
         getCityMessageCached(cityId),
         currentUserPromise,
         isUserAuthorizedToEdit({ cityId }),
+        // The Team tab, for the admins of the city and of its bodies (#875).
+        canManageTeam(cityId),
         getCouncilMeetingsPreviewPublicCached(cityId, { timeFilter: 'upcoming', limit: 1, takesPlace: true }),
         getCouncilMeetingsPreviewPublicCached(cityId, { timeFilter: 'past', limit: 1, takesPlace: true }),
         getCouncilMeetingsPreviewPublicCached(cityId, { timeFilter: 'upcoming', limit: 1, scope: { types: ['council'] }, takesPlace: true }),
@@ -168,7 +170,7 @@ export default async function TabsLayout(
                 </div>
 
                 <div className="min-w-0 space-y-8 max-lg:order-3 lg:col-start-1 lg:row-start-2">
-                    <CityNavigation cityId={cityId} city={city} openConsultations={openConsultations} />
+                    <CityNavigation cityId={cityId} city={city} openConsultations={openConsultations} showTeam={showTeam} />
 
                     <Suspense fallback={
                         <div className="flex justify-center items-center h-32">
