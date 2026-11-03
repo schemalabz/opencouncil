@@ -9,6 +9,7 @@ import { rateLimitedSignInPath } from "@/lib/auth/signInResult"
 import { headers } from "next/headers"
 import { usesSecureCookies } from "@/lib/auth/sessionMirror"
 import { pendingCommentQuote } from "@/lib/db/consultationComments"
+import { acceptPendingGrants } from "@/lib/auth/grants.server"
 
 declare module "next-auth" {
     interface Session {
@@ -39,6 +40,12 @@ export const authOptions = {
     // on the request's own URL) would derive it from the forwarded protocol.
     // Said once here, both paths look for the same cookie names.
     useSecureCookies: usesSecureCookies(),
+    events: {
+        /** A sign-in takes up the invites that wait on the account (#875). */
+        async signIn({ user }) {
+            if (user.id) await acceptPendingGrants(prisma, user.id);
+        },
+    },
     callbacks: {
         async signIn({ user, account, profile, email }) {
             if (!signInAllowed(account, profile, user)) return false;
