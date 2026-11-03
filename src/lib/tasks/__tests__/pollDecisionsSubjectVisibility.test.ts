@@ -20,11 +20,11 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 jest.mock('@/env.mjs', () => ({ env: { NEXTAUTH_URL: 'http://test', TASK_API_URL: 'http://test', TASK_API_KEY: 'key' } }));
 jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
-const mockIsEditor = jest.fn();
+const mockReadsDrafts = jest.fn();
 jest.mock('@/lib/auth', () => ({
     withUserAuthorizedToEdit: jest.fn(),
     getCurrentUser: jest.fn(),
-    isUserAuthorizedToEdit: (...args: unknown[]) => mockIsEditor(...args),
+    hasRight: (...args: unknown[]) => mockReadsDrafts(...args),
 }));
 const mockBudget = jest.fn();
 jest.mock('@/lib/rate-limit/publicWork', () => ({ claimSharedBudget: (...args: unknown[]) => mockBudget(...args) }));
@@ -61,7 +61,7 @@ const subjectOf = (meeting: { released: boolean }) => ({
 beforeEach(() => {
     jest.clearAllMocks();
     mockTaskStatusFindFirst.mockResolvedValue({ id: 'task-running' });
-    mockIsEditor.mockResolvedValue(false);
+    mockReadsDrafts.mockResolvedValue(false);
     mockBudget.mockResolvedValue({ ok: true });
 });
 
@@ -75,7 +75,7 @@ describe('requestPollDecisionForSubject, a poll that already runs', () => {
 
     it('joins the running poll of an unreleased meeting for its editor', async () => {
         mockSubjectFindUnique.mockResolvedValue(subjectOf({ released: false }));
-        mockIsEditor.mockResolvedValue(true);
+        mockReadsDrafts.mockResolvedValue(true);
 
         expect(await requestPollDecisionForSubject('subject-1', '203.0.113.50')).toEqual({
             status: 'already_running',

@@ -39,11 +39,11 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 jest.mock('@/env.mjs', () => ({ env: { NEXTAUTH_URL: 'http://test', TASK_API_URL: 'http://test', TASK_API_KEY: 'key' } }));
 jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
-const mockIsEditor = jest.fn();
+const mockReadsDrafts = jest.fn();
 jest.mock('@/lib/auth', () => ({
     withUserAuthorizedToEdit: jest.fn(),
     getCurrentUser: jest.fn(),
-    isUserAuthorizedToEdit: (...args: unknown[]) => mockIsEditor(...args),
+    hasRight: (...args: unknown[]) => mockReadsDrafts(...args),
 }));
 const mockBudget = jest.fn();
 const mockClientClaim = jest.fn();
@@ -127,7 +127,7 @@ describe('requestPollDecisionForSubject', () => {
         mockTaskStatusFindFirst.mockResolvedValue(null);
         mockStartTask.mockResolvedValue({ id: 'task-1' });
         mockCouncilMeetingFindUnique.mockResolvedValue(meetingWith([OUT_OF_AGENDA_SUBJECT]));
-        mockIsEditor.mockResolvedValue(false);
+        mockReadsDrafts.mockResolvedValue(false);
         mockBudget.mockResolvedValue({ ok: true });
         mockClientClaim.mockResolvedValue({ ok: true });
         mockAlertWindows.clear();
@@ -192,7 +192,7 @@ describe('requestPollDecisionForSubject', () => {
             mockSubjectFindUnique.mockResolvedValue(inMeeting({ released: false }));
 
             expect(await requestPollDecisionForSubject('subject-1', CLIENT)).toEqual({ status: 'refused' });
-            expect(mockIsEditor).toHaveBeenCalledWith({ cityId: CITY_ID, councilMeetingId: MEETING_ID });
+            expect(mockReadsDrafts).toHaveBeenCalledWith('drafts.read', { cityId: CITY_ID, councilMeetingId: MEETING_ID });
             expect(mockStartTask).not.toHaveBeenCalled();
             expect(mockClientClaim).not.toHaveBeenCalled();
             expect(mockBudget).not.toHaveBeenCalled();
@@ -200,7 +200,7 @@ describe('requestPollDecisionForSubject', () => {
 
         it('polls an unreleased meeting for its editor', async () => {
             mockSubjectFindUnique.mockResolvedValue(inMeeting({ released: false }));
-            mockIsEditor.mockResolvedValue(true);
+            mockReadsDrafts.mockResolvedValue(true);
 
             expect(await requestPollDecisionForSubject('subject-1', CLIENT)).toMatchObject({ status: 'requested' });
         });
@@ -210,7 +210,7 @@ describe('requestPollDecisionForSubject', () => {
         it('asks nobody for rights on a released meeting', async () => {
             await requestPollDecisionForSubject('subject-1', CLIENT);
 
-            expect(mockIsEditor).not.toHaveBeenCalled();
+            expect(mockReadsDrafts).not.toHaveBeenCalled();
         });
 
         // The poll itself refuses these meetings. A click that can start

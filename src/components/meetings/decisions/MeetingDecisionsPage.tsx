@@ -1274,7 +1274,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, canSendDocuments, bodySetti
                 renderManualStep={({ onBack, toAda, onClose }) => (
                     <ManualDecisionForm
                         subjectLabel={labelOf(subject)}
-                        uploadConfig={{ cityId: meeting.cityId, identifier: `${meeting.id}_${subjectId}`, kind: 'decision' }}
+                        uploadConfig={{ cityId: meeting.cityId, councilMeetingId: meeting.id, identifier: `${meeting.id}_${subjectId}`, kind: 'decision' }}
                         initial={panel.lastManual}
                         onContinue={entry => setPanel(p => p && { ...p, manual: entry, lastManual: entry })}
                         onUseAda={noDecisions ? undefined : ada => { toAda(); void handleAdaSearch(subjectId, ada); }}

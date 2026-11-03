@@ -2,7 +2,7 @@
 
 import * as z from 'zod';
 import { DocumentKind } from '@prisma/client';
-import { getCurrentUser, withUserAuthorizedToEdit } from '@/lib/auth';
+import { getCurrentUser, withRight, withUserAuthorizedToEdit } from '@/lib/auth';
 import { getReadinessFacts } from '@/lib/db/documentSends';
 import { evaluateManualReadiness, readinessInputFor, type Readiness } from '@/lib/documents/readiness';
 import { recipientsFor } from '@/lib/documents/settings';
@@ -26,11 +26,12 @@ export interface DocumentSendPreview {
  * Where a document of a meeting stands now, for a page that rendered the state
  * on the server and must follow it: a poll that lands may have sent the
  * minutes, and a send in flight ends without telling the page. Null when the
- * body does not send the document.
+ * body does not send the document. The right is the decisions page's own
+ * (`records.read`), which renders the same state on the server.
  */
 export async function getDocumentState(cityId: string, meetingId: string, kind: DocumentKind): Promise<DocumentState | null> {
     const target = documentTargetSchema.parse({ cityId, meetingId, kind });
-    await withUserAuthorizedToEdit({ cityId: target.cityId });
+    await withRight('records.read', { cityId: target.cityId, councilMeetingId: target.meetingId });
     const facts = await getReadinessFacts(target.cityId, target.meetingId);
     return facts && shownDocumentState(facts, target.kind, new Date());
 }

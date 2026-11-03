@@ -4,12 +4,12 @@
  * A region gets the tables of the decisions page and no minutes document
  * (#993). The JSON feeds the tables, so it stays. The DOCX is the document.
  */
-const mockWithUserAuthorizedToEdit = jest.fn();
+const mockWithRight = jest.fn();
 const mockGetMinutesData = jest.fn();
 const mockRenderMinutesDocx = jest.fn();
 
 jest.mock('@/lib/auth', () => ({
-    withUserAuthorizedToEdit: (...args: unknown[]) => mockWithUserAuthorizedToEdit(...args),
+    withRight: (...args: unknown[]) => mockWithRight(...args),
 }));
 jest.mock('@/lib/minutes/getMinutesData', () => ({
     getMinutesData: (...args: unknown[]) => mockGetMinutesData(...args),
@@ -27,7 +27,7 @@ const dataOf = (authorityType: 'municipality' | 'region') => ({ city: { authorit
 beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    mockWithUserAuthorizedToEdit.mockResolvedValue(true);
+    mockWithRight.mockResolvedValue(true);
     mockRenderMinutesDocx.mockResolvedValue(new Blob(['docx']));
 });
 

@@ -50,6 +50,7 @@ jest.mock('@/lib/db/cityRealm', () => ({
 
 jest.mock('@/lib/auth', () => ({
     isUserAuthorizedToEdit: jest.fn(),
+    hasRight: jest.fn(async () => false),
     getRoleLimitForCity: jest.fn(),
     getUnreleasedScope: jest.fn(),
     getCurrentUser: jest.fn(),
