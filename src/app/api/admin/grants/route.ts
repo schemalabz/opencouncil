@@ -5,7 +5,8 @@ import { handleApiError } from '@/lib/api/errors';
 import { inviteGrantRequestSchema, revokeGrantRequestSchema } from '@/lib/zod-schemas/user';
 
 /**
- * The grants of the /admin/team page and of the page of a body (#875).
+ * The grants of the /admin/team page, of the Team tab of a city and of the
+ * page of a body (#875).
  * The grants module checks the viewer on every call: who may list a city
  * (its admins and its body admins), who may give or take each grant
  * (canGrant), and answers a refusal with a code of GRANT_ERROR_CODES. The

@@ -43,7 +43,7 @@ describe('/api/admin/grants', () => {
         expect(listGrants).toHaveBeenCalledWith({ realms: null, cityId: undefined, includeRevoked: false });
     });
 
-    // The page of a body serves the admins of the city and of the body, who hold no
+    // The Team tab of a city and the page of a body serve the admins of the city and of the body, who hold no
     // realm: the grants module checks what they administer in the city.
     it('GET with a cityId skips the realm gate and leaves the check to the grants module', async () => {
         (listGrants as jest.Mock).mockResolvedValue([]);
