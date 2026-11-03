@@ -1,7 +1,8 @@
 /** @jest-environment node */
 import type { NextRequest } from 'next/server';
 
-jest.mock('@/lib/auth', () => ({ withUserAuthorizedToEdit: jest.fn() }));
+jest.mock('@/lib/auth', () => ({ withRight: jest.fn() }));
+jest.mock('@/lib/db/cityRealm', () => ({ getCityRealm: jest.fn().mockResolvedValue('greece') }));
 jest.mock('@/lib/db/notifications', () => ({
     createNotificationsForMeeting: jest.fn().mockResolvedValue({ notificationsCreated: 0, subjectsTotal: 2, notificationIds: [] }),
     previewNotificationImpact: jest.fn().mockResolvedValue({ totalUsers: 0, subjectImpact: {} }),
@@ -14,7 +15,7 @@ jest.mock('@/lib/db/prisma', () => ({ __esModule: true, default: { councilMeetin
 
 import { POST } from '@/app/api/cities/[cityId]/meetings/[meetingId]/notifications/route';
 import { POST as PREVIEW } from '@/app/api/cities/[cityId]/meetings/[meetingId]/notifications/preview/route';
-import { withUserAuthorizedToEdit } from '@/lib/auth';
+import { withRight } from '@/lib/auth';
 import { createNotificationsForMeeting, previewNotificationImpact } from '@/lib/db/notifications';
 import { ForbiddenError, UnauthorizedError, validationErrorSchema } from '@/lib/api/errors';
 
@@ -25,7 +26,7 @@ const request = (body: unknown) => new Request('http://localhost/api/cities/athe
 
 beforeEach(() => {
     jest.clearAllMocks();
-    (withUserAuthorizedToEdit as jest.Mock).mockResolvedValue(undefined);
+    (withRight as jest.Mock).mockResolvedValue(undefined);
 });
 
 describe('POST /api/cities/[cityId]/meetings/[meetingId]/notifications', () => {
@@ -40,6 +41,20 @@ describe('POST /api/cities/[cityId]/meetings/[meetingId]/notifications', () => {
             s1: { topicImportance: 'high', proximityImportance: 'near' },
             s2: { topicImportance: 'doNotNotify', proximityImportance: 'none' },
         });
+        expect(withRight).toHaveBeenCalledTimes(1);
+        expect(withRight).toHaveBeenCalledWith('notification.send', { cityId: 'athens', councilMeetingId: 'm1' });
+    });
+
+    it('asks for admin on the realm of the city to send at once, and creates nothing without it', async () => {
+        (withRight as jest.Mock)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new ForbiddenError('Not authorized'));
+
+        const response = await POST(request({ type: 'afterMeeting', subjectImportances: {}, sendImmediately: true }), params);
+
+        expect(response.status).toBe(403);
+        expect(withRight).toHaveBeenLastCalledWith('admin', { realm: 'greece' });
+        expect(createNotificationsForMeeting).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -67,12 +82,12 @@ describe('POST /api/cities/[cityId]/meetings/[meetingId]/notifications/preview',
         expect(previewNotificationImpact).toHaveBeenCalledWith('athens', 'm1', { s1: { topicImportance: 'normal', proximityImportance: 'none' } });
     });
 
-    it('answers 401 JSON without a session, from the superadmin guard', async () => {
-        (withUserAuthorizedToEdit as jest.Mock).mockRejectedValue(new UnauthorizedError());
+    it('answers 401 JSON without a session, from the guard of the right', async () => {
+        (withRight as jest.Mock).mockRejectedValue(new UnauthorizedError());
 
         const response = await PREVIEW(request({}), params);
 
-        expect(withUserAuthorizedToEdit).toHaveBeenCalledWith({});
+        expect(withRight).toHaveBeenCalledWith('notification.send', { cityId: 'athens', councilMeetingId: 'm1' });
         expect(response.status).toBe(401);
         expect(await response.json()).toEqual({ error: 'Authentication required' });
         expect(previewNotificationImpact).not.toHaveBeenCalled();

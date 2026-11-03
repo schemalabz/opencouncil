@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { withUserAuthorizedToEdit } from '@/lib/auth';
+import { withRight } from '@/lib/auth';
+import { getCityRealm } from '@/lib/db/cityRealm';
 import { handleApiError } from '@/lib/api/errors';
 import { createNotificationsForMeeting, requireManualNotificationsAllowed } from '@/lib/db/notifications';
 import { releaseNotifications } from '@/lib/notifications/deliver';
@@ -15,11 +16,18 @@ export async function POST(
 ) {
     const params = await props.params;
     try {
-        // A superadmin only: with sendImmediately the request skips the
-        // approval queue.
-        await withUserAuthorizedToEdit({});
+        // The guard comes before the parse, so a caller without the right
+        // learns nothing of the schema.
+        await withRight('notification.send', { cityId: params.cityId, councilMeetingId: params.meetingId });
 
         const { type, subjectImportances, sendImmediately } = createMeetingNotificationsRequestSchema.parse(await request.json());
+
+        // A send without the approval queue skips the review of the realm's
+        // admins, so it is theirs. A missing realm names no scope that passes.
+        if (sendImmediately) {
+            const realm = await getCityRealm(params.cityId);
+            await withRight('admin', realm ? { realm } : {});
+        }
 
         // A body with its notifications off sends none, whoever asks.
         await requireManualNotificationsAllowed(params.cityId, params.meetingId);
