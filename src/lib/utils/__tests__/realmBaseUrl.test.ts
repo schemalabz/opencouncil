@@ -55,4 +55,9 @@ describe('realmContentUrl', () => {
         expect(realmContentUrl('cyprus', '/nicosia')).toBe('https://pr-12.opencouncil.dev/nicosia?realm=cyprus');
         expect(realmContentUrl('greece', '/athens')).toBe('https://pr-12.opencouncil.dev/athens?realm=greece');
     });
+
+    it('adds the realm to a query the path already has', () => {
+        mockEnv.NEXTAUTH_URL = 'https://pr-12.opencouncil.dev';
+        expect(realmContentUrl('cyprus', '/sign-in?email=a%40b.c')).toBe('https://pr-12.opencouncil.dev/sign-in?email=a%40b.c&realm=cyprus');
+    });
 });

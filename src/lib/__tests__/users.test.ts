@@ -84,7 +84,7 @@ describe('users db layer - normalization and duplicate handling', () => {
     };
 
     mockCreate.mockResolvedValue(mockedUser as unknown as Awaited<ReturnType<typeof createUser>>);
-    mockUpdate.mockResolvedValue(mockedUser as unknown as Awaited<ReturnType<typeof updateUser>>);
+    mockUpdate.mockResolvedValue(mockedUser as unknown as Awaited<ReturnType<typeof prisma.user.update>>);
     mockTransaction.mockImplementation(
       async (operations: ReadonlyArray<Promise<unknown>>) => Promise.all(operations)
     );
@@ -237,14 +237,19 @@ describe('users db layer - normalization and duplicate handling', () => {
     const row = (id: string, scope: Partial<Record<'realm' | 'cityId' | 'partyId' | 'personId' | 'administrativeBodyId', string>>, role = 'admin') =>
       ({ id, role, realm: null, cityId: null, partyId: null, personId: null, administrativeBodyId: null, ...scope });
 
-    const withGrants = (existing: (ReturnType<typeof row> & { claimedAt?: Date })[]) => {
+    const withGrants = (existing: (ReturnType<typeof row> & { claimedAt?: Date })[], signedIn = true) => {
       const tx = {
+        // The advisory lock of the account (lockAccountGrants).
+        $executeRaw: jest.fn().mockResolvedValue(1),
         administers: {
           findMany: jest.fn().mockResolvedValue(existing),
           updateMany: jest.fn(),
           update: jest.fn(),
         },
-        user: { update: mockUpdate },
+        user: {
+          update: mockUpdate,
+          findUnique: jest.fn().mockResolvedValue({ emailVerified: signedIn ? new Date() : null, _count: { accounts: 0, sessions: 0 } }),
+        },
       };
       mockTransaction.mockImplementationOnce(async (fn: (client: typeof tx) => unknown) => fn(tx));
       return tx;
@@ -276,6 +281,26 @@ describe('users db layer - normalization and duplicate handling', () => {
           }),
         })
       );
+    });
+
+    it('keeps a new row pending for an account that never signed in', async () => {
+      const tx = withGrants([], false);
+      await updateUser('user-1', { email: 'user@example.com', administers: [{ cityId: 'city-1' }] });
+      expect(tx.user.update).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ administers: { create: [{ cityId: 'city-1', acceptedAt: null, grantedById: undefined }] } }),
+      }));
+    });
+
+    it('returns only the pending rows that it added as new invites', async () => {
+      withGrants([row('g1', { cityId: 'city-1' })], false);
+      mockUpdate.mockResolvedValue({
+        id: 'user-1',
+        administers: [{ id: 'g1', acceptedAt: null }, { id: 'g2', acceptedAt: null }, { id: 'g3', acceptedAt: new Date() }],
+      } as unknown as Awaited<ReturnType<typeof prisma.user.update>>);
+
+      const { newInvites } = await updateUser('user-1', { administers: [{ role: 'admin', cityId: 'city-1' }, { role: 'admin', cityId: 'city-2' }] });
+
+      expect(newInvites.map((invite) => invite.id)).toEqual(['g2']);
     });
 
     it('treats the role as part of the grant: a new role on the same scope is a new grant', async () => {

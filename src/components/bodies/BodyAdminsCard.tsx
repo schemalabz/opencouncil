@@ -70,8 +70,9 @@ export function BodyAdminsCard({ cityId, authorityType, bodyId, canRemoveLast }:
             });
             if (!response.ok) throw new Error(await failure(response, t('inviteFailed')));
             const result: InvitedGrant = await response.json();
-            // No email was due for an account that existed.
-            toast({ title: result.inviteEmailSent === null ? t('adminAdded') : t('inviteSent') });
+            // An account that exists takes the role at once; a new one waits on its invite.
+            if (result.inviteEmailSent === false) toast({ title: tTeam('dialog.emailFailed'), variant: 'destructive' });
+            else toast({ title: result.status === 'pending' ? t('inviteSent') : t('adminAdded') });
             setEmail('');
             setName('');
             await load();
