@@ -162,16 +162,19 @@ Do not add a fixture for state that only one check needs. An exact count is an e
 
 ### Review fixtures
 
-The seed artifact holds the public content of production. Production has no Serbian city. It has one region, `attica`, with status `pending`. The fixtures give a review a Serbian city and a region with known content. `ensureFixtures` adds two fixtures. Each fixture uses fixed ids and upserts, so a second run adds no rows. A second run writes the fields again, so `updatedAt` of each row that it upserts changes.
+The seed artifact holds the public content of production. Production has no Serbian city. It has one region, `attica`, with status `pending`. Its consultations all have a map, and a consultation that has ended takes no comments. The fixtures give a review a Serbian city, a region with known content, and an open consultation without a map. `ensureFixtures` adds three fixtures. Each fixture uses fixed ids and upserts, so a second run adds no rows. A second run writes the fields again, so `updatedAt` of each row that it upserts changes.
 
 | Fixture | City id | Status | Source |
 |---|---|---|---|
 | The Serbian review city (Belgrade) | `beograd` | `demo` | `src/lib/db/serbianFixture.ts` |
 | The review region (Thessaly) | `seed-thessalia` | `pending` | `src/lib/db/regionFixture.ts` |
+| The review consultation | `athens` | keeps its status | `src/lib/db/consultationFixture.ts` |
 
 The review region is a `City` row with `authorityType = region`. It has a regional council, two committees, a head with no stored role name, a deputy with a stored role name, a councillor with no party, two released meetings, and two subjects with a location. The head, the deputy and the councillor with no party make statements on the subjects. The councillor with no party also sits on the second committee. Its outline is a rough `MultiPolygon`, not the official boundary. The party and the people are fictional.
 
 The region is `pending`. It is not in the sitemap, on the landing map, or in the list of supported cities. Open it by its link: `/seed-thessalia`. Two lists hold a city of any status, so they hold the region too: the city picker of the petition and of the notifications, and `GET /api/cities/all`. `GET /api/cities/at` returns the smallest outline at a point, so it returns the region only where no municipality covers the point. The test accounts get rights in the supported cities only, so use the Super Admin account to edit the region.
+
+The review consultation is `/athens/consultation/music-hours`: an open consultation on a regulation without a map. The fixture turns on consultations for Athens. The consultation closes 21 days after the fixture creates it. A run after it has closed opens it for 21 days more. Its text is `public/consultations/athens-music-hours.json`. See the [consultations guide](./guides/consultations.md#text-without-a-map).
 
 ## Test Users
 
@@ -212,7 +215,7 @@ The script:
 
 A kept run directory holds production's content. Delete it after the next run succeeds. The script warns about each run directory that an earlier run left.
 
-While the reset runs, staging does not answer, and its private tables are empty for a few seconds: a person who signs in then gets a new account, and the kept one, with its rights, is left out. Run it when nobody uses staging. The run adds the test accounts, the Serbian review city and the review region. A right to one of these two fixture cities is left out, because the fixtures add the city after the kept rows come back. For the same reason, every run reports 5 `_NotificationLocation` rows as left out: they link the test accounts to the fixture locations, and the fixtures add them again.
+While the reset runs, staging does not answer, and its private tables are empty for a few seconds: a person who signs in then gets a new account, and the kept one, with its rights, is left out. Run it when nobody uses staging. The run adds the test accounts, the Serbian review city, the review region and the review consultation. A right to one of the two fixture cities is left out, because the fixtures add the city after the kept rows come back. For the same reason, every run reports 5 `_NotificationLocation` rows as left out: they link the test accounts to the fixture locations, and the fixtures add them again.
 
 The reset waits at most one minute for each lock on a table. Then it stops and changes nothing. Its error lists the sessions that hold locks on its tables. A stalled app backend can hold a lock for hours: when the app does not answer, terminate that session (`SELECT pg_terminate_backend(<pid>)`). Then run the command that the script printed.
 
