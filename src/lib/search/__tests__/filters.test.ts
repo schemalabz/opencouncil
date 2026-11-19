@@ -9,14 +9,34 @@ jest.mock('@/lib/db/cities', () => ({
     filterCityIdsByRealm: jest.fn(),
 }));
 jest.mock('@/lib/google/geo', () => ({
+    LOOKUP_LIMIT_STATUS: 'OVER_QUERY_LIMIT',
     placeAutocomplete: jest.fn(),
     placeDetails: jest.fn(),
 }));
+// A pass-through cache that records its keys: what a key holds decides which
+// requests share one paid answer, and a thrown failure must reach the caller uncached.
+const mockCacheKeys: string[][] = [];
+const mockCacheOptions: { expected?: (error: unknown) => boolean; logKey?: string }[] = [];
+// What the cache would keep: the value that the cached function returns, or nothing when it throws.
+const mockKept: unknown[] = [];
+jest.mock('@/lib/cache/index', () => ({
+    createCache: (fn: () => Promise<unknown>, keys: string[], options: { expected?: (error: unknown) => boolean; logKey?: string }) => {
+        mockCacheKeys.push(keys);
+        mockCacheOptions.push(options);
+        return async () => {
+            const value = await fn();
+            mockKept.push(value);
+            return value;
+        };
+    },
+}));
+const mockBudget = jest.fn();
+jest.mock('@/lib/rate-limit/publicWork', () => ({ claimSharedBudget: (...args: unknown[]) => mockBudget(...args) }));
 
 import { aiChat } from '@/lib/ai';
 import { getCity, filterCityIdsByRealm } from '@/lib/db/cities';
 import { placeAutocomplete, placeDetails } from '@/lib/google/geo';
-import { extractFilters, processFilters, NO_EXTRACTED_FILTERS } from '../filters';
+import { extractFilters, processFilters, NO_EXTRACTED_FILTERS, SearchBudgetSpentError } from '../filters';
 
 const aiChatMock = aiChat as jest.MockedFunction<typeof aiChat>;
 
@@ -26,8 +46,101 @@ const modelReturns = (result: unknown) => {
     aiChatMock.mockResolvedValue({ result, usage: {} } as never);
 };
 
+const spent = { ok: false, cap: { name: 'all', key: 'k', max: 1, windowMs: 1 }, retryAfterMs: 1000 };
+
+beforeEach(() => {
+    mockCacheKeys.length = 0;
+    mockCacheOptions.length = 0;
+    mockKept.length = 0;
+    mockBudget.mockReset().mockResolvedValue({ ok: true });
+});
+
 describe('extractFilters', () => {
     beforeEach(() => aiChatMock.mockReset());
+
+    // The same text gives the same reading, so a repeat must find the first
+    // answer. A link that carries one query per subject is walked many times.
+    it('keys the cached reading on the realm, the day and the words of the query', async () => {
+        modelReturns(NO_EXTRACTED_FILTERS);
+        jest.useFakeTimers().setSystemTime(new Date('2026-11-19T10:00:00Z'));
+
+        await extractFilters('  Πλατεία   Συντάγματος ', 'greece');
+        await extractFilters('πλατεία συντάγματος', 'greece');
+        await extractFilters('πλατεία συντάγματος', 'france');
+        jest.useRealTimers();
+
+        expect(mockCacheKeys[0]).toEqual(['search', 'extractedFilters', 'greece', '2026-11-19', 'πλατεία συντάγματος']);
+        expect(mockCacheKeys[1]).toEqual(mockCacheKeys[0]);
+        expect(mockCacheKeys[2]).not.toEqual(mockCacheKeys[0]);
+    });
+
+    // The cache logs its name on a miss, and the key holds the query.
+    it('names the cache in the log without the words of the reader', async () => {
+        modelReturns(NO_EXTRACTED_FILTERS);
+
+        await extractFilters('σχολεία Άργους', 'greece');
+
+        expect(mockCacheOptions[0].logKey).toBe('search:extractedFilters:greece');
+    });
+
+    it('counts each model call against the shared budget', async () => {
+        modelReturns(NO_EXTRACTED_FILTERS);
+
+        await extractFilters('σχολεία Άργους', 'greece');
+
+        expect(mockBudget).toHaveBeenCalledWith('search-extraction');
+    });
+
+    // Thrown, not answered: an answer would be cached, and the query would
+    // stay unread after the budget is back.
+    it('throws without a model call once the budget is spent', async () => {
+        mockBudget.mockResolvedValue(spent);
+
+        await expect(extractFilters('σχολεία Άργους', 'greece')).rejects.toBeInstanceOf(SearchBudgetSpentError);
+        expect(aiChatMock).not.toHaveBeenCalled();
+    });
+
+    // The cache logs what its function throws. A spent budget is expected
+    // under load, and one line per search would bury the log.
+    it('tells the cache that a spent budget is no error to log', async () => {
+        modelReturns(NO_EXTRACTED_FILTERS);
+
+        await extractFilters('σχολεία Άργους', 'greece');
+
+        const [{ expected }] = mockCacheOptions;
+        expect(expected?.(new SearchBudgetSpentError('search-extraction'))).toBe(true);
+        expect(expected?.(new Error('the model is down'))).toBe(false);
+    });
+
+    // The search page searches at each pause in typing. The cap of a client
+    // is on the readings that cost something, so it is asked here, where a
+    // cached reading never arrives.
+    it('asks the cap of the client before the shared budget, and before the model', async () => {
+        modelReturns(NO_EXTRACTED_FILTERS);
+        const claimReading = jest.fn().mockResolvedValue(true);
+
+        await extractFilters('σχολεία Άργους', 'greece', claimReading);
+
+        expect(claimReading).toHaveBeenCalledTimes(1);
+        expect(claimReading.mock.invocationCallOrder[0]).toBeLessThan(mockBudget.mock.invocationCallOrder[0]);
+    });
+
+    it('throws without a model call, and without a unit of the shared budget, for a client past its cap', async () => {
+        const claimReading = jest.fn().mockResolvedValue(false);
+
+        await expect(extractFilters('σχολεία Άργους', 'greece', claimReading)).rejects.toBeInstanceOf(SearchBudgetSpentError);
+        expect(mockBudget).not.toHaveBeenCalled();
+        expect(aiChatMock).not.toHaveBeenCalled();
+    });
+
+    // A continuation is one more model call, which the budget did not count.
+    it('asks the model once, with no continuation', async () => {
+        modelReturns(NO_EXTRACTED_FILTERS);
+
+        await extractFilters('σχολεία Άργους', 'greece');
+
+        expect(aiChatMock.mock.calls[0][4]).toMatchObject({ maxContinuationAttempts: 0 });
+    });
 
     it('passes a well-formed extraction through unchanged', async () => {
         modelReturns({
@@ -121,6 +234,29 @@ describe('extractFilters', () => {
         }
     );
 
+    // A kept answer stands for every reader of the query until the day ends.
+    // A broken one must be asked again.
+    it.each([
+        ['a field of the wrong type', { cityIds: 'athens', dateRange: null, locationName: 'Άργος' }, { cityIds: null, dateRange: null, locationName: 'Άργος' }],
+        ['a date that is not one', { cityIds: null, dateRange: { start: 'last month', end: 'now' }, locationName: null }, NO_EXTRACTED_FILTERS],
+        ['a missing field', { cityIds: ['athens'] }, { cityIds: ['athens'], dateRange: null, locationName: null }],
+        ['no object at all', ['athens'], NO_EXTRACTED_FILTERS],
+    ])('uses what it can of an answer with %s, and does not keep it', async (_what, answer, usable) => {
+        modelReturns(answer);
+
+        expect(await extractFilters('σχολεία Άργους', 'greece')).toEqual(usable);
+        expect(mockKept).toEqual([]);
+    });
+
+    it('keeps an answer of the right shape', async () => {
+        const answer = { cityIds: ['athens'], dateRange: null, locationName: null };
+        modelReturns(answer);
+
+        await extractFilters('σχολεία Άργους', 'greece');
+
+        expect(mockKept).toEqual([answer]);
+    });
+
     it('fills in the fields the model left out', async () => {
         modelReturns({ locationName: 'Άργος' });
 
@@ -178,6 +314,102 @@ describe('processFilters', () => {
 
         expect(getCityMock).toHaveBeenCalledTimes(1);
         expect(getCityMock).toHaveBeenCalledWith('chania', expect.anything());
+    });
+
+    it('caches the point of a place per municipality, country, language and name', async () => {
+        const result = await processFilters(withLocation(null), 'greece', ['athens', 'chania']);
+
+        expect(mockCacheKeys).toEqual([
+            ['search', 'placeNearCity', 'athens', 'GR', 'el', 'πλατεία συντάγματος'],
+            ['search', 'placeNearCity', 'chania', 'GR', 'el', 'πλατεία συντάγματος'],
+        ]);
+        expect(result.locations).toEqual([
+            { point: { lat: 37.9, lng: 23.7 }, radiusMeters: 2000 },
+            { point: { lat: 37.9, lng: 23.7 }, radiusMeters: 2000 },
+        ]);
+    });
+
+    // The lookups used the defaults of the browser fields, Greece and Greek,
+    // whatever the realm: a French query found nothing.
+    it('names the place cache in the log without the place that the reader named', async () => {
+        await processFilters(withLocation(null), 'greece', ['athens']);
+
+        expect(mockCacheOptions[0].logKey).toBe('search:placeNearCity:athens');
+    });
+
+    it('asks Google in the country and the language of the realm', async () => {
+        await processFilters(withLocation(null), 'france', ['paris']);
+
+        expect(suggestionsMock).toHaveBeenCalledWith(expect.objectContaining({ country: 'FR', language: 'fr' }));
+        expect(detailsMock).toHaveBeenCalledWith({ placeId: 'p1', language: 'fr' });
+    });
+
+    it('counts one lookup per municipality against the budget of search', async () => {
+        await processFilters(withLocation(null), 'greece', ['athens', 'chania', 'argos']);
+
+        expect(mockBudget.mock.calls).toEqual([['search-geocode'], ['search-geocode'], ['search-geocode']]);
+    });
+
+    it('asks Google nothing once the budget of search is spent, and gives no boost', async () => {
+        mockBudget.mockResolvedValue(spent);
+        const errors = jest.spyOn(console, 'error').mockImplementation(() => { });
+
+        const result = await processFilters(withLocation(null), 'greece', ['athens', 'chania']);
+
+        expect(result.locations).toBeUndefined();
+        expect(suggestionsMock).not.toHaveBeenCalled();
+        // Expected under load: the limiter reports it once, the log stays quiet.
+        expect(errors).not.toHaveBeenCalled();
+        errors.mockRestore();
+    });
+
+    // The lookup did not leave (our budget), or Google has no quota left.
+    // Either way it is the same for each municipality of the search.
+    it.each([
+        ['the suggestions', () => suggestionsMock.mockResolvedValue({ status: 'OVER_QUERY_LIMIT', predictions: [] })],
+        ['the details', () => detailsMock.mockResolvedValue({ status: 'OVER_QUERY_LIMIT' })],
+    ])('takes a spent quota of %s as a spent budget: no boost, no error in the log, nothing kept', async (_what, spendIt) => {
+        spendIt();
+        const errors = jest.spyOn(console, 'error').mockImplementation(() => { });
+
+        const result = await processFilters(withLocation(null), 'greece', ['athens', 'chania']);
+
+        expect(result.locations).toBeUndefined();
+        expect(errors).not.toHaveBeenCalled();
+        expect(mockKept).toEqual([]);
+        errors.mockRestore();
+    });
+
+    it('keeps "no such place", and keeps no failure', async () => {
+        suggestionsMock.mockResolvedValueOnce({ status: 'ZERO_RESULTS' }).mockResolvedValueOnce({ status: 'REQUEST_DENIED' });
+        jest.spyOn(console, 'error').mockImplementation(() => { });
+
+        await processFilters(withLocation(null), 'greece', ['athens', 'chania']);
+
+        expect(mockKept).toEqual([null]);
+        jest.restoreAllMocks();
+    });
+
+    it('gives no boost when Google knows no such place near the municipality', async () => {
+        suggestionsMock.mockResolvedValue({ status: 'ZERO_RESULTS' });
+
+        const result = await processFilters(withLocation(null), 'greece', ['athens']);
+
+        expect(result.locations).toBeUndefined();
+        expect(detailsMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['the suggestions', () => suggestionsMock.mockResolvedValue({ status: 'REQUEST_DENIED' })],
+        ['the details', () => detailsMock.mockResolvedValue({ status: 'INVALID_REQUEST' })],
+    ])('gives no boost when %s fail, and the search goes on', async (_what, fail) => {
+        fail();
+        jest.spyOn(console, 'error').mockImplementation(() => { });
+
+        const result = await processFilters(withLocation(null), 'greece', ['athens']);
+
+        expect(result.locations).toBeUndefined();
+        jest.restoreAllMocks();
     });
 
     it('geocodes nothing when the query names no place', async () => {
