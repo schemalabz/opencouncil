@@ -50,9 +50,6 @@ export async function getPlaceSuggestions(data: {
     country?: string;  // ISO 3166-1 country to restrict results to (defaults to Greece)
     language?: string; // Response language (defaults to Greek)
 }): Promise<Result<PlaceAutocompleteBody>> {
-    if (!data?.input) {
-        return createError('Input parameter is required');
-    }
     const parsed = suggestionsInput.safeParse(data);
     if (!parsed.success) {
         return createError('Invalid lookup parameters');
@@ -90,9 +87,6 @@ export async function getPlaceSuggestions(data: {
  * Server action to get place details from Google Places API
  */
 export async function getPlaceDetails(data: { placeId: string; language?: string }): Promise<Result<PlaceDetailsBody>> {
-    if (!data?.placeId) {
-        return createError('placeId parameter is required');
-    }
     const parsed = detailsInput.safeParse(data);
     if (!parsed.success) {
         return createError('Invalid lookup parameters');

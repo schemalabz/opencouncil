@@ -88,8 +88,10 @@ const PUBLIC_ACTIONS: Record<string, string> = {
     'notifications.savePetition': 'the public petition form; validated in the db module',
     'personJoin.sendJoinEmail': 'a signed-out scanner; the signed claim token is the credential',
     'personJoin.startJoinGoogle': 'a signed-out scanner; the signed claim token is the credential',
+    'places.getPlaceSuggestions': 'the address fields of the public forms; arguments checked, capped per client, counted against a daily budget',
+    'places.getPlaceDetails': 'the address fields of the public forms; arguments checked, capped per client, counted against a daily budget',
     'signupPlaces.getNearbySubjects': 'public read: hot subjects near a point',
-    'signupPlaces.reverseGeocodePlace': 'public read: the name of a place',
+    'signupPlaces.reverseGeocodePlace': 'public read: the name of a place inside a signup municipality; cached per cell, capped per client, counted against a daily budget',
 };
 
 const GUARD = /\b(withUserAuthorizedToEdit|isUserAuthorizedToEdit|getCurrentUser|isSuperAdmin|auth)\s*\(/;
