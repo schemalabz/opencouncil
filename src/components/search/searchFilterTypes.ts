@@ -53,6 +53,16 @@ export function serializeDerivedKeys(keys: DerivedFilterKey[]): string | undefin
     return keys.length > 0 ? keys.join(",") : undefined;
 }
 
+/**
+ * The URL param of a query that is not a question: a subject's title, which
+ * the page did not get from the search box. The page searches for the text
+ * as it is and does not read it for filters. Reading a title costs a model
+ * call for nothing, and it can narrow the search to a municipality or a
+ * period that the title happens to name. The param belongs to that query:
+ * the page drops it when the reader types another.
+ */
+export const LITERAL_QUERY_PARAM = "literal";
+
 /** The filter params, in the order a /search link spells them. */
 const SEARCH_FILTER_KEYS = [
     "cityId", "partyId", "personId", "adminBodyType", "adminBodyId", "tier", "topicIds", "dateFrom", "dateTo",
@@ -65,8 +75,11 @@ const SEARCH_FILTER_KEYS = [
  * params exist — the header sent a query and a city, the party page a query and
  * a party, the landing sent nothing at all. Handing a search on from one
  * surface to another needs one answer to that, so this is it.
+ *
+ * `literal` marks the query as a text to search for as it is; see
+ * LITERAL_QUERY_PARAM.
  */
-export function buildSearchHref(params: SearchFilterParams & { query?: string }): string {
+export function buildSearchHref(params: SearchFilterParams & { query?: string; literal?: boolean }): string {
     const search = new URLSearchParams();
     const query = params.query?.trim();
     if (query) search.set("query", query);
@@ -74,6 +87,7 @@ export function buildSearchHref(params: SearchFilterParams & { query?: string })
         const value = params[key];
         if (value) search.set(key, value);
     }
+    if (query && params.literal) search.set(LITERAL_QUERY_PARAM, "1");
     const qs = search.toString();
     return qs ? `/search?${qs}` : "/search";
 }

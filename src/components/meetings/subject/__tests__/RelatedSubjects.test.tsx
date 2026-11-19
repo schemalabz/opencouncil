@@ -8,8 +8,8 @@ jest.mock('next/image', () => ({
     default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
 }));
 jest.mock('@/i18n/routing', () => ({
-    Link: ({ children, href, onClick }: React.PropsWithChildren<{ href: string; onClick?: () => void }>) => (
-        <a href={href} onClick={onClick}>{children}</a>
+    Link: ({ children, href, onClick, rel, prefetch }: React.PropsWithChildren<{ href: string; onClick?: () => void; rel?: string; prefetch?: boolean }>) => (
+        <a href={href} onClick={onClick} rel={rel} data-prefetch={String(prefetch)}>{children}</a>
     ),
 }));
 jest.mock('@/components/persons/PersonAvatarList', () => ({ PersonAvatarList: () => null }));
@@ -161,6 +161,22 @@ describe('RelatedSubjects', () => {
         expect(captureMock.mock.calls.filter(([event]) => event === 'related_subjects_shown')).toEqual([
             ['related_subjects_shown', { subject_id: 'seed', city_id: 'vrilissia', city_count: 2, other_count: 1 }],
         ]);
+    });
+
+    // One link per subject is one search per subject for a crawler that
+    // follows them all, and a title read as a question costs a model call.
+    it('links to a search for the title as it is, and asks crawlers not to follow', () => {
+        const { getByText } = renderRelated({ city: cityLevel });
+
+        const link = getByText('relatedSeeMore').closest('a');
+
+        expect(link?.getAttribute('rel')).toBe('nofollow');
+        // The browser must not open the search before the reader does.
+        expect(link?.getAttribute('data-prefetch')).toBe('false');
+        const url = new URL(link?.getAttribute('href') ?? '', 'https://opencouncil.gr');
+        expect(url.pathname).toBe('/search');
+        expect(url.searchParams.get('query')).toBeTruthy();
+        expect(url.searchParams.get('literal')).toBe('1');
     });
 
     it('reports a click on the search button', () => {
