@@ -20,6 +20,11 @@ jest.mock('@/lib/hotSubjects', () => ({
     withDistances: (...args: unknown[]) => mockWithDistances(...args),
 }));
 
+const mockAdmitClient = jest.fn();
+jest.mock('@/lib/rate-limit/request', () => ({ admitClient: (...args: unknown[]) => mockAdmitClient(...args) }));
+jest.mock('@/lib/rate-limit/publicWork', () => ({ claimSharedBudget: async () => ({ ok: true }) }));
+jest.mock('@/lib/cache/alertWindow', () => ({ claimAlertWindow: async () => true }));
+
 import { getNearbySubjects, reverseGeocodePlace } from '../signupPlaces';
 
 const square: GeoJSON.Polygon = {
@@ -46,6 +51,7 @@ beforeEach(() => {
         { id: 'quiet', supportsNotifications: false },
     ]);
     mockCityGeometry.mockResolvedValue(city);
+    mockAdmitClient.mockReset().mockResolvedValue(true);
     global.fetch = fetchMock;
     jest.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -107,6 +113,24 @@ describe('reverseGeocodePlace', () => {
 
     it('refuses a point outside the municipality before asking Google', async () => {
         expect(await reverseGeocodePlace({ cityId: 'thira', lng: 23.72, lat: 37.98 })).toEqual({ ok: false, reason: 'outside' });
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    // A new cell is a billed request, and one municipality has thousands of cells.
+    it('counts the lookup against the cap of the client, after the checks that cost nothing', async () => {
+        fetchMock.mockResolvedValue(geocodeReply({ status: 'ZERO_RESULTS' }));
+
+        await reverseGeocodePlace({ cityId: 'thira', lng: 23.72, lat: 37.98 });
+        expect(mockAdmitClient).not.toHaveBeenCalled();
+
+        await reverseGeocodePlace({ cityId: 'thira', lng: 25.43, lat: 36.41 });
+        expect(mockAdmitClient).toHaveBeenCalledWith('reverse-geocode');
+    });
+
+    it('asks Google nothing for a client past its cap', async () => {
+        mockAdmitClient.mockResolvedValue(false);
+
+        expect(await reverseGeocodePlace({ cityId: 'thira', lng: 25.43, lat: 36.41 })).toEqual({ ok: false, reason: 'unavailable' });
         expect(fetchMock).not.toHaveBeenCalled();
     });
 

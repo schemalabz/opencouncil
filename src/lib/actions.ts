@@ -1,7 +1,9 @@
 "use server"
 
+import * as z from 'zod';
 import { env } from '@/env.mjs';
-import { placeAutocomplete, placeDetails } from '@/lib/google/geo';
+import { LOOKUP_LIMIT_STATUS, placeAutocomplete, placeDetails } from '@/lib/google/geo';
+import { admitClient } from '@/lib/rate-limit/request';
 import type { PlaceAutocompleteBody, PlaceDetailsBody } from '@/lib/google/placesShape';
 import { Result, createSuccess, createError } from '@/lib/result';
 
@@ -15,7 +17,28 @@ import { Result, createSuccess, createError } from '@/lib/result';
  * (LocationSelector reads REQUEST_DENIED and OVER_QUERY_LIMIT), and it
  * decides whether this is an outage. A failed Result means that the action
  * failed, not that Google refused the request.
+ *
+ * A Server Action is a public endpoint, and each call here is a billed
+ * request to Google. So both check their arguments and count the calls of
+ * one client (admitClient). A client past its cap gets the status of a
+ * spent quota, which the address fields already word. The user agent
+ * decides nothing here: these fields are in the middle of the signup, and
+ * a browser that looks like a program must still get its suggestions.
  */
+
+const suggestionsInput = z.object({
+    input: z.string().trim().min(1).max(200),
+    cityName: z.string().trim().max(100).optional(),
+    // "lat,lng"
+    location: z.string().regex(/^-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?$/).optional(),
+    country: z.string().regex(/^[a-zA-Z]{2}$/).default('gr'),
+    language: z.string().regex(/^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$/).default('el'),
+});
+
+const detailsInput = z.object({
+    placeId: z.string().trim().min(1).max(512),
+    language: suggestionsInput.shape.language,
+});
 
 /**
  * Server action to get place suggestions from Google Places API
@@ -27,13 +50,20 @@ export async function getPlaceSuggestions(data: {
     country?: string;  // ISO 3166-1 country to restrict results to (defaults to Greece)
     language?: string; // Response language (defaults to Greek)
 }): Promise<Result<PlaceAutocompleteBody>> {
-    const { input, cityName, location, country = 'gr', language = 'el' } = data;
-
-    if (!input) {
+    if (!data?.input) {
         return createError('Input parameter is required');
     }
+    const parsed = suggestionsInput.safeParse(data);
+    if (!parsed.success) {
+        return createError('Invalid lookup parameters');
+    }
+    const { input, cityName, location, country, language } = parsed.data;
 
     try {
+        if (!(await admitClient('places-autocomplete'))) {
+            return createSuccess({ status: LOOKUP_LIMIT_STATUS, predictions: [] });
+        }
+
         // Make sure we have a Google API key
         if (!env.GOOGLE_API_KEY) {
             console.error('Google API key is not defined');
@@ -60,13 +90,20 @@ export async function getPlaceSuggestions(data: {
  * Server action to get place details from Google Places API
  */
 export async function getPlaceDetails(data: { placeId: string; language?: string }): Promise<Result<PlaceDetailsBody>> {
-    const { placeId, language = 'el' } = data;
-
-    if (!placeId) {
+    if (!data?.placeId) {
         return createError('placeId parameter is required');
     }
+    const parsed = detailsInput.safeParse(data);
+    if (!parsed.success) {
+        return createError('Invalid lookup parameters');
+    }
+    const { placeId, language } = parsed.data;
 
     try {
+        if (!(await admitClient('places-details'))) {
+            return createSuccess({ status: LOOKUP_LIMIT_STATUS });
+        }
+
         // Make sure we have a Google API key
         if (!env.GOOGLE_API_KEY) {
             console.error('Google API key is not defined');
