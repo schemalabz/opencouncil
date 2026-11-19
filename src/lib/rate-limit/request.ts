@@ -3,6 +3,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { isAutomatedClient } from "@/lib/crawler.server";
 import { claimClientWork, type ClientSurface } from "./publicWork";
+import { clientIp } from "./rules";
 
 export type PersonAdmission =
     | { ok: true }
@@ -29,6 +30,25 @@ export async function admitPerson(surface: ClientSurface): Promise<PersonAdmissi
     if (isAutomatedClient(requestHeaders)) return { ok: false, reason: "automated" };
     const allowance = await claimClientWork(surface, requestHeaders);
     return allowance.ok ? { ok: true } : { ok: false, reason: "cap", retryAfterMs: allowance.retryAfterMs };
+}
+
+export type PersonClient =
+    /** A person's browser. `client` is what clientIp names, for claimClientWorkAt. */
+    | { ok: true; client: string | null }
+    | { ok: false; reason: "automated" };
+
+/**
+ * admitPerson without the count, for an entry point that decides later
+ * whether it starts the paid work: a click that joins work that already
+ * runs must not use up the cap. A program is refused here. The caller
+ * counts `client` with claimClientWorkAt where the work starts.
+ *
+ * Request scope only: it reads the headers of the request.
+ */
+export async function personClient(): Promise<PersonClient> {
+    const requestHeaders = await headers();
+    if (isAutomatedClient(requestHeaders)) return { ok: false, reason: "automated" };
+    return { ok: true, client: clientIp(requestHeaders) };
 }
 
 /**
