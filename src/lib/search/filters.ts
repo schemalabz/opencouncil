@@ -4,7 +4,8 @@ import { ExtractedFilters } from './types';
 import { aiChat } from '@/lib/ai';
 import { getCities, filterCityIdsByRealm } from '@/lib/db/cities';
 import { getCity } from '@/lib/db/cities';
-import { getPlaceSuggestions, getPlaceDetails } from '@/lib/google-maps';
+import { placeAutocomplete, placeDetails } from '@/lib/google/geo';
+import { placeFrom, suggestionsFrom } from '@/lib/google/placesShape';
 import { calculateGeometryBounds } from '@/lib/geo';
 import { Location } from './types';
 import { isoDateOrDateTime } from '@/lib/zod-schemas/dates';
@@ -148,6 +149,8 @@ export async function extractFilters(query: string, realm: Realm): Promise<Extra
 
 // Resolve location coordinates
 export async function resolveLocationCoordinates(locationName: string, cityId: string): Promise<Location | undefined> {
+    const input = locationName.trim();
+    if (input.length < 2) return undefined;
     try {
         // Get city with geometry
         const cityWithGeometry = await getCity(cityId, { includeGeometry: true });
@@ -159,21 +162,27 @@ export async function resolveLocationCoordinates(locationName: string, cityId: s
         // Calculate city center from geometry
         const { center } = calculateGeometryBounds(cityWithGeometry.geometry);
 
-        // Get place suggestions with city center
-        const result = await getPlaceSuggestions(locationName, cityWithGeometry.name, center);
+        // Suggestions biased to the city centre. The defaults of the browser
+        // lookups (Greece, Greek) apply, as before this ran through them.
+        const suggestions = suggestionsFrom(await placeAutocomplete({
+            input,
+            near: `${center[1]},${center[0]}`,
+            country: 'gr',
+            language: 'el',
+        }));
 
         // Check for API errors
-        if (result.error) {
-            console.error('[Location] API error getting place suggestions:', result.error);
+        if (suggestions.error) {
+            console.error('[Location] API error getting place suggestions:', suggestions.error);
             return undefined;
         }
 
-        if (result.data.length === 0) {
+        if (suggestions.data.length === 0) {
             return undefined;
         }
 
         // Get details for the first suggestion
-        const details = await getPlaceDetails(result.data[0].placeId);
+        const details = placeFrom(await placeDetails({ placeId: suggestions.data[0].placeId, language: 'el' }));
         if (!details) {
             return undefined;
         }
