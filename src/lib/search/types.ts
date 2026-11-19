@@ -132,6 +132,29 @@ export type DerivedFilters = {
     locations?: Location[];
 };
 
+/**
+ * Where a search came from: which entry point, and whether a program sent
+ * it. It goes in the log line of every search, so a rise in traffic can be
+ * traced to its source. The user agent and the address are not here: the
+ * request record of the same trace holds them. `automated` is false on the
+ * API and the MCP server, where a program is the expected caller.
+ */
+export type SearchOrigin = {
+    surface: 'page' | 'api' | 'map' | 'mcp';
+    automated: boolean;
+};
+
+/** What a caller says about a search besides the search itself. */
+export type SearchOptions = {
+    /** Leave the query out of the record of what people look for. */
+    skipQueryLog?: boolean;
+    /** The id that the page gave the search. See searchSubjectsInRealm. */
+    searchId?: string;
+    origin?: SearchOrigin;
+    /** The cap of the client on paid readings of a query. See extractFilters. */
+    claimReading?: () => Promise<boolean>;
+};
+
 // Search response type
 export type SearchResponse = {
     results: SearchResultLight[] | SearchResultDetailed[];
@@ -145,6 +168,11 @@ export type SearchResponse = {
     dropped: number;
     /** What the query text supplied that the caller had not. See DerivedFilters. */
     derivedFilters: DerivedFilters;
+    /** Set by the search() Server Action when the client is past its cap: the
+     *  search did not run, and the results are empty for that reason. A value
+     *  and not a throw, because every error a Server Action throws alerts the
+     *  team, and one script would then send an alert per request. */
+    limited?: { retryAfterMs: number };
 };
 
 // Extracted filters from query
