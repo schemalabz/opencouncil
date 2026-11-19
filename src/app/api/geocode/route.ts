@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { geocode } from '@/lib/google/geo';
 import { admitPerson } from '@/lib/rate-limit/request';
+import { retryAfterHeader } from '@/lib/api/errors';
 import { getRealm } from '@/lib/realm.server';
 import { getRealmGeocoding } from '@/lib/realm';
 
@@ -21,8 +22,8 @@ export async function GET(req: NextRequest) {
 
     const admission = await admitPerson('geocode');
     if (!admission.ok) {
-        const retryAfter = admission.reason === 'cap' ? { 'Retry-After': String(Math.ceil(admission.retryAfterMs / 1000)) } : undefined;
-        return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: retryAfter });
+        const headers = admission.reason === 'cap' ? retryAfterHeader(admission.retryAfterMs) : undefined;
+        return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers });
     }
 
     const { country, language } = getRealmGeocoding(await getRealm());

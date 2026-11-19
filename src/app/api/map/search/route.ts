@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { getRealm } from '@/lib/realm.server'
 import { getGeneralSubjects, getMapSubjects, parseMapSubjectFilters, quickRangeStart } from '@/lib/db/subject'
 import { searchSubjectsInRealm } from '@/lib/search/core'
+import { admitPublicSearch } from '@/lib/search/admission'
+import { retryAfterHeader } from '@/lib/api/errors'
 import { openDateRange } from '@/lib/search/dateRange'
 import { queryFlag } from '@/lib/zod-schemas/primitives'
 import { SUBJECT_DOT_THRESHOLD } from '@/lib/landing/landingCore'
@@ -55,7 +57,8 @@ export async function GET(request: Request) {
         // "14 days" returned subjects of any year.
         const windowStart = dateRange ? undefined : quickRangeStart(filters, now);
 
-        const { hits, total, dropped, derivedFilters } = await searchSubjectsInRealm({
+        // The landing map is public, so the caps of a public search apply.
+        const admission = await admitPublicSearch('map', {
             query,
             cityIds: filters.cityIds,
             topicIds: filters.topicIds,
@@ -71,7 +74,12 @@ export async function GET(request: Request) {
                 // same text after changing a filter already holds what it gave.
                 extractFilters: queryFlag.catch(true).parse(searchParams.get('extract') ?? undefined),
             },
-        }, realm);
+        }, request.headers);
+        if (!admission.ok) {
+            return NextResponse.json({ error: 'Too many searches' }, { status: 429, headers: retryAfterHeader(admission.retryAfterMs) });
+        }
+
+        const { hits, total, dropped, derivedFilters } = await searchSubjectsInRealm(admission.request, realm, admission.options);
 
         const subjectIds = hits.map(hit => hit.id);
         if (subjectIds.length === 0) {

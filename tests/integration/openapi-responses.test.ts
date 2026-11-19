@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server'
 import * as z from 'zod'
 import prisma from '@/lib/db/prisma'
 import { paths, getOpenApiSpec } from '@/lib/openapi'
-import { search } from '@/lib/search'
+import { searchInRealm } from '@/lib/search/core'
 import { GET as listCities } from '@/app/api/cities/route'
 import { GET as listAllCities } from '@/app/api/cities/all/route'
 import { GET as getCity } from '@/app/api/cities/[cityId]/route'
@@ -33,7 +33,10 @@ jest.mock('next/cache', () => ({
 jest.mock('@/lib/realm.server', () => ({ getRealm: async () => 'greece' }))
 // Elasticsearch is not part of this harness. The search case checks the
 // envelope the route builds around the result.
-jest.mock('@/lib/search', () => ({ search: jest.fn() }))
+jest.mock('@/lib/search/core', () => ({
+    ...jest.requireActual('@/lib/search/core'),
+    searchInRealm: jest.fn(),
+}))
 
 const cityId = 'testcity'
 const meetingId = 'meeting1'
@@ -136,7 +139,7 @@ cases['GET /api/utterance/{utteranceId}/context'] = async () =>
         '/api/utterance/{utteranceId}/context',
     )
 cases['POST /api/search'] = async () => {
-    jest.mocked(search).mockResolvedValue({
+    jest.mocked(searchInRealm).mockResolvedValue({
         results: [],
         total: 0,
         dropped: 0,
@@ -148,6 +151,9 @@ cases['POST /api/search'] = async () => {
     })
     const request = new NextRequest(`${base}/api/search`, { method: 'POST', body: JSON.stringify({ query: 'parks' }) })
     await expectDocumented(await searchRoute(request), '/api/search', 'post')
+    // A mock of a module that the route no longer calls does nothing, and the
+    // real search then runs. This fails when that happens again.
+    expect(jest.mocked(searchInRealm)).toHaveBeenCalledTimes(1)
 }
 
 describe('documented responses match the real handlers', () => {
