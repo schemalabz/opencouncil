@@ -254,6 +254,11 @@ export default function Subject({ subjectId, highlightedContributionId, related,
         setIsFetchingDecision(true);
         try {
             const result = await requestPollDecisionForSubject(subject.id);
+            // No search started; SubjectPollStart lists the reasons.
+            if (result.status === 'refused') {
+                setSearchFailed(true);
+                return;
+            }
 
             // Poll for task completion
             const taskUrl = `/api/cities/${result.cityId}/meetings/${result.meetingId}/taskStatuses/${result.taskId}`;

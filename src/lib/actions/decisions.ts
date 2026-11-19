@@ -8,7 +8,9 @@ import {
     getLastPollTimeForMeeting as getLastPollTime,
     requestPollDecisionForSubject as requestPollForSubject,
     type PollStart,
+    type SubjectPollStart,
 } from "@/lib/tasks/pollDecisions";
+import { admitPerson } from "@/lib/rate-limit/request";
 import { getDecisionForSubject as getDecision } from "@/lib/db/decisions";
 
 /**
@@ -43,8 +45,16 @@ export async function getLastPollTimeForMeeting(meetingId: string, cityId: strin
     return getLastPollTime(meetingId, cityId);
 }
 
-/** Public by design: any reader may ask for a search of one subject; the core function rate-limits by open tasks. */
-export async function requestPollDecisionForSubject(subjectId: string) {
+/**
+ * Public by design: any reader may ask for a search of one subject. A poll
+ * is a job on the task server, so the button is for a person: a program is
+ * refused, and one client has a cap (admitPerson). The core function checks
+ * that the caller may see the subject, runs one poll per meeting at a time,
+ * and counts the polls of the day.
+ */
+export async function requestPollDecisionForSubject(subjectId: string): Promise<SubjectPollStart> {
+    if (typeof subjectId !== 'string' || subjectId.length > 64) return { status: 'refused' };
+    if (!(await admitPerson('decision-poll')).ok) return { status: 'refused' };
     return requestPollForSubject(subjectId);
 }
 
