@@ -3,6 +3,7 @@ import { Prisma, DiscussionStatus, type Realm, type AdministrativeBodyType, type
 import { noRecordingReason, takesPlace } from '@/lib/meetingLifecycleRules';
 import { stageSignalsFromPreview } from '@/lib/meetingStage';
 import { searchInRealm } from '@/lib/search/core';
+import { claimSharedBudget } from '@/lib/rate-limit/publicWork';
 import { openDateRange } from '@/lib/search/dateRange';
 import { getCities, getCity, getListedCityAtPoint } from '@/lib/db/cities';
 import { getHotSubjectsNearPoint, withDistances } from '@/lib/hotSubjects';
@@ -948,6 +949,9 @@ export async function mcpListNearbySubjects(args: {
     };
 }
 
+/** The note of a search that ran on the words alone: the anonymous budget of semantic search is spent for this hour. */
+const WORDS_ONLY_NOTE = 'Semantic ranking is not available right now; these results match the words of the query only.';
+
 export async function mcpSearch(
     args: {
         query?: string;
@@ -965,6 +969,9 @@ export async function mcpSearch(
     },
     identity: McpIdentity
 ) {
+    // One reading of the query for the budget below and for the search: a
+    // text of spaces is a listing by filters, which embeds nothing.
+    const query = args.query?.trim() || undefined;
     const topicIds = args.topics?.length ? await resolveTopicIds(args.topics) : undefined;
 
     // searchInRealm caps the search to the realm it is given — an absent city
@@ -978,8 +985,14 @@ export async function mcpSearch(
         await requireRealmBodies(args.administrativeBodyIds, args.cityIds);
     }
 
+    // A semantic search embeds its query with a hosted model. A caller with
+    // a token is a known account. A caller without one shares a budget with
+    // every other: past it, the search still answers, on the words alone,
+    // and the note says so, because the ranking is then weaker.
+    const semantic = !query || identity !== null || (await claimSharedBudget('mcp-anonymous-semantic')).ok;
+
     const response = await searchInRealm({
-        query: args.query,
+        query,
         cityIds: args.cityIds,
         personIds: args.personIds,
         partyIds: args.partyIds,
@@ -991,7 +1004,7 @@ export async function mcpSearch(
         config: {
             size: args.pageSize,
             from: (args.page - 1) * args.pageSize,
-            enableSemanticSearch: true,
+            enableSemanticSearch: semantic,
             detailed: false,
             // This tool takes its filters as arguments, and the tool description
             // tells the caller to resolve names to ids first, so there is nothing
@@ -1007,6 +1020,10 @@ export async function mcpSearch(
     // search() at the DB-hydration boundary, which also alerts admins. When
     // anything was dropped, the total may still count hidden hits on other
     // pages — omit it rather than report a number that leaks their existence.
+    const notes = [
+        ...(response.dropped === 0 ? [] : ['Some results on this page were unavailable; the total count is unknown.']),
+        ...(semantic ? [] : [WORDS_ONLY_NOTE]),
+    ];
     return {
         results: response.results.map(result => ({
             ...subjectSummary({
@@ -1023,12 +1040,10 @@ export async function mcpSearch(
             }),
             score: result.score,
         })),
-        ...(response.dropped === 0
-            ? { pagination: paginationOf(response.total, args.page, args.pageSize) }
-            : {
-                pagination: { page: args.page, pageSize: args.pageSize },
-                note: 'Some results on this page were unavailable; the total count is unknown.',
-            }),
+        pagination: response.dropped === 0
+            ? paginationOf(response.total, args.page, args.pageSize)
+            : { page: args.page, pageSize: args.pageSize },
+        ...(notes.length > 0 && { note: notes.join(' ') }),
     };
 }
 
