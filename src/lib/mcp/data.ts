@@ -1001,7 +1001,7 @@ export async function mcpSearch(
             // two pages of one query can be computed over different city sets.
             extractFilters: false,
         },
-    }, currentRealm());
+    }, currentRealm(), { origin: { surface: 'mcp', automated: false } });
 
     // Stale-index hits (unreleased/deleted after indexing) are dropped inside
     // search() at the DB-hydration boundary, which also alerts admins. When

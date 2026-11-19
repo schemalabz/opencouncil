@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { search } from '@/lib/search';
+import { searchInRealm } from '@/lib/search/core';
+import { admitPublicSearch } from '@/lib/search/admission';
+import { getRealm } from '@/lib/realm.server';
 import { searchRequestSchema } from '@/lib/zod-schemas/search';
 import type { SearchRequest } from '@/lib/search/types';
-import { searchError } from '@/lib/api/errors';
+import { searchError, searchRateLimited } from '@/lib/api/errors';
 import { paginationOf } from '@/lib/zod-schemas/listQuery';
 
 // Hardcoded search configuration
@@ -18,19 +20,24 @@ export async function POST(request: NextRequest) {
 
         // The filters have the search's own names and units, so they pass
         // through. Only paging and detail are API-shaped.
-        const { page, pageSize, detailed, ...filters } = validatedRequest;
+        const { page, pageSize, detailed, extractFilters, ...filters } = validatedRequest;
         const searchRequest: SearchRequest = {
             ...filters,
             config: {
                 ...SEARCH_CONFIG,
+                extractFilters,
                 size: pageSize,
                 from: (page - 1) * pageSize,
                 detailed
             }
         };
 
+        // The API needs no key, so the caps of a public search apply.
+        const admission = await admitPublicSearch('api', searchRequest, request.headers);
+        if (!admission.ok) return searchRateLimited(admission.retryAfterMs);
+
         // Perform the search
-        const { results, total, derivedFilters } = await search(searchRequest);
+        const { results, total, derivedFilters } = await searchInRealm(admission.request, getRealm, admission.options);
 
         // Return paginated results
         return NextResponse.json({
