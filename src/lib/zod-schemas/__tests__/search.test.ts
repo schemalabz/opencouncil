@@ -1,4 +1,4 @@
-import { searchRequestSchema } from '../search';
+import { MAX_EXTRACTION_QUERY_LENGTH, searchRequestSchema } from '../search';
 
 describe('searchRequestSchema', () => {
     // Zod strips keys that the schema does not declare. Before these fields
@@ -86,5 +86,13 @@ describe('searchRequestSchema paging', () => {
         { pageSize: 101 },
     ])('rejects %o', (paging) => {
         expect(searchRequestSchema.safeParse({ query: 'πάρκα', ...paging }).success).toBe(false);
+    });
+});
+
+// The API docs are built from these descriptions. A caller who sends a long
+// question gets no filters and status 200, so the limit must be in the docs.
+describe('the extractFilters field', () => {
+    it('names the longest query that is read for filters', () => {
+        expect(searchRequestSchema.shape.extractFilters.description).toContain(`${MAX_EXTRACTION_QUERY_LENGTH} characters`);
     });
 });

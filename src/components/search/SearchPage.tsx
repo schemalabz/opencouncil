@@ -351,6 +351,16 @@ export default function SearchPage() {
 
             if (!isCurrentRun()) return;
 
+            // The server did not search: this client is past its cap. Shown
+            // as a failed search, which is what it is to the reader. Not
+            // thrown: it is no exception to report, and the query was not
+            // searched, so the next try may log it.
+            if (response.limited) {
+                lastLoggedQueryRef.current = null;
+                setState(prev => ({ ...prev, error: new Error('Too many searches'), isLoading: false, resultsFor: query }));
+                return;
+            }
+
             if (shouldExtract) extractedQueryRef.current = query;
 
             const { cityIds: derivedCityIds, dateRange: derivedRange } = response.derivedFilters;

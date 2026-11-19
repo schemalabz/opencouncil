@@ -49,7 +49,7 @@ import prisma from '@/lib/db/prisma';
 import { getCities, getListedCitiesCached, filterCityIdsByRealm } from '@/lib/db/cities';
 import { sendErrorAdminAlert } from '@/lib/discord-core';
 import { logSearchQuery } from '@/lib/db/searchQueries';
-import { extractFilters, processFilters, NO_EXTRACTED_FILTERS } from '../filters';
+import { extractFilters, processFilters, NO_EXTRACTED_FILTERS, SearchBudgetSpentError } from '../filters';
 import { buildSearchQuery } from '../query';
 import { buildRelatedSubjectsQuery } from '../related';
 import { createCache } from '@/lib/cache/index';
@@ -108,8 +108,18 @@ describe('searchInRealm — deriving filters from the query text', () => {
     it('consults the model by default', async () => {
         await searchInRealm({ query: 'ανακύκλωση' }, 'greece');
 
-        expect(extractFiltersMock).toHaveBeenCalledWith('ανακύκλωση', 'greece');
+        expect(extractFiltersMock).toHaveBeenCalledWith('ανακύκλωση', 'greece', undefined);
         expect(processFiltersMock).toHaveBeenCalled();
+    });
+
+    // The cap of the client is claimed where the reading is paid, on a cache
+    // miss inside extractFilters, so the search hands the claim on.
+    it('hands the reading the claim on the cap of the client', async () => {
+        const claimReading = jest.fn();
+
+        await searchInRealm({ query: 'ανακύκλωση' }, 'greece', { claimReading });
+
+        expect(extractFiltersMock).toHaveBeenCalledWith('ανακύκλωση', 'greece', claimReading);
     });
 
     // The derivation costs a model call plus a geocode per candidate city. A
@@ -126,6 +136,36 @@ describe('searchInRealm — deriving filters from the query text', () => {
         await searchInRealm({ cityIds: ['athens'] }, 'greece');
 
         expect(extractFiltersMock).not.toHaveBeenCalled();
+    });
+});
+
+describe('searchInRealm — what a search leaves in the log', () => {
+    // A search page, the map and the API reach one function. The request
+    // record names the path; this line names the entry point as the search
+    // saw it, next to the id of the search.
+    it('names the entry point of the search, and whether a program sent it', async () => {
+        const log = jest.spyOn(console, 'log').mockImplementation(() => { });
+        const origin = { surface: 'page' as const, automated: true };
+
+        await searchInRealm({ query: 'ανακύκλωση' }, 'greece', { origin });
+
+        const started = log.mock.calls.find(([message]) => String(message).includes('Search Session Started'));
+        expect(started?.[1]).toMatchObject({ origin });
+        log.mockRestore();
+    });
+
+    it('goes on when the budget of the reading is spent, without an error in the log', async () => {
+        extractFiltersMock.mockRejectedValue(new SearchBudgetSpentError('search-extraction'));
+        const errors = jest.spyOn(console, 'error').mockImplementation(() => { });
+        const warnings = jest.spyOn(console, 'warn').mockImplementation(() => { });
+
+        await searchInRealm({ query: 'ανακύκλωση' }, 'greece');
+
+        expect(esSearchMock).toHaveBeenCalled();
+        expect(errors).not.toHaveBeenCalled();
+        expect(warnings).toHaveBeenCalledWith(expect.stringContaining('search-extraction'));
+        errors.mockRestore();
+        warnings.mockRestore();
     });
 });
 
@@ -251,7 +291,7 @@ describe('searchInRealm — realm isolation', () => {
     it('accepts a realm resolver as well as a realm', async () => {
         await searchInRealm({ query: 'ανακύκλωση' }, async () => 'greece');
 
-        expect(extractFiltersMock).toHaveBeenCalledWith('ανακύκλωση', 'greece');
+        expect(extractFiltersMock).toHaveBeenCalledWith('ανακύκλωση', 'greece', undefined);
     });
 });
 
