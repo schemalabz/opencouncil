@@ -1,0 +1,151 @@
+/** @jest-environment node */
+jest.mock("@/env.mjs", () => ({ env: { DEPLOYMENT_ENV: "production", NEXTAUTH_SECRET: "test-secret" } }));
+const mockIncr = jest.fn();
+jest.mock("@/lib/cache/valkey", () => ({
+    cacheIncrWindow: (...args: unknown[]) => mockIncr(...args),
+    isCacheConfigured: () => true,
+}));
+jest.mock("@/lib/cache/alertWindow", () => ({ claimAlertWindow: async () => false }));
+jest.mock("@/lib/discord-core", () => ({ sendAdminAlert: jest.fn() }));
+
+import { mintHmacToken } from "@/lib/hmacToken";
+import { addressGroup } from "@/lib/utils/clientAddress.cjs";
+import { CLIENT_CAPS, SHARED_BUDGETS, claimClientWork, claimClientWorkAt, claimSharedBudget } from "../publicWork";
+
+const DAY = 24 * 60 * 60_000;
+const from = (ip: string) => new Headers({ "do-connecting-ip": ip });
+/** The part of a counter key that stands for a client. */
+const client = (ip: string) => mintHmacToken("rate-limit-client:", addressGroup(ip));
+const CLIENT = client("203.0.113.9");
+const counted = () => mockIncr.mock.calls.map(([key]) => key);
+/** Every counter inside its cap, except the keys that hold one of these parts. */
+const full = (...parts: string[]) =>
+    mockIncr.mockImplementation(async (key: string) => ({
+        count: parts.some((part) => key.includes(part)) ? 1_000_000 : 1,
+        resetInMs: 5000,
+    }));
+
+beforeEach(() => {
+    mockIncr.mockReset();
+    full();
+});
+
+describe("claimClientWork", () => {
+    it("counts the request against the address that the ingress named", async () => {
+        expect(await claimClientWork("search", from("203.0.113.9"))).toEqual({ ok: true });
+        expect(mockIncr).toHaveBeenCalledWith(`rate-limit:production:search:client:${CLIENT}`, CLIENT_CAPS.search.windowMs);
+    });
+
+    // A counter key reaches the log when Valkey fails, and the store is not a place for addresses.
+    it("keeps the address out of the counter key", async () => {
+        await claimClientWork("places-details", from("203.0.113.9"));
+
+        expect(counted().join(" ")).not.toContain("203.0.113.9");
+    });
+
+    it("counts two addresses of one IPv6 subscriber on one key", async () => {
+        await claimClientWork("search", from("2a02:587:1a2b:3c4d::1"));
+        await claimClientWork("search", from("2a02:587:1a2b:3c4d:ffff:ffff:ffff:ffff"));
+
+        expect(counted()[0]).toBe(counted()[1]);
+        expect(counted()[0]).not.toBe(`rate-limit:production:search:client:${CLIENT}`);
+    });
+
+    it("refuses the request past the cap of its surface", async () => {
+        full(":client:");
+
+        expect(await claimClientWork("geocode", from("203.0.113.9"))).toMatchObject({ ok: false, retryAfterMs: 5000 });
+    });
+
+    it("allows the last request inside the cap", async () => {
+        mockIncr.mockResolvedValue({ count: CLIENT_CAPS.search.max, resetInMs: 5000 });
+
+        expect(await claimClientWork("search", from("203.0.113.9"))).toEqual({ ok: true });
+    });
+
+    it("does not count a request that did not pass the edge", async () => {
+        expect(await claimClientWork("search", new Headers())).toEqual({ ok: true });
+        expect(mockIncr).not.toHaveBeenCalled();
+    });
+
+    it("goes on uncounted when the store does not answer", async () => {
+        mockIncr.mockResolvedValue("unavailable");
+        jest.spyOn(console, "error").mockImplementation(() => {});
+
+        expect(await claimClientWork("search", from("203.0.113.9"))).toEqual({ ok: true });
+    });
+
+    // Without it, one client that stays under the short cap all day spends
+    // the whole shared budget, and the feature is off for every reader.
+    it("counts a surface that draws on a shared budget per day as well", async () => {
+        await claimClientWork("places-details", from("203.0.113.9"));
+
+        expect(mockIncr.mock.calls).toEqual([
+            [`rate-limit:production:places-details:client:${CLIENT}`, CLIENT_CAPS["places-details"].windowMs],
+            [`rate-limit:production:places-details:client-day:${CLIENT}`, DAY],
+        ]);
+    });
+
+    it("refuses a client past its day, inside its short cap", async () => {
+        full(":client-day:");
+
+        expect(await claimClientWork("places-details", from("203.0.113.9"))).toMatchObject({ ok: false, cap: { name: "client-day" } });
+    });
+
+    it("does not count the day of a request that the short cap refused", async () => {
+        full(":client:");
+
+        await claimClientWork("places-details", from("203.0.113.9"));
+
+        expect(counted()).toEqual([`rate-limit:production:places-details:client:${CLIENT}`]);
+    });
+
+    it("counts an address that was read earlier the same way", async () => {
+        await claimClientWorkAt("search", "203.0.113.9");
+        expect(counted()).toEqual([`rate-limit:production:search:client:${CLIENT}`]);
+
+        mockIncr.mockClear();
+        expect(await claimClientWorkAt("search", null)).toEqual({ ok: true });
+        expect(mockIncr).not.toHaveBeenCalled();
+    });
+});
+
+describe("claimSharedBudget", () => {
+    it("counts every client on one key", async () => {
+        expect(await claimSharedBudget("google-places-details")).toEqual({ ok: true });
+        expect(mockIncr).toHaveBeenCalledWith(
+            "rate-limit:production:google-places-details:all",
+            SHARED_BUDGETS["google-places-details"].windowMs,
+        );
+    });
+
+    it("refuses the call past the budget", async () => {
+        full(":all");
+
+        expect(await claimSharedBudget("search-geocode")).toMatchObject({ ok: false });
+    });
+});
+
+describe("the ceilings", () => {
+    // One lookup of search is one autocomplete and at most one details
+    // request. The windows of two budgets start at different times, so search
+    // can spend two of its windows inside one window of a Google budget.
+    it("leaves lookups for the address fields when search spends all of its own", () => {
+        expect(2 * SHARED_BUDGETS["search-geocode"].max).toBeLessThan(SHARED_BUDGETS["google-places-details"].max);
+        expect(2 * SHARED_BUDGETS["search-geocode"].max).toBeLessThan(SHARED_BUDGETS["google-places-autocomplete"].max);
+    });
+
+    it.each([
+        ["places-autocomplete", ["google-places-autocomplete"]],
+        ["places-details", ["google-places-details"]],
+        ["search-extraction", ["search-extraction"]],
+        ["decision-poll", ["decision-poll"]],
+    ] as const)("lets one client take at most a quarter of the budget that %s draws on", (surface, [budget]) => {
+        expect(CLIENT_CAPS[surface].perDay).toBeLessThanOrEqual(SHARED_BUDGETS[budget].max / 4);
+    });
+
+    // The map's address box and the signup's position draw on one budget.
+    it("lets one client take at most a third of the geocoding budget through both of its surfaces", () => {
+        expect(CLIENT_CAPS.geocode.perDay + CLIENT_CAPS["reverse-geocode"].perDay).toBeLessThanOrEqual(SHARED_BUDGETS["google-geocoding"].max / 3);
+    });
+});
