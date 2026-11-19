@@ -113,6 +113,15 @@ describe('buildSearchHref', () => {
         expect(buildSearchHref({ query: 'πάρκα' })).toBe('/search?query=%CF%80%CE%AC%CF%81%CE%BA%CE%B1');
     });
 
+    // A subject's title is a text to search for, not a question to read.
+    it('marks a query that the page must take as it is', () => {
+        expect(buildSearchHref({ query: 'πάρκα', literal: true })).toBe('/search?query=%CF%80%CE%AC%CF%81%CE%BA%CE%B1&literal=1');
+    });
+
+    it('marks nothing when there is no query', () => {
+        expect(buildSearchHref({ literal: true })).toBe('/search');
+    });
+
     // A handoff with nothing to hand on is still a link to the search page.
     it('is the bare page when there is nothing to carry', () => {
         expect(buildSearchHref({})).toBe('/search');
