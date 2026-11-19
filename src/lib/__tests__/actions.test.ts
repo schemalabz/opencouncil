@@ -79,7 +79,9 @@ describe('Google Places outage alerting', () => {
         expect(alert.mock.calls[0][0].context).toEqual({ operation: 'details', status: 'REQUEST_DENIED' });
     });
 
-    it('alerts on every failed lookup, with no throttle', async () => {
+    // While Google refuses, every lookup fails the same way: each pause in a
+    // reader's typing, and each municipality of a search that names a place.
+    it('alerts once for a run of failed lookups, not once for each', async () => {
         const { getPlaceSuggestions, alert } = load('production');
         googleReplies({ status: 'REQUEST_DENIED' });
 
@@ -87,7 +89,23 @@ describe('Google Places outage alerting', () => {
         await getPlaceSuggestions({ input: 'Πατησ' });
         await getPlaceSuggestions({ input: 'Πατησίων 100' });
 
-        expect(alert).toHaveBeenCalledTimes(3);
+        expect(alert).toHaveBeenCalledTimes(1);
+    });
+
+    it('alerts for each kind of failure on its own', async () => {
+        const { getPlaceSuggestions, getPlaceDetails, alert } = load('production');
+
+        googleReplies({ status: 'REQUEST_DENIED' });
+        await getPlaceSuggestions({ input: 'Πατησίων 100' });
+        await getPlaceDetails({ placeId: 'abc' });
+        googleReplies({ status: 'OVER_QUERY_LIMIT' });
+        await getPlaceSuggestions({ input: 'Πατησίων 100' });
+
+        expect(alert.mock.calls.map(([payload]) => payload.context)).toEqual([
+            { operation: 'suggestions', status: 'REQUEST_DENIED' },
+            { operation: 'details', status: 'REQUEST_DENIED' },
+            { operation: 'suggestions', status: 'OVER_QUERY_LIMIT' },
+        ]);
     });
 
     it.each(['ZERO_RESULTS', 'NOT_FOUND', 'INVALID_REQUEST'])(

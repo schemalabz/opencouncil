@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { env } from '@/env.mjs';
+import { claimAlertWindow } from '@/lib/cache/alertWindow';
 import { sendErrorAdminAlert } from '@/lib/discord-core';
 import { claimSharedBudget, type SharedBudget } from '@/lib/rate-limit/publicWork';
 import type { GeocodeBody, PlaceAutocompleteBody, PlaceDetailsBody } from './placesShape';
@@ -59,6 +60,11 @@ async function getPlacesJson<Body>(endpoint: 'autocomplete' | 'details', params:
 // found nothing. REQUEST_DENIED covers an expired, revoked or restricted key.
 const ALERTING_STATUSES = new Set(['REQUEST_DENIED', 'OVER_QUERY_LIMIT']);
 
+// One alert per operation and status in this window. While Google refuses,
+// every lookup fails the same way: each pause in a reader's typing, and
+// each municipality of a search that names a place. One alert says it.
+const OUTAGE_ALERT_WINDOW_S = 10 * 60;
+
 async function alertOnPlacesOutage(
     operation: 'suggestions' | 'details',
     status: string,
@@ -73,6 +79,8 @@ async function alertOnPlacesOutage(
         console.warn(`[Places] ${message}`);
         return;
     }
+
+    if (!(await claimAlertWindow(`google-places:outage:${operation}:${status}`, OUTAGE_ALERT_WINDOW_S))) return;
 
     await sendErrorAdminAlert({
         source: 'Google Places',
