@@ -1,15 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { geocode } from '@/lib/google/geo';
+import { admitPerson } from '@/lib/rate-limit/request';
 import { getRealm } from '@/lib/realm.server';
 import { getRealmGeocoding } from '@/lib/realm';
 
 // Geocode a free-text address (Google Geocoding, biased to the request's realm) so search can
 // fly the map to it. The key stays server-side.
+//
+// Each call is a billed request to Google, and the only caller is the landing
+// map's address box. So a program is refused, and one client has a cap.
 export const dynamic = 'force-dynamic';
+
+/** Longer than any address a person types; bounds what reaches Google. */
+const MAX_ADDRESS_LENGTH = 200;
 
 export async function GET(req: NextRequest) {
     const q = req.nextUrl.searchParams.get('q')?.trim();
     if (!q) return NextResponse.json({ error: 'Missing q' }, { status: 400 });
+    if (q.length > MAX_ADDRESS_LENGTH) return NextResponse.json({ error: 'q is too long' }, { status: 400 });
+
+    const admission = await admitPerson('geocode');
+    if (!admission.ok) {
+        const retryAfter = admission.reason === 'cap' ? { 'Retry-After': String(Math.ceil(admission.retryAfterMs / 1000)) } : undefined;
+        return NextResponse.json({ error: 'Too many requests' }, { status: 429, headers: retryAfter });
+    }
 
     const { country, language } = getRealmGeocoding(await getRealm());
 
