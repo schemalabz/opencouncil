@@ -39,7 +39,14 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 jest.mock('@/env.mjs', () => ({ env: { NEXTAUTH_URL: 'http://test', TASK_API_URL: 'http://test', TASK_API_KEY: 'key' } }));
 jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
-jest.mock('@/lib/auth', () => ({ withUserAuthorizedToEdit: jest.fn(), getCurrentUser: jest.fn() }));
+const mockIsEditor = jest.fn();
+jest.mock('@/lib/auth', () => ({
+    withUserAuthorizedToEdit: jest.fn(),
+    getCurrentUser: jest.fn(),
+    isUserAuthorizedToEdit: (...args: unknown[]) => mockIsEditor(...args),
+}));
+const mockBudget = jest.fn();
+jest.mock('@/lib/rate-limit/publicWork', () => ({ claimSharedBudget: (...args: unknown[]) => mockBudget(...args) }));
 jest.mock('@/lib/discord', () => ({
     sendTaskAdminAlert: jest.fn(),
     sendPollDecisionsBatchStartedAlert: jest.fn(),
@@ -66,8 +73,19 @@ const OUT_OF_AGENDA_SUBJECT = {
     withdrawn: false,
     cityId: CITY_ID,
     councilMeetingId: MEETING_ID,
-    councilMeeting: { kind: 'ordinary', continuationOf: null, administrativeBody: { tier: 'primary' } },
+    councilMeeting: {
+        kind: 'ordinary',
+        continuationOf: null,
+        administrativeBody: { tier: 'primary' },
+        released: true,
+        scheduleStatus: 'scheduled',
+        city: { diavgeiaUid: 'uid-1' },
+    },
 };
+const inMeeting = (meeting: Record<string, unknown>) => ({
+    ...OUT_OF_AGENDA_SUBJECT,
+    councilMeeting: { ...OUT_OF_AGENDA_SUBJECT.councilMeeting, ...meeting },
+});
 
 function meetingWith(subjects: Array<Record<string, unknown>>) {
     return {
@@ -89,6 +107,73 @@ describe('requestPollDecisionForSubject', () => {
         mockTaskStatusFindFirst.mockResolvedValue(null);
         mockStartTask.mockResolvedValue({ id: 'task-1' });
         mockCouncilMeetingFindUnique.mockResolvedValue(meetingWith([OUT_OF_AGENDA_SUBJECT]));
+        mockIsEditor.mockResolvedValue(false);
+        mockBudget.mockResolvedValue({ ok: true });
+    });
+
+    // The button needs no session, and each poll is a job on the task server.
+    describe('as a public entry point', () => {
+        beforeEach(() => mockSubjectFindUnique.mockResolvedValue(OUT_OF_AGENDA_SUBJECT));
+
+        it('counts a poll that a reader starts against the budget of the day', async () => {
+            await requestPollDecisionForSubject('subject-1');
+
+            expect(mockBudget).toHaveBeenCalledWith('decision-poll');
+        });
+
+        it('starts nothing once the budget of the day is spent', async () => {
+            mockBudget.mockResolvedValue({ ok: false, retryAfterMs: 1000 });
+
+            expect(await requestPollDecisionForSubject('subject-1')).toEqual({ status: 'refused' });
+            expect(mockStartTask).not.toHaveBeenCalled();
+        });
+
+        // A poll that is already running costs nothing more, so it must not use up the budget.
+        it('joins a running poll without counting it', async () => {
+            mockTaskStatusFindFirst.mockResolvedValue({ id: 'task-0' });
+
+            expect(await requestPollDecisionForSubject('subject-1')).toMatchObject({ status: 'already_running', taskId: 'task-0' });
+            expect(mockBudget).not.toHaveBeenCalled();
+        });
+
+        // Anyone can send a subject id. The page of an unreleased meeting
+        // shows the button to its editors only.
+        it('starts nothing for a subject that the caller may not see', async () => {
+            mockSubjectFindUnique.mockResolvedValue(inMeeting({ released: false }));
+
+            expect(await requestPollDecisionForSubject('subject-1')).toEqual({ status: 'refused' });
+            expect(mockIsEditor).toHaveBeenCalledWith({ cityId: CITY_ID, councilMeetingId: MEETING_ID });
+            expect(mockStartTask).not.toHaveBeenCalled();
+            expect(mockBudget).not.toHaveBeenCalled();
+        });
+
+        it('polls an unreleased meeting for its editor', async () => {
+            mockSubjectFindUnique.mockResolvedValue(inMeeting({ released: false }));
+            mockIsEditor.mockResolvedValue(true);
+
+            expect(await requestPollDecisionForSubject('subject-1')).toMatchObject({ status: 'requested' });
+        });
+
+        // The page shows a released meeting to every reader, whatever the
+        // status of its municipality, so the button must work there.
+        it('asks nobody for rights on a released meeting', async () => {
+            await requestPollDecisionForSubject('subject-1');
+
+            expect(mockIsEditor).not.toHaveBeenCalled();
+        });
+
+        // The poll itself refuses these meetings. A click that can start
+        // nothing must not use up the budget that readers share.
+        it.each([
+            ['a meeting that did not take place', { scheduleStatus: 'postponed' }, /did not take place/],
+            ['a municipality with no Diavgeia id', { city: { diavgeiaUid: null } }, /Diavgeia UID/],
+        ])('counts nothing for %s', async (_what, meeting, message) => {
+            mockSubjectFindUnique.mockResolvedValue(inMeeting(meeting));
+
+            await expect(requestPollDecisionForSubject('subject-1')).rejects.toThrow(message);
+            expect(mockBudget).not.toHaveBeenCalled();
+            expect(mockStartTask).not.toHaveBeenCalled();
+        });
     });
 
     it('polls for an out-of-agenda subject, and sends it to the matcher', async () => {

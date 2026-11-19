@@ -82,7 +82,7 @@ const PUBLIC_ACTIONS: Record<string, string> = {
     'auth.isUserAuthorizedToEdit': 'the question itself; it answers for the session',
     'contact.submitContactForm': 'the public contact form; validated and rate-limited',
     'decisions.getLastPollTimeForMeeting': 'public read: when the decisions of a meeting were last polled',
-    'decisions.requestPollDecisionForSubject': 'public read of the decision of one subject from Diavgeia; no write to our data',
+    'decisions.requestPollDecisionForSubject': 'starts a search of Diavgeia for the decisions of one meeting; refused for a program, capped per client and per day, and only for a subject the caller may see',
     'decisions.getDecisionForSubject': 'public read: the decision of a subject',
     'notifications.getUserPreferences': 'reads the preferences of the session itself; nothing for a signed-out visitor',
     'notifications.saveNotificationPreferences': 'the public signup form; validated in the db module',
