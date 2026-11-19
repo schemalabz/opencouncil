@@ -4,6 +4,7 @@ const mockAlert = jest.fn();
 jest.mock('@/lib/discord-core', () => ({ sendErrorAdminAlert: (...args: unknown[]) => mockAlert(...args) }));
 const mockBudget = jest.fn();
 jest.mock('@/lib/rate-limit/publicWork', () => ({ claimSharedBudget: (...args: unknown[]) => mockBudget(...args) }));
+jest.mock('@/lib/cache/alertWindow', () => ({ claimAlertWindow: async () => true }));
 
 import { geocode, placeAutocomplete, placeDetails } from '../geo';
 
@@ -57,6 +58,25 @@ describe('the budget of each Google request', () => {
 });
 
 describe('geocode', () => {
+    // A dead key stops the address box of the map and the signup's position
+    // in silence, as it stops the address fields.
+    it('alerts the team when Google denies the request', async () => {
+        fetchMock.mockResolvedValue({ json: async () => ({ status: 'REQUEST_DENIED', error_message: 'The provided API key is expired.' }) });
+
+        await geocode({ address: 'Πατησίων 100' });
+
+        expect(mockAlert).toHaveBeenCalledTimes(1);
+        expect(mockAlert.mock.calls[0][0].context).toEqual({ operation: 'geocoding', status: 'REQUEST_DENIED' });
+    });
+
+    it('does not alert for an address that Google does not know', async () => {
+        fetchMock.mockResolvedValue({ json: async () => ({ status: 'ZERO_RESULTS', results: [] }) });
+
+        await geocode({ address: 'Πατησίων 100' });
+
+        expect(mockAlert).not.toHaveBeenCalled();
+    });
+
     it('adds the key to the parameters of the caller', async () => {
         fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: 'OK', results: [] }) });
 
