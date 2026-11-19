@@ -16,14 +16,14 @@ global.fetch = mockFetch;
 // env it needs. The discord mock factory re-runs per isolated registry, which
 // gives a clean spy too. Mirrors src/lib/search/__tests__/hits.test.ts.
 const load = (deploymentEnv: string) => {
-    let actions!: typeof import('../actions');
+    let actions!: typeof import('../places');
     let discord!: { sendErrorAdminAlert: jest.Mock };
     jest.isolateModules(() => {
         jest.doMock('@/env.mjs', () => ({
             env: { GOOGLE_API_KEY: 'test-google-key', DEPLOYMENT_ENV: deploymentEnv },
         }));
         discord = require('@/lib/discord-core');
-        actions = require('../actions');
+        actions = require('../places');
     });
     return { ...actions, alert: discord.sendErrorAdminAlert };
 };
@@ -203,8 +203,8 @@ describe('Address lookups as public endpoints', () => {
         const { getPlaceSuggestions, getPlaceDetails, alert } = load('production');
         mockAdmitClient.mockResolvedValue(false);
 
-        const suggestions = await getPlaceSuggestions({ input: 'Πατησίων 100' }) as Result<{ status: string }>;
-        const details = await getPlaceDetails({ placeId: 'abc' }) as Result<{ status: string }>;
+        const suggestions = await getPlaceSuggestions({ input: 'Πατησίων 100' });
+        const details = await getPlaceDetails({ placeId: 'abc' });
 
         // The address fields word OVER_QUERY_LIMIT already, so a refusal needs no new message.
         expect(suggestions.data?.status).toBe('OVER_QUERY_LIMIT');
