@@ -1,9 +1,8 @@
-import { getPlaceSuggestions as fetchPlaceSuggestions, getPlaceDetails as fetchPlaceDetails } from './actions';
+import { getPlaceSuggestions as fetchPlaceSuggestions, getPlaceDetails as fetchPlaceDetails } from './actions/places';
 import { placeFrom, suggestionsFrom, type PlacePoint, type PlaceSuggestionsResult } from '@/lib/google/placesShape';
 
-export type { PlaceSuggestion, PlaceSuggestionsError, PlaceSuggestionsResult } from '@/lib/google/placesShape';
+export type { PlaceSuggestion, PlaceSuggestionsResult } from '@/lib/google/placesShape';
 
-// Define types for Google API responses
 export type LatLng = {
     lat: number;
     lng: number;
