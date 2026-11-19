@@ -66,7 +66,7 @@ const ALERTING_STATUSES = new Set(['REQUEST_DENIED', 'OVER_QUERY_LIMIT']);
 const OUTAGE_ALERT_WINDOW_S = 10 * 60;
 
 async function alertOnPlacesOutage(
-    operation: 'suggestions' | 'details',
+    operation: 'suggestions' | 'details' | 'geocoding',
     status: string,
     errorMessage?: string
 ): Promise<void> {
@@ -145,5 +145,6 @@ export async function geocode(params: Record<string, string>): Promise<GeocodeBo
     const query = new URLSearchParams({ ...params, key: env.GOOGLE_API_KEY ?? '' });
     const body = (await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${query}`).then((r) => r.json())) as GeocodeBody;
     console.log(`[Google] geocode: ${body.status}`);
+    if (body.status) await alertOnPlacesOutage('geocoding', body.status, body.error_message);
     return body;
 }
