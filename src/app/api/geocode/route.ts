@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { env } from '@/env.mjs';
+import { geocode } from '@/lib/google/geo';
 import { getRealm } from '@/lib/realm.server';
 import { getRealmGeocoding } from '@/lib/realm';
 
@@ -12,16 +12,9 @@ export async function GET(req: NextRequest) {
     if (!q) return NextResponse.json({ error: 'Missing q' }, { status: 400 });
 
     const { country, language } = getRealmGeocoding(await getRealm());
-    const url =
-        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}` +
-        `&region=${country}&language=${language}&key=${env.GOOGLE_API_KEY}`;
 
     try {
-        const data = (await fetch(url).then((r) => r.json())) as {
-            status?: string;
-            error_message?: string;
-            results?: { formatted_address: string; geometry: { location: { lat: number; lng: number } } }[];
-        };
+        const data = await geocode({ address: q, region: country, language });
         const result = data.results?.[0];
         if (data.status !== 'OK' || !result) {
             // ZERO_RESULTS = address not found; anything else (REQUEST_DENIED — Geocoding API
