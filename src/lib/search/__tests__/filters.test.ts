@@ -8,14 +8,14 @@ jest.mock('@/lib/db/cities', () => ({
     getCity: jest.fn(),
     filterCityIdsByRealm: jest.fn(),
 }));
-jest.mock('@/lib/google-maps', () => ({
-    getPlaceSuggestions: jest.fn(),
-    getPlaceDetails: jest.fn(),
+jest.mock('@/lib/google/geo', () => ({
+    placeAutocomplete: jest.fn(),
+    placeDetails: jest.fn(),
 }));
 
 import { aiChat } from '@/lib/ai';
 import { getCity, filterCityIdsByRealm } from '@/lib/db/cities';
-import { getPlaceSuggestions, getPlaceDetails } from '@/lib/google-maps';
+import { placeAutocomplete, placeDetails } from '@/lib/google/geo';
 import { extractFilters, processFilters, NO_EXTRACTED_FILTERS } from '../filters';
 
 const aiChatMock = aiChat as jest.MockedFunction<typeof aiChat>;
@@ -133,8 +133,8 @@ describe('extractFilters', () => {
 
 describe('processFilters', () => {
     const getCityMock = getCity as jest.MockedFunction<typeof getCity>;
-    const suggestionsMock = getPlaceSuggestions as jest.MockedFunction<typeof getPlaceSuggestions>;
-    const detailsMock = getPlaceDetails as jest.MockedFunction<typeof getPlaceDetails>;
+    const suggestionsMock = placeAutocomplete as jest.MockedFunction<typeof placeAutocomplete>;
+    const detailsMock = placeDetails as jest.MockedFunction<typeof placeDetails>;
     const filterByRealmMock = filterCityIdsByRealm as jest.MockedFunction<typeof filterCityIdsByRealm>;
 
     beforeEach(() => {
@@ -145,8 +145,11 @@ describe('processFilters', () => {
             name: id,
             geometry: { type: 'Point', coordinates: [0, 0] },
         }) as never);
-        suggestionsMock.mockResolvedValue({ data: [{ placeId: 'p1' }], error: null } as never);
-        detailsMock.mockResolvedValue({ coordinates: [23.7, 37.9] } as never);
+        suggestionsMock.mockResolvedValue({ status: 'OK', predictions: [{ place_id: 'p1', description: 'Πλατεία Συντάγματος' }] });
+        detailsMock.mockResolvedValue({
+            status: 'OK',
+            result: { formatted_address: 'Πλατεία Συντάγματος', geometry: { location: { lat: 37.9, lng: 23.7 } } },
+        });
     });
 
     const withLocation = (cityIds: string[] | null) => ({
