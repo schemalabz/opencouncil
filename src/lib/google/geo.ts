@@ -2,6 +2,7 @@ import 'server-only';
 
 import { env } from '@/env.mjs';
 import { sendErrorAdminAlert } from '@/lib/discord-core';
+import { claimSharedBudget, type SharedBudget } from '@/lib/rate-limit/publicWork';
 import type { GeocodeBody, PlaceAutocompleteBody, PlaceDetailsBody } from './placesShape';
 
 /**
@@ -11,7 +12,22 @@ import type { GeocodeBody, PlaceAutocompleteBody, PlaceDetailsBody } from './pla
  *
  * The functions answer with Google's own body. Google reports a failure in
  * the `status` field of a 200 answer, and the callers decide on it.
+ *
+ * Each kind of request has a daily budget (src/lib/rate-limit/publicWork.ts).
+ * A request past it does not leave: the function answers with the status
+ * that Google itself gives for a spent quota, so every caller already
+ * handles it. The limiter tells the team; the outage alert below is for
+ * what Google says, and stays silent.
  */
+
+/** The status of a lookup that did not leave because its budget is spent. Google's own word for a spent quota. */
+export const LOOKUP_LIMIT_STATUS = 'OVER_QUERY_LIMIT';
+
+async function budgetSpent(budget: SharedBudget): Promise<boolean> {
+    return !(await claimSharedBudget(budget)).ok;
+}
+
+const SPENT = { status: LOOKUP_LIMIT_STATUS, error_message: 'The daily budget of this lookup is spent' };
 
 // The radius of the bias around a point, in metres (40km): wide enough for
 // the largest municipality, so a suggestion is near the city and not across
@@ -76,6 +92,7 @@ export interface PlaceAutocompleteParams {
 
 /** Address suggestions for a typed text (Places Autocomplete). */
 export async function placeAutocomplete({ input, near, country, language }: PlaceAutocompleteParams): Promise<PlaceAutocompleteBody> {
+    if (await budgetSpent('google-places-autocomplete')) return { ...SPENT, predictions: [] };
     const body = await getPlacesJson<PlaceAutocompleteBody>('autocomplete', {
         input,
         components: `country:${country}`,
@@ -94,6 +111,7 @@ export async function placeAutocomplete({ input, near, country, language }: Plac
 
 /** The address and the point of one suggestion (Places Details). */
 export async function placeDetails({ placeId, language }: { placeId: string; language: string }): Promise<PlaceDetailsBody> {
+    if (await budgetSpent('google-places-details')) return SPENT;
     const body = await getPlacesJson<PlaceDetailsBody>('details', {
         place_id: placeId,
         fields: 'geometry,formatted_address,name,address_components',
@@ -115,6 +133,7 @@ export async function placeDetails({ placeId, language }: { placeId: string; lan
  * Google's own; the key is added here.
  */
 export async function geocode(params: Record<string, string>): Promise<GeocodeBody> {
+    if (await budgetSpent('google-geocoding')) return { ...SPENT, results: [] };
     const query = new URLSearchParams({ ...params, key: env.GOOGLE_API_KEY ?? '' });
     const body = (await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${query}`).then((r) => r.json())) as GeocodeBody;
     console.log(`[Google] geocode: ${body.status}`);
