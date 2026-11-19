@@ -24,8 +24,17 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
             // starts with cityId. The longer rule wins, so link previews can
             // read the excerpt. The transcript page marks these URLs noindex.
             allow: ['/', '/*/*/transcript?cityId='],
-            // Raw transcript pages are surfaced via subject pages; don't index them.
-            disallow: '/*/*/transcript',
+            disallow: [
+                // Raw transcript pages are surfaced via subject pages; don't index them.
+                '/*/*/transcript',
+                // A search with a query in its URL runs when the page opens,
+                // and a link can carry one per subject. The page of results
+                // has nothing to index, and each visit costs a search. The
+                // bare /search page stays crawlable. The second pattern is
+                // the same page under a locale prefix (/en/search?…).
+                '/search?',
+                '/*/search?',
+            ],
         },
         sitemap: `${baseUrl}/sitemap.xml`,
         host: baseUrl,

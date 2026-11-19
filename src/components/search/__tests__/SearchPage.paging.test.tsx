@@ -84,3 +84,28 @@ describe('SearchPage — paging', () => {
         expect(push).toHaveBeenCalledWith(`?${new URLSearchParams({ query: 'σχολειο', page: '1' })}`, { scroll: false });
     });
 });
+
+describe('SearchPage — reading the query for filters', () => {
+    it('reads a query that the reader typed', async () => {
+        await open('query=σχολεία Άργους', 5);
+        expect(searchMock.mock.calls[0][0].config?.extractFilters).toBe(true);
+    });
+
+    // The "see more" link of a subject page carries the subject's title. A
+    // title is not a question: reading it costs a model call for nothing.
+    it('takes a query that a link marked as literal as it is', async () => {
+        await open('query=Ανάπλαση πλατείας Συντάγματος&literal=1', 5);
+        expect(searchMock.mock.calls[0][0].config?.extractFilters).toBe(false);
+    });
+
+    it('shows a refused search as a failed one', async () => {
+        mockSearchParams = new URLSearchParams('query=σχολειο');
+        searchMock.mockResolvedValue({ results: [], total: 0, dropped: 0, derivedFilters: {}, limited: { retryAfterMs: 1000 } });
+        jest.spyOn(console, 'error').mockImplementation(() => { });
+
+        render(<SearchPage />);
+
+        expect(await screen.findByText('errorTitle')).toBeInTheDocument();
+        jest.restoreAllMocks();
+    });
+});
