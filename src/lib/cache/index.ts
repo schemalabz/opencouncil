@@ -38,9 +38,15 @@ export function revalidateMeeting(cityId: string, meetingId: string): void {
 export function createCache<T>(
   fn: () => Promise<T>,
   keyParts: string[],
-  options?: { tags?: string[]; revalidate?: number | false; logKey?: string; }
+  options?: {
+    tags?: string[];
+    revalidate?: number | false;
+    logKey?: string;
+    /** A throw that is part of normal work, such as a spent budget: passed on without an error line in the log. */
+    expected?: (error: unknown) => boolean;
+  }
 ): () => Promise<T> {
-  const { logKey, ...cacheOptions } = options ?? {};
+  const { logKey, expected, ...cacheOptions } = options ?? {};
   const key = logKey ?? keyParts.join(':');
   let wasMiss = false;
 
@@ -54,7 +60,7 @@ export function createCache<T>(
         console.log(`  MISS [${key}] ${ms}ms`);
         return result;
       } catch (error) {
-        console.error(`  ERR  [${key}]`, error);
+        if (!expected?.(error)) console.error(`  ERR  [${key}]`, error);
         throw error;
       }
     },

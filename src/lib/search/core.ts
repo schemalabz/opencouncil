@@ -9,7 +9,7 @@ import { SearchRequest, SearchResponse, SearchResultLight, SearchResultDetailed,
 import { buildSearchQuery } from './query';
 import { buildRelatedSubjectsQuery, relatedScopeCityIds, RELATED_SUBJECTS_SIZE, type RelatedSubjectSeed } from './related';
 import { withIndexProfile, type IndexProfile } from './profile';
-import { extractFilters, processFilters, NO_EXTRACTED_FILTERS } from './filters';
+import { extractFilters, processFilters, NO_EXTRACTED_FILTERS, SearchBudgetSpentError } from './filters';
 import { sendErrorAdminAlert } from '@/lib/discord-core';
 import { executeElasticsearchWithRetry } from './retry';
 import { partitionHits, reportOrphanedHits, type EsHit } from './hits';
@@ -282,7 +282,12 @@ export async function searchSubjectsInRealm(
                 extractedFilters = await extractFilters(queryText, realm);
                 logEssential('[Search] Extracted filters:', { ...extractedFilters, locationName: extractedFilters.locationName === null ? null : '[named]' });
             } catch (error) {
-                console.error('[Search] AI filter extraction failed, continuing without AI filters:', error);
+                // A spent budget is expected under load, and the limiter has told the team.
+                if (error instanceof SearchBudgetSpentError) {
+                    console.warn(`[Search] ${error.message}, continuing without AI filters`);
+                } else {
+                    console.error('[Search] AI filter extraction failed, continuing without AI filters:', error);
+                }
             }
         }
 
