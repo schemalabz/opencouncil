@@ -43,6 +43,7 @@ Procedures for working with the deployed environments.
 - **[guides/preview-deployments.md](./guides/preview-deployments.md)** — Automated per-PR preview environments: GitHub Actions flow, NixOS droplet, port mapping, Caddy config
 - **[guides/cachix-setup.md](./guides/cachix-setup.md)** — Nix binary cache configuration for preview deployment builds
 - **[admin-alerts.md](./admin-alerts.md)** — Discord webhook setup for system event notifications
+- **[guides/public-work-limits.md](./guides/public-work-limits.md)** — Limits on public entry points that reach paid services: the caps per client, the shared daily budgets, and the five questions for a new public entry point
 - **[google-calendar-setup.md](./google-calendar-setup.md)** — OAuth 2.0 setup for Google Calendar integration
 
 ## Design & Frontend
