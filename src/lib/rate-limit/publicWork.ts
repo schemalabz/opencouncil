@@ -62,7 +62,7 @@ export const CLIENT_CAPS = {
     geocode: { max: 40, windowMs: 10 * MINUTE, perDay: 300 },
     /** The signup's "use my position". */
     "reverse-geocode": { max: 20, windowMs: 10 * MINUTE, perDay: 300 },
-    /** The "fetch decision" button of a subject. */
+    /** Polls that the "fetch decision" button of a subject starts. A click that joins a running poll is not counted. */
     "decision-poll": { max: 10, windowMs: HOUR, perDay: 60 },
 } as const satisfies Record<string, ClientCeiling>;
 

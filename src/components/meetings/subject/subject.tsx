@@ -236,7 +236,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
     // Whether a poll for this subject can actually run. isRecordSubject is the
     // in-memory twin of the rule the poll itself applies, and the poll refuses a
     // city with no Diavgeia organisation before it dispatches — so both belong
-    // here, or the card offers a button whose only outcome is a thrown error.
+    // here, or the card offers a button whose only outcome is a refusal.
     // A meeting that takes no decisions (a secondary body's among them, #829): no card, no button.
     const noDecisions = takesNoDecisions(meeting);
     const canPoll = isRecordSubject(subject) && !subject.withdrawn && !!city.diavgeiaUid && !noDecisions;
@@ -254,6 +254,11 @@ export default function Subject({ subjectId, highlightedContributionId, related,
         setIsFetchingDecision(true);
         try {
             const result = await requestPollDecisionForSubject(subject.id);
+            // No search started; SubjectPollStart lists the reasons.
+            if (result.status === 'refused') {
+                setSearchFailed(true);
+                return;
+            }
 
             // Poll for task completion
             const taskUrl = `/api/cities/${result.cityId}/meetings/${result.meetingId}/taskStatuses/${result.taskId}`;

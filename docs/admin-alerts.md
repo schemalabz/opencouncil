@@ -140,6 +140,18 @@ Succeeded: 5 | Failed: 0 | Decisions Found: 0
 - Manual triggers from the admin panel get a completion summary when the task finishes (batch of 1). No separate started alert.
 - Sibling tasks are grouped by a ±2 minute window (`BATCH_WINDOW_MS`). The cron interval must be >4 minutes to avoid batch overlap.
 
+**"Fetch decision" for a subject that can start no poll:**
+
+The button of a subject page asks for one poll (`requestPollDecisionForSubject`). A request that can start no poll gets a refusal, and the team gets one alert an hour for each reason and deployment. A local development run (`NODE_ENV=development`) sends none, as for a thrown Server Action.
+```
+🚨 Error - Decision poll of a subject
+The meeting did not take place (postponed or cancelled), so it has no decisions to poll. A request of the "fetch decision" button named a subject that can start no poll, and got a refusal. Further requests for this reason are not reported for an hour.
+reason: did-not-take-place | subjectId: <id>
+```
+- `did-not-take-place` is expected: the page offers the button for a meeting that did not take place.
+- `no-subject` (an id that names no subject) comes from a program, not from the page. The alert does not repeat that id.
+- `not-eligible`, `takes-no-decisions` and `no-diavgeia-uid` mean that the page offered a button that can start nothing: the page and the poll disagree.
+
 **User Onboarded:**
 ```
 ✨ User Onboarded
