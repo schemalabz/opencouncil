@@ -9,7 +9,7 @@ const LANES = Object.keys(LANE_LABEL) as Lane[];
  */
 export function MeetingPhases() {
     return (
-        <ol className="not-prose m-0 mt-5 list-none divide-y divide-border p-0">
+        <ol className="not-prose m-0 mt-5 list-none siblings:border-t siblings:border-b-0 siblings:border-border p-0">
             {TIMELINE_MOMENTS.map((moment) => (
                 <li key={moment.id} className="grid grid-cols-1 gap-x-5 gap-y-2 py-4 sm:grid-cols-[11rem_minmax(0,1fr)]">
                     <p className="m-0 text-sm font-semibold leading-5 text-foreground">{moment.label}</p>

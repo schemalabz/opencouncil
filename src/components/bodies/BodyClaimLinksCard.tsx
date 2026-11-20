@@ -65,7 +65,7 @@ export function BodyClaimLinksCard({ cityId, bodyId }: BodyClaimLinksCardProps) 
                     <p className="text-xs text-muted-foreground">
                         {t('claimLinksValidUntil', { date: formatDate(new Date(links.validUntil), undefined, locale) })}
                     </p>
-                    <ul className="divide-y divide-border rounded-lg border">
+                    <ul className="siblings:border-t siblings:border-b-0 siblings:border-border rounded-lg border">
                         {links.people.map(person => (
                             <li key={person.id} className="flex items-center justify-between gap-3 px-3 py-2">
                                 <div className="min-w-0">

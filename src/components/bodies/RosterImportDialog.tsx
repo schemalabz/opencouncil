@@ -128,7 +128,7 @@ export function RosterImportDialog({ cityId, bodyId }: RosterImportDialogProps) 
                             <Input id={startDayId} type="date" value={startDay} onChange={event => setStartDay(event.target.value)} disabled={busy} className="sm:w-56" />
                             <p className="text-xs text-muted-foreground">{t('importStartDateHint')}</p>
                         </div>
-                        <ul className="divide-y divide-border rounded-lg border">
+                        <ul className="siblings:border-t siblings:border-b-0 siblings:border-border rounded-lg border">
                             {entries.map((entry, index) => (
                                 <li key={`${entry.name}-${index}`} className="flex items-center justify-between gap-3 px-3 py-2">
                                     <div className="min-w-0">

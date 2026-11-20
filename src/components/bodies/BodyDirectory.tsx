@@ -105,7 +105,7 @@ export async function BodyDirectory({ type, bodies, hotSubjects, upcoming, local
                         {hotSubjects.length === 0 ? (
                             <p className="mt-3 text-sm text-muted-foreground">{t('noHot')}</p>
                         ) : (
-                            <ol className={cn(surfaceCardClass, 'mt-4 divide-y divide-border overflow-hidden')}>
+                            <ol className={cn(surfaceCardClass, 'mt-4 siblings:border-t siblings:border-b-0 siblings:border-border overflow-hidden')}>
                                 {hotSubjects.map(subject => (
                                     <li key={subject.id}>
                                         <Link
@@ -142,7 +142,7 @@ export async function BodyDirectory({ type, bodies, hotSubjects, upcoming, local
                         {upcoming.length === 0 ? (
                             <p className="text-sm text-muted-foreground">{t('noUpcoming')}</p>
                         ) : (
-                            <ul className="divide-y divide-border">
+                            <ul className="siblings:border-t siblings:border-b-0 siblings:border-border">
                                 {upcoming.map(meeting => (
                                     <li key={`${meeting.cityId}-${meeting.id}`}>
                                         <Link
