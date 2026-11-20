@@ -1,10 +1,17 @@
-import type { AuthorityType } from '@prisma/client';
+import type { AdministrativeBodyType, AuthorityType } from '@prisma/client';
 
 /**
  * The rules that depend on the kind of local authority (#993). A `City` row
  * holds an authority, not a town: a municipality (δήμος) or a region
- * (περιφέρεια). The two share every table, so the kind is a column of the row
- * and each rule that differs between them is a function in this file.
+ * (περιφέρεια). The two share every table, so the kind is a column of the row.
+ *
+ * The rules of the data are functions in this file: which bodies an authority
+ * has, and the official name that the city form proposes. The texts that
+ * differ stay next to their readers: the `.municipality`/`.region` message
+ * pairs read through {@link authorityKey}, the body type labels in
+ * src/lib/utils/administrativeBodies.ts, and the role titles in
+ * src/lib/utils/roles.ts (CITY_HEAD_TITLE, INDEPENDENT_MEMBER_LABEL,
+ * DEPUTY_HEAD_TITLES).
  *
  * Type-only Prisma imports, so this is safe in client components too.
  */
@@ -24,4 +31,30 @@ export function isRegion(city: { authorityType: AuthorityType } | null | undefin
  */
 export function authorityKey(key: string, city: { authorityType: AuthorityType }): string {
     return `${key}.${city.authorityType}`;
+}
+
+/**
+ * The body types of a region: the regional council and its committees. A
+ * region has no communities and no youth council.
+ *
+ * A const array: translation-key-references.test.ts reads from it the members
+ * of the two message groups that name the bodies of a region.
+ */
+export const REGION_BODY_TYPES = ['council', 'committee'] as const satisfies readonly AdministrativeBodyType[];
+
+/** The body types each kind of authority may have. Null is every type. */
+const BODY_TYPES: Record<AuthorityType, readonly AdministrativeBodyType[] | null> = {
+    municipality: null,
+    region: REGION_BODY_TYPES,
+};
+
+/** Whether an authority of this kind may have a body of this type. */
+export function authorityAllowsBodyType(city: { authorityType: AuthorityType }, type: AdministrativeBodyType): boolean {
+    const allowed = BODY_TYPES[city.authorityType];
+    return allowed === null || allowed.includes(type);
+}
+
+/** The text of the error for a body type that an authority of this kind may not have. */
+export function bodyTypeRefusal(city: { authorityType: AuthorityType }, type: AdministrativeBodyType): string {
+    return `A ${city.authorityType} has no administrative body of type ${type}`;
 }
