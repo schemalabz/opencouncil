@@ -263,7 +263,7 @@ export function ExplainReader({
                     onCloseAutoFocus={(event) => event.preventDefault()}
                 >
                     <div className="flex items-center justify-between px-4 pb-2 pt-2">
-                        <DrawerTitle className="!m-0 !text-left !text-xs !font-bold !leading-none uppercase tracking-wider !text-muted-foreground">
+                        <DrawerTitle className="m-0! text-left! text-xs! font-bold! leading-none! uppercase tracking-wider text-muted-foreground!">
                             Περιεχόμενα
                         </DrawerTitle>
                         <button

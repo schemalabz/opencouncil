@@ -34,7 +34,7 @@ export function AiLabelSpecimen() {
     return (
         <figure
             ref={ref}
-            className="not-prose mx-auto mt-6 max-w-xl rounded-2xl border border-border bg-background px-6 py-5 shadow-sm sm:px-7 sm:py-6"
+            className="not-prose mx-auto mt-6 max-w-xl rounded-2xl border border-border bg-background px-6 py-5 shadow-xs sm:px-7 sm:py-6"
         >
             <figcaption className="mb-3.5 inline-flex items-center rounded-full bg-orange/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-orange">
                 Υποθετικό παράδειγμα

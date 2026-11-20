@@ -89,7 +89,7 @@ export function BodyContactsForm({ cityId, authorityType, bodyId, contacts, seco
         <Form {...form}>
             <form onSubmit={form.handleSubmit(save)} className={cn(surfaceCardClass, 'space-y-5 p-5')}>
                 <div>
-                    <h2 className="!m-0 !text-left text-lg">{t('contactsTitle')}</h2>
+                    <h2 className="m-0! text-left! text-lg">{t('contactsTitle')}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">{t('contactsIntro')}</p>
                 </div>
                 <FormField

@@ -78,7 +78,7 @@ export function AIDisclosure({ className }: { className?: string }) {
                 aria-label={t('aiDisclosure.label')}
                 title={t('aiDisclosure.label')}
                 className={cn(
-                    'inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/40 bg-black/45 text-white backdrop-blur transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+                    'inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/40 bg-black/45 text-white backdrop-blur-sm transition-colors hover:bg-black/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70',
                     className,
                 )}
             >

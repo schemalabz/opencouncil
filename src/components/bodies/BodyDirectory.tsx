@@ -33,7 +33,7 @@ export interface BodyDirectoryProps {
     locale: string;
 }
 
-const sectionTitleClass = '!m-0 !text-left text-lg';
+const sectionTitleClass = 'm-0! text-left! text-lg';
 
 /**
  * The directory of one body type across a realm (#829): every body of the
@@ -49,7 +49,7 @@ export async function BodyDirectory({ type, bodies, hotSubjects, upcoming, local
         <div className="container mx-auto px-4 pb-20 pt-6 sm:pt-10">
             <header className="max-w-3xl">
                 <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground">OpenCouncil</p>
-                <h1 className="!mt-2 !text-left text-3xl font-bold tracking-tight sm:text-4xl">{t(`${type}.title`)}</h1>
+                <h1 className="mt-2! text-left! text-3xl font-bold tracking-tight sm:text-4xl">{t(`${type}.title`)}</h1>
                 <p className="mt-3 text-base text-muted-foreground">{t(`${type}.lead`)}</p>
                 <p className="mt-2 text-sm text-muted-foreground">{t('counts', { bodies: bodies.length, meetings: meetingsTotal })}</p>
             </header>
@@ -105,7 +105,7 @@ export async function BodyDirectory({ type, bodies, hotSubjects, upcoming, local
                         {hotSubjects.length === 0 ? (
                             <p className="mt-3 text-sm text-muted-foreground">{t('noHot')}</p>
                         ) : (
-                            <ol className={cn(surfaceCardClass, 'mt-4 divide-y divide-border overflow-hidden')}>
+                            <ol className={cn(surfaceCardClass, 'mt-4 siblings:border-t siblings:border-b-0 siblings:border-border overflow-hidden')}>
                                 {hotSubjects.map(subject => (
                                     <li key={subject.id}>
                                         <Link
@@ -142,7 +142,7 @@ export async function BodyDirectory({ type, bodies, hotSubjects, upcoming, local
                         {upcoming.length === 0 ? (
                             <p className="text-sm text-muted-foreground">{t('noUpcoming')}</p>
                         ) : (
-                            <ul className="divide-y divide-border">
+                            <ul className="siblings:border-t siblings:border-b-0 siblings:border-border">
                                 {upcoming.map(meeting => (
                                     <li key={`${meeting.cityId}-${meeting.id}`}>
                                         <Link

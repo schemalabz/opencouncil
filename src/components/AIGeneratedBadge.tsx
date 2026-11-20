@@ -19,7 +19,7 @@ export function AIGeneratedBadge({ className = '' }: AIGeneratedBadgeProps) {
             <AIDisclosurePopover kind="text">
                 <button
                     type="button"
-                    className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     <AIGeneratedLabel className="text-inherit" />
                 </button>
