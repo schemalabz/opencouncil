@@ -97,6 +97,14 @@ describe('PUT /api/cities/[cityId]', () => {
         expect(upsertCityMessage).not.toHaveBeenCalled();
     });
 
+    // The kind is set when the city is created (#993): no editor changes it.
+    it.each([true, false])('writes no kind of the authority on an update (superadmin: %s)', async (isSuperAdmin) => {
+        jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin } as Awaited<ReturnType<typeof getCurrentUser>>);
+        const response = await put({ name: 'Θεσσαλία', authorityType: 'region' });
+        expect(response.status).toBe(200);
+        expect(editCity).toHaveBeenLastCalledWith('athens', { name: 'Θεσσαλία' });
+    });
+
     it.each(['https://example.org/a', 'http://δήμος.ελ/x', '/athens/meetings'])('stores the call-to-action link %s', async (link) => {
         const response = await put({ ...MESSAGE, messageCallToActionUrl: link });
         expect(response.status).toBe(200);

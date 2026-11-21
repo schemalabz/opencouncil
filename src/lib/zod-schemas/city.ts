@@ -104,7 +104,11 @@ export const createCityFormDataSchema = baseCityFormDataSchema.extend({
 // Update schema for FormData (PUT route) — all fields optional.
 // Since there are no .default() values in the base schema, .partial()
 // is sufficient: absent fields are undefined = "don't change".
-export const updateCityFormDataSchema = baseCityFormDataSchema.partial().extend({
+// The kind of the authority is set when the city is created (#993), so an
+// update has no kind. A city created with the wrong kind, or a move of
+// cities to a new kind, is a maintenance change outside the app, which
+// also checks the bodies of each city against the new kind.
+export const updateCityFormDataSchema = baseCityFormDataSchema.omit({ authorityType: true }).partial().extend({
   logoImage: logoFile().optional().nullable().meta({ description: 'Replacement logo image file' }),
 });
 
