@@ -200,11 +200,17 @@ describe('updateCityFormDataSchema (Backend PUT)', () => {
     // This is the key invariant: partial updates must not silently
     // overwrite DB values with defaults for fields that weren't sent.
     const parsed = updateCityFormDataSchema.parse({ name: 'Athens' });
-    expect(parsed.authorityType).toBeUndefined();
     expect(parsed.supportsNotifications).toBeUndefined();
     expect(parsed.consultationsEnabled).toBeUndefined();
     expect(parsed.highlightCreationPermission).toBeUndefined();
     expect(parsed.status).toBeUndefined();
+  });
+
+  // The kind is set when the city is created (#993). The form sends it with
+  // each save; an update drops it.
+  it('has no kind of the authority', () => {
+    const parsed = updateCityFormDataSchema.parse({ name: 'Athens', authorityType: 'region' });
+    expect(parsed).not.toHaveProperty('authorityType');
   });
 
   it('should handle nullable logoImage', () => {

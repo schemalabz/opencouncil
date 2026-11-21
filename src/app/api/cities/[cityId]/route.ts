@@ -83,7 +83,6 @@ export async function PUT(request: Request, props: { params: Promise<{ cityId: s
                 : removeLogoImage
                     ? { logoImage: null }
                     : {}),
-            ...(data.authorityType !== undefined && { authorityType: data.authorityType }),
             ...(data.supportsNotifications !== undefined && { supportsNotifications: data.supportsNotifications }),
             ...(data.consultationsEnabled !== undefined && { consultationsEnabled: data.consultationsEnabled }),
             ...(data.highlightCreationPermission !== undefined && { highlightCreationPermission: data.highlightCreationPermission }),
