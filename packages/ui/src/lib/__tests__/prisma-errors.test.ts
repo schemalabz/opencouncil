@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { inspect } from 'node:util';
 import { Prisma } from '@prisma/client';
-import { prismaMessageSummary, withoutArguments } from '../prismaErrors';
+import { prismaMessageSummary, withErrorsWithoutArguments, withoutArguments } from '../prisma-errors';
 
 const CANARY_EMAIL = 'canary-prisma@example.test';
 
@@ -108,9 +108,50 @@ describe('withoutArguments', () => {
         expect(String(error)).not.toContain(CANARY_EMAIL);
     });
 
+    it('rewrites an error of another generated client, whose classes are copies', () => {
+        // Notis generates its own client: its error classes have the same names, not the same identity.
+        class PrismaClientValidationError extends Error {
+            name = 'PrismaClientValidationError';
+        }
+        const error = new PrismaClientValidationError(VALIDATION_MINIMAL);
+
+        withoutArguments(error);
+
+        expect(error.message).toBe('Invalid `prisma.user.create()` invocation: Argument `name`: Invalid value provided. Expected String or Null, provided Int.');
+        expect(inspect(error)).not.toContain(CANARY_EMAIL);
+    });
+
     it('leaves any other error as it is', () => {
         const error = new Error(`not from Prisma: ${CANARY_EMAIL}`);
         expect(withoutArguments(error)).toBe(error);
         expect(error.message).toContain(CANARY_EMAIL);
+    });
+});
+
+describe('withErrorsWithoutArguments', () => {
+    type ErrorListener = (event: { message: string }) => void;
+    type Extension = { query: { $allOperations(input: { args: unknown; query: (args: unknown) => Promise<unknown> }): Promise<unknown> } };
+
+    it("logs a summary of Prisma's error event and rewrites each error that a query throws", async () => {
+        let onError: ErrorListener | undefined;
+        let extension: Extension | undefined;
+        const extended = { extended: true };
+        const client = {
+            $on: (_event: 'error', listener: ErrorListener) => { onError = listener; },
+            $extends: (given: Extension) => { extension = given; return extended; },
+        };
+        const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+        expect(withErrorsWithoutArguments(client)).toBe(extended);
+
+        onError!({ message: VALIDATION_MINIMAL });
+        expect(logged).toHaveBeenCalledTimes(1);
+        expect(String(logged.mock.calls[0][0])).toMatch(/^prisma:error Invalid `prisma\.user\.create\(\)` invocation/);
+        expect(String(logged.mock.calls[0][0])).not.toContain(CANARY_EMAIL);
+
+        const error = new Prisma.PrismaClientValidationError(VALIDATION_MINIMAL, { clientVersion: '5.22.0' });
+        await expect(extension!.query.$allOperations({ args: {}, query: async () => { throw error; } })).rejects.toBe(error);
+        expect(error.message).not.toContain(CANARY_EMAIL);
+        logged.mockRestore();
     });
 });
