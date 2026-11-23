@@ -118,6 +118,19 @@ When the preview is created, the `opencouncil-preview-create` script detects thi
 
   Every record also carries the container (`service.instance.id`) and the build's commit (`service.version`, from `NEXT_PUBLIC_BUILD_COMMIT_SHA`).
 
+  Notis loads the same preload: its `start` script (`npm start -w notis`) sets `OTEL_SERVICE_NAME=notis`. Notis gets the token from the same app-level variable, so the variable must reach the `notis` component at run time too.
+
+  **One project, many services.** Every service sends its logs to the same PostHog project for its environment: production to OpenCouncil, staging to Staging OpenCouncil. Two OpenTelemetry resource attributes tell the records apart. PostHog's Logs page filters on both.
+
+  | `service.name` | Service | Set by |
+  |---|---|---|
+  | `opencouncil` | The app | the default of `telemetry.cjs` |
+  | `notis` | Notis (`services/notis`) | `OTEL_SERVICE_NAME` in its `start` script |
+
+  `deployment.environment.name` is `production` or `staging` (`DEPLOYMENT_ENV`, else `NODE_ENV`). Set `DEPLOYMENT_ENV` on the `notis` component of each App Platform app. Without it, the value comes from `NODE_ENV`, which is `production` on staging too.
+
+  A new service gets its own row before it sends logs. Its name is the name of its App Platform component or its repository, in lower case. It sets `service.name` and `deployment.environment.name` itself. It also follows the rules of "Personal data" below before it starts to send logs.
+
   The client address comes from App Platform's `do-connecting-ip` header. A request without it, which did not pass the App Platform edge, gets the address of the socket's peer, never the first `X-Forwarded-For` entry. A request that the client aborts, or that fails before it has a status, is a `warn` record with `aborted: true` and no status. The console lines of a request share its trace id and its span id.
 
   `telemetry.cjs` keeps each request to PostHog under its 2 MB limit: a batch has at most `MAX_BATCH_RECORDS` records, a record body is cut to `MAX_BODY_BYTES` once JSON-escaped, and an attribute value to `MAX_ATTRIBUTE_CHARS` characters. Both PostHog projects keep logs for 90 days, which is the retention that the privacy policy states for server logs. This is a custom retention in the Logs settings of each project. The default is 14 days.

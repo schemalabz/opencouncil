@@ -6,7 +6,7 @@
     "dev": "next dev --turbo -p 3001",
     "build": "npm run prisma:generate && next build",
     "prestart": "[ -z \"$NOTIS_DATABASE_URL\" ] || npm run prisma:deploy",
-    "start": "next start",
+    "start": "OTEL_SERVICE_NAME=notis node --require ../../telemetry.cjs ../../node_modules/.bin/next start",
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate --schema prisma/schema.prisma && prisma generate --schema prisma/main-views.prisma",

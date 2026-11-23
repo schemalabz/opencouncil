@@ -4,9 +4,10 @@
  * OTLP receiver in this process. Nothing reaches PostHog.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type Server } from 'node:http';
 import { hostname } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
 const ROOT = resolve(__dirname, '../..');
@@ -78,6 +79,29 @@ function startFixture(env: Record<string, string | undefined>): Child {
     child.stderr!.on('data', (c: Buffer) => { stderr += c.toString(); });
     const exited = new Promise<number | string | null>(r => child.on('exit', (code, signal) => r(code ?? signal)));
     return { process: child, stdout: () => stdout, stderr: () => stderr, exited };
+}
+
+/**
+ * Runs a start script of a package.json as it is written, from the directory of that
+ * package, with the fixture in the place of `<next> start`.
+ */
+function startScript(directory: string, name: string, next: string, env: Record<string, string>): Child {
+    const pkg = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    const script = pkg.scripts[name];
+    const nextStart = ` ${next} start`;
+    expect(script.endsWith(nextStart)).toBe(true);
+    const command = `${script.slice(0, -nextStart.length)} ${FIXTURE}`;
+    let stdout = '';
+    let stderr = '';
+    // `exec env` makes node the spawned process, so that SIGTERM reaches it.
+    const shell = spawn('sh', ['-c', `exec env ${command}`], {
+        cwd: directory,
+        env: { PATH: `${dirname(process.execPath)}:${process.env.PATH}`, NODE_ENV: 'production', ...env },
+    });
+    shell.stdout!.on('data', (c: Buffer) => { stdout += c.toString(); });
+    shell.stderr!.on('data', (c: Buffer) => { stderr += c.toString(); });
+    const exited = new Promise<number | string | null>(r => shell.on('exit', (code, signal) => r(code ?? signal)));
+    return { process: shell, stdout: () => stdout, stderr: () => stderr, exited };
 }
 
 async function waitFor(check: () => boolean, ms = 5000): Promise<void> {
@@ -255,7 +279,8 @@ describe('telemetry.cjs with a token', () => {
         }
     });
 
-    it('names the container and the build', () => {
+    it('names the service, the container and the build', () => {
+        expect(receiver.exports[0].resource['service.name']).toBe('opencouncil');
         expect(receiver.exports[0].resource['service.instance.id']).toBe(hostname());
         expect(receiver.exports[0].resource['service.version']).toBe('abc1234');
     });
@@ -323,6 +348,33 @@ describe('telemetry.cjs at the edges', () => {
         expect(child.stdout()).toContain('[telemetry] off');
         expect(child.stdout()).not.toContain('[request]');
         expect(receiver.exports).toHaveLength(0);
+    });
+
+    it('takes the service name from OTEL_SERVICE_NAME', async () => {
+        receiver = await startReceiver();
+        child = startFixture({ ...TOKEN_ENV, OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: receiver.url, OTEL_SERVICE_NAME: 'notis' });
+        await waitFor(() => /LISTENING (\d+)/.test(child!.stdout()));
+        await get(Number(/LISTENING (\d+)/.exec(child.stdout())![1]), '/ok');
+        child.process.kill('SIGTERM');
+        await child.exited;
+        expect(receiver.exports.length).toBeGreaterThan(0);
+        expect(new Set(receiver.exports.map(e => e.resource['service.name']))).toEqual(new Set(['notis']));
+        expect(child.stdout()).toMatch(/\[telemetry\] sending logs to \S+ as notis /);
+    });
+
+    it.each([
+        ['the Notis start script sends its logs as notis', join(ROOT, 'services', 'notis'), 'start', '../../node_modules/.bin/next', 'notis'],
+        ['the production:start script of the app sends its logs as opencouncil', ROOT, 'production:start', 'node_modules/.bin/next', 'opencouncil'],
+    ])('%s', async (_, directory, script, next, service) => {
+        receiver = await startReceiver();
+        child = startScript(directory, script, next, { ...TOKEN_ENV, OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: receiver.url });
+        await waitFor(() => /LISTENING (\d+)/.test(child!.stdout()) || child!.process.exitCode !== null);
+        if (child.process.exitCode !== null) throw new Error(`${script} exited: ${child.stderr()}`);
+        await get(Number(/LISTENING (\d+)/.exec(child.stdout())![1]), '/ok');
+        child.process.kill('SIGTERM');
+        await child.exited;
+        expect(receiver.exports.length).toBeGreaterThan(0);
+        expect(new Set(receiver.exports.map(e => e.resource['service.name']))).toEqual(new Set([service]));
     });
 
     it('lets the app start when the setup fails', async () => {

@@ -2,7 +2,8 @@
 // call, and one record per incoming request. docs/infrastructure.md, "Logs",
 // describes the records, the safeguards and the PostHog settings.
 //
-// `production:start` loads this file with `node --require`, before Next. The
+// `production:start`, and the Notis `start` script, load this file with
+// `node --require`, before Next. The
 // HTTP instrumentation has to patch `http` before Next creates its server, and
 // Next creates it before it runs src/instrumentation.ts, so the setup cannot
 // live there. Without NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN it loads nothing else.
@@ -76,11 +77,13 @@ function start(token) {
     if (Error.stackTraceLimit < 20) Error.stackTraceLimit = 20;
 
     const deploymentEnv = process.env.DEPLOYMENT_ENV ?? defaultDeploymentEnv(process.env.NODE_ENV);
+    // OpenTelemetry's standard variable: the Notis `start` script sets `notis`.
+    const serviceName = process.env.OTEL_SERVICE_NAME || 'opencouncil';
     const url = process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT || `${POSTHOG_EU_INGEST}/i/v1/logs`;
 
     const loggerProvider = new LoggerProvider({
         resource: resourceFromAttributes({
-            'service.name': 'opencouncil',
+            'service.name': serviceName,
             'deployment.environment.name': deploymentEnv,
             // The container's hostname: tells apart the lines of two instances, or of an
             // instance and its replacement during a deploy.
@@ -155,7 +158,7 @@ function start(token) {
         exiting = true;
         void loggerProvider.forceFlush({ timeoutMillis: FLUSH_TIMEOUT_MS }).catch(() => {}).finally(() => exit(code));
     };
-    process.stdout.write(`[telemetry] sending logs to ${new URL(url).host} as opencouncil (${deploymentEnv})\n`);
+    process.stdout.write(`[telemetry] sending logs to ${new URL(url).host} as ${serviceName} (${deploymentEnv})\n`);
     startRuntimeSamples(loggerProvider.getLogger('opencouncil.runtime'), SeverityNumber, requestCounts);
 
     /**
