@@ -9,6 +9,7 @@
     "start": "OTEL_SERVICE_NAME=notis node --require ../../telemetry.cjs ../../node_modules/.bin/next start",
     "test": "jest",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
     "prisma:generate": "prisma generate --schema prisma/schema.prisma && prisma generate --schema prisma/main-views.prisma",
     "prisma:migrate": "prisma migrate dev --schema prisma/schema.prisma",
     "prisma:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
