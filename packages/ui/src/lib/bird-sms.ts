@@ -35,36 +35,84 @@ export function redactPhones(text: string): string {
     return text.replace(/\+?(?:\d[\s().-]?){7,}\d/g, '[number]');
 }
 
+/**
+ * The first value that holds text: a number, or a string that is not blank.
+ * Bird can answer with an empty field, and `??` stops at an empty string, so
+ * the field after it, which holds the reason, would never be read.
+ */
+export function firstText(...values: unknown[]): string | undefined {
+    for (const value of values) {
+        if (typeof value === 'number') return String(value);
+        if (typeof value === 'string' && value.trim() !== '') return value;
+    }
+    return undefined;
+}
+
+type BirdEnvelope = { id?: unknown; status?: unknown; code?: unknown; message?: unknown; detail?: unknown; title?: unknown; details?: unknown };
+
+function envelopeOf(body: unknown): BirdEnvelope | null {
+    return typeof body === 'object' && body !== null ? (body as BirdEnvelope) : null;
+}
+
+const MAX_DETAIL_FIELDS = 10;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The field names in Bird's `details`, two levels deep (`template.parameters`),
+ * without their values. For a 422 they name the field that Bird refused. A
+ * value can hold the reader's number or text, so it never goes in.
+ */
+function detailFields(details: unknown): string[] {
+    if (!isPlainObject(details)) return [];
+    return Object.entries(details).flatMap(([key, value]) =>
+        isPlainObject(value) && Object.keys(value).length > 0
+            ? Object.keys(value).map(inner => `${key}.${inner}`)
+            : [key],
+    );
+}
+
+/**
+ * The reason of a Bird answer with an error status, for logs, operator alerts
+ * and a stored failure reason. It is Bird's own code and message, and the
+ * field names in its `details`, never the raw body: Bird can repeat the
+ * request in the body, with the number, the reader's name and the text.
+ * `body` is the parsed JSON, or null when there was none.
+ */
+export function birdErrorReason(status: number, body: unknown): string {
+    const envelope = envelopeOf(body);
+    const said = [firstText(envelope?.code), firstText(envelope?.message, envelope?.detail, envelope?.title)]
+        .filter((part): part is string => part !== undefined)
+        .map(redactPhones)
+        .join(' — ');
+    const fields = detailFields(envelope?.details);
+    const listed = fields.slice(0, MAX_DETAIL_FIELDS).map(redactPhones).join(', ');
+    const details = fields.length === 0
+        ? ''
+        : ` (details: ${listed}${fields.length > MAX_DETAIL_FIELDS ? `, … ${fields.length - MAX_DETAIL_FIELDS} more` : ''})`;
+    return said || details ? `HTTP ${status}:${said ? ` ${said}` : ''}${details}` : `HTTP ${status}`;
+}
+
+/** The reason of a 2xx answer that carries an immediate failure status, or null for any other answer. */
+export function birdRejectionReason(body: unknown): string | null {
+    const envelope = envelopeOf(body);
+    if (envelope?.status !== 'failed' && envelope?.status !== 'rejected') return null;
+    return redactPhones(firstText(envelope.detail, envelope.title) ?? `Bird status: ${envelope.status}`);
+}
+
 /** What Bird's answer says about the SMS. `body` is the parsed JSON, or null when there was none. */
 export function readBirdSmsReceipt(status: number, body: unknown): BirdSmsReceipt {
-    const envelope =
-        typeof body === 'object' && body !== null
-            ? (body as { id?: unknown; status?: unknown; code?: unknown; message?: unknown; detail?: unknown; title?: unknown })
-            : null;
     if (status < 200 || status >= 300) {
-        // Bird's own code and message, never the raw body: the body can echo the number.
-        const said = [envelope?.code, envelope?.message ?? envelope?.detail ?? envelope?.title]
-            .filter((part): part is string => typeof part === 'string' && part.length > 0)
-            .map(redactPhones)
-            .join(' — ');
-        return {
-            sent: false,
-            reason: said ? `HTTP ${status}: ${said}` : `HTTP ${status}`,
-            retryable: isRetryableBirdStatus(status),
-        };
+        return { sent: false, reason: birdErrorReason(status, body), retryable: isRetryableBirdStatus(status) };
     }
     // A 2xx body can still carry an immediate failure status.
-    if (envelope?.status === 'failed' || envelope?.status === 'rejected') {
-        const detail =
-            typeof envelope.detail === 'string'
-                ? envelope.detail
-                : typeof envelope.title === 'string'
-                  ? envelope.title
-                  : `Bird status: ${envelope.status}`;
-        return { sent: false, reason: redactPhones(detail), retryable: false };
-    }
+    const rejection = birdRejectionReason(body);
+    if (rejection !== null) return { sent: false, reason: rejection, retryable: false };
     // Sent means Bird's own receipt: a message id. A 2xx without one (a
     // proxy's error page) is not a send.
+    const envelope = envelopeOf(body);
     if (typeof envelope?.id !== 'string') {
         return { sent: false, reason: `HTTP ${status}, no message id`, retryable: false };
     }

@@ -1,3 +1,4 @@
+import { withErrorsWithoutArguments } from "@opencouncil/ui/lib/prisma-errors";
 import { PrismaClient as MainViewsClient } from "../../generated/main-client";
 import { env } from "@/env.mjs";
 
@@ -18,6 +19,12 @@ export function mainDb(): MainViewsClient {
   if (!env.MAIN_DATABASE_URL) {
     throw new Error("MAIN_DATABASE_URL is not set — guard callers with hasMainDb()");
   }
-  globalForMainDb.notisMainDb ??= new MainViewsClient({ datasourceUrl: env.MAIN_DATABASE_URL });
+  // Its queries can take a phone number: see withErrorsWithoutArguments.
+  globalForMainDb.notisMainDb ??= withErrorsWithoutArguments(
+    new MainViewsClient({
+      datasourceUrl: env.MAIN_DATABASE_URL,
+      log: [{ emit: "event", level: "error" }, { emit: "stdout", level: "warn" }],
+    }),
+  );
   return globalForMainDb.notisMainDb;
 }

@@ -12,6 +12,7 @@ import {
   extractMessageFields,
   extractOutboundPhone,
   extractPhone,
+  failureReasonOf,
   mapBirdMessageStatus,
   unwrapEvent,
   type BirdMessageLike,
@@ -363,5 +364,27 @@ describe("extractMessageFields", () => {
     expect(() => extractMessageFields(null, channelIds)).not.toThrow();
     expect(() => extractMessageFields({}, channelIds)).not.toThrow();
     expect(() => extractMessageFields("not an object", channelIds)).not.toThrow();
+  });
+});
+
+describe("failureReasonOf", () => {
+  it("keeps Meta's code and hides a number that the description quotes", () => {
+    const message = { error: { meta_error_code: 131026, description: "Receiver +30 690 000 0001 is incapable" } } as BirdMessageLike;
+
+    expect(failureReasonOf(message)).toBe("131026: Receiver [number] is incapable");
+  });
+
+  it("hides a number in a reason without an error object", () => {
+    expect(failureReasonOf({ reason: "undeliverable to 306900000001" } as BirdMessageLike)).toBe("undeliverable to [number]");
+  });
+
+  it("passes over an empty code or reason to the next text", () => {
+    expect(
+      failureReasonOf({ error: { meta_error_code: "", carrier_error_code: 34, description: "Carrier refused" } } as BirdMessageLike),
+    ).toBe("34: Carrier refused");
+    expect(failureReasonOf({ reason: "", failure: { description: "outside 24h window" } } as BirdMessageLike)).toBe(
+      "outside 24h window",
+    );
+    expect(failureReasonOf({ reason: "" } as BirdMessageLike)).toBeUndefined();
   });
 });

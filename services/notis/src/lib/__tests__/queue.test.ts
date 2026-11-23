@@ -1113,3 +1113,66 @@ describe("support requests", () => {
     expect(notes).toEqual([]);
   });
 });
+
+describe("a scheduled instant that the model wrote", () => {
+  /** processItem for one reactive wake that schedules a note at `at`, with
+   *  every alert and console line that the wake wrote. */
+  async function scheduleAt(at: string) {
+    const db = makeFakeDb({ subscriptions: [{ ...SUB }] });
+    seedClaim(db);
+    const anthropic = new FakeAnthropic([
+      {
+        content: [
+          toolUse("t1", "send_message", { text: "Η απάντηση." }),
+          toolUse("t2", "schedule_wakeup", { at, reason: "Να δω ξανά." }),
+          toolUse("t3", "finish_wake", { rationale: "Απάντησα." }),
+        ],
+        stop_reason: "tool_use",
+      },
+    ]);
+    const alerts: string[] = [];
+    const consoleLines: string[] = [];
+    const spies = (["log", "info", "warn", "error"] as const).map((level) =>
+      jest.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+        consoleLines.push(args.map(String).join(" "));
+      }),
+    );
+    try {
+      await processItem(ITEM, {
+        db,
+        bird: new FakeBird(),
+        deps: makeDeps(anthropic),
+        alert: async (m) => {
+          alerts.push(m);
+        },
+      });
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    return { db, alerts, consoleLines };
+  }
+
+  it("drops an instant that is not a time, and the alert gives its length only", async () => {
+    const { db, alerts, consoleLines } = await scheduleAt("+30 690 000 0001");
+
+    expect(db.store.scheduled).toHaveLength(0);
+    expect(alerts).toEqual([
+      "wake for sub1 scheduled an unparseable instant (16 characters) — note dropped",
+    ]);
+    expect(alerts.filter((m) => m.includes("690"))).toEqual([]);
+    expect(consoleLines.filter((line) => line.includes("690"))).toEqual([]);
+  });
+
+  it("schedules the note at a valid instant, with no alert", async () => {
+    const { db, alerts } = await scheduleAt("2026-11-24T09:00:00+02:00");
+
+    expect(alerts).toEqual([]);
+    expect(db.store.scheduled).toHaveLength(1);
+    expect(db.store.scheduled[0]).toMatchObject({
+      subscriptionId: "sub1",
+      runAfter: new Date("2026-11-24T07:00:00.000Z"),
+      reason: "Να δω ξανά.",
+      origin: "reply",
+    });
+  });
+});

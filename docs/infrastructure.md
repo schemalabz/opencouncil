@@ -125,9 +125,11 @@ When the preview is created, the `opencouncil-preview-create` script detects thi
 - **Better Stack**: production stdout, through the App Platform log destination of the `opencouncil` service.
 - **Paths**: request records and lines take the path from the request line, remove the query string, and redact credentials in the path (`/mcp/mcp_…`, `/api/join/…`). `src/lib/utils/logSafePath.cjs` holds the one list for `telemetry.cjs` and for the app.
 - **Personal data**: nothing masks log output. The code keeps personal data out of log lines where they start:
-  - `createPrismaClient` rewrites Prisma errors without the arguments of the call.
+  - Every Prisma client rewrites its errors without the arguments of the call: the app's (`createPrismaClient`) and the two Notis clients (`notisDb()`, `mainDb()`). They use `withErrorsWithoutArguments` from `@opencouncil/ui/lib/prisma-errors`. Prisma emits an error event for every failed query, so an error that the code expects and handles, such as a unique constraint race, also writes a `prisma:error` line at error level.
+  - A Bird error keeps Bird's code and message, and the field names in its `details` without their values, with any phone number hidden (`birdErrorReason` in `@opencouncil/ui/lib/bird-sms`). Bird can repeat the request in the body, with the number, the reader's name and the text. The reason goes to the console, the alerts and the stored failure reason. A failure reason from a delivery webhook hides numbers too.
+  - The Notis Anthropic client writes only the SDK's log messages, never the request or the response that come with them, at every `ANTHROPIC_LOG` level. It also removes the model's tool input from the SDK's error for a tool input that is not valid JSON.
   - `executeElasticsearchWithRetry` removes the query from Elasticsearch errors.
-  - A lint rule (`consolePersonalDataSelectors` in `eslint.config.mjs`) checks console calls, in `.cjs` files too.
+  - A lint rule (`consolePersonalDataSelectors` in `eslint.config.mjs`) checks console calls, in `.cjs` files too. It does not check Notis: the root ESLint config ignores `services/**`.
   - `tests/integration/log-personal-data.test.ts` runs the app's paths with canary values.
 
   Two PostHog settings find a line that still leaks:

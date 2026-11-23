@@ -1,4 +1,11 @@
-import { birdSmsEndpoint, birdSmsPayload, readBirdSmsReceipt } from "@opencouncil/ui/lib/bird-sms";
+import {
+  birdErrorReason,
+  birdRejectionReason,
+  birdSmsEndpoint,
+  birdSmsPayload,
+  isRetryableBirdStatus,
+  readBirdSmsReceipt,
+} from "@opencouncil/ui/lib/bird-sms";
 import { env } from "@/env.mjs";
 import { TEMPLATES, type TemplateName } from "@/agent/templates";
 import { type BirdMessageLike, fullBodyText } from "@/lib/bird-extract";
@@ -78,16 +85,6 @@ export interface BirdLike {
   }): Promise<string | null>;
 }
 
-/**
- * Which HTTP statuses are worth retrying with the same idempotency key. 5xx
- * plus the two transient 4xx: 408 is a timeout and 429 a rate limit, and both
- * say "later", not "never". Classifying them terminal made a rate-limited
- * reply unrecoverable, because the sweeper only retries rows still `pending`.
- */
-export function isRetryableStatus(status: number): boolean {
-  return status >= 500 || status === 408 || status === 429;
-}
-
 /** No Bird call may outlive this. The sweeper's claim uses the same value as
  *  its staleness window, so a hung send is retaken exactly once it can no
  *  longer be in flight. */
@@ -123,9 +120,6 @@ export function templateProjectId(name: TemplateName): string | undefined {
 
 interface BirdResponseEnvelope {
   id?: string;
-  status?: string;
-  detail?: string;
-  title?: string;
 }
 
 const NOT_CONFIGURED: BirdSendResult = {
@@ -143,9 +137,10 @@ export const FALLBACK_LINK_PATH = "explain";
  * Meta refuses a parameter carrying a newline, a tab, or more than four
  * consecutive spaces: error 132018, «Param text cannot have new-line/tab
  * characters or more than 4 consecutive spaces». Bird answers 4xx, which
- * `isRetryableStatus` treats as terminal. The queue then falls through to the
- * SMS leg, so the reader is not lost — but a multi-segment Greek SMS and an
- * operator alert is a poor way to deliver a message WhatsApp would have taken.
+ * `isRetryableBirdStatus` treats as terminal. The queue then falls through to
+ * the SMS leg, so the reader is not lost — but a multi-segment Greek SMS and
+ * an operator alert is a poor way to deliver a message WhatsApp would have
+ * taken.
  * A production send went this way the day this was written.
  *
  * The agent writes multi-sentence Greek into one variable, so a single line
@@ -206,11 +201,10 @@ interface RawBirdResponse {
   ok: boolean;
   status: number;
   json: Record<string, unknown> | null;
-  text: string | null;
   networkError?: string;
 }
 
-async function birdRequest(url: string, init: RequestInit & { timeoutMs: number }) {
+async function birdRequest(url: string, init: RequestInit & { timeoutMs: number }): Promise<RawBirdResponse> {
   const { timeoutMs, ...rest } = init;
   try {
     const response = await fetch(url, {
@@ -229,13 +223,12 @@ async function birdRequest(url: string, init: RequestInit & { timeoutMs: number 
     } catch {
       json = null;
     }
-    return { ok: response.ok, status: response.status, json, text };
+    return { ok: response.ok, status: response.status, json };
   } catch (error) {
     return {
       ok: false,
       status: 0,
       json: null,
-      text: null,
       networkError: error instanceof Error ? error.message : "Unknown error",
     };
   }
@@ -255,31 +248,26 @@ async function birdFetch(
 }
 
 /** Map a raw response to the send-result contract shared by every method:
- *  network → retryable, 5xx → retryable, 4xx and in-body rejections → not. */
+ *  network → retryable, 5xx → retryable, 4xx and in-body rejections → not.
+ *  The reason is Bird's code and message, and the field names of its details
+ *  without their values (see birdErrorReason): it goes to the console, the
+ *  alerts and the stored failure reason. */
 function toSendResult(raw: RawBirdResponse, what: string): BirdSendResult {
   if (raw.networkError) {
     console.error(`Bird ${what} error:`, raw.networkError);
     return { success: false, retryable: true, error: raw.networkError };
   }
   if (!raw.ok) {
-    console.error(`Bird ${what} failed (${raw.status}):`, raw.text);
-    return {
-      success: false,
-      status: raw.status,
-      retryable: isRetryableStatus(raw.status),
-      error: `API returned ${raw.status}: ${raw.text}`,
-    };
+    const reason = birdErrorReason(raw.status, raw.json);
+    console.error(`Bird ${what} failed:`, reason);
+    // 408 and 429 must stay retryable here: the sweeper retries only rows
+    // still `pending`, so a terminal rate limit loses the reply for good.
+    return { success: false, status: raw.status, retryable: isRetryableBirdStatus(raw.status), error: reason };
   }
-  const envelope = (raw.json ?? {}) as BirdResponseEnvelope;
   // A 2xx body can still carry an immediate failure status.
-  if (envelope.status === "failed" || envelope.status === "rejected") {
-    return {
-      success: false,
-      retryable: false,
-      error: envelope.detail || envelope.title || `Bird status: ${envelope.status}`,
-    };
-  }
-  return { success: true, messageId: envelope.id };
+  const rejection = birdRejectionReason(raw.json);
+  if (rejection !== null) return { success: false, retryable: false, error: rejection };
+  return { success: true, messageId: (raw.json as BirdResponseEnvelope | null)?.id };
 }
 
 /**
@@ -295,7 +283,6 @@ function toSendResult(raw: RawBirdResponse, what: string): BirdSendResult {
  */
 export function extractConflictingConversationId(
   json: Record<string, unknown> | null,
-  _text: string | null,
 ): string | undefined {
   // details.* ONLY, like the main app's battle-tested extractor: a root-level
   // `id` on an error body is a request or incident identifier, and adopting
@@ -410,7 +397,7 @@ export const realBird: BirdLike = {
     );
 
     if (raw.status === 409) {
-      const conversationId = extractConflictingConversationId(raw.json, raw.text);
+      const conversationId = extractConflictingConversationId(raw.json);
       if (conversationId) {
         return { success: false, retryable: false, alreadyExisted: true, conversationId };
       }
@@ -419,7 +406,7 @@ export const realBird: BirdLike = {
         success: false,
         status: 409,
         retryable: false,
-        error: `Conversation conflict without a recoverable id: ${raw.text}`,
+        error: `Conversation conflict without a recoverable id: ${birdErrorReason(raw.status, raw.json)}`,
       };
     }
 
@@ -453,8 +440,8 @@ export const realBird: BirdLike = {
     });
     if (!raw.ok) {
       console.error(
-        `Bird read message ${messageId} failed (${raw.status}):`,
-        raw.networkError ?? raw.text,
+        `Bird read message ${messageId} failed:`,
+        raw.networkError ?? birdErrorReason(raw.status, raw.json),
       );
       return null;
     }
@@ -486,7 +473,7 @@ export const realBird: BirdLike = {
     // not a send, whatever the body says.
     const receipt = readBirdSmsReceipt(raw.status, raw.json);
     if (!receipt.sent) {
-      console.error(`Bird sms failed (${raw.status}):`, receipt.reason);
+      console.error("Bird sms failed:", receipt.reason);
       return { success: false, status: raw.status, retryable: receipt.retryable, error: receipt.reason };
     }
     return { success: true, messageId: receipt.messageId };
