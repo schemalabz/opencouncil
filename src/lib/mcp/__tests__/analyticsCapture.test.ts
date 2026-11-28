@@ -131,4 +131,36 @@ describe('MCP analytics', () => {
             expect(payload).not.toContain(TOKEN);
         }
     });
+
+    it('delivers an authenticated tool event through the Node SDK and accepts the ingestion receipt', async () => {
+        const [event] = await callEcho(authInfoFor({ userId: 'user-1' }));
+        const { PostHog } = jest.requireActual<typeof import('posthog-node')>('posthog-node');
+        const delivered: unknown[] = [];
+        const errors: unknown[] = [];
+        const client = new PostHog('phc_test', {
+            host: 'https://ingest.example',
+            captureCompression: 'none',
+            fetchRetryCount: 0,
+            fetch: async (url, options) => {
+                expect(new URL(url).pathname).toBe('/i/v1/analytics/events');
+                if (typeof options.body !== 'string') throw new Error('Expected an uncompressed event body');
+                const batchSchema = z.object({ batch: z.array(z.object({ uuid: z.string() }).passthrough()) });
+                const { batch } = batchSchema.parse(JSON.parse(options.body));
+                delivered.push(...batch);
+                const results = Object.fromEntries(batch.map(item => [item.uuid, { result: 'ok' }]));
+                return Response.json({ results });
+            },
+        });
+        client.on('error', error => errors.push(error));
+        client.capture(event);
+        await client.shutdown();
+
+        expect(errors).toEqual([]);
+        expect(delivered).toEqual([expect.objectContaining({
+            event: '$mcp_tool_call',
+            properties: expect.objectContaining({ mcp_authenticated: true, $mcp_tool_name: 'echo' }),
+        })]);
+        expect(JSON.stringify(delivered)).not.toContain(SECRET_ARG);
+        expect(JSON.stringify(delivered)).not.toContain(TOKEN);
+    });
 });
