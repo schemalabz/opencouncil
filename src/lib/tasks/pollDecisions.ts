@@ -129,7 +129,7 @@ export async function pollDecisionsForMeeting(
                     agendaSectionIndex: true,
                     nonAgendaReason: true,
                     discussedIn: { select: { id: true } },
-                    decision: { select: { ada: true, title: true, pdfUrl: true, extraction: true, extractorVersion: true } },
+                    decision: { select: { ada: true, title: true, pdfUrl: true, extraction: true, extractorVersion: true, decisionNumber: true, enteredById: true } },
                 },
                 where: DECISION_ELIGIBLE_SUBJECT_WHERE,
             },
@@ -216,7 +216,7 @@ export async function pollDecisionsForMeeting(
                 ownOpen,
             ],
         },
-        select: { ada: true, meetingDate: true, readStatus: true, councilMeetingId: true, decisionId: true, dismissedAt: true },
+        select: { ada: true, meetingDate: true, readStatus: true, councilMeetingId: true, decisionId: true, dismissedAt: true, decisionNumber: true },
     });
 
     // The extractor is told the body's conventions as sentences; the glossary lives in messages/en/admin.json.
@@ -251,6 +251,8 @@ export async function pollDecisionsForMeeting(
             meetingDate: k.meetingDate ? k.meetingDate.toISOString().split('T')[0] : null,
             readStatus: k.readStatus,
             ...(k.councilMeetingId === councilMeetingId && !k.decisionId && !k.dismissedAt ? { own: true } : {}),
+            // Tasks does not read a known document again, so it gets the number here.
+            ...(k.decisionNumber ? { decisionNumber: k.decisionNumber } : {}),
         })),
         lookupAdas: options?.lookupAdas?.length ? options.lookupAdas : undefined,
         subjects: sortedSubjects.map(s => ({
@@ -258,9 +260,15 @@ export async function pollDecisionsForMeeting(
             name: agendaItemTitleOrName(s),
             agendaItemIndex: s.agendaItemIndex,
             nonAgendaReason: s.nonAgendaReason,
+            // The number the office entered from its Draft Minutes, for an item whose
+            // document is not linked yet: a document of the meeting with that number
+            // is the item's document, with no title match (issue 1029).
+            ...(s.decision?.enteredById && !s.decision.pdfUrl && s.decision.decisionNumber ? { enteredDecisionNumber: s.decision.decisionNumber } : {}),
             // A decision with no ΑΔΑ is an uploaded or external PDF: it has
             // no Diavgeia record, but extraction reads it by its URL.
-            ...(s.decision ? {
+            // A decision the office entered with no document yet is no document to
+            // read: the poll looks for one as for a subject with no decision.
+            ...(s.decision?.pdfUrl ? {
                 existingDecision: {
                     ...(s.decision.ada ? { ada: s.decision.ada } : {}),
                     decisionTitle: s.decision.title ?? '',
@@ -425,6 +433,7 @@ export async function requestPollDecisionForSubject(subjectId: string): Promise<
             agendaItemIndex: true,
             nonAgendaReason: true,
             withdrawn: true,
+            noDecision: true,
             cityId: true,
             councilMeetingId: true,
             councilMeeting: { select: DECISION_KIND_SELECT },
@@ -435,7 +444,7 @@ export async function requestPollDecisionForSubject(subjectId: string): Promise<
     // which the meeting poll this dispatches to runs. Asking the same question
     // here is what keeps the button from offering a poll that then refuses the
     // subject: an out-of-agenda item carries no agendaItemIndex.
-    if (!subject || !isRecordSubject(subject) || subject.withdrawn) {
+    if (!subject || !isRecordSubject(subject) || subject.withdrawn || subject.noDecision) {
         throw new Error(
             `Subject not eligible for decisions (agendaItemIndex=${subject?.agendaItemIndex ?? 'null'}, ` +
             `nonAgendaReason=${subject?.nonAgendaReason ?? 'null'}, withdrawn=${subject?.withdrawn ?? 'n/a'})`,
@@ -1016,7 +1025,7 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
                 const freshRead = !d.fromKnown && d.readStatus !== 'unread';
                 const promoted = await tx.decision.findUnique({
                     where: { ada: d.ada },
-                    select: { id: true },
+                    select: { id: true, enteredById: true, decisionNumber: true },
                 });
                 // Resolve the declared session to one of our meetings (same body).
                 let councilMeetingId: string | null = null;
@@ -1091,11 +1100,17 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
                 });
 
                 // Promotion copies the document's self-declared identity onto the Decision.
-                if (promoted && (d.decisionNumber || d.meetingDate)) {
+                // The number of a decision the office entered stays the office's
+                // (issue 1029); the derivation compares the two. An echo of a known
+                // document carries the number of an earlier read: it fills a
+                // Decision that has none, and never replaces one, which a person
+                // or an extraction may have written since.
+                const documentNumber = promoted?.enteredById || (!freshRead && promoted?.decisionNumber) ? null : d.decisionNumber;
+                if (promoted && (documentNumber || d.meetingDate)) {
                     await tx.decision.update({
                         where: { id: promoted.id },
                         data: {
-                            ...(d.decisionNumber ? { decisionNumber: d.decisionNumber } : {}),
+                            ...(documentNumber ? { decisionNumber: documentNumber } : {}),
                             ...(d.meetingDate ? { meetingDate: new Date(`${d.meetingDate}T00:00:00Z`) } : {}),
                         },
                     });
@@ -1117,7 +1132,7 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
                     // match may have been wrong (ADA conflict), so this data is unreliable.
                     const existingDecision = await tx.decision.findFirst({
                         where: { subjectId: decision.subjectId },
-                        select: { id: true, subjectId: true, title: true, protocolNumber: true, publishDate: true, ada: true, decisionNumber: true },
+                        select: { id: true, subjectId: true, title: true, protocolNumber: true, publishDate: true, ada: true, decisionNumber: true, enteredById: true },
                     });
                     if (!existingDecision) {
                         console.log(`Skipping extraction for subject ${decision.subjectId} — no linked Decision`);
@@ -1132,6 +1147,9 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
                     // own number, so it is not trusted here — during deploy skew the
                     // number stays null and the next poll's reading fills it.
                     const extractedDecisionNumber = decision.decisionNumber ?? null;
+                    // The office's entry keeps its number and its «Περίληψη» (issue
+                    // 1029). The reading still keeps the document's own in `extraction`.
+                    const entered = existingDecision.enteredById !== null;
 
                     // 1. Update Decision excerpt, references, and backfill metadata if missing
                     await tx.decision.updateMany({
@@ -1139,10 +1157,10 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
                         data: {
                             excerpt: decision.excerpt || null,
                             references: decision.references || null,
-                            summary: decision.summary || null,
+                            ...(entered ? {} : { summary: decision.summary || null }),
                             // A decision with no ΑΔΑ carries the number its clerk
                             // typed from the document; the reading only fills a gap.
-                            ...(extractedDecisionNumber && (existingDecision.ada || !existingDecision.decisionNumber)
+                            ...(!entered && extractedDecisionNumber && (existingDecision.ada || !existingDecision.decisionNumber)
                                 ? { decisionNumber: extractedDecisionNumber } : {}),
                             ...(!existingDecision.title && decision.diavgeiaTitle ? { title: decision.diavgeiaTitle } : {}),
                             ...(!existingDecision.protocolNumber && decision.diavgeiaProtocolNumber ? { protocolNumber: decision.diavgeiaProtocolNumber } : {}),
@@ -1151,7 +1169,7 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
                     });
 
                     // 1b. Keep what the document states, as read, beside the derived rows.
-                    await storeDecisionFacts(tx, existingDecision.id, decision, { taskId, extractorVersion: task.version != null ? String(task.version) : null });
+                    await storeDecisionFacts(tx, existingDecision.id, decision, { taskId, extractorVersion: task.version != null ? String(task.version) : null, entered });
 
                     // TODO: Re-enable once the codebase stops using `agendaItemIndex !== null`
                     // as a proxy for "is a regular agenda item". Currently, most display

@@ -636,6 +636,7 @@
                 "NAME_MATCHED_TWICE": "One name, two people",
                 "OUT_OF_AGENDA_PLACED_FIRST": "Долазак или одлазак ван дневног реда, пре прве тачке",
                 "VOTE_BY_ABSENT_MEMBER": "Vote by an absent member",
+                "ENTRY_DISAGREES": "Унос се разликује од документа",
                 "NO_VOTE_RESULT": "No vote result"
             },
             "messages": {
@@ -666,6 +667,7 @@
                 "NAME_MATCHED_TWICE": "Име „{name}” упарено је са различитим особама у различитим одлукама ове седнице. Пронађите праву особу и исправите упаривање.",
                 "OUT_OF_AGENDA_PLACED_FIRST": "{kind, select, ARRIVAL {Долазак је наведен} other {Одлазак је наведен}} током тачака ван дневног реда, али ова седница нема тачку ван дневног реда. Те тачке се разматрају пре дневног реда, па {kind, select, ARRIVAL {долазак} other {одлазак}} важи од прве тачке. Ако прве тачке члана изгледају погрешно, проверите одлуку.",
                 "VOTE_BY_ABSENT_MEMBER": "Одлука наводи члана са гласом ({vote, select, FOR {ЗА} AGAINST {ПРОТИВ} ABSTAIN {УЗДРЖАН} PRESENT {ПРИСУТАН} DID_NOT_VOTE {НИЈЕ ГЛАСАО} other {{vote}}}), али се члан на овој тачки сматра одсутним. Глас остаје. Или је глас погрешан или одсуство: проверите одлуку и наведене доласке и одласке.",
+                "ENTRY_DISAGREES": "{kind, select, decisionNumber {Унос из радног записника наводи број одлуке {entered}, а документ наводи {document}. Важи унос.} result {Унос наводи {entered, select, unanimous {једногласно} majority {већином} none {без резултата} other {{entered}}}, а документ наводи {document, select, unanimous {једногласно} majority {већином} none {без резултата} other {{document}}}. Важи унос.} vote {Унос члану даје {entered, select, FOR {ЗА} AGAINST {ПРОТИВ} ABSTAIN {УЗДРЖАН} PRESENT {ПРИСУТАН} DID_NOT_VOTE {НИЈЕ ГЛАСАО} none {без гласа} other {{entered}}}, а документ даје {document, select, FOR {ЗА} AGAINST {ПРОТИВ} ABSTAIN {УЗДРЖАН} PRESENT {ПРИСУТАН} DID_NOT_VOTE {НИЈЕ ГЛАСАО} none {без гласа} other {{document}}}. Важи унос.} rollCall {Унос наводи члана као {entered, select, PRESENT {присутан} other {одсутан}} на почетку, а одлуке га наводе као {document, select, PRESENT {присутан} other {одсутан}}. Важи унос.} other {Унос и документ наводе различите чињенице. Важи унос.}}",
                 "NO_VOTE_RESULT": "Одлука наводи ΑΠΟΦΑΣΙΖΕΙ, али читање нема резултат гласања: ни формулацију, ни наведене гласаче, ни пребројавање. Тачка остаје без гласова. Проверите читање у PDF-у."
             },
             "tallyDiff": "{type, select, FOR {ЗА} AGAINST {ПРОТИВ} ABSTAIN {УЗДРЖАН} PRESENT {ПРИСУТАН} DID_NOT_VOTE {НИЈЕ ГЛАСАО} other {{type}}}: у одлуци {printed}, израчунато {derived}"
@@ -773,6 +775,7 @@
             },
             "why": {
                 "read": {
+                    "ENTRY_DISAGREES": "Канцеларија је унела седницу из радног записника, а документ наводи други број одлуке, други резултат, други глас члана или друге присутне на почетку. Важи унос; проблем показује разлику ради провере.",
                     "LAYOUT_DISAGREES": "Документ одлуке штампа присуство на почетку у другачијем распореду од оног који описују правила органа. Једно од то двоје је погрешно.",
                     "ITEM_NUMBER_DISAGREES": "Одлука наводи другу тачку од оне са којом је повезана. Ако је веза погрешна, сви њени подаци иду на погрешну тачку.",
                     "UNREAD_DOCUMENT": "Одлука нема сачувано читање. Њена тачка остаје без гласова, а ко је био присутан израчунава се из осталих одлука.",
@@ -1014,6 +1017,11 @@
             "label": "Sekretar nije upisan u «Τα Μέλη»",
             "description": "Spisak članova na kraju dokumenta izostavlja sekretara tela, kao i onoga ko predsedava.",
             "hint": "The member list at the end of the document (ΤΑ ΜΕΛΗ) leaves out the body's secretary as well as whoever presides; both sign beside it. Return the list exactly as printed and do not add them to it."
+        },
+        "decisionNumbersFollowDiscussion": {
+            "label": "Brojevi odluka prate redosled rasprave",
+            "description": "Telo numeriše odluke redosledom kojim je raspravljalo o tačkama. Bez transkripta, redosled tačaka na sednici proizlazi iz brojeva.",
+            "hint": "The body numbers its decisions in the order in which it took up the items, so a lower decision number was decided earlier in the meeting."
         },
         "namedVoters": {
             "none": {

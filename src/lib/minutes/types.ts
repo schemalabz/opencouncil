@@ -206,6 +206,8 @@ export interface MinutesSubject {
     agendaSectionIndex: number | null;
     nonAgendaReason: NonAgendaReason | null;
     withdrawn: boolean;
+    /** The body took no decision on the item: it waits for no document. */
+    noDecision: boolean;
     name: string;
 
     discussedWith: {

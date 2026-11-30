@@ -7,7 +7,7 @@ export const CONVENTION_FIELDS = {
     attendanceChangeAnchors: ['agenda_item', 'decision_number', 'phase', 'subject'],
     namedVoters: ['none', 'dissenters_only', 'all', 'all_when_split'],
 } as const;
-export const CONVENTION_FLAGS = ['statesPerDecisionAttendance', 'statesPerVoteAbsence', 'usesSubstitutes', 'mayorStatedSeparately', 'listOmitsSecretary'] as const;
+export const CONVENTION_FLAGS = ['statesPerDecisionAttendance', 'statesPerVoteAbsence', 'usesSubstitutes', 'mayorStatedSeparately', 'listOmitsSecretary', 'decisionNumbersFollowDiscussion'] as const;
 export type RollCallLayout = (typeof CONVENTION_FIELDS.rollCallLayout)[number];
 export type PresentListMeaning = (typeof CONVENTION_FIELDS.presentListMeaning)[number];
 export type AttendanceChangeAnchor = (typeof CONVENTION_FIELDS.attendanceChangeAnchors)[number];
@@ -68,6 +68,13 @@ const conventionsRecordFields = {
     mayorStatedSeparately: z.boolean(),
     /** ΤΑ ΜΕΛΗ leaves the body's secretary out, as every body's leaves out whoever presides. Absent on records written before 2026-09-22. */
     listOmitsSecretary: z.boolean().optional(),
+    /**
+     * The body numbers its decisions in the order in which it took up the items
+     * (Zografou council and committee). The derivation then orders the subjects by
+     * their decision numbers when every subject has one. Absent on records written
+     * before 2026-11-30.
+     */
+    decisionNumbersFollowDiscussion: z.boolean().optional(),
     notes: z.string().optional(),
     provenance: z.object({
         source: z.enum(['profile', 'manual']),

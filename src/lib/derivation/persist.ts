@@ -6,11 +6,15 @@ import type { DerivationInput, DerivationOutput, Issue } from './types';
 
 /** Replace the meeting's derived rows (source = decision), per subject and per meeting, with the output. */
 export async function applyDerivation(input: DerivationInput, output: DerivationOutput, taskId: string | null = null): Promise<void> {
+    const entered = new Set(input.entries.map(e => e.subjectId));
     await replaceDerivedRows(
         { cityId: input.cityId, meetingId: input.meetingId },
         input.subjects.map(s => s.id),
         output.attendance.map(a => ({ subjectId: a.subjectId, personId: a.personId, status: a.status })),
-        output.votes.map(v => ({ subjectId: v.subjectId, personId: v.personId, voteType: v.voteType })),
+        // The votes the office named are its own manual rows already; writing them
+        // again as derived rows would give the member two rows of one vote.
+        output.votes.filter(v => !(v.origin === 'stated' && entered.has(v.subjectId)))
+            .map(v => ({ subjectId: v.subjectId, personId: v.personId, voteType: v.voteType })),
         output.rollCall.map(r => ({ personId: r.personId, status: r.status })),
         output.events,
         taskId,
@@ -36,16 +40,21 @@ export async function applyDerivation(input: DerivationInput, output: Derivation
  *   like any subject's, no vote is derived for it, and it is an issue on its own
  *   subject (`UNREAD_DOCUMENT`) — which is why the guard reads votes and not
  *   attendance, or the rows one run writes for that subject would refuse the
- *   next. A meeting with no facts at all is never written.
+ *   next. A meeting with no facts at all is never written. A subject the office
+ *   entered takes its rows from the entry, so its page does not count here.
  * - **No roll call.** Neither the pages resolve one — none prints one, or no
  *   roll call has a strict majority — nor another source states one. Presence
  *   is a replay of the roll call, so an empty one derives nobody present
  *   anywhere — again not a correction of the stored rows but their deletion.
  */
 export function derivationSkipIssue(input: DerivationInput): Issue | null {
-    const unread = input.documents.filter(d => !d.hasExtraction);
+    // A page of a subject the office entered is never the source of its rows, so
+    // the page being unread loses nothing; and a meeting with an entry has facts.
+    const entered = new Set(input.entries.map(e => e.subjectId));
+    const unread = input.documents.filter(d => !d.hasExtraction && !entered.has(d.subjectId));
     const holdsVotes = new Set(input.subjectIdsWithStoredVotes);
-    if (unread.length > 0 && (unread.length === input.documents.length || unread.some(d => holdsVotes.has(d.subjectId)))) {
+    const noFactsAtAll = unread.length === input.documents.length && input.entries.length === 0;
+    if (unread.length > 0 && (noFactsAtAll || unread.some(d => holdsVotes.has(d.subjectId)))) {
         return {
             code: 'NO_STORED_FACTS', source: null,
             params: { missing: unread.length, total: input.documents.length },

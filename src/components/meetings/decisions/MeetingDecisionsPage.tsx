@@ -57,6 +57,7 @@ import type { ConventionsPanel } from '@/components/meetings/decisions/rail/Conv
 import type { DerivationOutput } from '@/lib/derivation/types';
 import { nameIssue } from '@/lib/derivation/issueText';
 import { authorityHasDocument } from '@/lib/utils/authority';
+import { withDocument } from '@/lib/decisions/document';
 
 /** MeetingCandidate as it arrives over JSON — dates serialized to strings. */
 type CandidateView = Omit<MeetingCandidate, 'publishDate' | 'meetingDate'> & {
@@ -1497,8 +1498,10 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
             };
         }
         const entry = Object.entries(decisions).find(([, decision]) => decision.id === viewing.id);
-        if (!entry) return null;
-        const [subjectId, decision] = entry;
+        // A decision the office entered has no document to show yet.
+        const decision = withDocument(entry?.[1]);
+        if (!entry || !decision) return null;
+        const subjectId = entry[0];
         const subject = subjectById.get(subjectId);
         return {
             title: decision.title,

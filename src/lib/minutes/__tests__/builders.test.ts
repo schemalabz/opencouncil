@@ -224,7 +224,7 @@ describe('buildVoteResult', () => {
         expect(result).toMatchObject({ isUnanimous: true, passed: true });
     });
 
-    it('is not unanimous when abstains are present', () => {
+    it('is unanimous when members voted λευκό and nobody voted κατά (issue 1029)', () => {
         const votes = [
             makeVote('p1', 'Alice', 'FOR'),
             makeVote('p2', 'Bob', 'FOR'),
@@ -233,7 +233,7 @@ describe('buildVoteResult', () => {
 
         const result = buildVoteResult(votes, [], null, simpleResolver, noElectedOrder);
 
-        expect(result).toMatchObject({ isUnanimous: false, passed: true });
+        expect(result).toMatchObject({ isUnanimous: true, passed: true });
     });
 
     it('single FOR vote is unanimous and passed', () => {
@@ -1195,5 +1195,23 @@ describe('buildProceduralVotes', () => {
 
     it('ignores procedural utterances with no subject', () => {
         expect(buildProceduralVotes([u(10, 'PROCEDURAL_VOTE', null)], subjects)).toEqual([]);
+    });
+});
+
+describe('orderedMinutesSubjects by decision number (issue 1029)', () => {
+    const subject = (id: string, agendaItemIndex: number, decisionNumber: string | null, withdrawn = false) => ({
+        id, agendaItemIndex, agendaSectionIndex: null, nonAgendaReason: null, discussedIn: null, withdrawn, decision: decisionNumber === null ? null : { decisionNumber },
+    });
+
+    it('orders by the decision numbers when the body numbers in the order of discussion and no transcript gives an order', () => {
+        const subjects = [subject('a', 1, '12/2026'), subject('b', 2, '10/2026'), subject('w', 3, null, true), subject('c', 4, '11/2026')];
+        expect(orderedMinutesSubjects(subjects, new Map(), { byDecisionNumber: true }).map(s => s.id)).toEqual(['b', 'c', 'w', 'a']);
+    });
+
+    it('keeps the agenda order when a subject has no number, and the transcript order when there is one', () => {
+        const gap = [subject('a', 1, '12/2026'), subject('b', 2, null)];
+        expect(orderedMinutesSubjects(gap, new Map(), { byDecisionNumber: true }).map(s => s.id)).toEqual(['a', 'b']);
+        const numbered = [subject('a', 1, '12/2026'), subject('b', 2, '10/2026')];
+        expect(orderedMinutesSubjects(numbered, new Map([['a', 10], ['b', 20]]), { byDecisionNumber: true }).map(s => s.id)).toEqual(['a', 'b']);
     });
 });

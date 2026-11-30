@@ -205,3 +205,29 @@ export function agendaDescriptionsByRowId(
     if (changedSince) return new Map();
     return new Map(toUpdate.map(({ incoming, existingId }) => [existingId, incoming.description]));
 }
+
+/**
+ * A subject that holds what the office entered from its Draft Minutes (issue
+ * 1029): it added the subject, edited its title or its withdrawn mark, or
+ * entered its decision. No re-run of processAgenda or summarize deletes it, and
+ * neither takes back the office's title or withdrawn mark.
+ */
+export function isHeldByOffice(subject: {
+    createdById: string | null;
+    editedById: string | null;
+    decision?: { enteredById: string | null } | null;
+}): boolean {
+    return subject.createdById !== null || subject.editedById !== null || !!subject.decision?.enteredById;
+}
+
+/**
+ * Whether the out-of-agenda items of the meeting are the complete list, as the
+ * agenda items are: the office entered its own, or marked that there are none.
+ * Summarize then assigns the discussion to them and adds no other.
+ */
+export function outOfAgendaListClosed(
+    subjects: ReadonlyArray<{ createdById: string | null; nonAgendaReason: string | null }>,
+    noOutOfAgendaItems: boolean,
+): boolean {
+    return noOutOfAgendaItems || subjects.some(s => s.createdById !== null && s.nonAgendaReason === 'outOfAgenda');
+}

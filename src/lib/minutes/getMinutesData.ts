@@ -1,6 +1,7 @@
 // Callers authorize (the minutes and decisions routes gate on editing rights); the
 // data function itself must also run from scripts, outside a request.
 import { getCouncilMeetingDirect } from '@/lib/db/meetings';
+import { parseDecisionConventions } from '@/lib/decisionConventions';
 import { getSubjectsForMeeting } from '@/lib/db/subject';
 import { getExtractedDataForMeeting, getMeetingAttendance, SubjectExtractedData } from '@/lib/db/decisions';
 import { getDecisionReadingsForMeeting } from '@/lib/db/decisionFacts';
@@ -165,7 +166,13 @@ export async function getMinutesData(
     };
 
     // The subjects in discussion order, their temporal windows, and every utterance assigned to one bucket.
-    const { ordered: sortedSubjects, assignment } = minutesSections(sectionSubjects, allUtterances);
+    // The order the derivation walks too: a body whose decision numbers follow
+    // the discussion is ordered by them while no transcript gives an order (issue 1029).
+    const body = meeting.administrativeBodyId
+        ? await prisma.administrativeBody.findUnique({ where: { id: meeting.administrativeBodyId }, select: { decisionConventions: true } })
+        : null;
+    const byDecisionNumber = parseDecisionConventions(body?.decisionConventions)?.decisionNumbersFollowDiscussion === true;
+    const { ordered: sortedSubjects, assignment } = minutesSections(sectionSubjects, allUtterances, { byDecisionNumber });
 
     function buildTranscriptEntries(subjectId: string): MinutesTranscriptEntry[] {
         const utterances = assignment.utterancesBySubject.get(subjectId) || [];
@@ -250,6 +257,7 @@ export async function getMinutesData(
             agendaSectionIndex: s.agendaSectionIndex,
             nonAgendaReason: s.nonAgendaReason,
             withdrawn: s.withdrawn,
+            noDecision: s.noDecision,
             name: agendaItemTitleOrName(s),
             discussedWith: s.discussedIn ? {
                 id: s.discussedIn.id,
@@ -258,7 +266,8 @@ export async function getMinutesData(
                 nonAgendaReason: s.discussedIn.nonAgendaReason,
             } : null,
             discussedElsewhere: discussedElsewhere.length > 0 ? discussedElsewhere : null,
-            decision: s.decision ? {
+            // A decision the office entered has no document yet (issue 1029); the minutes print documents.
+            decision: s.decision?.pdfUrl ? {
                 decisionNumber: s.decision.decisionNumber ?? null,
                 protocolNumber: s.decision.protocolNumber,
                 excerpt: s.decision.excerpt ?? null,

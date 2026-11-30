@@ -38,7 +38,14 @@ export async function readDerivationRows(cityId: string, meetingId: string) {
     ]);
     const voted = await prisma.subjectVote.findMany({ where: { subjectId: { in: subjectIds }, source: 'decision' }, select: { subjectId: true }, distinct: ['subjectId'] });
     const subjectIdsWithStoredVotes = voted.map(r => r.subjectId).sort();
-    return { meeting, linkedUtterances, rollCall, events, people, subjectIdsWithStoredVotes };
+    // The votes the office named in its entry. The derivation adds FOR for the
+    // other present members, as it does for a page.
+    const manualVotes = await prisma.subjectVote.findMany({
+        where: { subjectId: { in: subjectIds }, source: DataSource.manual },
+        select: { subjectId: true, personId: true, voteType: true },
+        orderBy: [{ subjectId: 'asc' }, { personId: 'asc' }],
+    });
+    return { meeting, linkedUtterances, rollCall, events, people, subjectIdsWithStoredVotes, manualVotes };
 }
 
 /**

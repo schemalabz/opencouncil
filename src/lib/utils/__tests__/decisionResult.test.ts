@@ -24,8 +24,8 @@ describe('resultKey', () => {
         expect(resultKey({ withdrawn: false, hasDecision: true, votes: votes('FOR', 'FOR', 'AGAINST') })).toBe('majority');
     });
 
-    it('counts an abstention as opposition to unanimity, not to the outcome', () => {
-        expect(resultKey({ withdrawn: false, hasDecision: true, votes: votes('FOR', 'FOR', 'ABSTAIN') })).toBe('majority');
+    it('reads λευκό with nobody κατά as unanimous (G15)', () => {
+        expect(resultKey({ withdrawn: false, hasDecision: true, votes: votes('FOR', 'FOR', 'ABSTAIN') })).toBe('unanimous');
     });
 
     it('reads a vote lost as rejected', () => {

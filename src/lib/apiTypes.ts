@@ -451,6 +451,14 @@ export interface FixTranscriptResult {
 export interface SummarizeRequest extends RequestOnTranscript {
     requestedSubjects: string[];
     existingSubjects: Subject[];
+    /**
+     * The OUT_OF_AGENDA subjects in `existingSubjects` are the complete list,
+     * because the council's office entered them or marked that there are none
+     * (issue 1029). Summarize assigns the discussion to them and creates no new
+     * OUT_OF_AGENDA subject; it can still create BEFORE_AGENDA ones. Absent means
+     * the list is open, as before.
+     */
+    outOfAgendaComplete?: boolean;
     additionalInstructions?: string;
 }
 
@@ -634,6 +642,11 @@ export interface PollDecisionsRequest extends TaskRequest {
         name: string;
         agendaItemIndex: number | null;
         nonAgendaReason: string | null;
+        /**
+         * The decision number a person entered for a subject that has no document
+         * yet. A document of the meeting with this number belongs to the subject.
+         */
+        enteredDecisionNumber?: string;
         existingDecision?: {
             ada?: string; // absent for a decision that is not on Diavgeia
             decisionTitle: string;
@@ -653,7 +666,7 @@ export interface PollDecisionsRequest extends TaskRequest {
      * partition the decision belongs to. Tasks fetches an `own` candidate that
      * its window does not return.
      */
-    knownDecisions?: Array<{ ada: string; meetingDate: string | null; readStatus: string; own?: boolean }>;
+    knownDecisions?: Array<{ ada: string; meetingDate: string | null; readStatus: string; own?: boolean; /** The decision number read off the document, when one was. */ decisionNumber?: string }>;
     /** The body's conventions rendered as sentences for the prompt; opencouncil owns the glossary. */
     conventionsText?: string | null;
     /**

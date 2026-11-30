@@ -55,6 +55,7 @@ import { getCityTimezone } from '@/lib/db/cityTimezone';
 import { originalScheduledDate, originalScheduledDates } from '@/lib/db/meetingLifecycle';
 import { publicRecordFields } from '@/lib/meetingPublic';
 import { topicLabelKey } from '@/lib/zod-schemas/topic';
+import { withDocument } from '@/lib/decisions/document';
 
 /** Built per request: the hint must point at the host the caller is using. */
 function authHint(): string {
@@ -563,12 +564,13 @@ export async function mcpGetSubject(subjectId: string, identity: McpIdentity) {
             role: getRoleLabelAt(contribution.speaker?.roles, t, meetingDate),
             text: stripRefLinks(contribution.text),
         })),
-        decision: subject.decision
+        // A decision the office entered has no document yet (issue 1029): none to report.
+        decision: withDocument(subject.decision)
             ? {
-                title: subject.decision.title,
-                ada: subject.decision.ada,
-                protocolNumber: subject.decision.protocolNumber,
-                pdfUrl: subject.decision.pdfUrl,
+                title: subject.decision!.title,
+                ada: subject.decision!.ada,
+                protocolNumber: subject.decision!.protocolNumber,
+                pdfUrl: subject.decision!.pdfUrl!,
             }
             : null,
         // Votes are withheld until the extraction pipeline is reliable. The

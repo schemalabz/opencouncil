@@ -608,6 +608,7 @@
         "NAME_MATCHED_TWICE": "One name, two people",
         "OUT_OF_AGENDA_PLACED_FIRST": "Arrivée ou départ hors ordre du jour, placé avant le premier sujet",
         "VOTE_BY_ABSENT_MEMBER": "Vote by an absent member",
+        "ENTRY_DISAGREES": "La saisie diffère du document",
         "NO_VOTE_RESULT": "No vote result"
       },
       "messages": {
@@ -638,6 +639,7 @@
         "NAME_MATCHED_TWICE": "Le nom « {name} » correspond à des personnes différentes dans différentes décisions de cette séance. Trouvez la bonne personne et corrigez la correspondance.",
         "OUT_OF_AGENDA_PLACED_FIRST": "{kind, select, ARRIVAL {L’arrivée est indiquée} other {Le départ est indiqué}} pendant les sujets hors ordre du jour, mais cette séance n’a pas de sujet hors ordre du jour. Ces sujets viennent avant l’ordre du jour, donc {kind, select, ARRIVAL {l’arrivée} other {le départ}} compte à partir du premier sujet. Si les premiers sujets du membre semblent faux, vérifiez la décision.",
         "VOTE_BY_ABSENT_MEMBER": "La décision nomme le membre avec un vote ({vote, select, FOR {POUR} AGAINST {CONTRE} ABSTAIN {BLANC} PRESENT {PRÉSENT} DID_NOT_VOTE {N’A PAS VOTÉ} other {{vote}}}), mais le membre compte comme absent pour ce sujet. Le vote reste. Soit le vote soit l’absence est faux : vérifiez la décision et les arrivées et départs indiqués.",
+        "ENTRY_DISAGREES": "{kind, select, decisionNumber {La saisie du procès-verbal provisoire donne le numéro de décision {entered}, mais le document donne {document}. La saisie compte.} result {La saisie indique {entered, select, unanimous {à l’unanimité} majority {à la majorité} none {aucun résultat} other {{entered}}}, mais le document indique {document, select, unanimous {à l’unanimité} majority {à la majorité} none {aucun résultat} other {{document}}}. La saisie compte.} vote {La saisie donne au membre {entered, select, FOR {POUR} AGAINST {CONTRE} ABSTAIN {BLANC} PRESENT {PRÉSENT} DID_NOT_VOTE {N’A PAS VOTÉ} none {aucun vote} other {{entered}}}, mais le document donne {document, select, FOR {POUR} AGAINST {CONTRE} ABSTAIN {BLANC} PRESENT {PRÉSENT} DID_NOT_VOTE {N’A PAS VOTÉ} none {aucun vote} other {{document}}}. La saisie compte.} rollCall {La saisie indique le membre {entered, select, PRESENT {présent} other {absent}} à l’ouverture, mais les décisions l’indiquent {document, select, PRESENT {présent} other {absent}}. La saisie compte.} other {La saisie et le document indiquent des faits différents. La saisie compte.}}",
         "NO_VOTE_RESULT": "La décision indique ΑΠΟΦΑΣΙΖΕΙ, mais la lecture n’a pas de résultat de vote : ni formule, ni votant nommé, ni décompte. Le sujet n’a pas de votes. Vérifiez la lecture dans le PDF."
       },
       "tallyDiff": "{type, select, FOR {POUR} AGAINST {CONTRE} ABSTAIN {BLANC} PRESENT {PRÉSENT} DID_NOT_VOTE {N’A PAS VOTÉ} other {{type}}} : dans la décision {printed}, calculés {derived}",
@@ -773,6 +775,7 @@
       },
       "why": {
         "read": {
+          "ENTRY_DISAGREES": "Le bureau a saisi la séance depuis son procès-verbal provisoire, et un document indique un autre numéro de décision, un autre résultat, un autre vote d’un membre ou d’autres présences à l’ouverture. La saisie compte ; le problème montre la différence pour vérification.",
           "LAYOUT_DISAGREES": "Le document de la décision imprime les présences au début avec une autre mise en page que celle que décrivent les règles de l’organe. L’un des deux est faux.",
           "ITEM_NUMBER_DISAGREES": "La décision indique un autre sujet que celui auquel elle est liée. Si le lien est faux, tous ses éléments vont au mauvais sujet.",
           "UNREAD_DOCUMENT": "La décision n’a pas de lecture enregistrée. Son sujet n’a pas de votes, et le calcul établit qui était présent d’après les autres décisions.",
@@ -1014,6 +1017,11 @@
       "label": "Le secrétaire ne figure pas dans «Τα Μέλη»",
       "description": "La liste des membres en fin de document omet le secrétaire de l'organe, comme elle omet celui qui préside.",
       "hint": "The member list at the end of the document (ΤΑ ΜΕΛΗ) leaves out the body's secretary as well as whoever presides; both sign beside it. Return the list exactly as printed and do not add them to it."
+    },
+    "decisionNumbersFollowDiscussion": {
+      "label": "Les numéros des décisions suivent l'ordre des débats",
+      "description": "L'organe numérote ses décisions dans l'ordre où il a débattu les points. Sans transcription, l'ordre des points de la séance vient des numéros.",
+      "hint": "The body numbers its decisions in the order in which it took up the items, so a lower decision number was decided earlier in the meeting."
     },
     "namedVoters": {
       "fieldLabel": "Named voters",

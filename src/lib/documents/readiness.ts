@@ -170,7 +170,8 @@ export function readinessInputFor(facts: ReadinessFacts, kind: DocumentKind, now
         pollable: isPolledOnItsOwn(facts, now),
         polledAfterSummarize: lastSummarizedAt !== null
             && facts.taskStatuses.some(task => task.type === 'pollDecisions' && task.createdAt > lastSummarizedAt),
-        subjects: facts.subjects.map(subject => ({ id: subject.id, decided: subject.decision !== null })),
+        // The minutes need the document: the office's entry alone does not decide a subject here.
+        subjects: facts.subjects.map(subject => ({ id: subject.id, decided: subject.decision?.pdfUrl != null })),
         hasAgenda: facts._count.subjects > 0,
         now,
     };

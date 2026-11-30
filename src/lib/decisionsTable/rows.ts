@@ -23,7 +23,8 @@ export interface DecisionTableSubject {
     decision: {
         decisionNumber: string | null;
         protocolNumber: string | null;
-        pdfUrl: string;
+        /** Null on a decision the office entered whose document is not published yet. */
+        pdfUrl: string | null;
         ada: string | null;
         /** What the document decides, in a sentence or two (`Decision.summary`). */
         summary: string | null;
@@ -48,7 +49,8 @@ export interface DecisionTableRow {
     decision: {
         /** The decision's own number, else Diavgeia's protocol number, else null when the document carries neither. */
         number: string | null;
-        pdfUrl: string;
+        /** Null while the decision is the office's entry only. */
+        pdfUrl: string | null;
         ada: string | null;
     } | null;
     result: ResultKey;
