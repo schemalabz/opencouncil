@@ -258,7 +258,8 @@ function registerDecisionAdminTools(server: McpServer) {
                 + 'do not show yet: get_decision_reading answers `stored.current` false. An unlink, a replace, a '
                 + 'corrected number and a reset derive on their own. The answer says whether the rows were written '
                 + '(`written`) with the number of rows of each kind (`rows`), or the `code` and the `message` of the '
-                + 'issue that refused the derivation (`refusal`); a refusal changes nothing. `issueCounts` counts the '
+                + 'issue that refused the derivation (`refusal`). A refusal keeps the rows on the site, except in a meeting '
+                + 'with no linked document left: the rows of the removed document are then deleted. `issueCounts` counts the '
                 + 'issues of the new derivation by severity. Confirm with the user before you call.',
             inputSchema: meetingDecisionsToolInput,
         },

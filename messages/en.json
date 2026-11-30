@@ -1230,6 +1230,7 @@
         "decision": "Decision",
         "noDecision": "No decision linked yet",
         "noDecisionDescription": "No decision from Diavgeia has been linked to this subject yet.",
+        "noDecisionTaken": "The body took no decision on this subject.",
         "fetchDecision": "Fetch from Diavgeia",
         "searchingDecision": "Searching on Diavgeia...",
         "lastSearched": "Last searched {time}",

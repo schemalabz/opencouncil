@@ -1,4 +1,4 @@
-import { sortSubjectsBySpeakerContributionCount, sortSubjectsByImportance } from "@/lib/utils";
+import { compareAgendaPosition, sortSubjectsBySpeakerContributionCount, sortSubjectsByImportance } from "@/lib/utils";
 import type { Statistics } from "@/lib/statistics";
 
 /**
@@ -132,6 +132,29 @@ export function recordSection(subject: { nonAgendaReason: string | null }): Reco
 }
 
 /**
+ * The record subjects in the order a posted Πίνακας is written in: the items
+ * taken up out of the agenda first, then the agenda by section and number
+ * (issue 366). The Πίνακας has this order always. The minutes, the derivation
+ * and the form of the office start from it while no utterance is linked to a
+ * subject (`orderedMinutesSubjects`).
+ *
+ * The out-of-agenda items keep the order in which they are given, whatever
+ * number an agenda PDF gave them. A read gives them in the order in which they
+ * were added (`SUBJECT_ADDED_ORDER`).
+ */
+export function orderRecordSubjects<T extends {
+    agendaItemIndex: number | null;
+    agendaSectionIndex?: number | null;
+    nonAgendaReason: string | null;
+}>(subjects: ReadonlyArray<T>): T[] {
+    const record = subjects.filter(isRecordSubject);
+    return [
+        ...record.filter(s => recordSection(s) === 'outOfAgenda'),
+        ...record.filter(s => recordSection(s) === 'agenda').sort(compareAgendaPosition),
+    ];
+}
+
+/**
  * The section heading a row opens, or null when it continues the section above it.
  *
  * Both blocks carry one. A rule that only ever opened the out-of-agenda block
@@ -170,14 +193,25 @@ export function getAgendaLabel(t: Translate, subject: { agendaItemIndex: number 
     return null;
 }
 
+/** What the word for a withdrawn subject is read from: its place on the agenda, and who set the mark. */
+export interface WithdrawnSubject { nonAgendaReason: string | null; withdrawnOrNoDecisionSetByOffice: boolean }
+
 /**
- * Returns the withdrawn label for a subject based on whether it's an IN_AGENDA
- * item that was withdrawn/postponed, or an OUT_OF_AGENDA item that was rejected.
+ * What the withdrawn mark says about a subject. Summarize sets it on an
+ * out-of-agenda item that the body did not accept as urgent. The office sets it on
+ * an item that was withdrawn, on the agenda or not (issue 1029).
+ */
+export function withdrawnMeaning(subject: WithdrawnSubject): 'withdrawn' | 'notApproved' {
+    return subject.nonAgendaReason === 'outOfAgenda' && !subject.withdrawnOrNoDecisionSetByOffice ? 'notApproved' : 'withdrawn';
+}
+
+/**
+ * The word for a withdrawn subject, by what its mark says (`withdrawnMeaning`).
  * "short" for compact UI (cards, TOC), "long" for detail pages with full sentence.
  * Pass a translator scoped to the `Subject` namespace (e.g. `useTranslations('Subject')`).
  */
-export function getWithdrawnLabel(t: Translate, subject: { nonAgendaReason: string | null }, mode: 'short' | 'long' = 'short'): string {
-    if (subject.nonAgendaReason === 'outOfAgenda') {
+export function getWithdrawnLabel(t: Translate, subject: WithdrawnSubject, mode: 'short' | 'long' = 'short'): string {
+    if (withdrawnMeaning(subject) === 'notApproved') {
         return mode === 'short' ? t('notApprovedShort') : t('notApprovedLong');
     }
     return mode === 'short' ? t('withdrawnShort') : t('withdrawnLong');

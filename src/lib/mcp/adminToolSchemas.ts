@@ -486,6 +486,7 @@ const decisionConventionsToolInput = decisionConventionsRecordSchema
     .extend({
         // Optional in the stored record only for old rows: an omission here would drop the stored value.
         listOmitsSecretary: z.boolean(),
+        decisionNumbersFollowDiscussion: z.boolean(),
         notes: z.string().max(1000).optional()
             .meta({ description: 'Pasted into the prompt that reads each decision of the body. Only what the other fields cannot say' }),
         survey: z.object({ profiledAt: z.iso.date(), documentsSampled: z.number().int().positive() }).strict().optional()

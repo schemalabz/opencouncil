@@ -62,6 +62,8 @@ import { publicRecordFields } from '@/lib/meetingPublic';
 import { topicLabelKey } from '@/lib/zod-schemas/topic';
 import { SUBJECT_AGENDA_ORDER } from '@/lib/db/subjectOrder';
 import { isTaskFinished } from '@/lib/tasks/types';
+import { withDocument } from '@/lib/decisions/document';
+import { withdrawnMeaning } from '@/lib/utils/subjects';
 
 /** Built per request: the hint must point at the host the caller is using. */
 function authHint(): string {
@@ -567,6 +569,8 @@ export async function mcpGetSubject(subjectId: string, identity: McpIdentity) {
     // instead of guessing them. The label is the site's own (getRoleLabelAt), as
     // of the meeting date, in the UI language of the city's realm.
     const t = await getRoleTitles(meeting.roleCity, meeting.locale);
+    // A decision the office entered has no document yet (issue 1029): none to report.
+    const decision = withDocument(subject.decision);
 
     return {
         id: subject.id,
@@ -582,6 +586,7 @@ export async function mcpGetSubject(subjectId: string, identity: McpIdentity) {
         administrativeBody: meeting.administrativeBody?.name ?? null,
         agendaItemIndex: subject.agendaItemIndex,
         withdrawn: subject.withdrawn,
+        withdrawnMeaning: subject.withdrawn ? withdrawnMeaning(subject) : null,
         nonAgendaReason: subject.nonAgendaReason,
         topic: subject.topic?.name ?? null,
         location: subject.location?.text ?? null,
@@ -597,12 +602,12 @@ export async function mcpGetSubject(subjectId: string, identity: McpIdentity) {
             role: getRoleLabelAt(contribution.speaker?.roles, t, meetingDate),
             text: stripRefLinks(contribution.text),
         })),
-        decision: subject.decision
+        decision: decision
             ? {
-                title: subject.decision.title,
-                ada: subject.decision.ada,
-                protocolNumber: subject.decision.protocolNumber,
-                pdfUrl: subject.decision.pdfUrl,
+                title: decision.title,
+                ada: decision.ada,
+                protocolNumber: decision.protocolNumber,
+                pdfUrl: decision.pdfUrl,
             }
             : null,
         // Votes are withheld until the extraction pipeline is reliable. The

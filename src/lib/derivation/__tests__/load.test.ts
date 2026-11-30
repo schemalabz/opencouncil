@@ -8,7 +8,9 @@
 // The module reaches Prisma through readDerivationRows; the pure half under test does not.
 jest.mock('@/lib/db/derivationFacts', () => ({ readDerivationRows: jest.fn(), replaceDerivedRows: jest.fn() }));
 
-import { documentFactsFromDecision, readingStatesFacts } from '../load';
+import { readDerivationRows } from '@/lib/db/derivationFacts';
+import { deriveMeetingFacts } from '../deriveMeetingFacts';
+import { documentFactsFromDecision, loadDerivationInput, readingStatesFacts } from '../load';
 
 const decision = (extraction: unknown, extractorVersion: string | null = '4') => ({
     id: 'd1', subjectId: 's1', voteResultPhrase: 'Κατά πλειοψηφία', unmatchedNames: ['Άγνωστος Α.'],
@@ -186,5 +188,39 @@ describe('documentFactsFromDecision: stated changes and name matches', () => {
     it('states nothing for a v3 reading', () => {
         const facts = documentFactsFromDecision({ ...decision({ attendanceChanges: [change('p1')] }), extractorVersion: '3' }, new Set(['p1']));
         expect(facts.statedChanges).toEqual([]);
+    });
+});
+
+describe('loadDerivationInput: the entry of the office', () => {
+    const rows = (decisionNumberSetByOffice: boolean, noDecision = false) => ({
+        meeting: {
+            dateTime: new Date('2026-10-01T16:00:00Z'), administrativeBodyId: 'b1', administrativeBody: null,
+            subjects: [{
+                id: 's1', name: 'one', agendaItemIndex: 1, agendaSectionIndex: null, nonAgendaReason: null, withdrawn: false, noDecision, discussedIn: null,
+                decision: {
+                    ...decision({ decisionNumber: '12/2026', voteResult: 'Ομόφωνα' }), voteResultPhrase: 'Ομόφωνα', unmatchedNames: [], pdfUrl: 'https://example.com/1.pdf',
+                    enteredByOffice: true, entryPicks: null, decisionNumber: '11/2026', decisionNumberSetByOffice,
+                },
+            }],
+        },
+        linkedUtterances: [], rollCall: [], events: [], people: [], subjectIdsWithStoredVotes: [],
+    });
+    const load = (...args: Parameters<typeof rows>) => {
+        jest.mocked(readDerivationRows).mockResolvedValue(rows(...args) as unknown as Awaited<ReturnType<typeof readDerivationRows>>);
+        return loadDerivationInput('c', 'm');
+    };
+
+    it.each([
+        [true, [{ kind: 'decisionNumber', entered: '11/2026', document: '12/2026' }]],
+        [false, []],
+    ])('compares the number with the page only when the office typed it (%s)', async (typed, differences) => {
+        const { issues } = deriveMeetingFacts(await load(typed));
+        expect(issues.filter(i => i.code === 'ENTRY_DISAGREES').map(i => i.params)).toEqual(differences);
+    });
+
+    it('keeps the entry of an item with no decision, beside its document', async () => {
+        const input = await load(false, true);
+        expect(input.entries).toEqual([expect.objectContaining({ subjectId: 's1', noDecision: true })]);
+        expect(input.documents.map(d => d.subjectId)).toEqual(['s1']);
     });
 });

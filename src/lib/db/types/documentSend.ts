@@ -105,7 +105,7 @@ export const readinessMeetingSelect = {
     subjects: {
         where: DECISION_ELIGIBLE_SUBJECT_WHERE,
         // One vote is enough for isUnreadDecision
-        select: { id: true, decision: { select: { id: true, extractorVersion: true } }, votes: { select: { id: true }, take: 1 } },
+        select: { id: true, decision: { select: { id: true, pdfUrl: true, enteredByOffice: true, extractorVersion: true } }, votes: { select: { id: true }, take: 1 } },
     },
     documentSends: { select: documentSendSummarySelect, orderBy: { createdAt: 'desc' as const } },
     _count: { select: { subjects: { where: RECORD_SUBJECT_WHERE } } },

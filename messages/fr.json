@@ -1242,6 +1242,7 @@
     "decision": "Décision",
     "noDecision": "Aucune décision n'a été associée",
     "noDecisionDescription": "Aucune décision de Diavgeia n'a encore été associée à ce point.",
+    "noDecisionTaken": "L'assemblée n'a pris aucune décision sur ce point.",
     "fetchDecision": "Rechercher sur Diavgeia",
     "searchingDecision": "Recherche sur Diavgeia...",
     "lastSearched": "Dernière recherche {time}",

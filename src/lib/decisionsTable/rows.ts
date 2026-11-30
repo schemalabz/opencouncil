@@ -1,7 +1,6 @@
 import type { NonAgendaReason, VoteType } from '@prisma/client';
 import { isUnreadDecision } from '@/lib/decisionReading';
-import { compareAgendaPosition } from '@/lib/utils';
-import { agendaItemTitleOrName, isRecordSubject, recordSection, type RecordSection } from '@/lib/utils/subjects';
+import { agendaItemTitleOrName, isRecordSubject, orderRecordSubjects, recordSection, type RecordSection } from '@/lib/utils/subjects';
 import { hasRecordedVote, resultKey, type ResultKey } from '@/lib/utils/decisionResult';
 import { calculateVoteResult, type VoteCounts } from '@/lib/utils/votes';
 
@@ -24,12 +23,15 @@ export interface DecisionTableSubject {
     decision: {
         decisionNumber: string | null;
         protocolNumber: string | null;
-        pdfUrl: string;
+        /** Null on a decision the office entered whose document is not published yet. */
+        pdfUrl: string | null;
         ada: string | null;
         /** What the document decides, in a sentence or two (`Decision.summary`). */
         summary: string | null;
         /** The task version that read the document; null when nobody did. */
         extractorVersion: string | null;
+        /** The office entered this decision from its Draft Minutes (`Decision.enteredByOffice`). Absent reads as false. */
+        entered?: boolean;
     } | null;
     votes: ReadonlyArray<{ voteType: VoteType }>;
 }
@@ -51,7 +53,8 @@ export interface DecisionTableRow {
     decision: {
         /** The decision's own number, else Diavgeia's protocol number, else null when the document carries neither. */
         number: string | null;
-        pdfUrl: string;
+        /** Null while the decision is the office's entry only. */
+        pdfUrl: string | null;
         ada: string | null;
     } | null;
     result: ResultKey;
@@ -97,28 +100,11 @@ export function buildDecisionTable(subjects: ReadonlyArray<DecisionTableSubject>
     };
 }
 
-/**
- * The record subjects in the order a posted Πίνακας is written in: the items
- * taken up out of the agenda first, then the agenda by section and number —
- * the same order the minutes print (issue 366).
- */
-export function orderRecordSubjects<T extends {
-    agendaItemIndex: number | null;
-    agendaSectionIndex: number | null;
-    nonAgendaReason: string | null;
-}>(subjects: ReadonlyArray<T>): T[] {
-    const record = subjects.filter(isRecordSubject);
-    return [
-        ...record.filter(s => recordSection(s) === 'outOfAgenda'),
-        ...record.filter(s => recordSection(s) === 'agenda').sort(compareAgendaPosition),
-    ];
-}
-
 function buildRow(subject: DecisionTableSubject): DecisionTableRow {
     const result = resultKey({
         withdrawn: subject.withdrawn,
         hasDecision: subject.decision !== null,
-        unread: subject.decision !== null && isUnreadDecision(subject.decision, subject.votes.length > 0),
+        unread: subject.decision !== null && isUnreadDecision({ ...subject.decision, enteredByOffice: subject.decision.entered ?? false }, subject.votes.length > 0),
         votes: subject.votes,
     });
     return {

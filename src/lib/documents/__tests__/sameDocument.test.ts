@@ -84,6 +84,8 @@ const subject = (over: Partial<MinutesSubject>): MinutesSubject => ({
     agendaSectionIndex: null,
     nonAgendaReason: null,
     withdrawn: false,
+    withdrawnOrNoDecisionSetByOffice: false,
+    noDecision: false,
     name: 'Θέμα',
     discussedWith: null,
     discussedElsewhere: null,

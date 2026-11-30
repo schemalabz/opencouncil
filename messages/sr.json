@@ -1230,6 +1230,7 @@
         "decision": "Одлука",
         "noDecision": "Још увек нема повезане одлуке",
         "noDecisionDescription": "Ниједна одлука са платформе Diavgeia још увек није повезана са овом темом.",
+        "noDecisionTaken": "Тело није донело одлуку о овој теми.",
         "fetchDecision": "Преузми са платформе Diavgeia",
         "searchingDecision": "Претрага на платформи Diavgeia...",
         "lastSearched": "Последња претрага {time}",

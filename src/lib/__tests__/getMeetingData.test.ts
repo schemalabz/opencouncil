@@ -25,6 +25,10 @@ import { getCouncilMeeting } from '@/lib/db/meetings';
 import { getTranscript } from '@/lib/db/transcript';
 import { getCity } from '@/lib/db/cities';
 import { getMeetingTaskStatus } from '@/lib/db/tasks';
+import { getSubjectsForMeetingCached } from '@/lib/cache/queries';
+import { hasRight } from '@/lib/auth';
+import { roleHasRight, type Right } from '@/lib/auth/rights';
+import type { GrantRole } from '@prisma/client';
 import { meetingTranscriptIsPublic } from '@/lib/db/sharing/publicContent';
 
 const transcriptPublic = meetingTranscriptIsPublic as jest.Mock;
@@ -57,5 +61,29 @@ describe('getMeetingDataCore transcriptHiddenForReview', () => {
         transcriptPublic.mockResolvedValue(true);
 
         await expect(getMeetingDataCore('athens', 'm2')).resolves.toMatchObject({ transcriptHiddenForReview: false });
+    });
+});
+
+describe('getMeetingDataCore votes', () => {
+    it.each(['admin', 'records'] as const)('gives a reader and the role %s the votes that each may see, from one shared fetch', async (role) => {
+        (getCouncilMeeting as jest.Mock).mockResolvedValue({ id: 'm3', administrativeBodyId: 'b1' });
+        (getMeetingTaskStatus as jest.Mock).mockResolvedValue({ humanReview: true });
+        transcriptPublic.mockResolvedValue(true);
+        const person = { id: 'p1', name: 'Άννα Αλεξίου', roles: [] };
+        (getSubjectsForMeetingCached as jest.Mock).mockResolvedValue([{ id: 's1', votes: [{ voteType: 'AGAINST', person }], attendance: [{ status: 'PRESENT', person }] }]);
+        let viewer: GrantRole | null = null;
+        // `drafts.read` stays false: it keys the shared fetch.
+        (hasRight as jest.Mock).mockImplementation(async (right: Right) => right !== 'drafts.read' && viewer !== null && roleHasRight(viewer, right));
+
+        const reader = getMeetingDataCore('athens', 'm3');
+        viewer = role;
+        const editor = getMeetingDataCore('athens', 'm3');
+
+        // `viewer` was null when the first call asked.
+        expect((await reader).subjects[0]).toMatchObject({ votes: [{ voteType: 'AGAINST', person: null }], attendance: [{ status: 'PRESENT', person: null }] });
+        expect(JSON.stringify(await reader)).not.toContain('Αλεξίου');
+        expect((await editor).subjects[0].votes[0].person).toEqual(person);
+        expect(getCouncilMeeting).toHaveBeenCalledTimes(1);
+        (hasRight as jest.Mock).mockResolvedValue(false);
     });
 });

@@ -1,6 +1,7 @@
 import 'server-only';
 import { Prisma } from '@prisma/client';
 import prisma from './prisma';
+import { SUBJECT_ADDED_ORDER } from './subjectOrder';
 
 /**
  * What the Πίνακας αποφάσεων reads of a subject: its place on the agenda, the
@@ -26,6 +27,7 @@ export async function getDecisionTableSubjects(cityId: string, meetingId: string
     return prisma.subject.findMany({
         where: { cityId, councilMeetingId: meetingId },
         select: decisionTableSubjectSelect,
+        orderBy: [...SUBJECT_ADDED_ORDER],
     });
 }
 

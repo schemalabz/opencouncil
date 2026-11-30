@@ -51,6 +51,7 @@ const EMPTY_DRAFT: ConventionsDraft = {
     usesSubstitutes: false,
     mayorStatedSeparately: false,
     listOmitsSecretary: false,
+    decisionNumbersFollowDiscussion: false,
     provenance: { source: 'manual' },
 };
 

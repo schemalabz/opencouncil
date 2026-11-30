@@ -311,6 +311,7 @@ function SegmentsTab({
                                         subjectName: contribution.subject.name,
                                         agendaItemIndex: contribution.subject.agendaItemIndex,
                                         nonAgendaReason: contribution.subject.nonAgendaReason,
+                                        withdrawnOrNoDecisionSetByOffice: contribution.subject.withdrawnOrNoDecisionSetByOffice,
                                         withdrawn: contribution.subject.withdrawn,
                                         topic: contribution.subject.topic
                                             ? {

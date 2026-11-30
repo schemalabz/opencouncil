@@ -1,5 +1,5 @@
 import { isPendingDecision } from '@/components/meetings/decisions/timeline';
-import { isUnreadDecision } from '@/lib/decisionReading';
+import { isUnreadDecision, type ReadingState } from '@/lib/decisionReading';
 import { isRecordSubject } from '@/lib/utils/subjects';
 
 /** What routing needs from an unplaced candidate. */
@@ -204,14 +204,17 @@ export function estimateWork(
  *
  * A decision that a poll already tried is not counted, read or not: a failed
  * reading is ours to fix, and the page must not ask the clerk to try again.
+ *
+ * The office's entry is older than the link of its document, and nothing stores
+ * when that link was made. Its last change stands for it.
  */
 export function linksToRead(
-    decisions: ReadonlyArray<{ subjectId: string; createdAt: Date | string; createdById: string | null; extractorVersion: string | null }>,
+    decisions: ReadonlyArray<ReadingState & { subjectId: string; createdAt: Date | string; updatedAt: Date | string; createdBy: object | null }>,
     hasVotes: (subjectId: string) => boolean,
     lastPollAt: string | null,
 ): number {
     const since = lastPollAt === null ? -Infinity : new Date(lastPollAt).getTime();
-    return decisions.filter(decision => decision.createdById !== null
-        && new Date(decision.createdAt).getTime() > since
+    return decisions.filter(decision => decision.createdBy !== null
+        && new Date(decision.enteredByOffice ? decision.updatedAt : decision.createdAt).getTime() > since
         && isUnreadDecision(decision, hasVotes(decision.subjectId))).length;
 }

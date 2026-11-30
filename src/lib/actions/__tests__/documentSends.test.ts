@@ -93,7 +93,7 @@ describe('previewDocumentSend', () => {
     });
 
     it('counts the decisions that we did not read for the minutes, and not for the transcript', async () => {
-        mockFacts.mockResolvedValue(facts({ subjects: [{ id: 's1', decision: { id: 'd1', extractorVersion: null }, votes: [] }] }));
+        mockFacts.mockResolvedValue(facts({ subjects: [{ id: 's1', decision: { id: 'd1', pdfUrl: 'https://example.org/d1.pdf', enteredByOffice: false, extractorVersion: null }, votes: [] }] }));
         expect(await previewDocumentSend('c1', 'm1', 'minutes')).toMatchObject({ readiness: { state: 'complete' }, unreadDecisions: 1 });
         expect(await previewDocumentSend('c1', 'm1', 'transcript')).toMatchObject({ unreadDecisions: 0 });
     });

@@ -50,6 +50,7 @@ interface ContributionCardProps {
         agendaItemIndex?: number | null;
         nonAgendaReason?: string | null;
         withdrawn?: boolean;
+        withdrawnOrNoDecisionSetByOffice: boolean;
     };
     /** Render the in-page play button. Disable on pages without a VideoProvider (e.g. Person page). */
     showPlayButton?: boolean;
@@ -318,6 +319,7 @@ export const ContributionCard = memo(function ContributionCard({
                                 withdrawn: contextHeader.withdrawn ?? false,
                                 agendaItemIndex: contextHeader.agendaItemIndex ?? null,
                                 nonAgendaReason: contextHeader.nonAgendaReason ?? null,
+                                withdrawnOrNoDecisionSetByOffice: contextHeader.withdrawnOrNoDecisionSetByOffice,
                             }}
                             t={t}
                         />

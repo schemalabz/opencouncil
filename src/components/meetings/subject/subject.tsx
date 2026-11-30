@@ -58,6 +58,7 @@ import { adminToolClass } from '@/components/admin/AdminStrip';
 import { AIDisclosure } from '@/components/AIDisclosure';
 import { noRecordingReason } from '@/lib/meetingLifecycleRules';
 import { isTaskFinished } from '@/lib/tasks/types';
+import { withDocument } from "@/lib/decisions/document";
 
 /**
  * `related` is the related-subjects section, rendered by the page on the
@@ -180,7 +181,8 @@ export default function Subject({ subjectId, highlightedContributionId, related,
     );
 
     // The effective decision: local override (from polling) or server-rendered
-    const decision = localDecision || subject.decision;
+    // The public page shows a document; a decision the office entered has none yet.
+    const decision = localDecision || withDocument(subject.decision);
 
     // The subjects either side of this one, in the order the sidebar lists them:
     // before the agenda, outside it, then the agenda by its numbers.
@@ -248,10 +250,10 @@ export default function Subject({ subjectId, highlightedContributionId, related,
 
     // Fetch last poll time on mount when there's no decision
     useEffect(() => {
-        if (canPoll && !subject.decision) {
+        if (canPoll && !subject.decision?.pdfUrl) {
             getLastPollTimeForMeeting(meeting.id, meeting.cityId).then(setLastSearchedAt);
         }
-    }, [canPoll, subject.decision, meeting.id, meeting.cityId]);
+    }, [canPoll, subject.decision?.pdfUrl, meeting.id, meeting.cityId]);
 
     const handleFetchDecision = useCallback(async () => {
         captureSubjectAction('fetch_decision');
@@ -546,6 +548,8 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                                     </p>
                                 ) : subject.withdrawn ? (
                                     <p className="pt-1 text-sm text-muted-foreground">{getWithdrawnLabel(t, subject, 'long')}</p>
+                                ) : subject.noDecision ? (
+                                    <p className="pt-1 text-sm text-muted-foreground">{t("noDecisionTaken")}</p>
                                 ) : (
                                     <div className={`space-y-3 pt-1 ${canPoll ? 'text-center' : ''}`}>
                                         <p className="text-sm text-muted-foreground">{t("noDecisionDescription")}</p>

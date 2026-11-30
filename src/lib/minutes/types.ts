@@ -229,6 +229,10 @@ export interface MinutesSubject {
     agendaSectionIndex: number | null;
     nonAgendaReason: NonAgendaReason | null;
     withdrawn: boolean;
+    /** The office set the mark, so a withdrawn item was withdrawn (`withdrawnMeaning`). */
+    withdrawnOrNoDecisionSetByOffice: boolean;
+    /** The body took no decision on the item: it waits for no document. */
+    noDecision: boolean;
     name: string;
 
     discussedWith: {
@@ -246,7 +250,7 @@ export interface MinutesSubject {
     }> | null;
 
     decision: {
-        /** The number the decision carries. Rendered as Αρ. Απόφασης. */
+        /** The number the decision carries, or the one that the office typed while the document is not published. Rendered as Αρ. Απόφασης. */
         decisionNumber: string | null;
         /** Diavgeia's protocol number. Municipality-defined; not necessarily the decision number. */
         protocolNumber: string | null;
@@ -256,6 +260,8 @@ export interface MinutesSubject {
         voteResultPhrase: string | null;
         /** Nobody read the document (`isUnreadDecision`): the minutes lack its text and its votes. */
         unread: boolean;
+        /** The office typed the number, and the document is not published yet: the minutes lack its text. Absent reads as false. */
+        waitsForDocument?: boolean;
     } | null;
 
     /**

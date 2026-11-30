@@ -5,7 +5,10 @@ import { getSubjectsForMeeting } from '@/lib/db/subject';
 import { getExtractedDataForMeeting, getMeetingAttendance, SubjectExtractedData } from '@/lib/db/decisions';
 import { getDecisionReadingsForMeeting } from '@/lib/db/decisionFacts';
 import { isUnreadDecision } from '@/lib/decisionReading';
-import { getAttendanceEventsForMeeting } from '@/lib/db/derivationFacts';
+import { isEntryWithoutDocument } from '@/lib/decisions/entry';
+import { getAttendanceEventsForMeeting, getDecisionConventionsOfBody } from '@/lib/db/derivationFacts';
+import { placeOfficeChanges, officeMarks, officeStatusAtStart, rollCallAtStart } from '@/lib/derivation/placeEvents';
+import { isPageChangeOfOffice, peopleInOfficeRollCall } from '@/lib/derivation/types';
 import { readingStatesFacts } from '@/lib/derivation/load';
 import { getPeopleOfCityForContent } from '@/lib/db/people';
 import { getCity } from '@/lib/db/cities';
@@ -62,7 +65,7 @@ export async function getMinutesData(
     cityId: string,
     meetingId: string,
 ): Promise<MinutesData> {
-    const [meeting, city, subjects, extractedData, people, meetingAttendance, readings] = await Promise.all([
+    const [meeting, city, subjects, extractedData, people, storedRollCall, readings] = await Promise.all([
         getCouncilMeetingDirect(cityId, meetingId),
         getCity(cityId),
         getSubjectsForMeeting(cityId, meetingId),
@@ -169,7 +172,11 @@ export async function getMinutesData(
     };
 
     // The subjects in discussion order, their temporal windows, and every utterance assigned to one bucket.
-    const { ordered: sortedSubjects, assignment } = minutesSections(sectionSubjects, allUtterances);
+    // The order the derivation walks too: a body whose decision numbers follow
+    // the discussion is ordered by them while no transcript gives an order (issue 1029).
+    const conventions = meeting.administrativeBodyId ? await getDecisionConventionsOfBody(meeting.administrativeBodyId) : null;
+    const byDecisionNumber = conventions?.decisionNumbersFollowDiscussion === true;
+    const { ordered: sortedSubjects, assignment } = minutesSections(sectionSubjects, allUtterances, { byDecisionNumber });
 
     function buildTranscriptEntries(subjectId: string): MinutesTranscriptEntry[] {
         const utterances = assignment.utterancesBySubject.get(subjectId) || [];
@@ -230,7 +237,7 @@ export async function getMinutesData(
         // voter at all, and that result comes from the phrase alone.
         const voteResult = buildVoteResult(
             ed?.votes ?? [], ed?.attendance ?? [], mayorExcludedFromRows, resolveMember, getElectedOrder,
-            s.decision?.voteResultPhrase ?? null,
+            s.decision?.voteResultPhrase ?? null, s.decision?.enteredByOffice ?? false,
         );
         const activeIndex = subjectIdToActiveIndex.get(s.id);
         const preDiscussionUtterances = activeIndex !== undefined
@@ -254,6 +261,8 @@ export async function getMinutesData(
             agendaSectionIndex: s.agendaSectionIndex,
             nonAgendaReason: s.nonAgendaReason,
             withdrawn: s.withdrawn,
+            withdrawnOrNoDecisionSetByOffice: s.withdrawnOrNoDecisionSetByOffice,
+            noDecision: s.noDecision,
             name: agendaItemTitleOrName(s),
             discussedWith: s.discussedIn ? {
                 id: s.discussedIn.id,
@@ -262,7 +271,10 @@ export async function getMinutesData(
                 nonAgendaReason: s.discussedIn.nonAgendaReason,
             } : null,
             discussedElsewhere: discussedElsewhere.length > 0 ? discussedElsewhere : null,
-            decision: s.decision ? {
+            // A decision that the office entered, with no document yet (issue 1029), gives its number alone: the text comes with the document.
+            decision: isEntryWithoutDocument(s.decision) ? (s.decision?.decisionNumber ? {
+                decisionNumber: s.decision.decisionNumber, protocolNumber: null, excerpt: null, references: null, voteResultPhrase: null, unread: false, waitsForDocument: true,
+            } : null) : s.decision?.pdfUrl ? {
                 decisionNumber: s.decision.decisionNumber ?? null,
                 protocolNumber: s.decision.protocolNumber,
                 excerpt: s.decision.excerpt ?? null,
@@ -334,6 +346,11 @@ export async function getMinutesData(
         }
     }
 
+    const storedEvents = await getAttendanceEventsForMeeting(cityId, meetingId);
+    // The office's marks follow the order of discussion here too, so the lists agree with the attendance at each item.
+    const atStart = officeStatusAtStart(sortedSubjects, storedEvents);
+    const meetingAttendance = rollCallAtStart(storedRollCall, atStart);
+
     // Council/committee composition and absent members.
     // When MeetingAttendance records exist (from decision extraction), use those
     // for both composition and present/absent status.
@@ -388,7 +405,7 @@ export async function getMinutesData(
 
     // Arrivals and departures: from the events the documents state when we hold
     // them, else reconstructed from per-subject attendance diffs (older polls).
-    const storedEvents = await getAttendanceEventsForMeeting(cityId, meetingId);
+    const inOfficeRollCall = peopleInOfficeRollCall(meetingAttendance);
     const attendanceChangesSource = storedEvents.length > 0 ? 'events' : 'diff';
     // The mayor's own arrivals and departures print in the mayor's note, not in
     // the list, when the note has a line: the ΔΗΜΑΡΧΟΣ line of a mayor who is
@@ -402,7 +419,9 @@ export async function getMinutesData(
     let mayorChanges: MayorChange[];
     if (attendanceChangesSource === 'events') {
         const fromEvents = buildAttendanceChangesFromEvents(
-            storedEvents,
+            // The attendance of these people is the office's, so a page's change of
+            // theirs moved no row and the sentence would contradict the table.
+            placeOfficeChanges(sortedSubjects, storedEvents.filter(e => !isPageChangeOfOffice(e, inOfficeRollCall)), officeMarks(meetingAttendance, atStart)),
             minutesSubjects.filter(s => !s.withdrawn).map(s => ({
                 subjectId: s.subjectId, name: s.name, agendaItemIndex: s.agendaItemIndex, nonAgendaReason: s.nonAgendaReason,
                 attendance: s.attendance, decisionNumber: s.decision?.decisionNumber ?? null,

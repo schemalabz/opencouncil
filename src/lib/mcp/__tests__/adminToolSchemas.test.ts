@@ -176,7 +176,7 @@ describe('the MCP body tools, the REST body routes and populate_city', () => {
         const conventions = {
             rollCallLayout: 'present_and_absent', presentListMeaning: 'opening', attendanceChangeAnchors: ['agenda_item'],
             statesPerDecisionAttendance: false, statesPerVoteAbsence: false, usesSubstitutes: true,
-            namedVoters: 'dissenters_only', mayorStatedSeparately: false, listOmitsSecretary: false,
+            namedVoters: 'dissenters_only', mayorStatedSeparately: false, listOmitsSecretary: false, decisionNumbersFollowDiscussion: false,
         };
         const accepts = (decisionConventions: object) =>
             updateAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', bodyId: 'b1', decisionConventions }).success;
@@ -192,6 +192,7 @@ describe('the MCP body tools, the REST body routes and populate_city', () => {
             ['a caller who names the person who confirmed', { ...conventions, survey: { profiledAt: '2026-11-25', documentsSampled: 57, confirmedBy: 'someone' } }],
             ['a survey with no real date', { ...conventions, survey: { profiledAt: 'yesterday', documentsSampled: 57 } }],
             ['a record that leaves the secretary flag out', { ...conventions, listOmitsSecretary: undefined }],
+            ['a record that leaves the flag of the discussion order out', { ...conventions, decisionNumbersFollowDiscussion: undefined }],
             ['a provenance', { ...conventions, provenance: { source: 'manual', confirmedBy: 'someone' } }],
         ])('refuses %s', (_label, record) => {
             expect(accepts(record)).toBe(false);

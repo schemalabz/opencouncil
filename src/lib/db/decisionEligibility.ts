@@ -9,8 +9,8 @@ import { getPollableMeetingDateRange, takesNoDecisions, TAKES_DECISIONS_WHERE } 
  * non-Next callers (tsx scripts) can reach the queries.
  *
  * The SQL twin of `isRecordSubject` in `@/lib/utils/subjects`, plus the
- * `withdrawn` clause the in-memory rule leaves to its callers (the decisions
- * page lists withdrawn rows, it just never counts them as pending). Postgres
+ * `withdrawn` and `noDecision` clauses the in-memory rule leaves to its callers
+ * (the decisions page lists such rows, it just never counts them as pending). Postgres
  * evaluates one and V8 the other, so nothing can make them agree by
  * construction — keep the two in step by hand. When they disagree, the poll
  * and the counts take a subject the page has no row for, which reads as a gap
@@ -18,6 +18,9 @@ import { getPollableMeetingDateRange, takesNoDecisions, TAKES_DECISIONS_WHERE } 
  */
 export const DECISION_ELIGIBLE_SUBJECT_WHERE = {
     withdrawn: false,
+    // The office marked that the body took no decision on the item (issue 1029):
+    // no document exists to look for.
+    noDecision: false,
     OR: [
         // An agenda position counts only for a subject that carries no
         // non-agenda register. Spelled as a positive `nonAgendaReason: null`
@@ -35,6 +38,15 @@ export const DECISION_ELIGIBLE_SUBJECT_WHERE = {
  */
 export const RECORD_SUBJECT_WHERE = { OR: DECISION_ELIGIBLE_SUBJECT_WHERE.OR } satisfies Prisma.SubjectWhereInput;
 
+/**
+ * A subject whose decision document is not linked yet: it has no Decision, or
+ * only the decision the office entered from its Draft Minutes (issue 1029),
+ * which has no document. The poll looks for the document of both.
+ */
+export const AWAITING_DOCUMENT_SUBJECT_WHERE = {
+    AND: [{ OR: [{ decision: null }, { decision: { pdfUrl: null } }] }],
+} satisfies Prisma.SubjectWhereInput;
+
 // A meeting still waiting on decisions: a decision-eligible subject without
 // one, and not a meeting that takes no decisions (see takesNoDecisions, which
 // covers a secondary body's meeting). What the cron and
@@ -43,18 +55,19 @@ export const RECORD_SUBJECT_WHERE = { OR: DECISION_ELIGIBLE_SUBJECT_WHERE.OR } s
 export const AWAITING_DECISIONS_MEETING_WHERE = {
     ...TAKES_DECISIONS_WHERE,
     ...TAKES_PLACE_WHERE,
-    subjects: { some: { ...DECISION_ELIGIBLE_SUBJECT_WHERE, decision: null } },
+    subjects: { some: { ...DECISION_ELIGIBLE_SUBJECT_WHERE, ...AWAITING_DOCUMENT_SUBJECT_WHERE } },
 } satisfies Prisma.CouncilMeetingWhereInput;
 
 /**
  * A subject whose linked decision was never read, or whose reading was reset:
- * the PDF download or the reader failed, and the next poll reads it again. A
+ * the PDF download or the reader failed, and the next poll reads it again. The
+ * office's entry with no document has nothing to read. A
  * reading of an old version is stored, so it does not count here: a deploy that
  * raises the version must not make the cron read every past document again.
  */
 const UNREAD_DECISION_SUBJECT_WHERE = {
     ...DECISION_ELIGIBLE_SUBJECT_WHERE,
-    decision: { is: { extraction: { equals: Prisma.AnyNull } } },
+    decision: { is: { pdfUrl: { not: null }, extraction: { equals: Prisma.AnyNull } } },
 } satisfies Prisma.SubjectWhereInput;
 
 /** A body whose decisions a poll reads: it has a conventions record. */

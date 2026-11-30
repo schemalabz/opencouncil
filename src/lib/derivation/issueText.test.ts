@@ -1,10 +1,12 @@
 import { CONVENTION_FIELDS } from '@/lib/decisionConventions';
 import elAdmin from '../../../messages/el/admin.json';
 import enAdmin from '../../../messages/en/admin.json';
+import frAdmin from '../../../messages/fr/admin.json';
+import srAdmin from '../../../messages/sr/admin.json';
 import { catalogText } from '@/i18n/catalogText';
 import { issuePerson, issuePersonIds, nameIssue, renderIssue, renderIssuePerson } from './issueText';
 import { issueMessageEn } from './issueTextEn';
-import { ISSUE_CODES, type Issue, type IssueCode, type IssueParams, type SourcesDisagreeParams } from './types';
+import { ISSUE_CODES, type EntryDisagreesParams, type Issue, type IssueCode, type IssueParams, type SourcesDisagreeParams } from './types';
 
 /**
  * The resolver falls back to the key, so a code whose message was never
@@ -41,6 +43,7 @@ const CASES: { [C in IssueCode]: { params: IssueParams[C]; contains?: string[] }
     OUT_OF_AGENDA_PLACED_FIRST: { params: { kind: 'ARRIVAL' } },
     VOTE_BY_ABSENT_MEMBER: { params: { vote: 'DID_NOT_VOTE' }, contains: ['DID NOT VOTE'] },
     NO_VOTE_RESULT: { params: {} },
+    ENTRY_DISAGREES: { params: { kind: 'decisionNumber', entered: '286/2026', document: '287/2026' }, contains: ['286/2026', '287/2026'] },
 };
 
 describe('issueMessageEn', () => {
@@ -73,6 +76,26 @@ describe('issueMessageEn', () => {
         ];
         const sentences = new Set(kinds.map(params => issueMessageEn({ code: 'SOURCES_DISAGREE', source: null, params })));
         expect(sentences.size).toBe(kinds.length);
+    });
+});
+
+describe('ENTRY_DISAGREES', () => {
+    it.each([
+        ['el', elAdmin, 'παρόν', 'απόν'], ['en', enAdmin, 'present', 'absent'], ['fr', frAdmin, 'présent', 'absent'], ['sr', srAdmin, 'присутан', 'одсутан'],
+    ])('gives every kind its own sentence in %s', (locale, messages, present, absent) => {
+        const kinds: EntryDisagreesParams[] = [
+            { kind: 'decisionNumber', entered: '1', document: '2' },
+            { kind: 'result', entered: 'unanimous', document: 'majority' },
+            { kind: 'vote', entered: 'FOR', document: 'none' },
+            { kind: 'rollCall', entered: 'PRESENT', document: 'ABSENT' },
+            { kind: 'attendance', entered: 'PRESENT', document: 'ABSENT' },
+            { kind: 'noDecision' },
+        ];
+        const t = catalogText({ messages, namespace: 'decisionsPage', locale });
+        const say = (params: EntryDisagreesParams) => renderIssue(t, { code: 'ENTRY_DISAGREES', source: 'manual', params });
+        const other = say({ kind: 'unauthored' } as unknown as EntryDisagreesParams);
+        expect(new Set([...kinds.map(say), other]).size).toBe(kinds.length + 1);
+        expect(say(kinds[4])).toMatch(new RegExp(`${present}.*${absent}`));
     });
 });
 

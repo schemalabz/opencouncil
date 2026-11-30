@@ -393,7 +393,7 @@ export async function getSubjectsForMeetingCached(cityId: string, meetingId: str
     () => getSubjectsForMeeting(cityId, meetingId),
     // The version names the row shape: the entries have no TTL, so a shape
     // change must not read the entries of the previous shape.
-    ['city', cityId, 'meeting', meetingId, 'subjects', 'v2'],
+    ['city', cityId, 'meeting', meetingId, 'subjects', 'v3'],
     { tags: [`city:${cityId}`, `city:${cityId}:meetings`, `city:${cityId}:meeting:${meetingId}`] }
   )();
 }

@@ -53,6 +53,11 @@ function tallyOf(doc: DocumentFacts): VoteTally | null {
     return Object.values(tally).some(v => v != null) ? tally : null;
 }
 
+/** The page states a vote: an outcome, a count above zero or the vote of a person, also when no vote row can be derived from it. */
+export function statesVote(doc: DocumentFacts): boolean {
+    return doc.namedVotes.length > 0 || phrasePermitsInference(doc.voteResultPhrase) || Object.values(tallyOf(doc) ?? {}).some(n => (n ?? 0) > 0);
+}
+
 /**
  * The vote rows for one subject: what the document named (stated), plus FOR for
  * every present member it did not name when the phrase permits it (inferred). A

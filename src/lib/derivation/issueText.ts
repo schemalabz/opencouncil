@@ -110,7 +110,7 @@ export function renderIssuePerson(t: IssueTranslator, person: IssuePerson): stri
  * Where a code comes from, as a sentence: every step `ISSUE_STAGES` names for
  * it, joined.
  *
- * The plural is the point — two codes are raised at two different steps, and a
+ * The plural is the point — three codes are raised at two different steps, and a
  * reader told only one of them would be told something untrue. The steps are
  * read from the catalogue rather than written out here, so the sentence cannot
  * outlive a change to where a code is raised.

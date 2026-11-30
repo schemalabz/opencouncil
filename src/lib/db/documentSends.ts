@@ -233,7 +233,8 @@ export async function findDocumentSendCandidates(
 }
 
 /**
- * Every meeting with unsent minutes and a linked decision that has no votes,
+ * Every meeting with unsent minutes and a linked decision that has no votes, or
+ * only the votes that the office entered,
  * oldest first. The readiness rule then says which of them wait for our
  * reading. No window and no page: that wait has no end date, so a meeting that
  * this left out would wait with nobody told.
@@ -243,7 +244,12 @@ export async function findMeetingsWithVotelessDecisions(now: Date = new Date()):
         where: {
             ...unsentMeetingsWhere('minutes'),
             dateTime: { lte: now },
-            subjects: { some: { ...DECISION_ELIGIBLE_SUBJECT_WHERE, decision: { isNot: null }, votes: { none: {} } } },
+            subjects: { some: {
+                ...DECISION_ELIGIBLE_SUBJECT_WHERE,
+                decision: { is: { pdfUrl: { not: null } } },
+                // The votes of the office's entry do not come from the document (isUnreadDecision).
+                AND: [{ OR: [{ votes: { none: {} } }, { decision: { is: { enteredByOffice: true } } }] }],
+            } },
         },
         select: readinessMeetingSelect,
         orderBy: [{ dateTime: 'asc' }, { cityId: 'asc' }, { id: 'asc' }],

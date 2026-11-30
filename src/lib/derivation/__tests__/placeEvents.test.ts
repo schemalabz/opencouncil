@@ -1,4 +1,4 @@
-import { placeEvents, decisionOrdinal } from '../placeEvents';
+import { itemAfter, missingChanges, openAtStart, placeEvents, decisionOrdinal, placeOfficeChanges, officeStatusAtStart, rollCallAtStart, statusAtStart } from '../placeEvents';
 import type { EventRow, OrderedSubject } from '../types';
 
 const subj = (id: string, idx: number | null, reason: 'beforeAgenda' | 'outOfAgenda' | null = null, decisionNumber: string | null = null): OrderedSubject =>
@@ -116,5 +116,101 @@ describe('placeEvents', () => {
     it('an agenda index that exists nowhere is unplaceable', () => {
         const { placed, issues } = placeEvents(order, [ev({ anchorAgendaItemIndex: 9, timing: 'DURING' })]);
         expect(placed).toEqual([]); expect(issues[0].code).toBe('UNPLACEABLE_ANCHOR');
+    });
+});
+
+describe('statusAtStart', () => {
+    // Discussed 2, 3, 1, 4; items 3 and 4 are withdrawn, so a change at 4 has no effect.
+    const ordered = [2, 3, 1, 4].map(n => ({ id: `s${n}`, withdrawn: n === 3 || n === 4 }));
+    const change = (kind: 'ARRIVAL' | 'DEPARTURE', subjectId: string | null, personId = 'p1') => ({ personId, kind, subjectId });
+
+    it.each([
+        ['an arrival before a departure, in the order of discussion', [change('DEPARTURE', 's1'), change('ARRIVAL', 's2')], 'ABSENT'],
+        ['a departure at a withdrawn item before an arrival', [change('ARRIVAL', 's1'), change('DEPARTURE', 's3')], 'PRESENT'],
+        ['a member who left and came back at one item, and left later', [change('DEPARTURE', 's1'), change('DEPARTURE', 's2'), change('ARRIVAL', 's2')], 'PRESENT'],
+        ['a member who came and left at one item, and came back later', [change('ARRIVAL', 's1'), change('DEPARTURE', 's2'), change('ARRIVAL', 's2')], 'ABSENT'],
+        ['one arrival entered two times', [change('ARRIVAL', 's1'), change('ARRIVAL', 's1')], 'ABSENT'],
+        ['a departure before the arrival after the last item', [change('ARRIVAL', 's4'), change('DEPARTURE', 's1')], 'PRESENT'],
+    ] as const)('reads %s', (_case, changes, status) => {
+        expect([...statusAtStart(ordered, changes)]).toEqual([['p1', status]]);
+    });
+
+    it.each([[['ARRIVAL', 'DEPARTURE']], [['DEPARTURE', 'ARRIVAL']]] as const)('leaves the mark to the office for %s at one item, and nothing else', kinds => {
+        expect(statusAtStart(ordered, kinds.map(kind => change(kind, 's1'))).size).toBe(0);
+    });
+
+    it('gives no status for a change after the last item that is not withdrawn, or at no item of the order', () => {
+        expect(statusAtStart(ordered, [change('ARRIVAL', 's4'), change('ARRIVAL', null, 'p2'), change('ARRIVAL', 'deleted', 'p3')]).size).toBe(0);
+    });
+
+    it('moves the rows of the office only, by the changes of the office only', () => {
+        const manual = (o: Partial<EventRow>) => ev({ anchorKind: 'SUBJECT', anchorSubjectId: 's1', kind: 'ARRIVAL', source: 'manual', ...o });
+        const atStart = officeStatusAtStart(ordered, [manual({ personId: 'office' }), manual({ personId: 'document' }), manual({ personId: 'page', source: 'decision' })]);
+        expect([...atStart]).toEqual([['office', 'ABSENT'], ['document', 'ABSENT']]);
+        const row = (personId: string, source: 'manual' | 'decision') => ({ personId, status: 'PRESENT' as const, source });
+        expect(rollCallAtStart([row('office', 'manual'), row('document', 'decision'), row('page', 'manual')], atStart).map(r => r.status)).toEqual(['ABSENT', 'PRESENT', 'PRESENT']);
+    });
+});
+
+describe('what the form of the office says about an entry', () => {
+    const items = [1, 2, 3].map(n => ({ id: `s${n}`, withdrawn: false }));
+    const at = (kind: 'ARRIVAL' | 'DEPARTURE', n: number) => ({ personId: 'p', kind, subjectId: `s${n}` });
+    const missing = (mark: 'PRESENT' | 'ABSENT', ...changes: ReturnType<typeof at>[]) => missingChanges(items, changes, new Map([['p', mark]])).get('p');
+
+    it('gives the missing change, the item that cannot follow, and whether the mark at the start contradicts it', () => {
+        expect(missing('ABSENT', at('DEPARTURE', 2))).toEqual({ kind: 'ARRIVAL', subjectId: 's2', first: true });
+        expect(missing('PRESENT', at('DEPARTURE', 3), at('DEPARTURE', 1))).toEqual({ kind: 'ARRIVAL', subjectId: 's3', first: false });
+        expect(missing('PRESENT', at('DEPARTURE', 1), at('ARRIVAL', 3))).toBeUndefined();
+    });
+
+    it('gives the item of the changes that leave the start open, and nobody whose start is settled', () => {
+        expect(openAtStart(items, [at('ARRIVAL', 2), at('DEPARTURE', 2)])).toEqual(new Map([['p', 's2']]));
+        expect(openAtStart(items, [at('ARRIVAL', 2), at('DEPARTURE', 2), at('ARRIVAL', 3)]).size).toBe(0);
+        expect(openAtStart(items, [at('ARRIVAL', 2)]).size).toBe(0);
+    });
+
+    it('gives the next item that remains, and none after the last', () => {
+        expect(itemAfter(items, 's1')).toBe('s2');
+        expect(itemAfter(items, 's1', [items[2]])).toBe('s3');
+        expect(itemAfter(items, 's3')).toBeNull();
+        expect(itemAfter(items, 'other')).toBeNull();
+    });
+});
+
+describe('placeOfficeChanges', () => {
+    // Items 2 and 3 are withdrawn, and so is the last one.
+    const all = [1, 2, 3, 4, 5].map(n => ({ ...subj(`s${n}`, n), withdrawn: [2, 3, 5].includes(n) }));
+    const active = all.filter(s => !s.withdrawn);
+    const at = (id: string, anchorSubjectId: string, o: Partial<EventRow> = {}) => ev({ id, anchorKind: 'SUBJECT', anchorSubjectId, timing: 'DURING', source: 'manual', ...o });
+    const effects = (events: EventRow[], marks: ReadonlyArray<readonly [string, 'PRESENT' | 'ABSENT']> = [['p1', 'PRESENT'], ['p2', 'PRESENT']]) => {
+        const { placed, issues } = placeEvents(active, placeOfficeChanges(all, events, new Map(marks)));
+        return { at: placed.map(p => [p.event.id, p.effectAt]), issues: issues.map(i => i.code) };
+    };
+
+    it('places a change of the office at the next item that is not withdrawn, and past the last item when there is none', () => {
+        expect(effects([at('a', 's2'), at('b', 's5', { personId: 'p2' })])).toEqual({ at: [['a', 1], ['b', active.length]], issues: [] });
+    });
+
+    it('keeps no change where the changes of one member that meet at one item leave them where they were', () => {
+        const none = active.length;
+        expect(effects([at('back', 's3', { kind: 'ARRIVAL' }), at('left', 's2'), at('other', 's2', { personId: 'p2' })]))
+            .toEqual({ at: [['left', none], ['back', none], ['other', 1]], issues: [] });
+        expect(effects([at('left', 's3'), at('back', 's4', { kind: 'ARRIVAL' })])).toEqual({ at: [['left', none], ['back', none]], issues: [] });
+    });
+
+    it('keeps the last change where they leave the member on the other side', () => {
+        const events = [at('left', 's2'), at('back', 's4', { kind: 'ARRIVAL' }), at('again', 's4')];
+        expect(effects(events)).toEqual({ at: [['left', active.length], ['back', active.length], ['again', 1]], issues: [] });
+    });
+
+    it('gives the changes of one member in the order they happened, in their own places', () => {
+        const events = [at('back', 's4', { kind: 'ARRIVAL' }), at('other', 's1', { personId: 'p2' }), at('left', 's4'), at('first', 's1'), at('came', 's1', { kind: 'ARRIVAL' })];
+        expect(placeOfficeChanges(all, events, new Map([['p1', 'PRESENT']])).map(e => e.id)).toEqual(['first', 'other', 'came', 'left', 'back']);
+    });
+
+    it('leaves the changes of the pages, and those at an item that is not withdrawn, as they are', () => {
+        const events = [at('page', 's2', { source: 'decision' }), at('own', 's4'), at('gone', 'deleted')];
+        expect(placeOfficeChanges(all, events, new Map())).toEqual(events);
+        expect(effects(events).issues).toEqual(['UNPLACEABLE_ANCHOR', 'UNPLACEABLE_ANCHOR']);
     });
 });

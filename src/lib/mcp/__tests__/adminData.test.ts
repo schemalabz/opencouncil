@@ -862,7 +862,7 @@ describe('administrative body tools', () => {
     describe('with decision conventions', () => {
         const VALUES = {
             rollCallLayout: 'present_and_absent' as const, presentListMeaning: 'opening' as const, attendanceChangeAnchors: ['agenda_item' as const],
-            statesPerDecisionAttendance: false, statesPerVoteAbsence: false, usesSubstitutes: true, namedVoters: 'dissenters_only' as const, mayorStatedSeparately: false, listOmitsSecretary: false,
+            statesPerDecisionAttendance: false, statesPerVoteAbsence: false, usesSubstitutes: true, namedVoters: 'dissenters_only' as const, mayorStatedSeparately: false, listOmitsSecretary: false, decisionNumbersFollowDiscussion: false,
         };
         const PROFILED = { ...VALUES, version: 1 as const, usesSubstitutes: false, provenance: { source: 'profile' as const, profiledAt: '2026-09-13', documentsSampled: 40 } };
 
