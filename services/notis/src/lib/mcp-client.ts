@@ -38,6 +38,14 @@ async function parseBody(res: Response): Promise<JsonRpcResponse> {
   return (await res.json()) as JsonRpcResponse;
 }
 
+/**
+ * The ceiling for one request, body included. Without it a connection that
+ * stays open and sends nothing holds its caller for ever: the poller awaits
+ * the editorial pass inside a tick, and a hung initialize is shared by every
+ * later call through `initialized`. Far above a slow tool call.
+ */
+const REQUEST_TIMEOUT_MS = 120_000;
+
 export class McpClient implements McpLike {
   private sessionId: string | null = null;
   private initialized: Promise<void> | null = null;
@@ -51,7 +59,12 @@ export class McpClient implements McpLike {
       Accept: "application/json, text/event-stream",
     };
     if (this.sessionId) headers["mcp-session-id"] = this.sessionId;
-    const res = await fetch(this.url, { method: "POST", headers, body: JSON.stringify(body) });
+    const res = await fetch(this.url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
     const sid = res.headers.get("mcp-session-id");
     if (sid) this.sessionId = sid;
     return res;
