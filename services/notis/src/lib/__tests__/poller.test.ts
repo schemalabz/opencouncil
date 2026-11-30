@@ -1,10 +1,16 @@
 import type { EditorialBrief } from "../../agent/types";
 import { STALE_MEETING_MS, classifyEvent } from "@opencouncil/ui/lib/meeting-news";
 import {
+  ALARM_REPEAT_MS,
+  FAILED_EVENT_RETRY_MS,
   MAX_EVENTS_PER_TICK,
   MEETING_SETTLE_MS,
+  STUCK_TICK_MS,
+  WAITING_EVENT_ALARM_MS,
+  resetPollerMemory,
   runPollerTick,
 } from "../poller";
+import { enqueueBatchWake } from "../queue-core";
 import { PROACTIVE_PAUSED_KEY, futureSummaryAlertKey } from "../settings";
 import { type FakeDb, type Row, eventIdentity, makeFakeDb } from "./fake-db";
 import { FakeBird } from "./fake-bird";
@@ -191,6 +197,7 @@ const editorialOk = jest.fn(async () => ({ brief: BRIEF, costUsd: 0.07 }));
 
 beforeEach(() => {
   editorialOk.mockClear();
+  resetPollerMemory();
 });
 
 describe("enrollment", () => {
@@ -1409,5 +1416,310 @@ describe("meeting events settle — limits", () => {
 
     const row = [...db.store.queue.values()][0];
     expect((row.runAfter as Date).toISOString()).toBe(NOW.toISOString());
+  });
+});
+
+describe("a failure must not stop the feed in silence", () => {
+  const twoCities = () => ({
+    db: makeFakeDb({ subscriptions: [activeSub("sub1", "user1"), activeSub("sub2", "user2")] }),
+    main: makeFakeMain({
+      users: [
+        { id: "user1", name: "Μαρία", phone: "+306900000001" },
+        { id: "user2", name: "Νίκος", phone: "+306900000002" },
+      ],
+      targets: [target("user1", "athens"), target("user2", "patras", { phone: "+306900000002" })],
+      events: [meetingRow("task1"), meetingRow("task2", { cityId: "patras", meetingId: "m2" })],
+    }),
+  });
+  const briefFor = jest.fn(async (cityId: string, meetingId: string) => ({
+    brief: { ...BRIEF, cityId, meetingId },
+    costUsd: 0.05,
+  }));
+  const after = (ms: number) => () => new Date(NOW.getTime() + ms);
+  const collect = (alerts: string[]) => async (m: string) => {
+    alerts.push(m);
+  };
+
+  it("a failed fan-out alerts, records nothing, and does not starve later events", async () => {
+    const { db, main } = twoCities();
+    const alerts: string[] = [];
+    jest.mocked(enqueueBatchWake).mockImplementationOnce(async () => {
+      throw new Error("Transaction already closed");
+    });
+
+    const result = await runPollerTick({
+      db,
+      main,
+      bird: new FakeBird(),
+      alert: collect(alerts),
+      now,
+      editorial: briefFor,
+    });
+
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toContain("fan-out failed for athens/m1");
+    expect(alerts[0]).toContain("Transaction already closed");
+    expect(processedFor(db, "athens", "m1", "summarize")).toBeUndefined(); // retried next tick
+    expect(processedFor(db, "patras", "m2", "summarize")).toBeDefined();
+    expect(result).toMatchObject({ eventsProcessed: 1, fanoutFailed: 1, wakesEnqueued: 1 });
+
+    // The first failure is retried on the next tick. The retry succeeds, and
+    // the reader of the failed event gets the wake.
+    const retry = await runPollerTick({
+      db,
+      main,
+      bird: new FakeBird(),
+      alert: collect(alerts),
+      now: after(2 * 60_000),
+      editorial: briefFor,
+    });
+    expect(alerts).toHaveLength(1);
+    expect(processedFor(db, "athens", "m1", "summarize")).toBeDefined();
+    expect(retry).toMatchObject({ eventsProcessed: 1, fanoutFailed: 0, wakesEnqueued: 1 });
+  });
+
+  it("a fan-out that keeps failing alarms once per ALARM_REPEAT_MS, not once per tick", async () => {
+    const { db, main } = twoCities();
+    const alerts: string[] = [];
+    const failAthens = () =>
+      jest.mocked(enqueueBatchWake).mockImplementationOnce(async () => {
+        throw new Error("Transaction already closed");
+      });
+    const run = (ms: number) =>
+      runPollerTick({
+        db,
+        main,
+        bird: new FakeBird(),
+        alert: collect(alerts),
+        now: after(ms),
+        editorial: briefFor,
+      });
+    const fanoutAlerts = () => alerts.filter((m) => m.includes("fan-out failed"));
+
+    failAthens();
+    await run(0);
+    failAthens();
+    await run(2 * 60_000);
+    expect(fanoutAlerts()).toHaveLength(1);
+
+    // After the second failure the event is not attempted on the next tick.
+    briefFor.mockClear();
+    await run(4 * 60_000);
+    expect(briefFor).not.toHaveBeenCalled();
+
+    failAthens();
+    await run(ALARM_REPEAT_MS);
+    expect(fanoutAlerts()).toHaveLength(2);
+  });
+
+  it("events that keep failing do not hold the slots of a healthy event", async () => {
+    const failing = Array.from({ length: MAX_EVENTS_PER_TICK }, (_, i) => `bad${i}`);
+    const cities = [...failing, "patras"];
+    const db = makeFakeDb({ subscriptions: [activeSub("sub1", "user1")] });
+    const main = makeFakeMain({
+      users: [{ id: "user1", name: "Μαρία", phone: "+306900000001" }],
+      targets: cities.map((cityId) => target("user1", cityId)),
+      events: cities.map((cityId, i) => meetingRow(`task${i}`, { cityId, meetingId: `m-${cityId}` })),
+    });
+    const editorial = jest.fn(async (cityId: string, meetingId: string) => {
+      if (cityId !== "patras") throw new Error("boom");
+      return { brief: { ...BRIEF, cityId, meetingId }, costUsd: 0.05 };
+    });
+    const run = (ms: number) =>
+      runPollerTick({ db, main, bird: new FakeBird(), alert: async () => {}, now: after(ms), editorial });
+
+    // The failing events are older, so they take every slot of the first
+    // tick, and of the second: one failure is retried on the next tick.
+    expect((await run(0)).eventsProcessed).toBe(0);
+    expect((await run(2 * 60_000)).eventsProcessed).toBe(0);
+    expect(processedFor(db, "patras", "m-patras", "summarize")).toBeUndefined();
+
+    // After the second failure they stay out of the slots.
+    expect((await run(4 * 60_000)).eventsProcessed).toBe(1);
+    expect(processedFor(db, "patras", "m-patras", "summarize")).toBeDefined();
+    expect(editorial).toHaveBeenCalledTimes(2 * MAX_EVENTS_PER_TICK + 1);
+
+    // They get a new attempt when FAILED_EVENT_RETRY_MS has passed.
+    editorial.mockClear();
+    await run(2 * 60_000 + FAILED_EVENT_RETRY_MS);
+    expect(editorial).toHaveBeenCalledTimes(MAX_EVENTS_PER_TICK);
+  });
+
+  it("a tick that throws alerts and still rejects", async () => {
+    const db = makeFakeDb({ subscriptions: [activeSub("sub1", "user1")] });
+    const main = makeFakeMain({ targets: [target("user1", "athens")] });
+    // The text differs on each tick, as the text of a Prisma timeout does.
+    let attempt = 0;
+    main.meetingEventRow.findMany = (async () => {
+      throw new Error(`main database is unreachable (attempt ${++attempt})`);
+    }) as unknown as typeof main.meetingEventRow.findMany;
+    const alerts: string[] = [];
+    const run = (ms: number) =>
+      runPollerTick({ db, main, bird: new FakeBird(), alert: collect(alerts), now: after(ms) });
+
+    await expect(run(0)).rejects.toThrow("main database is unreachable");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toContain("tick failed");
+    expect(alerts[0]).toContain("main database is unreachable");
+
+    // The same failure on the next tick stays quiet, and the lock is free.
+    await expect(run(2 * 60_000)).rejects.toThrow("main database is unreachable");
+    expect(alerts).toHaveLength(1);
+    await expect(run(ALARM_REPEAT_MS)).rejects.toThrow("main database is unreachable");
+    expect(alerts).toHaveLength(2);
+  });
+
+  it("alarms when an event has been ready to fan out for over an hour", async () => {
+    const { db, main } = twoCities();
+    const alerts: string[] = [];
+    const editorial = jest.fn(async (cityId: string, meetingId: string) => {
+      if (cityId === "athens") throw new Error("boom");
+      return { brief: { ...BRIEF, cityId, meetingId }, costUsd: 0.05 };
+    });
+    const run = (ms: number) =>
+      runPollerTick({
+        db,
+        main,
+        bird: new FakeBird(),
+        alert: collect(alerts),
+        now: after(ms),
+        editorial,
+      });
+    const waitingAlerts = () => alerts.filter((m) => m.includes("ready to fan out"));
+
+    await run(0);
+    await run(WAITING_EVENT_ALARM_MS - 60_000);
+    expect(waitingAlerts()).toHaveLength(0);
+
+    await run(WAITING_EVENT_ALARM_MS);
+    expect(waitingAlerts()).toHaveLength(1);
+    expect(waitingAlerts()[0]).toContain("athens/m1 (summarize)");
+    // Patras fanned out on the first tick, so it is not in the list.
+    expect(waitingAlerts()[0]).not.toContain("patras");
+
+    await run(WAITING_EVENT_ALARM_MS + 2 * 60_000);
+    expect(waitingAlerts()).toHaveLength(1);
+  });
+
+  it("an event that fans out after a long wait is not reported as waiting", async () => {
+    const { db, main } = twoCities();
+    const alerts: string[] = [];
+    let healthy = false;
+    const editorial = jest.fn(async (cityId: string, meetingId: string) => {
+      if (cityId === "athens" && !healthy) throw new Error("boom");
+      return { brief: { ...BRIEF, cityId, meetingId }, costUsd: 0.05 };
+    });
+    const run = (ms: number) =>
+      runPollerTick({
+        db,
+        main,
+        bird: new FakeBird(),
+        alert: collect(alerts),
+        now: after(ms),
+        editorial,
+      });
+
+    await run(0);
+    healthy = true;
+    await run(WAITING_EVENT_ALARM_MS);
+
+    expect(processedFor(db, "athens", "m1", "summarize")).toBeDefined();
+    expect(alerts.filter((m) => m.includes("ready to fan out"))).toEqual([]);
+  });
+
+  it("an event that leaves the feed and comes back starts a new waiting clock", async () => {
+    const db = makeFakeDb({ subscriptions: [activeSub("sub1", "user1")] });
+    const events = [meetingRow("task1")];
+    const main = makeFakeMain({
+      users: [{ id: "user1", name: "Μαρία", phone: "+306900000001" }],
+      targets: [target("user1", "athens")],
+      events,
+    });
+    const alerts: string[] = [];
+    const editorial = jest.fn(async () => {
+      throw new Error("boom");
+    });
+    const run = (ms: number) =>
+      runPollerTick({ db, main, bird: new FakeBird(), alert: collect(alerts), now: after(ms), editorial });
+
+    await run(0);
+    // The meeting is unreleased: the feed is empty for longer than the alarm limit.
+    const [row] = events.splice(0, 1);
+    await run(2 * 60_000);
+    events.push(row);
+    await run(WAITING_EVENT_ALARM_MS + 2 * 60_000);
+
+    expect(alerts.filter((m) => m.includes("ready to fan out"))).toEqual([]);
+  });
+
+  it("an event that fans out in time never raises the waiting alarm", async () => {
+    const { db, main } = twoCities();
+    const alerts: string[] = [];
+    const run = (ms: number) =>
+      runPollerTick({
+        db,
+        main,
+        bird: new FakeBird(),
+        alert: collect(alerts),
+        now: after(ms),
+        editorial: briefFor,
+      });
+
+    await run(0);
+    await run(WAITING_EVENT_ALARM_MS + 60_000);
+
+    expect(alerts).toEqual([]);
+  });
+
+  it("a tick that never returns is replaced after STUCK_TICK_MS, with an alarm", async () => {
+    // One event, so each tick waits on exactly one editorial pass.
+    const db = makeFakeDb({ subscriptions: [activeSub("sub1", "user1")] });
+    const main = makeFakeMain({
+      users: [{ id: "user1", name: "Μαρία", phone: "+306900000001" }],
+      targets: [target("user1", "athens")],
+      events: [meetingRow("task1")],
+    });
+    const alerts: string[] = [];
+    const hung: Array<() => void> = [];
+    const hangs = () =>
+      new Promise<{ brief: EditorialBrief; costUsd: number }>((resolve) => {
+        hung.push(() => resolve({ brief: BRIEF, costUsd: 0 }));
+      });
+    const run = (ms: number, editorial: typeof briefFor | typeof hangs) =>
+      runPollerTick({
+        db,
+        main,
+        bird: new FakeBird(),
+        alert: collect(alerts),
+        now: after(ms),
+        editorial,
+      });
+
+    const first = run(0, hangs);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(hung).toHaveLength(1);
+
+    const skipped = await run(STUCK_TICK_MS - 60_000, briefFor);
+    expect(skipped).toMatchObject({ ran: false, reason: "previous tick still running" });
+    expect(alerts).toEqual([]);
+
+    // The replacement hangs too, so the lock it holds can be observed below.
+    const second = run(STUCK_TICK_MS, hangs);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toContain("has not returned after 30 minutes");
+    expect(hung).toHaveLength(2);
+
+    // The first tick returns late. It must not release the lock of its
+    // replacement, or a third tick would run beside the second.
+    hung[0]();
+    await first;
+    const stillLocked = await run(STUCK_TICK_MS + 60_000, briefFor);
+    expect(stillLocked).toMatchObject({ ran: false, reason: "previous tick still running" });
+
+    hung[1]();
+    await second;
+    const freed = await run(STUCK_TICK_MS + 2 * 60_000, briefFor);
+    expect(freed.ran).toBe(true);
   });
 });
