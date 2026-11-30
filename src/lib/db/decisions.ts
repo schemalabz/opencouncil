@@ -7,6 +7,8 @@ import "server-only";
 import prisma from './prisma';
 import { localCalendarDate } from '@/lib/formatters/time';
 import { rederiveMeetingQuietly, rederiveMeetingsOfSubjects } from '@/lib/derivation/rederive';
+import { decisionEntrySelect } from '@/lib/decisions/entry';
+import { subjectDecisionSelect } from './types/decision';
 import { preferBySource } from '@/lib/derivation/types';
 import { AttendanceStatus, DataSource, Decision, Prisma, VoteType } from '@prisma/client';
 
@@ -21,11 +23,15 @@ import { DECISION_ELIGIBLE_SUBJECT_WHERE } from './decisionEligibility';
  * flag) is no business of the people who read a meeting's decisions. The
  * task row is left out too: no reader uses it.
  */
-const decisionSourceInclude = {
+const decisionWithSourceSelect = {
+    ...subjectDecisionSelect,
+    extraction: true,
     createdBy: { select: { name: true, email: true } },
-} satisfies Prisma.DecisionInclude;
+    /** Who entered the decision from the Draft Minutes (issue 1029); null when nobody did, or the account is gone. */
+    enteredBy: { select: { name: true, email: true } },
+} satisfies Prisma.DecisionSelect;
 
-export type DecisionWithSource = Prisma.DecisionGetPayload<{ include: typeof decisionSourceInclude }> & {
+export type DecisionWithSource = Prisma.DecisionGetPayload<{ select: typeof decisionWithSourceSelect }> & {
     /** True when a DecisionCandidate row backs this decision, making unlink reversible. Set by getMeetingDecisionsView. */
     candidateBacked?: boolean;
 };
@@ -38,7 +44,7 @@ export async function getDecisionsForMeeting(cityId: string, meetingId: string):
                 councilMeetingId: meetingId,
             },
         },
-        include: decisionSourceInclude,
+        select: decisionWithSourceSelect,
     });
 }
 
@@ -59,8 +65,9 @@ export interface UpsertDecisionData {
  * references on the decision itself, and the attendance and the votes extracted
  * from it. Named once, because four writes have to clear exactly this set —
  * replacing a document, resetting an extraction, unlinking a decision, and
- * moving a decision to the subject that claims its ΑΔΑ (`claimCandidate` in
- * ./decisionCandidates).
+ * moving a decision to the subject that claims its ΑΔΑ
+ * (`applyCandidateConflictResolution` in ./decisionCandidates, through
+ * `removeDecisionInTx`).
  *
  * The last two then delete the decision row, so the excerpt update is a no-op
  * for them. The attendance and the votes are not: those rows cascade from
@@ -70,16 +77,16 @@ export interface UpsertDecisionData {
  * Run the returned writes inside the caller's transaction, beside the write they
  * belong to.
  */
-export function clearDecisionDerivedFacts(tx: Prisma.TransactionClient, subjectId: string) {
+function clearDecisionDerivedFacts(tx: Prisma.TransactionClient, subjectId: string) {
     return [
-        tx.decision.updateMany({ where: { subjectId, enteredById: null }, data: CLEARED_EXTRACTION }),
-        tx.decision.updateMany({ where: { subjectId, enteredById: { not: null } }, data: CLEARED_READING_OF_ENTRY }),
+        tx.decision.updateMany({ where: { subjectId, enteredByOffice: false }, data: CLEARED_EXTRACTION }),
+        tx.decision.updateMany({ where: { subjectId, enteredByOffice: true }, data: CLEARED_READING_OF_ENTRY }),
         tx.subjectAttendance.deleteMany({ where: { subjectId, source: DataSource.decision } }),
         tx.subjectVote.deleteMany({ where: { subjectId, source: DataSource.decision } }),
     ];
 }
 
-const heldDocumentSelect = { ada: true, pdfUrl: true, decisionNumber: true, enteredById: true } satisfies Prisma.DecisionSelect;
+const heldDocumentSelect = { ada: true, decisionNumber: true, decisionNumberSetByOffice: true, ...decisionEntrySelect } satisfies Prisma.DecisionSelect;
 type HeldDocument = Prisma.DecisionGetPayload<{ select: typeof heldDocumentSelect }>;
 
 const getHeldDocument = (subjectId: string): Promise<HeldDocument | null> =>
@@ -115,14 +122,18 @@ export async function replacesLinkedDocument(data: Pick<UpsertDecisionData, 'sub
  * With `replace`, a new document gets a new Decision row instead of rewriting
  * the old one, in the same transaction. A candidate that backed the old row
  * then returns to its meeting, instead of backing a document it never was.
- * A decision the office entered keeps its row and takes the new document.
+ * A decision the office entered keeps its row and takes the new document. A
+ * number that the office typed, or that the person linking the document types,
+ * stays on it; a number that came from the old document goes with that document.
  */
 export async function upsertDecision(data: UpsertDecisionData, options: { replace?: boolean } = {}): Promise<Decision> {
     const held = await getHeldDocument(data.subjectId);
-    // A decision the office entered keeps the number it gave, unless the person
-    // linking the document types another.
-    const decisionNumber = data.decisionNumber ?? (held?.enteredById ? held.decisionNumber : null);
     const replacesDocument = pointsElsewhere(held, data);
+    const entered = held?.enteredByOffice ? held : null;
+    const keepsNumber = entered !== null && (entered.decisionNumberSetByOffice || !replacesDocument);
+    const decisionNumber = data.decisionNumber ?? (keepsNumber ? entered.decisionNumber : null);
+    // The same document sent again with the number that came from it types nothing.
+    const typesNumber = Boolean(data.decisionNumber) && (replacesDocument || data.decisionNumber !== held?.decisionNumber);
     const changesNumber = held !== null && decisionNumber !== held.decisionNumber;
 
     const decision = await prisma.$transaction(async tx => {
@@ -144,6 +155,7 @@ export async function upsertDecision(data: UpsertDecisionData, options: { replac
             update: {
                 pdfUrl: data.pdfUrl,
                 decisionNumber,
+                decisionNumberSetByOffice: entered !== null && (typesNumber || entered.decisionNumberSetByOffice),
                 protocolNumber: data.protocolNumber ?? null,
                 ada: data.ada ?? null,
                 title: data.title ?? null,
@@ -167,16 +179,18 @@ export async function upsertDecision(data: UpsertDecisionData, options: { replac
  * (onDelete: SetNull). A subject without a decision is left as it is.
  *
  * A decision the office entered (issue 1029) stays as the entry: only what the
- * document brought goes, and its candidate returns to its meeting as well.
+ * document brought goes, its number among it, and its candidate returns to its
+ * meeting as well.
  */
 export async function removeDecisionInTx(tx: Prisma.TransactionClient, subjectId: string): Promise<void> {
     await Promise.all(clearDecisionDerivedFacts(tx, subjectId));
-    await tx.decisionCandidate.updateMany({ where: { decision: { subjectId, enteredById: { not: null } } }, data: { decisionId: null } });
+    await tx.decisionCandidate.updateMany({ where: { decision: { subjectId, enteredByOffice: true } }, data: { decisionId: null } });
     await tx.decision.updateMany({
-        where: { subjectId, enteredById: { not: null } },
+        where: { subjectId, enteredByOffice: true },
         data: { pdfUrl: null, ada: null, title: null, publishDate: null, protocolNumber: null, meetingDate: null, taskId: null, createdById: null },
     });
-    await tx.decision.deleteMany({ where: { subjectId, enteredById: null } });
+    await tx.decision.updateMany({ where: { subjectId, enteredByOffice: true, decisionNumberSetByOffice: false }, data: { decisionNumber: null } });
+    await tx.decision.deleteMany({ where: { subjectId, enteredByOffice: false } });
 }
 
 export async function deleteDecision(subjectId: string): Promise<void> {
@@ -239,11 +253,11 @@ export async function clearExtractedDataForMeeting(cityId: string, meetingId: st
     // Clear all extracted data atomically to avoid partial state on failure
     const [updated] = await prisma.$transaction([
         prisma.decision.updateMany({
-            where: { subjectId: { in: subjectIds }, enteredById: null },
+            where: { subjectId: { in: subjectIds }, enteredByOffice: false },
             data: CLEARED_EXTRACTION,
         }),
         prisma.decision.updateMany({
-            where: { subjectId: { in: subjectIds }, enteredById: { not: null } },
+            where: { subjectId: { in: subjectIds }, enteredByOffice: true },
             data: CLEARED_READING_OF_ENTRY,
         }),
         prisma.subjectAttendance.deleteMany({
@@ -390,7 +404,10 @@ export async function getDecisionForSubject(subjectId: string): Promise<{
 } | null> {
     const decision = await prisma.decision.findUnique({
         where: { subjectId },
-        include: { subject: { select: { councilMeeting: { select: { city: { select: { timezone: true } } } } } } },
+        select: {
+            ada: true, decisionNumber: true, protocolNumber: true, title: true, pdfUrl: true, publishDate: true, updatedAt: true,
+            subject: { select: { councilMeeting: { select: { city: { select: { timezone: true } } } } } },
+        },
     });
     // A decision the office entered has no document to show yet.
     if (!decision?.pdfUrl) return null;

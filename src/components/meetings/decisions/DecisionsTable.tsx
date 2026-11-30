@@ -97,7 +97,10 @@ const INDEX_COLUMN = 'hidden md:block';
 
 export interface TableRow {
     subject: { id: string; name: string; agendaItemIndex: number | null; nonAgendaReason: string | null; withdrawn: boolean };
-    decision: { number: string; manualBy: string | null } | null;
+    /** `document`: a decision document is linked. A decision the office entered has a number and no document yet. */
+    decision: { number: string; manualBy: string | null; document: boolean; /** Who entered it from the Draft Minutes, for the number's tooltip. */ enteredBy: string | null } | null;
+    /** The office entered this row from its Draft Minutes, so it can change it (issue 1029). */
+    entered: boolean;
     result: ResultKey;
     /** Why this row shows a dash, when the dash needs explaining. */
     resultHint: string | null;
@@ -128,7 +131,7 @@ export interface DecisionsTableProps {
     auditCount: number;
     onFilterChange: (f: DecisionsFilter) => void;
     openPanelSubjectId: string | null;
-    onOpenPanel: (subjectId: string, mode: 'link' | 'change') => void;
+    onOpenPanel: (subjectId: string, mode: 'link' | 'change' | 'entry') => void;
     renderPanel: (subjectId: string) => ReactNode;
     onAcceptProposal: (subjectId: string, candidateId: string) => void;
     onRejectProposal: (subjectId: string, candidateId: string) => void;
@@ -150,7 +153,7 @@ const issueRowId = (subjectId: string) => `audit-issues-${subjectId}`;
 
 type T = ReturnType<typeof useTranslations>;
 
-const RESULT_MUTED: ResultKey[] = ['withdrawn', 'none', 'noVote'];
+const RESULT_MUTED: ResultKey[] = ['withdrawn', 'noDecision', 'none', 'noVote'];
 
 /**
  * The counts under the result word: the row's own quiet companion, revealed on
@@ -372,7 +375,7 @@ function NumberCell({
     row: TableRow;
     canEdit: boolean;
     busy: boolean;
-    onOpenPanel: (subjectId: string, mode: 'link' | 'change') => void;
+    onOpenPanel: (subjectId: string, mode: 'link' | 'change' | 'entry') => void;
     onOpenDecision: (subjectId: string) => void;
     onAcceptProposal: (subjectId: string, candidateId: string) => void;
     onRejectProposal: (subjectId: string, candidateId: string) => void;
@@ -384,6 +387,38 @@ function NumberCell({
     // The dash fills the column where there is a column to fill. The stacked
     // row has none: a lone dash under a withdrawn title reads as an answer
     // the row is still waiting for, when the row is already finished.
+    // A row the office entered: its number is plain text until a document is
+    // linked, and «Αλλαγή» opens the entry, not the list of documents.
+    if (row.entered && !proposal) {
+        return (
+            <div className="flex flex-col-reverse items-start md:flex-row md:items-center md:gap-2">
+                <QuietButton className={CHANGE_ACTION} disabled={busy} onClick={() => onOpenPanel(subject.id, 'entry')}>
+                    {t('table.change')}
+                </QuietButton>
+                {decision?.document ? (
+                    <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[13px] font-semibold tabular-nums"
+                        title={decision.enteredBy ? t('table.enteredBy', { name: decision.enteredBy }) : undefined}
+                        onClick={() => onOpenDecision(subject.id)}
+                    >
+                        <FileText className="h-3.5 w-3.5" />
+                        {decision.number}
+                    </button>
+                ) : decision?.number ? (
+                    <span
+                        className="whitespace-nowrap font-mono text-[13px] tabular-nums"
+                        title={decision.enteredBy ? t('table.enteredBy', { name: decision.enteredBy }) : undefined}
+                    >
+                        {decision.number}
+                    </span>
+                ) : (
+                    <span className="hidden text-[13px] text-muted-foreground md:inline">{DASH}</span>
+                )}
+            </div>
+        );
+    }
+
     if (subject.withdrawn) {
         return <span className="hidden text-[13px] text-muted-foreground md:inline">{DASH}</span>;
     }
@@ -394,7 +429,7 @@ function NumberCell({
     // `flex-col-reverse` below `md` is what puts the number on the top line
     // without moving it ahead of «Αλλαγή» in the document, where the desktop
     // row wants it second — to the right of the action, on one line.
-    if (decision) {
+    if (decision?.document) {
         return (
             <div className="flex flex-col-reverse items-start md:flex-row md:items-center md:gap-2">
                 {canEdit && (
@@ -420,7 +455,9 @@ function NumberCell({
     }
 
     // A reader sees the proposal on its line; the answer is not theirs to give.
+    // The number of an entry with no document yet is on the public table too.
     if (!canEdit) {
+        if (decision?.number) return <span className="whitespace-nowrap font-mono text-[13px] tabular-nums">{decision.number}</span>;
         return rejected
             ? <span className="text-[13px] text-muted-foreground">{t('table.rejected', { number: rejected.number })}</span>
             : <span className="hidden text-[13px] text-muted-foreground md:inline">{DASH}</span>;

@@ -48,6 +48,7 @@ import { useTranscriptOptions } from "../options/OptionsContext";
 import { useLocalizeText } from "@/hooks/useLocalizeText";
 import { getLocalizedName } from "@/lib/formatters/name";
 import { voteResultSentence } from '@/lib/utils/votes';
+import { namedRows } from '@/lib/votesForViewer';
 import { surfaceCardClass, TWO_COLUMN_GRID } from '@/components/ui/surface-card';
 import { RailCard } from '@/components/ui/rail-card';
 import { MountOnVisible } from '@/components/MountOnVisible';
@@ -245,7 +246,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
     // A meeting that takes no decisions (a secondary body's among them, #829): no card, no button.
     // A meeting that did not take place (postponed or cancelled) has no decisions either: no button.
     const noDecisions = takesNoDecisions(meeting);
-    const canPoll = isRecordSubject(subject) && !subject.withdrawn && !!city.diavgeiaUid && !noDecisions && takesPlace(meeting);
+    const canPoll = isRecordSubject(subject) && !subject.withdrawn && !subject.noDecision && !!city.diavgeiaUid && !noDecisions && takesPlace(meeting);
 
     // Fetch last poll time on mount when there's no decision
     useEffect(() => {
@@ -610,7 +611,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                     }
                     defaultOpen={false}
                 >
-                    <VotingSection subjectId={subject.id} votes={subject.votes} attendance={subject.attendance} />
+                    <VotingSection subjectId={subject.id} votes={namedRows(subject.votes)} attendance={namedRows(subject.attendance)} />
                 </CollapsibleCard>}
 
                 {/* Admin Section - internal signals, only for users authorized to edit */}
