@@ -17,15 +17,18 @@ import { ADA_LOOKUP_SETTLE_MS } from '@/lib/db/types/adaLookups';
 import { getPollingHistoryForMeeting, requestPollDecisions, resolveCandidateConflict } from '@/lib/actions/decisions';
 import { getDocumentState } from '@/lib/actions/documentSends';
 import { pollCadence, takesNoDecisions } from '@/lib/tasks/pollDecisionsBackoff';
+import { takesPlace } from '@/lib/meetingLifecycleRules';
 import { calculateVoteResult, voteCountsPhrase, voteResultSentence } from '@/lib/utils/votes';
 import { formatCalendarDate, formatDate, localCalendarDate } from '@/lib/formatters/time';
-import { getLocalizedMunicipalityName, getLocalizedName } from '@/lib/formatters/name';
+import { getLocalizedMunicipalityName, getLocalizedName, getSurname } from '@/lib/formatters/name';
 import type { decisionActionSchema, decisionUpsertSchema } from '@/lib/zod-schemas/decision';
-import { isRecordSubject } from '@/lib/utils/subjects';
+import { getAgendaLabel, isRecordSubject } from '@/lib/utils/subjects';
 import { buildDecisionTable, orderRecordSubjects, type DecisionTableSubject } from '@/lib/decisionsTable/rows';
 import { causeFromPayload, decisionWriteCause, DecisionWriteError } from '@/lib/utils/decisionWriteCause';
-import { normalizeText } from '@/lib/utils';
-import { TWO_COLUMN_GRID } from '@/components/ui/surface-card';
+import { cn, normalizeText } from '@/lib/utils';
+import { surfaceCardClass, TWO_COLUMN_GRID } from '@/components/ui/surface-card';
+import { tableDeadlineDay, tableDeadlineWindow } from '@/lib/decisionsTable/deadline';
+import { QuietButton } from '@/components/meetings/decisions/controls';
 import { CollapsibleMarkdown, NameList } from '@/components/meetings/decisions/shared';
 import { scrollElementToContainerTop } from '@/lib/utils/scrollAnchor';
 import { attentionCount, estimateWork, isLikelyMatch, routeCandidates, splitWaitingSubjects } from '@/components/meetings/decisions/candidates';
@@ -58,6 +61,15 @@ import type { DerivationOutput } from '@/lib/derivation/types';
 import { nameIssue } from '@/lib/derivation/issueText';
 import { authorityHasDocument } from '@/lib/utils/authority';
 import { withDocument } from '@/lib/decisions/document';
+import { useRouter } from 'next/navigation';
+import { callEntryAction, ItemEntryForm, type EntryParty } from '@/components/meetings/decisions/entry/ItemEntryForm';
+import { ProtocolNumberField } from '@/components/meetings/decisions/entry/EntryRailCards';
+import { AttendancePanel } from '@/components/meetings/decisions/entry/AttendancePanel';
+import { EntryGuide } from '@/components/meetings/decisions/entry/EntryGuide';
+import { picksFromVotes, savedItemEntry, type EntryMember } from '@/components/meetings/decisions/entry/picks';
+import { addOutOfAgendaItem, getMeetingEntry, removeOutOfAgendaItem, setNoOutOfAgendaItems, type MeetingEntryResult } from '@/lib/actions/meetingEntry';
+import type { MeetingEntry } from '@/lib/db/meetingEntry';
+import { getActivePartyRole, isRoleActiveAt } from '@/lib/utils/roles';
 
 /** MeetingCandidate as it arrives over JSON — dates serialized to strings. */
 type CandidateView = Omit<MeetingCandidate, 'publishDate' | 'meetingDate'> & {
@@ -82,7 +94,7 @@ interface PanelState {
     /** What the person opened it for. A row that fills itself from a background
      * poll while the panel is open must not re-title the panel mid-task, so the
      * "current decision" block follows this rather than the live row. */
-    mode: 'link' | 'change';
+    mode: 'link' | 'change' | 'entry';
     query: string;
     confirm: PanelConfirm | null;
     /** A failed write, shown inline. The row is unchanged when this is set. */
@@ -172,9 +184,22 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
     const [auditModePreference, setAuditMode] = useAuditMode();
     const auditMode = isSuperAdmin && auditModePreference;
     const { toast } = useToast();
-    const { subjects, meeting, city, getPerson } = useCouncilMeetingData();
+    const { subjects, meeting, city, getPerson, people, parties } = useCouncilMeetingData();
+    const router = useRouter();
+    // The office's entry of its Draft Minutes (issue 1029). Null until it loads,
+    // and after a failed load: the page then works with the documents alone.
+    const [loadedEntry, setEntry] = useState<MeetingEntry | null>(null);
+    const [attendanceOpen, setAttendanceOpen] = useState(false);
+    // A failed load is said, with a retry: without the entry the page looks like one with no entry at all.
+    const [entryLoadFailed, setEntryLoadFailed] = useState(false);
+    const [entryLoadAttempt, setEntryLoadAttempt] = useState(0);
     // A λογοδοσία or an απολογισμός has no decisions on Diavgeia: the page offers no poll for it.
     const noDecisions = takesNoDecisions(meeting);
+    // Where today stands against the days the law gives for the Πίνακας. The
+    // office has nothing to enter for a meeting that takes no decisions, that did
+    // not take place, or that has not begun.
+    const deadlineWindow = tableDeadlineWindow(new Date(meeting.dateTime), city.timezone, new Date());
+    const entry = !noDecisions && takesPlace(meeting) && deadlineWindow !== 'before' ? loadedEntry : null;
     const t = useTranslations('admin.adminActions');
     const tPage = useTranslations('admin.decisionsPage');
     const tTable = useTranslations('decisionsTable');
@@ -506,14 +531,18 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
             noDecision: subject.noDecision,
             outcome: subject.outcome,
             decision: decision
-                ? { decisionNumber: decision.decisionNumber, protocolNumber: decision.protocolNumber, pdfUrl: decision.pdfUrl, ada: decision.ada, summary: decision.summary }
+                ? {
+                    decisionNumber: decision.decisionNumber, protocolNumber: decision.protocolNumber, pdfUrl: decision.pdfUrl, ada: decision.ada,
+                    summary: decision.summary, entered: Boolean(decision.enteredById), voteResultPhrase: decision.voteResultPhrase,
+                }
                 : null,
             votes: extractedData[subject.id]?.votes ?? [],
         };
     })), [subjects, decisions, extractedData]);
     const orderedSubjects = useMemo(() => orderRecordSubjects(subjects), [subjects]);
 
-    const hasDecision = useCallback((id: string) => Boolean(decisions[id]), [decisions]);
+    // A decision the office entered still waits for its document (issue 1029).
+    const hasDecision = useCallback((id: string) => Boolean(decisions[id]?.pdfUrl), [decisions]);
     const routed = useMemo(
         () => routeCandidates(candidates, recordSubjects, hasDecision),
         [candidates, recordSubjects, hasDecision],
@@ -556,6 +585,89 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
     const issuesBySubject = useMemo(() => bySubject(issues), [issues]);
     const derivedVotesBySubject = useMemo(() => bySubject(derivation?.votes ?? []), [derivation]);
     const derivedAttendanceBySubject = useMemo(() => bySubject(derivation?.attendance ?? []), [derivation]);
+
+    // --- The office's entry (issue 1029) ---
+    useEffect(() => {
+        let cancelled = false;
+        setEntryLoadFailed(false);
+        getMeetingEntry(meeting.cityId, meeting.id).then(
+            loaded => { if (!cancelled) setEntry(loaded); },
+            () => { if (!cancelled) { setEntry(null); setEntryLoadFailed(true); } },
+        );
+        return () => { cancelled = true; };
+    }, [meeting.cityId, meeting.id, entryLoadAttempt]);
+    /** The members of the body on the meeting's date, with their party then: whom the roll call lists and a party pick names. */
+    const entryMembers = useMemo<EntryMember[]>(() => people
+        .filter(person => person.roles.some(role => role.administrativeBodyId === meeting.administrativeBodyId && isRoleActiveAt(role, meeting.dateTime)))
+        .map(person => ({ id: person.id, name: person.name, partyId: getActivePartyRole(person.roles, undefined, meeting.dateTime)?.partyId ?? null }))
+        // By surname: the order of the list the office ticks.
+        .sort((a, b) => getSurname(a.name).localeCompare(getSurname(b.name), 'el') || a.name.localeCompare(b.name, 'el')), [people, meeting.administrativeBodyId, meeting.dateTime]);
+    const entryMemberMap = useMemo(() => new Map(entryMembers.map(member => [member.id, member])), [entryMembers]);
+    const entryParties = useMemo<EntryParty[]>(
+        () => parties.filter(party => entryMembers.some(member => member.partyId === party.id)).map(party => ({ id: party.id, name: party.name, colorHex: party.colorHex })),
+        [parties, entryMembers],
+    );
+    const presentBySubject = useMemo(() => new Map([...derivedAttendanceBySubject].map(([subjectId, rows]) =>
+        [subjectId, new Set(rows.filter(row => row.status === 'PRESENT').map(row => row.personId))] as const)), [derivedAttendanceBySubject]);
+    // An entered item names the office's own rows; any other names what its
+    // document states, so the first save of a read item keeps its dissenters.
+    const entryVotesBySubject = useMemo(() => new Map(orderedSubjects.map(subject => [subject.id, decisions[subject.id]?.enteredById
+        ? (entry?.namedVotes ?? []).filter(vote => vote.subjectId === subject.id)
+        : (extractedData[subject.id]?.votes ?? []).filter(vote => vote.voteType !== 'FOR')] as const)), [orderedSubjects, decisions, entry, extractedData]);
+    /** Reports a write of the entry: a refusal as a toast, a success as a reload. */
+    const reportEntry = async (result: MeetingEntryResult<unknown> | null, options?: { subjects?: boolean }): Promise<boolean> => {
+        if (!result?.ok) {
+            toast({ title: tPage('entry.saveFailed'), description: result ? tPage(`entry.errors.${result.code}`) : undefined, variant: 'destructive' });
+            return false;
+        }
+        await handleEntryChanged(result, options);
+        return true;
+    };
+    const handleEntryChanged = async (result: MeetingEntryResult<unknown>, options?: { subjects?: boolean }) => {
+        if (result.ok) setEntry(result.entry);
+        // A new or removed item changes the page's subjects, which the server renders.
+        if (options?.subjects) router.refresh();
+        await Promise.all([fetchDecisions(), fetchMinutes(), refreshMinutesSend()]);
+    };
+    const missingNumbers = orderedSubjects.filter(subject => !subject.withdrawn && !subject.noDecision && !decisions[subject.id]?.decisionNumber).length;
+    /** The items with nothing yet: no entry and no document. */
+    const emptySubjects = orderedSubjects.filter(subject => !subject.withdrawn && !subject.noDecision && !decisions[subject.id]);
+    const officeItems = orderedSubjects.filter(subject => subject.nonAgendaReason === 'outOfAgenda' && subject.createdById !== null);
+    // The office enters the attendance of a meeting that has none, and changes its
+    // own. An attendance that only the documents gave is theirs.
+    const attendanceEntered = (entry?.rollCall.length ?? 0) > 0;
+    const attendanceFromDocument = !attendanceEntered && Boolean(timeline?.rollCall);
+    const outOfAgendaDone = Boolean(entry && (entry.noOutOfAgendaItems || officeItems.length > 0 || entry.summarized));
+    const entryStarted = Boolean(entry) && (attendanceEntered || Boolean(entry?.noOutOfAgendaItems) || officeItems.length > 0
+        || orderedSubjects.some(subject => decisions[subject.id]?.enteredById || ((subject.withdrawn || subject.noDecision) && subject.editedById)));
+    const entryComplete = (attendanceEntered || attendanceFromDocument) && outOfAgendaDone && emptySubjects.length === 0;
+    // The law gives five calendar days for the Πίνακας (Ν. 5314/2026, άρθρο 133 §2).
+    // Inside them the page asks for the entry; after them it asks only an office
+    // that started one to finish it.
+    const beforeDeadline = deadlineWindow === 'open';
+    const showGuide = entry !== null && hasLoaded && recordSubjects.length > 0
+        && ((beforeDeadline && emptySubjects.length > 0) || (entryStarted && !entryComplete));
+    const guideOpenSteps = showGuide
+        ? Number(!(attendanceEntered || attendanceFromDocument)) + Number(!outOfAgendaDone) + Number(emptySubjects.length > 0)
+        : 0;
+    const attendanceItems = orderedSubjects.filter(subject => !subject.withdrawn).map(subject => {
+        // The number and the start of the title: a select item has one short line.
+        const title = displayName(subject);
+        const short = title.length > 48 ? `${title.slice(0, 47)}…` : title;
+        return { id: subject.id, label: [getAgendaLabel(tSubject, subject), short].filter(Boolean).join(' · ') };
+    });
+    const attendancePanel = entry && (
+        <AttendancePanel
+            cityId={meeting.cityId}
+            meetingId={meeting.id}
+            members={entryMembers}
+            rollCall={entry.rollCall}
+            changes={entry.changes}
+            items={attendanceItems}
+            onSaved={async result => { if (await reportEntry(result)) setAttendanceOpen(false); }}
+            onClose={() => setAttendanceOpen(false)}
+        />
+    );
     /** How many of the meeting's documents stated each change (`changeKey`): the
      * audit line looks the counts up here instead of `src/lib/minutes` carrying them too. */
     const eventDocumentCounts = useMemo(() => documentCountsByChange(derivation?.events ?? []), [derivation]);
@@ -563,15 +675,23 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
     const rows: TableRow[] = table.rows.map(row => {
         const subject = row.subject;
         const decision = decisions[subject.id];
-        const proposal = decision ? undefined : routed.proposalBySubject.get(subject.id);
+        // A decision the office entered still waits for its document, so a
+        // document proposed for it is still a question.
+        const proposal = decision?.pdfUrl ? undefined : routed.proposalBySubject.get(subject.id);
+        const source = subjectById.get(subject.id);
         return {
             subject,
             decision: decision
                 ? {
-                    number: row.decision?.number ?? tPage('table.linked'),
+                    number: row.decision?.number ?? (decision.pdfUrl ? tPage('table.linked') : ''),
                     manualBy: decision.createdBy?.name || decision.createdBy?.email || null,
+                    document: Boolean(decision.pdfUrl),
+                    enteredBy: decision.enteredBy?.name || decision.enteredBy?.email || null,
                 }
                 : null,
+            entered: entry !== null && (decision
+                ? Boolean(decision.enteredById)
+                : Boolean(source && (source.withdrawn || source.noDecision) && source.editedById)),
             result: row.result,
             // A dash means two different things and only one of them explains
             // itself: a linked decision whose document records no vote. A row
@@ -678,8 +798,15 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
     // The card counts what it renders: a conflicting candidate is one question,
     // not two, even though `routeCandidates` reports it in both buckets.
     const attention = { trayCandidates: unplacedCandidates, conflictsByHolder: routed.conflictsByHolder };
-    const total = attentionCount(attention, waiting);
-    const estimate = estimateWork(attention, waiting);
+    // An item the office entered waits for nothing from the office: its document
+    // links on its own. Under the guide, the empty items are the guide's third
+    // question, so the card does not ask about them twice.
+    const cardWaiting = {
+        proposed: waiting.proposed,
+        plain: showGuide ? [] : waiting.plain.filter(subject => !decisions[subject.id]),
+    };
+    const total = attentionCount(attention, cardWaiting) + guideOpenSteps;
+    const estimate = estimateWork(attention, cardWaiting);
 
     const pollState: DiavgeiaFooterState = pollCadence({
         noDecisions,
@@ -1154,7 +1281,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
 
     // ─── The panel, the picker and the sheet ─────────────────────────────
 
-    const openPanel = (subjectId: string, mode: 'link' | 'change') => {
+    const openPanel = (subjectId: string, mode: 'link' | 'change' | 'entry') => {
         setPickerCandidateId(null);
         panelRetry.current = null;
         setPanel({ subjectId, mode, query: '', confirm: null, error: null, lookup: { kind: 'idle' }, manual: null, lastManual: null });
@@ -1165,7 +1292,8 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
      * row has something to lose, which is what makes a replace a question. */
     const handlePanelPick = (subjectId: string, candidateId: string) => {
         const current = decisions[subjectId];
-        if (!current) {
+        // An entered decision with no document takes the document: nothing is replaced.
+        if (!current?.pdfUrl) {
             void handleLink(subjectId, candidateId, true);
             return;
         }
@@ -1225,7 +1353,14 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
         if (!panel || panel.subjectId !== subjectId) return null;
         const subject = subjectById.get(subjectId);
         if (!subject) return null;
-        const current = panel.mode === 'change' ? decisions[subjectId] : undefined;
+        const decision = decisions[subjectId];
+        const current = panel.mode === 'change' && decision?.pdfUrl ? decision : undefined;
+        // The office fills an empty row and changes a row it entered. A row whose
+        // decision came from a document only is the document's.
+        const enterable = entry !== null && (!decision || Boolean(decision.enteredById));
+        const present = presentBySubject.get(subjectId) ?? null;
+        const nextEmpty = emptySubjects.find(s => s.id !== subjectId);
+        const offerableCount = rowCandidates({ subjectId, candidates, subjectByCandidate, subjects: panelSubjects, query: '' }).length;
         // `blocked` is only a poll someone else started: it clears itself the
         // moment that poll ends, since nothing here stored it.
         const lookupState: AdaLookupState = panel.lookup.kind === 'idle' || panel.lookup.kind === 'blocked'
@@ -1233,6 +1368,31 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
             : panel.lookup;
         return (
             <LinkPanel
+                key={`${subjectId}-${panel.mode}`}
+                startWithEntry={panel.mode === 'entry' || (beforeDeadline && panel.mode === 'link' && offerableCount === 0)}
+                renderEntryStep={!enterable ? null : ({ number, toList, toAda, toManual, onClose }) => (
+                    <ItemEntryForm
+                        cityId={meeting.cityId}
+                        meetingId={meeting.id}
+                        subject={{ id: subjectId, label: labelOf(subject), title: displayName(subject) }}
+                        saved={savedItemEntry(subject, decision, picksFromVotes(entryVotesBySubject.get(subjectId) ?? [], present, entryMemberMap))}
+                        initialNumber={number}
+                        present={present}
+                        members={entryMemberMap}
+                        parties={entryParties}
+                        hasEntry={Boolean(decision?.enteredById) || ((subject.withdrawn || subject.noDecision) && Boolean(subject.editedById))}
+                        hasNext={Boolean(nextEmpty)}
+                        linkedNumber={decision?.pdfUrl ? decisionNumberOf(decision, tPage('table.linked')) : null}
+                        onSaved={async (result, next) => {
+                            if (!(await reportEntry(result))) return;
+                            if (next && nextEmpty) openPanel(nextEmpty.id, 'entry'); else setPanel(null);
+                        }}
+                        onClose={onClose}
+                        toList={toList}
+                        toAda={toAda}
+                        toManual={toManual}
+                    />
+                )}
                 subjectLabel={labelOf(subject)}
                 hasAgendaNumber={subject.agendaItemIndex !== null}
                 current={current
@@ -1257,7 +1417,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
                 onCancelConfirm={() => setPanel(p => p && { ...p, confirm: null })}
                 onConfirm={confirm => handlePanelConfirm(subjectId, confirm)}
                 onLink={candidateId => handlePanelPick(subjectId, candidateId)}
-                offerableCount={rowCandidates({ subjectId, candidates, subjectByCandidate, subjects: panelSubjects, query: '' }).length}
+                offerableCount={offerableCount}
                 renderAdaStep={noDecisions ? null : ({ noCandidates, onBack, onManual, onClose }) => (
                     <AdaLookupStep
                         subjectLabel={labelOf(subject)}
@@ -1433,13 +1593,14 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
                                             names={extracted.votes.filter(v => v.voteType === 'AGAINST').map(v => v.personName)}
                                             label={`${tPage('showNames')} (${voteResult.againstCount} ${tPage('voteAgainst')})`}
                                         />
-                                        {voteResult.abstainCount > 0 && (
-                                            <NameList
-                                                names={extracted.votes.filter(v => v.voteType === 'ABSTAIN').map(v => v.personName)}
-                                                label={`${tPage('showNames')} (${voteResult.abstainCount} ${tPage('voteAbstain')})`}
-                                            />
-                                        )}
                                     </div>
+                                )}
+                                {/* A unanimous vote can carry λευκό (issue 1029), so its names show either way. */}
+                                {voteResult.abstainCount > 0 && (
+                                    <NameList
+                                        names={extracted.votes.filter(v => v.voteType === 'ABSTAIN').map(v => v.personName)}
+                                        label={`${tPage('showNames')} (${voteResult.abstainCount} ${tPage('voteAbstain')})`}
+                                    />
                                 )}
                                 {/* A ΠΑΡΩΝ or ΑΠΟΧΗ declaration is not a vote, so a unanimous vote can still hold one. */}
                                 {(voteResult.presentCount > 0 || voteResult.didNotVoteCount > 0) && (
@@ -1550,6 +1711,12 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
                                 />
                             </div>
                         </div>
+                        {entryLoadFailed && (
+                            <p className="text-sm text-amber-700">
+                                {tPage('entry.loadFailed')}{' '}
+                                <QuietButton className="text-amber-700" onClick={() => setEntryLoadAttempt(n => n + 1)}>{tPage('status.retry')}</QuietButton>
+                            </p>
+                        )}
                         {minutesFailed && !minutes && (
                             <p className="text-sm text-amber-700">{tPage('minutesLoadFailed')}</p>
                         )}
@@ -1565,7 +1732,45 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
                     ) : (
                         <>
                             <QuestionsCard
-                                waiting={{ proposed: waiting.proposed.length, plain: waiting.plain.length }}
+                                waiting={{ proposed: cardWaiting.proposed.length, plain: cardWaiting.plain.length }}
+                                guide={showGuide && entry ? (
+                                    <EntryGuide
+                                        deadline={beforeDeadline ? formatCalendarDate(tableDeadlineDay(new Date(meeting.dateTime), city.timezone), locale) : null}
+                                        attendance={{
+                                            done: attendanceEntered || attendanceFromDocument,
+                                            fromDocument: attendanceFromDocument,
+                                            detail: attendanceFromDocument ? tPage('entry.guideAttendanceFromDocument')
+                                                : attendanceEntered ? tPage('entry.attendanceCount', {
+                                                    present: entry.rollCall.filter(r => r.status === 'PRESENT').length,
+                                                    absent: entry.rollCall.filter(r => r.status === 'ABSENT').length,
+                                                })
+                                                    : tPage('entry.guideAttendanceDetail'),
+                                        }}
+                                        outOfAgenda={{
+                                            done: outOfAgendaDone,
+                                            locked: entry.summarized,
+                                            none: entry.noOutOfAgendaItems,
+                                            own: officeItems.map(subject => ({ id: subject.id, title: displayName(subject) })),
+                                            detail: entry.summarized ? tPage('entry.outOfAgendaAfterSummary')
+                                                : officeItems.length > 0 ? tPage('entry.guideOutOfAgendaCount', { n: officeItems.length })
+                                                    : entry.noOutOfAgendaItems ? tPage('entry.guideOutOfAgendaNone')
+                                                        : tPage('entry.guideOutOfAgendaDetail'),
+                                        }}
+                                        items={{
+                                            empty: emptySubjects.length,
+                                            detail: tPage('entry.guideItemsDetail', { n: emptySubjects.length }),
+                                            next: emptySubjects[0] ? labelOf(emptySubjects[0]) : null,
+                                        }}
+                                        attendanceOpen={attendanceOpen}
+                                        onToggleAttendance={() => setAttendanceOpen(open => !open)}
+                                        attendancePanel={attendancePanel}
+                                        onNoOutOfAgenda={async () => { await reportEntry(await callEntryAction(() => setNoOutOfAgendaItems(meeting.cityId, meeting.id, true))); }}
+                                        onUndoNoOutOfAgenda={async () => { await reportEntry(await callEntryAction(() => setNoOutOfAgendaItems(meeting.cityId, meeting.id, false))); }}
+                                        onRemoveOutOfAgenda={async subjectId => { await reportEntry(await callEntryAction(() => removeOutOfAgendaItem(meeting.cityId, meeting.id, subjectId)), { subjects: true }); }}
+                                        onAddOutOfAgenda={async title => reportEntry(await callEntryAction(() => addOutOfAgendaItem(meeting.cityId, meeting.id, title)), { subjects: true })}
+                                        onStartItems={() => { if (emptySubjects[0]) { openPanel(emptySubjects[0].id, 'entry'); handleJumpToTable(); } }}
+                                    />
+                                ) : null}
                                 onJumpToTable={handleJumpToTable}
                                 conflicts={conflicts}
                                 unplaced={unplaced}
@@ -1592,6 +1797,10 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
                                 onMoveToClaimant={candidateId => { void resolveConflict(candidateId, 'reassign'); }}
                                 busyCandidateId={busyCandidateId}
                             />
+
+                            {attendanceOpen && !showGuide && attendancePanel && (
+                                <section className={cn(surfaceCardClass, 'px-5 py-4')}>{attendancePanel}</section>
+                            )}
 
                             <div ref={tableRef}>
                                 <DecisionsTable
@@ -1754,6 +1963,23 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
                         auditMode={auditMode}
                         onAuditModeChange={setAuditMode}
                         conventions={conventionsPanel}
+                        entry={entry ? {
+                            tableCard: (
+                                <ProtocolNumberField
+                                    cityId={meeting.cityId}
+                                    meetingId={meeting.id}
+                                    value={entry.protocolNumber}
+                                    missingNumbers={missingNumbers}
+                                    onChanged={handleEntryChanged}
+                                />
+                            ),
+                            // Under the guide the attendance opens in the guide; here only after it.
+                            attendanceAction: attendanceFromDocument || showGuide ? null : (
+                                <QuietButton onClick={() => setAttendanceOpen(open => !open)}>
+                                    {attendanceEntered ? tPage('entry.change') : tPage('entry.guideAttendanceAction')}
+                                </QuietButton>
+                            ),
+                        } : null}
                     />
                 </aside>
             </div>

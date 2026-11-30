@@ -400,12 +400,28 @@ const COMPUTED_GROUPS: { group: string; members?: MemberSource; why?: string }[]
         why: "keyed by the sheet's inline 'view' | 'reassign' prop, joined to a suffix (`${action}Title`): the group also holds the buttons",
     },
     {
+        group: 'admin.decisionsPage.entry.vote.',
+        members: { file: 'src/lib/zod-schemas/meetingEntry.ts', constArray: 'ENTERED_VOTES' },
+    },
+    {
         group: 'decisionsTable.docx.result.',
         why: 'a ResultKey other than `withdrawn` (src/lib/utils/decisionResult.ts): a withdrawn row prints the withdrawal label of its register',
     },
     {
         group: 'decisionsTable.docx.named.',
         why: 'a NamedVote (src/lib/decisionsTable/namedVotes.ts): a VoteType other than FOR, so no literal union states the set',
+    },
+    {
+        group: 'admin.decisionsPage.entry.outcome.',
+        members: { file: 'src/components/meetings/decisions/entry/picks.ts', constArray: 'ENTRY_OUTCOMES' },
+    },
+    {
+        group: 'admin.decisionsPage.entry.outcomeHint.',
+        members: { file: 'src/components/meetings/decisions/entry/picks.ts', constArray: 'ENTRY_OUTCOMES' },
+    },
+    {
+        group: 'admin.decisionsPage.entry.errors.',
+        members: { file: 'src/lib/db/meetingEntry.ts', type: 'MeetingEntryErrorCode' },
     },
     {
         group: 'admin.decisionsPage.issues.codes.',

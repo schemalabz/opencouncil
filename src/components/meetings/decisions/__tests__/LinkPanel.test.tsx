@@ -20,6 +20,8 @@ const props = {
     offerableCount: 1,
     renderAdaStep: ({ noCandidates }: { noCandidates: boolean }) => <div>ada-step {String(noCandidates)}</div>,
     renderManualStep: () => <div>manual-step</div>,
+    renderEntryStep: null,
+    startWithEntry: false,
     onOpenDocument: jest.fn(),
     onClose: jest.fn(),
     saving: false,

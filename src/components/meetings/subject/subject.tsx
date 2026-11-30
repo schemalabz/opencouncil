@@ -241,7 +241,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
     // here, or the card offers a button whose only outcome is a thrown error.
     // A meeting that takes no decisions (a secondary body's among them, #829): no card, no button.
     const noDecisions = takesNoDecisions(meeting);
-    const canPoll = isRecordSubject(subject) && !subject.withdrawn && !!city.diavgeiaUid && !noDecisions;
+    const canPoll = isRecordSubject(subject) && !subject.withdrawn && !subject.noDecision && !!city.diavgeiaUid && !noDecisions;
 
     // Fetch last poll time on mount when there's no decision
     useEffect(() => {

@@ -12,7 +12,7 @@ const subject = (over: Partial<TableRow['subject']> = {}): TableRow['subject'] =
     id: 's1', name: 'Καθαρισμός τμημάτων', agendaItemIndex: 2, nonAgendaReason: null, withdrawn: false, ...over,
 });
 const row = (over: Partial<TableRow> = {}): TableRow => ({
-    subject: subject(), decision: null, result: 'none', resultHint: null, voteCounts: null, proposal: null, rejected: null,
+    subject: subject(), decision: null, entered: false, result: 'none', resultHint: null, voteCounts: null, proposal: null, rejected: null,
     audit: null, ...over,
 });
 
@@ -80,7 +80,7 @@ beforeAll(() => {
 
 describe('DecisionsTable', () => {
     it('shows an agenda number, the subject, the outcome word and the decision number', () => {
-        renderTable({ rows: [row({ decision: { number: '643/2026', manualBy: null }, result: 'unanimous' })] });
+        renderTable({ rows: [row({ decision: { number: '643/2026', manualBy: null, document: true, enteredBy: null }, result: 'unanimous' })] });
         expect(screen.getByText('2')).toBeInTheDocument();
         expect(screen.getByText('Καθαρισμός τμημάτων')).toBeInTheDocument();
         expect(screen.getByText('Ομόφωνα')).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe('DecisionsTable', () => {
 
     it('offers to fill in a number for a subject that has none', () => {
         renderTable();
-        expect(screen.getByRole('button', { name: 'Συμπλήρωση αριθμού' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Συμπλήρωση' })).toBeInTheDocument();
     });
 
     it('puts a found proposal on the row itself, with a yes and a no', async () => {
@@ -135,7 +135,7 @@ describe('DecisionsTable', () => {
         // A real agenda title runs to eight or nine lines in this column. Under
         // `items-start` the Α/Α number, the result and the decision number all
         // sat at the title's first line instead of beside its middle.
-        renderTable({ rows: [row({ decision: { number: '643/2026', manualBy: null }, result: 'unanimous' })] });
+        renderTable({ rows: [row({ decision: { number: '643/2026', manualBy: null, document: true, enteredBy: null }, result: 'unanimous' })] });
         const tableRow = screen.getByText('Καθαρισμός τμημάτων').closest('[role="row"]');
         expect(tableRow).toHaveClass('items-center');
         expect(tableRow).not.toHaveClass('items-start');
@@ -166,7 +166,7 @@ describe('DecisionsTable', () => {
     it('never asks a withdrawn subject for a number', () => {
         renderTable({ rows: [row({ subject: subject({ withdrawn: true }), result: 'withdrawn' })] });
         expect(screen.getByText('Αποσύρθηκε')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Συμπλήρωση αριθμού' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Συμπλήρωση' })).not.toBeInTheDocument();
     });
 
     it('names an out-of-agenda subject that was not admitted differently from a withdrawn agenda item', () => {
@@ -185,7 +185,7 @@ describe('DecisionsTable', () => {
 
     it('explains a dash that means the document records no vote', () => {
         renderTable({ rows: [row({
-            decision: { number: '642/2026', manualBy: null },
+            decision: { number: '642/2026', manualBy: null, document: true, enteredBy: null },
             result: 'noVote',
             resultHint: 'Το έγγραφο δεν αναφέρει ψηφοφορία',
         })] });
@@ -196,7 +196,7 @@ describe('DecisionsTable', () => {
         // The word stays the cell's plain content: a clerk reading down the
         // column wants "Ομόφωνα", not a control that opens a panel over it.
         renderTable({ rows: [row({
-            decision: { number: '643/2026', manualBy: null },
+            decision: { number: '643/2026', manualBy: null, document: true, enteredBy: null },
             result: 'majority',
             voteCounts: '8 υπέρ, 1 κατά',
         })] });
@@ -210,7 +210,7 @@ describe('DecisionsTable', () => {
         // Revealing them by mounting the span would grow the cell under the
         // pointer and shift every row below it.
         renderTable({ rows: [row({
-            decision: { number: '643/2026', manualBy: null },
+            decision: { number: '643/2026', manualBy: null, document: true, enteredBy: null },
             result: 'unanimous',
             voteCounts: '6 υπέρ',
         })] });
@@ -222,7 +222,7 @@ describe('DecisionsTable', () => {
         // A cell centred on two lines put the word above the row's optical
         // centre, higher than the decision number beside it.
         renderTable({ rows: [row({
-            decision: { number: '643/2026', manualBy: null },
+            decision: { number: '643/2026', manualBy: null, document: true, enteredBy: null },
             result: 'unanimous',
             voteCounts: '6 υπέρ',
         })] });
@@ -242,7 +242,7 @@ describe('DecisionsTable', () => {
         // rows the counts overlapped the next row and spilled out of the
         // Αποτέλεσμα column into the decision number beside it.
         renderTable({ rows: [row({
-            decision: { number: '643/2026', manualBy: null },
+            decision: { number: '643/2026', manualBy: null, document: true, enteredBy: null },
             result: 'unanimous',
             voteCounts: '6 υπέρ',
         })] });
@@ -258,7 +258,7 @@ describe('DecisionsTable', () => {
             row({ subject: subject({ id: 's1' }), result: 'none' }),
             row({
                 subject: subject({ id: 's2' }),
-                decision: { number: '642/2026', manualBy: null },
+                decision: { number: '642/2026', manualBy: null, document: true, enteredBy: null },
                 result: 'noVote',
                 resultHint: 'Το έγγραφο δεν αναφέρει ψηφοφορία',
             }),
@@ -274,8 +274,20 @@ describe('DecisionsTable', () => {
     });
 
     it('marks a hand-added decision with who added it', () => {
-        renderTable({ rows: [row({ decision: { number: '723', manualBy: 'Α. Κουλούμος' }, result: 'noVote' })] });
+        renderTable({ rows: [row({ decision: { number: '723', manualBy: 'Α. Κουλούμος', document: true, enteredBy: null }, result: 'noVote' })] });
         expect(screen.getByTitle(/Α. Κουλούμος/)).toBeInTheDocument();
+    });
+
+    it('shows a number the office entered as plain text until its document is linked, and says who entered it', () => {
+        renderTable({ rows: [
+            row({ subject: subject({ id: 'a', agendaItemIndex: 1 }), entered: true, decision: { number: '241', manualBy: null, document: false, enteredBy: 'Μ. Παππά' }, result: 'unanimous' }),
+            row({ subject: subject({ id: 'b', agendaItemIndex: 2 }), entered: true, decision: { number: '242', manualBy: null, document: true, enteredBy: 'Μ. Παππά' }, result: 'unanimous' }),
+        ] });
+        // No document: nothing to open. With a document: a button that opens it.
+        expect(screen.queryByRole('button', { name: '241' })).not.toBeInTheDocument();
+        expect(screen.getByText('241')).toHaveAttribute('title', 'Καταχωρίστηκε από Μ. Παππά');
+        expect(screen.getByRole('button', { name: '242' })).toHaveAttribute('title', 'Καταχωρίστηκε από Μ. Παππά');
+        expect(screen.getAllByRole('button', { name: 'Αλλαγή' })).toHaveLength(2);
     });
 
     it('folds everything past twelve rows and says what is hidden', () => {
@@ -321,12 +333,12 @@ describe('DecisionsTable', () => {
         renderTable({ openPanelSubjectId: 's1', renderPanel: () => <div>ΤΟ ΠΛΑΙΣΙΟ</div> });
         expect(screen.getByText('ΤΟ ΠΛΑΙΣΙΟ')).toBeInTheDocument();
         expect(screen.getByText('Καθαρισμός τμημάτων')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Συμπλήρωση αριθμού' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Συμπλήρωση' })).toBeInTheDocument();
     });
 
     describe('audit mode', () => {
         it('says nothing about how a fact was reached while the mode is off', () => {
-            renderTable({ rows: [row({ decision: { number: '643/2026', manualBy: null }, result: 'unanimous' })] });
+            renderTable({ rows: [row({ decision: { number: '643/2026', manualBy: null, document: true, enteredBy: null }, result: 'unanimous' })] });
             expect(screen.queryByLabelText('Έλεγχος')).not.toBeInTheDocument();
         });
 
@@ -417,7 +429,7 @@ describe('DecisionsTable', () => {
             renderTable({ auditCount: 2, onFilterChange });
             const chip = screen.getByRole('button', { name: /Χρειάζονται έλεγχο/ });
             expect(chip).toHaveTextContent('2');
-            expect(screen.getByRole('button', { name: /Χωρίς απόφαση/ })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: /Εκκρεμούν/ })).toBeInTheDocument();
             await userEvent.click(chip);
             expect(onFilterChange).toHaveBeenCalledWith('audit');
         });
@@ -439,7 +451,7 @@ describe('DecisionsTable', () => {
     // what the row looks like at 375px. Only a browser can confirm that.
     describe('below the table width', () => {
         it('takes the row out of the grid, where the four fixed columns do not fit', () => {
-            renderTable({ rows: [row({ decision: { number: '643/2026', manualBy: null }, result: 'unanimous' })] });
+            renderTable({ rows: [row({ decision: { number: '643/2026', manualBy: null, document: true, enteredBy: null }, result: 'unanimous' })] });
             const tableRow = screen.getByText('Καθαρισμός τμημάτων').closest('[role="row"]') as HTMLElement;
             expect(tableRow).toHaveClass('flex', 'flex-wrap');
             expect(tableRow).toHaveClass('md:grid', 'md:grid-cols-[44px_minmax(0,1fr)_150px_210px]');
@@ -477,7 +489,7 @@ describe('DecisionsTable', () => {
         });
 
         it('puts the decision number ahead of the result on the row’s second line', () => {
-            renderTable({ rows: [row({ decision: { number: '643/2026', manualBy: null }, result: 'unanimous' })] });
+            renderTable({ rows: [row({ decision: { number: '643/2026', manualBy: null, document: true, enteredBy: null }, result: 'unanimous' })] });
             const tableRow = screen.getByText('Καθαρισμός τμημάτων').closest('[role="row"]') as HTMLElement;
             const numberCell = screen.getByRole('button', { name: /643\/2026/ }).closest('[role="cell"]') as HTMLElement;
             const resultCell = screen.getByText('Ομόφωνα').closest('[role="cell"]') as HTMLElement;
@@ -501,7 +513,7 @@ describe('DecisionsTable', () => {
             // Out of flow they have no column to hang under here: they landed
             // over the row below and outside the card.
             renderTable({ rows: [row({
-                decision: { number: '643/2026', manualBy: null },
+                decision: { number: '643/2026', manualBy: null, document: true, enteredBy: null },
                 result: 'unanimous',
                 voteCounts: '6 υπέρ',
             })] });
@@ -549,7 +561,7 @@ describe('DecisionsTable', () => {
 
         it('puts the number on the meta line and demotes «Αλλαγή» beneath it', () => {
             renderTable({ rows: [row({
-                decision: { number: '506/2026', manualBy: null },
+                decision: { number: '506/2026', manualBy: null, document: true, enteredBy: null },
                 result: 'majority',
                 voteCounts: '6 υπέρ, 1 κατά',
             })] });
@@ -565,7 +577,7 @@ describe('DecisionsTable', () => {
 
         it('hands «Αλλαγή» the vote counts’ own treatment, so the two read as a pair', () => {
             renderTable({ rows: [row({
-                decision: { number: '506/2026', manualBy: null },
+                decision: { number: '506/2026', manualBy: null, document: true, enteredBy: null },
                 result: 'majority',
                 voteCounts: '6 υπέρ, 1 κατά',
             })] });

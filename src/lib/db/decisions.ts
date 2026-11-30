@@ -18,6 +18,8 @@ import { DECISION_ELIGIBLE_SUBJECT_WHERE } from './decisionEligibility';
 export type DecisionWithSource = Decision & {
     task: TaskStatus | null;
     createdBy: User | null;
+    /** Who entered the decision from the Draft Minutes (issue 1029); null when nobody did, or the account is gone. */
+    enteredBy: { name: string | null; email: string } | null;
     /** True when a DecisionCandidate row backs this decision, making unlink reversible. Set by the meeting decisions GET route. */
     candidateBacked?: boolean;
 };
@@ -33,6 +35,7 @@ export async function getDecisionsForMeeting(cityId: string, meetingId: string):
         include: {
             task: true,
             createdBy: true,
+            enteredBy: { select: { name: true, email: true } },
         },
     });
 }
