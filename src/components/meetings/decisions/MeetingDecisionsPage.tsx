@@ -513,6 +513,7 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
             agendaSectionIndex: subject.agendaSectionIndex,
             nonAgendaReason: subject.nonAgendaReason,
             withdrawn: subject.withdrawn,
+            noDecision: subject.noDecision,
             outcome: subject.outcome,
             decision: decision
                 ? { decisionNumber: decision.decisionNumber, protocolNumber: decision.protocolNumber, pdfUrl: decision.pdfUrl, ada: decision.ada, summary: decision.summary }

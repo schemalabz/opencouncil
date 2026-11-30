@@ -3,7 +3,6 @@
   "colIndex": "No.",
   "colSubject": "Subject",
   "colNumber": "Decision no.",
-  "colSummary": "Summary",
   "colResult": "Result",
   "sectionAgenda": "On the agenda",
   "sectionOutOfAgenda": "Outside the agenda",
@@ -15,7 +14,8 @@
     "majority": "By majority",
     "rejected": "Rejected",
     "none": "—",
-    "noVote": "—"
+    "noVote": "—",
+    "noDecision": "No decision"
   },
   "noVoteHint": "The document does not record a vote",
   "fromDiscussion": "From the discussion",
@@ -32,5 +32,29 @@
   "exportHint": {
     "municipality": "The table the municipality posts after the meeting: the subjects, the number of each decision, its summary, and the vote result.",
     "region": "The table the region posts after the meeting: the subjects, the number of each decision, its summary, and the vote result."
+  },
+  "docx": {
+    "colIndex": "No.",
+    "colNumber": "Decision no.",
+    "colSubject": "Item",
+    "colCell": "Summary - Vote",
+    "protocolNumber": "Prot. no. {number}",
+    "headingOutOfAgenda": "ITEMS OUT OF THE AGENDA",
+    "headingAgenda": "ITEMS OF THE AGENDA",
+    "result": {
+      "unanimous": "Approved unanimously",
+      "majority": "Approved by majority",
+      "rejected": "Not approved",
+      "none": "—",
+      "noVote": "—",
+      "noDecision": "No decision number"
+    },
+    "named": {
+      "AGAINST": "Voted AGAINST",
+      "ABSTAIN": "Voted BLANK",
+      "PRESENT": "Declared PRESENT",
+      "DID_NOT_VOTE": "Did not vote"
+    },
+    "party": "{party} ({surnames})"
   }
 }
