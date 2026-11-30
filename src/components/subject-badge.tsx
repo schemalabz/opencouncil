@@ -1,5 +1,6 @@
 'use client';
-import { Subject, Topic, Party, Person } from "@prisma/client";
+import { Topic, Party, Person } from "@prisma/client";
+import type { SubjectColumns } from "@/lib/db/types/subjectEditors";
 import { cn } from "@/lib/utils";
 import { PersonAvatarList } from "./persons/PersonAvatarList";
 import { useRouter } from "@/i18n/routing";
@@ -15,7 +16,7 @@ import { useCouncilMeetingData } from "./meetings/CouncilMeetingDataContext";
 import { TopicIcon } from '@/components/TopicIcon';
 
 interface SubjectBadgeProps {
-    subject: Subject & {
+    subject: SubjectColumns & {
         topic?: Topic | null,
         statistics?: Statistics
     };

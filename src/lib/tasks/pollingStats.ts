@@ -2,7 +2,7 @@ import "server-only";
 import prisma from '../db/prisma';
 import { getConflictingCandidates } from '../db/decisionCandidates';
 import { getBackoffState, BACKOFF_SCHEDULE, MAX_POLLING_DAYS } from './pollDecisionsBackoff';
-import { DECISION_ELIGIBLE_SUBJECT_WHERE, decisionPollCandidateWhere } from '@/lib/db/decisionEligibility';
+import { AWAITING_DOCUMENT_SUBJECT_WHERE, DECISION_ELIGIBLE_SUBJECT_WHERE, decisionPollCandidateWhere } from '@/lib/db/decisionEligibility';
 
 /**
  * Polling-effectiveness statistics for the cron stats endpoint. Not an action
@@ -132,7 +132,7 @@ export async function getPollingStats() {
             cityId: true,
             dateTime: true,
             subjects: {
-                where: { ...DECISION_ELIGIBLE_SUBJECT_WHERE, decision: null },
+                where: { ...DECISION_ELIGIBLE_SUBJECT_WHERE, ...AWAITING_DOCUMENT_SUBJECT_WHERE },
                 select: { id: true, name: true },
             },
         },

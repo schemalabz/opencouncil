@@ -13,6 +13,7 @@ import { hideBin } from 'yargs/helpers';
 import prisma from '@/lib/db/prisma';
 import { readingStatesFacts } from '@/lib/derivation';
 import { decisionPollCandidateWhere } from '@/lib/db/decisionEligibility';
+import { withDocument } from '@/lib/decisions/document';
 import { summarizeReread, type RereadMeeting } from './lib/rereadCount';
 
 function write(file: string, text: string) {
@@ -54,15 +55,21 @@ async function rereadCount(report?: string) {
     if (columnsPresent) {
         const rows = await prisma.councilMeeting.findMany({
             where,
-            select: { cityId: true, id: true, subjects: { select: { decision: { select: { extraction: true, extractorVersion: true } } } } },
+            select: { cityId: true, id: true, subjects: { select: { decision: { select: { pdfUrl: true, extraction: true, extractorVersion: true } } } } },
         });
-        meetings = rows.map(m => ({ cityId: m.cityId, id: m.id, subjects: m.subjects.map(s => ({ stale: !!s.decision && !readingStatesFacts(s.decision) })) }));
+        meetings = rows.map(m => ({
+            cityId: m.cityId, id: m.id,
+            subjects: m.subjects.map(s => {
+                const document = withDocument(s.decision);
+                return { stale: document !== null && !readingStatesFacts(document) };
+            }),
+        }));
     } else {
         const rows = await prisma.councilMeeting.findMany({
             where,
-            select: { cityId: true, id: true, subjects: { select: { decision: { select: { id: true } } } } },
+            select: { cityId: true, id: true, subjects: { select: { decision: { select: { pdfUrl: true } } } } },
         });
-        meetings = rows.map(m => ({ cityId: m.cityId, id: m.id, subjects: m.subjects.map(s => ({ stale: !!s.decision })) }));
+        meetings = rows.map(m => ({ cityId: m.cityId, id: m.id, subjects: m.subjects.map(s => ({ stale: withDocument(s.decision) !== null })) }));
     }
     const summary = summarizeReread(meetings);
     const caveat = columnsPresent ? '' : ' (Decision.extraction column not found — every linked page counts, since none can carry a usable reading yet)';

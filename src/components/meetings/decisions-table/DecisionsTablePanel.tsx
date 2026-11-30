@@ -170,7 +170,10 @@ function Row({ row, t, tSubject, cityId, meetingId }: { row: DecisionTableRow; t
             <div role="cell" className="text-[13px]">
                 {row.subject.withdrawn ? (
                     <span className="text-muted-foreground">{getWithdrawnLabel(tSubject, row.subject)}</span>
-                ) : row.decision ? (
+                ) : row.decision && !row.decision.pdfUrl ? (
+                    // The office's entry, before its document is published: the number, with nothing to open.
+                    <span className="font-medium tabular-nums">{row.decision.number ?? t('linked')}</span>
+                ) : row.decision?.pdfUrl ? (
                     <a
                         href={inlinePdfUrl(row.decision.pdfUrl)}
                         target="_blank"

@@ -43,6 +43,40 @@ function afterOrAt(index: number, timing: PlaceableEvent['timing']): number {
 }
 
 /**
+ * The changes with each one that the office anchored to a withdrawn item moved
+ * to the next item that is not withdrawn. `ordered` is the discussion order with
+ * the withdrawn items in it, which `placeEvents` does not see. A change with no
+ * such item after it goes to the end of the session, where it has no effect.
+ *
+ * A move can bring two changes of one member to one item: they left at withdrawn
+ * item 2 and came back at item 3. The change at the later item stands, and the
+ * earlier one has no effect, so the two do not read as a contradiction.
+ */
+export function moveChangesOffWithdrawn<E extends PlaceableEvent>(
+    ordered: ReadonlyArray<{ id: string; withdrawn: boolean }>, events: E[],
+): E[] {
+    const positionOf = new Map(ordered.map((s, i) => [s.id, i]));
+    const office = new Map<E, { from: number; to: number }>();
+    /** The latest item, withdrawn or not, from which a change of one member comes to an item. */
+    const latest = new Map<string, number>();
+    const meetingPoint = (e: E, to: number) => `${e.personId}|${to}`;
+    for (const e of events) {
+        const from = e.source === 'manual' && e.anchorKind === 'SUBJECT' && e.anchorSubjectId !== null ? positionOf.get(e.anchorSubjectId) : undefined;
+        if (from === undefined) continue;
+        const to = ordered.findIndex((s, i) => i >= from && !s.withdrawn);
+        office.set(e, { from, to });
+        latest.set(meetingPoint(e, to), Math.max(from, latest.get(meetingPoint(e, to)) ?? from));
+    }
+    return events.map(e => {
+        const move = office.get(e);
+        if (!move) return e;
+        const { from, to } = move;
+        if (to < 0 || from < latest.get(meetingPoint(e, to))!) return { ...e, anchorKind: 'SESSION_END', anchorSubjectId: null, timing: null };
+        return from === to ? e : { ...e, anchorSubjectId: ordered[to].id, timing: 'DURING' };
+    });
+}
+
+/**
  * Where each stored event takes effect in the transcript order: the index of the
  * first subject whose attendance it changes. `subjects.length` means "after the
  * last subject" (no effect). Unplaceable events become issues, not rows; an event

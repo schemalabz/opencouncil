@@ -2,7 +2,7 @@ import type { AttendanceStatus } from '@prisma/client';
 import type { DecisionConventions } from '@/lib/decisionConventions';
 import { outForOwnVote, rangeCoversDecision } from './anchors';
 import { placeEvents, type PlacedEvent } from './placeEvents';
-import { sourceRank } from './types';
+import { isPageChangeOfOffice, peopleInOfficeRollCall, sourceRank } from './types';
 import type { DerivedAttendanceRow, DocumentFacts, EventRow, Issue, IssueParams, OrderedSubject, RollCallRow } from './types';
 
 export interface ReplayInput {
@@ -10,6 +10,8 @@ export interface ReplayInput {
     rollCall: RollCallRow[];
     events: EventRow[];
     documents: DocumentFacts[];
+    /** The subjects that the office entered. A page of one is compared with the entry, vote by vote, in `deriveMeetingFacts`. */
+    enteredSubjectIds?: ReadonlySet<string>;
     conventions: DecisionConventions | null;
     mayorPersonId: string | null;
     /** The city's mayor on the meeting date, whatever the body; on a body the mayor sits on (mayorPersonId null) a page that states the mayor apart (`mayorStatedSeparately`) does not judge them by its member list either. */
@@ -20,12 +22,24 @@ export interface ReplayInput {
     secretaryPersonId?: string | null;
 }
 
+/** Who the votes of a document are read against. */
+export interface DocumentPresence { present: Set<string>; absent: Set<string> }
+
 export interface ReplayResult {
     attendance: DerivedAttendanceRow[];
     /** Present member ids per subject (mayor excluded); absent for subjects with no rows. */
     presentBySubject: Map<string, Set<string>>;
     /** Absent member ids per subject (mayor excluded), the ABSENT rows; absent for subjects with no rows. */
     absentBySubject: Map<string, Set<string>>;
+    /**
+     * The same two sets as the documents have them, for the votes of a subject that
+     * the office did not enter: its document is the record of its votes. They differ
+     * from the two above only for a person of the office's roll call, where the pages
+     * say something about that person. `absent` holds such a person only where the
+     * documents themselves have them absent. Where only the office does, and the
+     * page names their vote, the replay raises an ENTRY_DISAGREES at the subject.
+     */
+    documentPresenceBySubject: Map<string, DocumentPresence>;
     issues: Issue[];
 }
 
@@ -34,9 +48,9 @@ export interface ReplayResult {
  * source, so two sources can disagree about one person; SOURCE_PRECEDENCE decides.
  * A person keeps the position of their first row.
  *
- * The disagreement is not reported: the pages resolve to one row per person
- * (resolveSession) and no other source writes a roll call yet, so two rows of
- * one person never reach this. A report belongs here when manual entry ships.
+ * The office's entry writes a manual roll call. Where it and the pages state
+ * another status for one person at the start, `deriveMeetingFacts` reports
+ * ENTRY_DISAGREES; where they differ at an item, `replayAttendance` does.
  */
 function rankRollCall(rollCall: RollCallRow[]): Map<string, RollCallRow> {
     const rows = new Map<string, RollCallRow>();
@@ -80,7 +94,8 @@ export function notWrittenInList(
  *
  * The evidence is a member the page names with a vote, whom the list leaves out
  * while the page's own roll call names them present and the replay (`state`, the
- * roll call and the stated changes up to this subject) has them present: two of
+ * roll call and the stated changes up to this subject, as the documents have them
+ * where the office entered another attendance) has them present: two of
  * the page's own statements against its list. Not evidence:
  * - ΑΠΟΧΗ (`DID_NOT_VOTE`). A clerk leaves a member who declined to take part out
  *   of the list: Chalandri ΨΜΒΣΩΗΔ-ΕΛ4, read whole, names neither of its two.
@@ -111,6 +126,9 @@ function listCut(doc: DocumentFacts, state: ReadonlyMap<string, AttendanceStatus
     };
 }
 
+/** What the pages say about one person at one subject, and the page or the sentence that says it. */
+interface PageStatement { status: AttendanceStatus; decisionId?: string; rawText?: string }
+
 /**
  * Roll call + placed events → who was present for each subject, along the
  * transcript order. A document's own present list (bodies that print one) wins for
@@ -118,6 +136,12 @@ function listCut(doc: DocumentFacts, state: ReadonlyMap<string, AttendanceStatus
  * event is an IMPLIED_CHANGE issue. A list that is evidently cut (`listCut`) does
  * neither, and is a LIST_CUT issue. An unknown present-list meaning, or no
  * conventions record at all, replays as an opening roll call (below).
+ *
+ * The office's roll call outranks the pages for each person it names, at every
+ * subject: only the office's own changes move that person. What a page's list or
+ * a page's change says about them is compared with the entry, and a difference is
+ * an ENTRY_DISAGREES at that subject. It raises none of the codes that say the
+ * page counts, so the office gets no warning about it (issue 1029).
  */
 export function replayAttendance(input: ReplayInput): ReplayResult {
     const { subjects, rollCall, conventions, mayorPersonId } = input;
@@ -125,11 +149,12 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
     const attendance: DerivedAttendanceRow[] = [];
     const presentBySubject = new Map<string, Set<string>>();
     const absentBySubject = new Map<string, Set<string>>();
+    const documentPresenceBySubject = new Map<string, DocumentPresence>();
 
     // No row can come out of an empty roll call. The write step refuses such a
     // meeting before the replay runs (`derivationSkipIssue`, NO_ROLL_CALL), so
     // saying why is its job, not this one's.
-    if (rollCall.length === 0) return { attendance, presentBySubject, absentBySubject, issues };
+    if (rollCall.length === 0) return { attendance, presentBySubject, absentBySubject, documentPresenceBySubject, issues };
     const meaning = conventions?.presentListMeaning ?? 'unknown';
     const statesPerDecision = conventions?.statesPerDecisionAttendance === true;
     // An unsettled present-list meaning (`unknown`, or no conventions record) is
@@ -139,7 +164,10 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
     // arrival.
     const assumeOpening = meaning === 'unknown';
 
-    const { placed, issues: placeIssues } = placeEvents(subjects, input.events);
+    const { placed: allPlaced, issues: placeIssues } = placeEvents(subjects, input.events);
+    const inOfficeRollCall = peopleInOfficeRollCall(rollCall);
+    const placed = allPlaced.filter(p => !isPageChangeOfOffice(p.event, inOfficeRollCall));
+    const pageChangesOfOffice = allPlaced.filter(p => isPageChangeOfOffice(p.event, inOfficeRollCall));
     /**
      * `opening` and `cumulative` part company in exactly one place: seeding the
      * people who have an ARRIVAL (below). A meeting that states no arrival derives
@@ -150,8 +178,12 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
      * at all — not as a stated change, not as a per-decision list that grows, not
      * as a line after ΑΠΟΦΑΣΙΖΕΙ — and they raised 86 of 208 issues between them.
      * The condition is per meeting, so the doubt returns the moment one does.
+     *
+     * The seeding leaves out the people of the office's roll call, which is the
+     * attendance at the start whatever the pages' list means.
      */
-    const statesAnArrival = placed.some(p => p.event.kind === 'ARRIVAL');
+    const seededByArrival = placed.filter(p => p.event.kind === 'ARRIVAL' && !inOfficeRollCall.has(p.event.personId));
+    const statesAnArrival = seededByArrival.length > 0;
     issues.push(...placeIssues);
     const byIndex = new Map<number, EventRow[]>();
     for (const p of placed) byIndex.set(p.effectAt, [...(byIndex.get(p.effectAt) ?? []), p.event]);
@@ -191,13 +223,30 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
     // A cumulative present list already contains the late arrivals, so a roll-call
     // PRESENT for someone who also has an ARRIVAL means "present by the end", not
     // "present from subject 0"; their arrival event is what puts them in the room.
-    if (meaning === 'cumulative') for (const p of placed) if (p.event.kind === 'ARRIVAL') state.set(p.event.personId, 'ABSENT');
+    if (meaning === 'cumulative') for (const p of seededByArrival) state.set(p.event.personId, 'ABSENT');
+
+    // For the votes of the documents, the people of the office's roll call: where the
+    // last change of either source puts each one, and what the pages' changes alone
+    // say. Both hold until the next change; a page's list speaks for its own subject.
+    const documentState = new Map([...state].filter(([personId]) => inOfficeRollCall.has(personId)));
+    const pageState = new Map<string, AttendanceStatus>();
+    // Under `per_decision` this is the first page's list, which speaks for its own subject only.
+    const pagesRollCall = new Map(meaning === 'per_decision' ? [] : rollCall.filter(r => r.source === 'decision').map(r => [r.personId, r.status]));
+    if (meaning === 'cumulative') {
+        const first = new Map<string, PlacedEvent>();
+        for (const p of pageChangesOfOffice) if (p.effectAt < (first.get(p.event.personId)?.effectAt ?? Infinity)) first.set(p.event.personId, p);
+        for (const [personId, p] of first) {
+            if (p.event.kind !== 'ARRIVAL') continue;
+            documentState.set(personId, 'ABSENT');
+            pageState.set(personId, 'ABSENT');
+        }
+    }
 
     const emit = (subjectId: string, origin: DerivedAttendanceRow['origin']) => {
         const present = new Set<string>(), absent = new Set<string>();
         for (const [personId, status] of state) {
             if (personId === mayorPersonId) continue;
-            attendance.push({ subjectId, personId, status, origin });
+            attendance.push({ subjectId, personId, status, origin: inOfficeRollCall.has(personId) ? 'derived' : origin });
             (status === 'PRESENT' ? present : absent).add(personId);
         }
         presentBySubject.set(subjectId, present);
@@ -223,9 +272,10 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
     };
 
     /** The events at one index, one per person: an arrival and a departure at the same point contradict each other. */
-    const settleEventsAt = (i: number, subjectId: string): EventRow[] => {
+    const settleEventsAt = (events: EventRow[], i: number, subjectId: string): { settled: EventRow[]; issues: Issue[] } => {
         const chosen = new Map<string, EventRow>();
-        for (const e of byIndex.get(i) ?? []) {
+        const issues: Issue[] = [];
+        for (const e of events) {
             const prev = chosen.get(e.personId);
             if (!prev) { chosen.set(e.personId, e); continue; }
             if (prev.kind === e.kind) continue;  // the same change stated twice
@@ -236,13 +286,41 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
                 params: { kind: 'event', winKind: win.kind, winRawText: win.rawText, winSource: win.source, loseRawText: lose.rawText, loseSource: lose.source } });
             chosen.set(e.personId, win);
         }
-        return [...chosen.values()];
+        return { settled: [...chosen.values()], issues };
     };
+    /**
+     * The changes that the pages state for the people of the office's roll call,
+     * settled as every other event. The replay reports no contradiction between two
+     * of them, because no attendance row follows either.
+     */
+    const pageChangesAt = subjects.map((s, i) => settleEventsAt(pageChangesOfOffice.filter(p => p.effectAt === i).map(p => p.event), i, s.id).settled);
+    const afterLast = pageChangesOfOffice.filter(p => p.effectAt === subjects.length).map(p => p.event);
 
     subjects.forEach((s, i) => {
-        const eventsHere = settleEventsAt(i, s.id);
-        for (const e of eventsHere) state.set(e.personId, e.kind === 'ARRIVAL' ? 'PRESENT' : 'ABSENT');
+        const { settled: eventsHere, issues: contradictions } = settleEventsAt(byIndex.get(i) ?? [], i, s.id);
+        issues.push(...contradictions);
+        // What the pages say about these people here. A change has the member on the
+        // other side at the subject before it, which is what shows an arrival that the
+        // office did not enter. A change here and a list of this page outrank that.
+        const pageSays = new Map<string, PageStatement>();
+        for (const e of pageChangesAt[i + 1] ?? afterLast) pageSays.set(e.personId, { status: e.kind === 'ARRIVAL' ? 'ABSENT' : 'PRESENT', rawText: e.rawText });
+        for (const e of pageChangesAt[i]) {
+            const status = e.kind === 'ARRIVAL' ? 'PRESENT' : 'ABSENT';
+            pageSays.set(e.personId, { status, rawText: e.rawText });
+            documentState.set(e.personId, status);
+            pageState.set(e.personId, status);
+        }
+        for (const e of eventsHere) {
+            const status = e.kind === 'ARRIVAL' ? 'PRESENT' : 'ABSENT';
+            state.set(e.personId, status);
+            if (inOfficeRollCall.has(e.personId)) documentState.set(e.personId, status);
+        }
         const doc = docBySubject.get(s.id);
+        const listed = new Map<string, AttendanceStatus>();
+        const listSays = (personId: string, status: AttendanceStatus) => {
+            pageSays.set(personId, { status, decisionId: doc?.decisionId });
+            listed.set(personId, status);
+        };
         // A per-decision roll call is this document's own statement of who was in
         // the room for its item — Argos ΔΣ prints Μπουλούκος under ΑΠΟΝΤΕΣ on items
         // 1–2 and under ΠΑΡΟΝΤΕΣ from item 3, where he «προσήλθε». The page states
@@ -263,8 +341,9 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
             const outForThisVote = outForOwnVote(doc, s.decisionNumber);
             for (const personId of new Set([...doc.rollCallPresentIds ?? [], ...doc.rollCallAbsentIds ?? []])) {
                 if (personId === mayorPersonId) continue;
-                if (outForThisVote.has(personId)) { state.set(personId, 'ABSENT'); continue; }
-                const status: AttendanceStatus = perDecisionRollCall.has(personId) ? 'PRESENT' : 'ABSENT';
+                const status: AttendanceStatus = perDecisionRollCall.has(personId) && !outForThisVote.has(personId) ? 'PRESENT' : 'ABSENT';
+                if (inOfficeRollCall.has(personId)) { listSays(personId, status); continue; }
+                if (outForThisVote.has(personId)) { state.set(personId, status); continue; }
                 const contradicted = eventHere.get(personId);
                 const rangeSentence = outByRange.get(s.id)?.get(personId);
                 if (!contradicted && status === 'PRESENT' && rangeSentence !== undefined) {
@@ -289,7 +368,7 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
         }
         // A cut list states nothing about the names it lost, so the subject replays as a
         // page with no list: the roll call and the stated changes decide.
-        const cut = statesPerDecision && doc?.presentIds?.length ? listCut(doc, state, input) : null;
+        const cut = statesPerDecision && doc?.presentIds?.length ? listCut(doc, new Map([...state, ...documentState, ...listed]), input) : null;
         if (cut && doc) issues.push({ code: 'LIST_CUT', subjectId: s.id, decisionId: doc.decisionId, source: 'decision', params: cut });
         if (statesPerDecision && doc?.presentIds?.length && !cut) {
             // The document's own list *is* the attendance from here on.
@@ -310,6 +389,7 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
             }
             const eventHere = new Map(eventsHere.map(e => [e.personId, e]));
             for (const [personId, status] of stated) {
+                if (inOfficeRollCall.has(personId)) { listSays(personId, status); continue; }
                 const before = state.get(personId);
                 const contradicted = eventHere.get(personId);
                 if (before !== undefined && before !== status) {
@@ -343,6 +423,31 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
                 issues.push({ code: 'PRESENCE_UNKNOWN', subjectId: s.id, source: null, params: { reason: 'assumedOpening' } });
             }
         }
+        const votersOnPage = new Set(input.enteredSubjectIds?.has(s.id) ? [] : doc?.namedVotes.map(v => v.personId));
+        const present = new Set(presentBySubject.get(s.id)), absent = new Set(absentBySubject.get(s.id));
+        for (const [personId, carried] of documentState) {
+            if (personId === mayorPersonId) continue;
+            const inDocument = listed.get(personId) ?? carried;
+            // What the documents say about the member here, the most specific first: this
+            // page's list or a change beside this subject, an earlier change, this page's
+            // roll call, the roll call of the meeting's pages.
+            const onPage = pageSays.get(personId)?.status ?? pageState.get(personId)
+                ?? (pageAbsent.has(personId) ? 'ABSENT' : doc?.rollCallPresentIds?.includes(personId) ? 'PRESENT' : pagesRollCall.get(personId));
+            // A page that names a member's vote states that the member was there.
+            if (votersOnPage.has(personId) && state.get(personId) === 'ABSENT' && (onPage !== 'ABSENT' || inDocument === 'PRESENT')) {
+                pageSays.set(personId, { status: 'PRESENT', decisionId: doc?.decisionId });
+            }
+            present.delete(personId);
+            absent.delete(personId);
+            if (inDocument === 'PRESENT') present.add(personId);
+            else if (onPage === 'ABSENT') absent.add(personId);
+        }
+        documentPresenceBySubject.set(s.id, { present, absent });
+        for (const [personId, { status, ...where }] of pageSays) {
+            const entered = state.get(personId);
+            if (entered && entered !== status) issues.push({ code: 'ENTRY_DISAGREES', subjectId: s.id, personId, ...where, source: 'manual',
+                params: { kind: 'attendance', entered, document: status } });
+        }
     });
-    return { attendance, presentBySubject, absentBySubject, issues };
+    return { attendance, presentBySubject, absentBySubject, documentPresenceBySubject, issues };
 }

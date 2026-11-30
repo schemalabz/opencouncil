@@ -52,6 +52,7 @@ export const ISSUE_SEVERITY: Record<IssueCode, IssueSeverity> = {
     NAME_MATCHED_TWICE: 'warning',
     OUT_OF_AGENDA_PLACED_FIRST: 'info',
     VOTE_BY_ABSENT_MEMBER: 'warning',
+    ENTRY_DISAGREES: 'warning',
     NO_VOTE_RESULT: 'error',
 };
 
@@ -132,6 +133,7 @@ export const ISSUE_STAGES: Record<IssueCode, readonly DerivationStage[]> = {
     LIST_CUT: ['presence'],
     TALLY_MISMATCH: ['votes'],
     VOTE_BY_ABSENT_MEMBER: ['votes'],
+    ENTRY_DISAGREES: ['read'],
     NO_STORED_FACTS: ['write'],
 };
 

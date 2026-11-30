@@ -1,3 +1,4 @@
+import { DataSource, type Prisma } from "@prisma/client";
 import { Subject } from "../apiTypes";
 
 /**
@@ -204,4 +205,66 @@ export function agendaDescriptionsByRowId(
         || toCreate.some((s) => typeof s.agendaItemIndex === "number");
     if (changedSince) return new Map();
     return new Map(toUpdate.map(({ incoming, existingId }) => [existingId, incoming.description]));
+}
+
+/** The columns of a Subject that `isHeldByOffice` reads. */
+export const heldByOfficeSelect = {
+    addedByOffice: true, titleSetByOffice: true, withdrawnOrNoDecisionSetByOffice: true,
+    decision: { select: { enteredByOffice: true } },
+    anchoredEvents: { select: { source: true } },
+} satisfies Prisma.SubjectSelect;
+
+/**
+ * A subject that holds what the office entered from its Draft Minutes (issue
+ * 1029): it added the subject, wrote its title, marked it withdrawn or without a
+ * decision, entered its decision, or entered an arrival or a departure at it. No
+ * re-run of processAgenda or summarize deletes it or changes its withdrawn mark.
+ * Its title follows the agenda, unless the office wrote it (`titleSetByOffice`).
+ */
+export function isHeldByOffice(subject: Prisma.SubjectGetPayload<{ select: typeof heldByOfficeSelect }>): boolean {
+    return subject.addedByOffice || subject.titleSetByOffice || subject.withdrawnOrNoDecisionSetByOffice || subject.decision?.enteredByOffice === true
+        || subject.anchoredEvents.some(e => e.source === DataSource.manual);
+}
+
+/**
+ * The incoming subjects that update a non-agenda subject the office holds: by id,
+ * and then by name within the same kind of non-agenda subject. A summarize that
+ * was sent before the office held the subject does not know its id, and returns it
+ * under a new one. Without the name, the meeting would then have the subject twice.
+ */
+export function matchHeldNonAgendaSubjects(
+    incomingSubjects: Subject[],
+    heldNonAgenda: ExistingSubjectRow[],
+): { incoming: Subject; existingId: string }[] {
+    const heldIds = new Set(heldNonAgenda.map(s => s.id));
+    const byId = incomingSubjects.flatMap(s => (s.id && heldIds.has(s.id) ? [{ incoming: s, existingId: s.id }] : []));
+    const claimed = new Set(byId.map(m => m.existingId));
+
+    const byName = (['BEFORE_AGENDA', 'OUT_OF_AGENDA'] as const).flatMap(kind => {
+        const reason = kind === 'BEFORE_AGENDA' ? 'beforeAgenda' : 'outOfAgenda';
+        const incoming = incomingSubjects.filter(s => s.agendaItemIndex === kind);
+        const rows = heldNonAgenda.filter(s => s.nonAgendaReason === reason);
+        const incomingOnce = unambiguousNames(incoming.map(s => s.name));
+        const heldOnce = unambiguousNames(rows.map(s => s.name));
+        const rowByName = new Map(rows.map(s => [normalizeName(s.name), s.id]));
+        return incoming.flatMap(s => {
+            const key = normalizeName(s.name);
+            const existingId = rowByName.get(key);
+            if (!existingId || claimed.has(existingId) || (s.id && heldIds.has(s.id)) || !incomingOnce.has(key) || !heldOnce.has(key)) return [];
+            return [{ incoming: s, existingId }];
+        });
+    });
+    return [...byId, ...byName];
+}
+
+/**
+ * Whether the out-of-agenda items of the meeting are the complete list, as the
+ * agenda items are: the office entered its own, or marked that there are none.
+ * Summarize then assigns the discussion to them and adds no other.
+ */
+export function outOfAgendaListClosed(
+    subjects: ReadonlyArray<{ addedByOffice: boolean; nonAgendaReason: string | null }>,
+    noOutOfAgendaItems: boolean,
+): boolean {
+    return noOutOfAgendaItems || subjects.some(s => s.addedByOffice && s.nonAgendaReason === 'outOfAgenda');
 }

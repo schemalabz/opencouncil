@@ -69,6 +69,7 @@ import { getReportMeetings } from '@/lib/db/reportMeetings';
 import { contractPeriod, describeContract, describeContractUsage, describeOffer, offerTimeZone } from '@/lib/offers/contractView';
 import { changedOfferTerms, OfferTermsError, resolveOfferTerms, type OfferTermsData, type OfferTermsInput } from '@/lib/offers/offerWrite';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
+import { withDocument } from '@/lib/decisions/document';
 import { readingStatesFacts, type Issue } from '@/lib/derivation';
 import { writeRefusal } from '@/lib/derivation/persist';
 import { rederiveMeetingOnRequest } from '@/lib/derivation/rederive';
@@ -341,7 +342,8 @@ export async function mcpGetMeetingDecisions(identity: McpIdentity, args: Meetin
         meetingDate: localCalendarDate(meeting.dateTime, timeZone),
         url: `${meetingUrl(cityId, meetingId)}/decisions`,
         subjects: view.subjects.map(s => {
-            const decision = decisionBySubject.get(s.id);
+            // A decision the office entered with no document yet is linked by nobody.
+            const decision = withDocument(decisionBySubject.get(s.id));
             return {
                 subjectId: s.id,
                 agendaItemIndex: s.agendaItemIndex,
@@ -390,7 +392,7 @@ export async function mcpGetDecisionReading(identity: McpIdentity, args: Decisio
     if (!subject) {
         throw new NotFoundError(`No subject ${subjectId} takes a decision in this meeting. get_meeting_decisions lists the subjects.`);
     }
-    const decision = view.decisions.find(d => d.subjectId === subjectId) ?? null;
+    const decision = withDocument(view.decisions.find(d => d.subjectId === subjectId));
     const refusal = writeRefusal(view.derivation);
     const subjectIssues = view.derivation.issues.filter(issue => issue.subjectId === subjectId);
     const attendance = view.derivation.attendance.filter(row => row.subjectId === subjectId);

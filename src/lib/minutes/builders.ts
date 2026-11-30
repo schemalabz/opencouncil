@@ -128,6 +128,10 @@ export function buildAttendance(
  * extractor's verbatim field and often holds something else entirely
  * («ΑΝΑΒΑΛΛΕΙ»), which must print no vote line rather than a fabricated one.
  * `phrasePermitsInference` is the same predicate the derivation asks.
+ *
+ * An item that the office entered (`entered`) has a row for every present member
+ * once it is derived, so no FOR row then means that nobody voted FOR, and the
+ * votes count, not the phrase.
  */
 export function buildVoteResult(
     votes: Array<{ personId: string; personName: string; voteType: VoteType }>,
@@ -136,13 +140,17 @@ export function buildVoteResult(
     resolveMember: MemberResolver,
     getElectedOrder: ElectedOrderGetter,
     phrase: string | null = null,
+    entered = false,
 ): MinutesVoteResult | null {
     // No FOR row under a phrase that says a vote carried is the derivation
     // declining to infer: the page counts in favour without naming, and the
     // members present do not fit that count. The rows then hold only the named
     // dissent, and counting them would print a carried decision as rejected.
     const permits = !!phrase && phrasePermitsInference(phrase);
-    const fromPhraseOnly = !votes.some(v => v.voteType === 'FOR') && permits;
+    const voters = new Set(votes.map(v => v.personId));
+    const present = attendance.filter(a => a.status === 'PRESENT' && a.personId !== mayorPersonId);
+    const everyoneVoted = present.length > 0 && present.every(a => voters.has(a.personId));
+    const fromPhraseOnly = !votes.some(v => v.voteType === 'FOR') && permits && !(entered && everyoneVoted);
     if (votes.length === 0 && !fromPhraseOnly) return null;
 
     const sortedVotes = [...votes].sort((a, b) =>
@@ -743,11 +751,34 @@ export function sortSubjectsByDiscussionOrder<T extends SortableSubject>(
  * subjects are kept — the minutes list them in the table of contents; callers
  * that place events drop them.
  */
-export function orderedMinutesSubjects<T extends SortableSubject>(
+export function orderedMinutesSubjects<T extends SortableSubject & { decision?: { decisionNumber: string | null } | null }>(
     subjects: T[],
     firstUtteranceBySubject: Map<string, number>,
+    { byDecisionNumber = false }: { byDecisionNumber?: boolean } = {},
 ): T[] {
-    return sortSubjectsByDiscussionOrder(subjects.filter(isRecordSubject), firstUtteranceBySubject);
+    const record = subjects.filter(isRecordSubject);
+    return byDecisionNumber && firstUtteranceBySubject.size === 0
+        ? orderByDecisionNumbers(record, () => sortSubjectsByDiscussionOrder(record, firstUtteranceBySubject))
+        : sortSubjectsByDiscussionOrder(record, firstUtteranceBySubject);
+}
+
+/**
+ * The subjects in the order of their decision numbers, for a body that numbers
+ * its decisions in the order it took the items up (`decisionNumbersFollowDiscussion`,
+ * issue 1029) and a meeting whose transcript gives no order yet. Every subject
+ * that takes a decision must have a number; otherwise the fallback order stands,
+ * because a gap says nothing reliable about where its subject was taken up. A
+ * withdrawn subject, and one the body took no decision on, keeps its place
+ * relative to the fallback order.
+ */
+function orderByDecisionNumbers<T extends { withdrawn?: boolean; noDecision?: boolean; decision?: { decisionNumber: string | null } | null }>(subjects: T[], fallback: () => T[]): T[] {
+    const ordered = fallback();
+    const unnumbered = (s: T) => s.withdrawn === true || s.noDecision === true;
+    const numbered = ordered.filter(s => !unnumbered(s));
+    if (numbered.length === 0 || numbered.some(s => decisionOrdinal(s.decision?.decisionNumber) == null)) return ordered;
+    const byNumber = [...numbered].sort((a, b) => decisionOrdinal(a.decision?.decisionNumber)! - decisionOrdinal(b.decision?.decisionNumber)!);
+    let next = 0;
+    return ordered.map(s => (unnumbered(s) ? s : byNumber[next++]));
 }
 
 /**
@@ -761,13 +792,14 @@ export function orderedMinutesSubjects<T extends SortableSubject>(
  * subjects, withdrawn ones included (the minutes list them in the table of
  * contents). `utterances` are all the meeting's utterances, sorted by start.
  */
-export function minutesSections<T extends SortableSubject & { withdrawn: boolean }>(
+export function minutesSections<T extends SortableSubject & { withdrawn: boolean; decision?: { decisionNumber: string | null } | null }>(
     subjects: T[],
     utterances: WindowUtterance[],
+    options: { byDecisionNumber?: boolean } = {},
 ): { ordered: T[]; windows: TemporalWindow[]; assignment: AssignmentResult } {
     const activeIds = subjects.filter(s => isRecordSubject(s) && !s.withdrawn).map(s => s.id);
     const windows = computeTemporalWindows(utterances, activeIds);
-    const ordered = orderedMinutesSubjects(subjects, discussionOrderKeys(utterances));
+    const ordered = orderedMinutesSubjects(subjects, discussionOrderKeys(utterances), options);
     const assignment = assignUtterances(utterances, windows, ordered.filter(s => !s.withdrawn).map(s => s.id));
     return { ordered, windows, assignment };
 }

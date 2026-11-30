@@ -26,7 +26,7 @@ function facts(id: string, overrides: Partial<ReadinessFacts> = {}): ReadinessFa
     return readinessFacts({
         id,
         administrativeBody: { tier: 'primary' as const, documentSendSettings: settings },
-        subjects: [{ id: 's1', decision: { id: 'd1' } }],
+        subjects: [{ id: 's1', decision: { id: 'd1', pdfUrl: 'https://example.org/d1.pdf' } }],
         _count: { subjects: 1 },
         ...overrides,
     });

@@ -149,8 +149,8 @@ export function buildTimeline(data: Pick<MinutesData, 'subjects' | 'attendanceCh
  * "without a decision" filter reads the column, not this. Change one and check
  * the other, or the count and the filtered list stop agreeing.
  */
-export function isPendingDecision(subject: { withdrawn: boolean }, hasDecision: boolean): boolean {
-    return !hasDecision && !subject.withdrawn;
+export function isPendingDecision(subject: { withdrawn: boolean; noDecision?: boolean }, hasDecision: boolean): boolean {
+    return !hasDecision && !subject.withdrawn && !subject.noDecision;
 }
 
 /**
@@ -164,7 +164,7 @@ export function isPendingDecision(subject: { withdrawn: boolean }, hasDecision: 
  * document other than the one its own buttons produce.
  */
 export function minutesReadiness(data: Pick<MinutesData, 'subjects'>): { subjects: number; undecided: number } {
-    const decidable = data.subjects.filter(s => !s.withdrawn);
+    const decidable = data.subjects.filter(s => !s.withdrawn && !s.noDecision);
     return {
         subjects: decidable.length,
         undecided: decidable.filter(s => isPendingDecision(s, s.decision !== null)).length,

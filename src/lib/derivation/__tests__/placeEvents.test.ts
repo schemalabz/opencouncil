@@ -1,4 +1,4 @@
-import { placeEvents, decisionOrdinal } from '../placeEvents';
+import { placeEvents, decisionOrdinal, moveChangesOffWithdrawn } from '../placeEvents';
 import type { EventRow, OrderedSubject } from '../types';
 
 const subj = (id: string, idx: number | null, reason: 'beforeAgenda' | 'outOfAgenda' | null = null, decisionNumber: string | null = null): OrderedSubject =>
@@ -97,5 +97,32 @@ describe('placeEvents', () => {
     it('an agenda index that exists nowhere is unplaceable', () => {
         const { placed, issues } = placeEvents(order, [ev({ anchorAgendaItemIndex: 9, timing: 'DURING' })]);
         expect(placed).toEqual([]); expect(issues[0].code).toBe('UNPLACEABLE_ANCHOR');
+    });
+});
+
+describe('moveChangesOffWithdrawn', () => {
+    // Items 2 and 3 are withdrawn, and so is the last one.
+    const all = [1, 2, 3, 4, 5].map(n => ({ ...subj(`s${n}`, n), withdrawn: [2, 3, 5].includes(n) }));
+    const active = all.filter(s => !s.withdrawn);
+    const at = (id: string, anchorSubjectId: string, o: Partial<EventRow> = {}) => ev({ id, anchorKind: 'SUBJECT', anchorSubjectId, timing: 'DURING', source: 'manual', ...o });
+    const effects = (events: EventRow[]) => {
+        const { placed, issues } = placeEvents(active, moveChangesOffWithdrawn(all, events));
+        return { at: placed.map(p => [p.event.id, p.effectAt]), issues: issues.map(i => i.code) };
+    };
+
+    it('places a change of the office at the next item that is not withdrawn, and past the last item when there is none', () => {
+        expect(effects([at('a', 's2'), at('b', 's5', { personId: 'p2' })])).toEqual({ at: [['a', 1], ['b', active.length]], issues: [] });
+    });
+
+    it('lets the last of the changes of one member stand when they meet at one item', () => {
+        expect(effects([at('back', 's3', { kind: 'ARRIVAL' }), at('left', 's2'), at('other', 's2', { personId: 'p2' })]))
+            .toEqual({ at: [['back', 1], ['left', active.length], ['other', 1]], issues: [] });
+        expect(effects([at('left', 's3'), at('back', 's4', { kind: 'ARRIVAL' })])).toEqual({ at: [['left', active.length], ['back', 1]], issues: [] });
+    });
+
+    it('leaves the changes of the pages, and those at an item that is not withdrawn, as they are', () => {
+        const events = [at('page', 's2', { source: 'decision' }), at('own', 's4'), at('gone', 'deleted')];
+        expect(moveChangesOffWithdrawn(all, events)).toEqual(events);
+        expect(effects(events).issues).toEqual(['UNPLACEABLE_ANCHOR', 'UNPLACEABLE_ANCHOR']);
     });
 });

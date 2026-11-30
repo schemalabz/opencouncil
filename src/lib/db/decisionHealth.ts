@@ -97,7 +97,7 @@ const meetingFactsSelect = {
     ...DECISION_KIND_SELECT,
     subjects: {
         where: DECISION_ELIGIBLE_SUBJECT_WHERE,
-        select: { id: true, name: true, decision: { select: { id: true } } },
+        select: { id: true, name: true, decision: { select: { id: true, pdfUrl: true } } },
     },
 } satisfies Prisma.CouncilMeetingSelect;
 type MeetingRow = Prisma.CouncilMeetingGetPayload<{ select: typeof meetingFactsSelect }>;
@@ -137,7 +137,7 @@ export interface DecisionFacts {
     /** Every meeting of the scope — including Λογοδοσία and future sessions,
      * which the orphan gap search needs; coverage filters them out itself. */
     meetings: MeetingFacts[];
-    /** (city, meeting, name) keys of subjects holding a decision — any subject,
+    /** (city, meeting, name) keys of subjects holding a decision document — any subject,
      * eligible or not, so a withdrawn twin still counts as a duplicate. */
     linkedSubjectNameKeys: Set<string>;
     /**
@@ -178,7 +178,7 @@ export async function fetchDecisionFacts(realms: Realm[] | null, cityId?: string
             select: meetingFactsSelect,
         }),
         prisma.decision.findMany({
-            where: cityId ? { subject: { cityId } } : {},
+            where: { pdfUrl: { not: null }, ...(cityId ? { subject: { cityId } } : {}) },
             select: linkedSubjectSelect,
         }),
         // The reading is a large JSON value. The filter asks for a database NULL
@@ -213,7 +213,7 @@ export async function fetchDecisionFacts(realms: Realm[] | null, cityId?: string
             name: m.name, name_en: m.name_en, sessionNumber: m.sessionNumber, urgent: m.urgent,
             kind: m.kind, continuationOf: m.continuationOf, scheduleStatus: m.scheduleStatus, dateTime: m.dateTime,
             localDate: localCalendarDate(m.dateTime, tzByCity.get(m.cityId)!),
-            subjects: m.subjects.map(s => ({ id: s.id, name: s.name, linked: s.decision !== null })),
+            subjects: m.subjects.map(s => ({ id: s.id, name: s.name, linked: s.decision?.pdfUrl != null })),
             administrativeBody: m.administrativeBody,
         }));
 
@@ -254,7 +254,7 @@ export interface MeetingConflictFacts {
     candidate: CandidateFacts;
     /** The subject holding the ΑΔΑ today. */
     holder: AdaHolderFacts;
-    /** The claim as the reassign flow takes it, when the candidate names a subject without a decision. */
+    /** The claim as the reassign flow takes it, when the candidate names a subject without a document. */
     claim: CandidateConflict | null;
 }
 

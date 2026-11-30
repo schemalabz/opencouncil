@@ -232,12 +232,12 @@ maybe('seed pipeline end to end', () => {
         await prisma.$executeRawUnsafe(`INSERT INTO "Location" (id, type, text, coordinates) VALUES
             ('loc-subject', 'point', 'Πλατεία Συντάγματος', ST_SetSRID(ST_MakePoint(23.73, 37.97), 4326)),
             ('loc-reader', 'point', 'Οδός Αναγνώστη 12', ST_SetSRID(ST_MakePoint(23.75, 37.98), 4326))`)
-        await prisma.subject.update({ where: { id: 's1' }, data: { locationId: 'loc-subject' } })
+        await prisma.subject.update({ where: { id: 's1' }, data: { locationId: 'loc-subject', titleSetByOffice: true, editedById: user.id } })
         await createNotificationPreference({ userId: user.id, cityId: athens.id, locationIds: ['loc-reader'] })
         // d0 hangs off the unreleased meeting the subset drops, d1 off one it keeps.
         await prisma.decision.create({ data: { id: 'd0', subjectId: subjectIds[4], title: 'Dropped decision', pdfUrl: 'https://x/d0.pdf', createdById: user.id } })
         // An admin's correction of the extracted facts names the admin by email, so a masking rule removes it.
-        await prisma.decision.create({ data: { id: 'd1', subjectId: subjectIds[1], title: 'Kept decision', pdfUrl: 'https://x/d1.pdf', createdById: user.id, taskId: pollTask.id, extraction: { number: '12/2026', correctedBy: { by: 'person@test.local', date: '2026-10-01', why: 'wrong number' } } } })
+        await prisma.decision.create({ data: { id: 'd1', subjectId: subjectIds[1], title: 'Kept decision', pdfUrl: 'https://x/d1.pdf', createdById: user.id, enteredByOffice: true, enteredById: user.id, taskId: pollTask.id, extraction: { number: '12/2026', correctedBy: { by: 'person@test.local', date: '2026-10-01', why: 'wrong number' } } } })
         // d2 sits on m2, but its task sits on m1. A subset-only rule nulls that reference.
         await prisma.decision.create({ data: { id: 'd2', subjectId: subjectIds[2], title: 'Cross-meeting decision', pdfUrl: 'https://x/d2.pdf', taskId: pollTask.id } })
         // A consent period names the account that recorded it, so VoicePrintConsent
@@ -444,13 +444,16 @@ maybe('seed pipeline end to end', () => {
             expect(pgSync.rows).toEqual([{ triggers: '0', functions: '0', views: '0' }])
             const cities = await restored.query<{ id: string; hasGeometry: boolean }>('SELECT id, geometry IS NOT NULL AS "hasGeometry" FROM "City" ORDER BY id')
             expect(cities.rows).toEqual([{ id: 'athens', hasGeometry: true }, { id: 'pending-town', hasGeometry: false }])
-            const decisions = await restored.query<{ id: string; createdById: string | null; taskId: string | null }>('SELECT id, "createdById", "taskId" FROM "Decision" ORDER BY id')
+            const decisions = await restored.query<{ id: string; createdById: string | null; enteredById: string | null; enteredByOffice: boolean; taskId: string | null }>('SELECT id, "createdById", "enteredById", "enteredByOffice", "taskId" FROM "Decision" ORDER BY id')
             // d0 hangs off the dropped meeting. d1's task sits on d1's own meeting, so
             // it keeps the reference; d2's task sits on another meeting, so it loses it.
+            // The user ids go with the private User table; the marks of the office stay.
             expect(decisions.rows).toEqual([
-                { id: 'd1', createdById: null, taskId: pollTaskId },
-                { id: 'd2', createdById: null, taskId: null },
+                { id: 'd1', createdById: null, enteredById: null, enteredByOffice: true, taskId: pollTaskId },
+                { id: 'd2', createdById: null, enteredById: null, enteredByOffice: false, taskId: null },
             ])
+            const officeTitle = await restored.query<{ editedById: string | null; titleSetByOffice: boolean }>(`SELECT "editedById", "titleSetByOffice" FROM "Subject" WHERE id = 's1'`)
+            expect(officeTitle.rows).toEqual([{ editedById: null, titleSetByOffice: true }])
             const events = await restored.query<{ id: string; anchorSubjectId: string | null; taskId: string | null }>('SELECT id, "anchorSubjectId", "taskId" FROM "AttendanceEvent" ORDER BY id')
             // ae-dropped hangs off the dropped meeting. ae-cross loses the task of
             // another meeting, ae-same keeps the task of its own meeting.

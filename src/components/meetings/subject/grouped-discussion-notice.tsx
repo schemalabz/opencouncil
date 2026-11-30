@@ -1,5 +1,6 @@
 "use client";
-import { Subject, Topic } from "@prisma/client";
+import type { Topic } from "@prisma/client";
+import type { SubjectColumns } from "@/lib/db/types/subjectEditors";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { Link2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -7,7 +8,7 @@ import SubjectBadge from "@/components/subject-badge";
 import { Statistics } from "@/lib/statistics";
 
 interface GroupedDiscussionNoticeProps {
-    primarySubject: Subject & {
+    primarySubject: SubjectColumns & {
         topic?: Topic | null;
         statistics?: Statistics;
     };

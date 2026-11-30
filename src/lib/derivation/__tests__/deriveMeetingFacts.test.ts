@@ -2,7 +2,7 @@ import { deriveMeetingFacts } from '../deriveMeetingFacts';
 import type { DerivationInput } from '../types';
 
 const base: DerivationInput = {
-    cityId: 'c', meetingId: 'm', mayorPersonId: 'mayor', presidentPersonId: null, secretaryPersonId: null, subjectIdsWithStoredVotes: [],
+    cityId: 'c', meetingId: 'm', mayorPersonId: 'mayor', presidentPersonId: null, secretaryPersonId: null, subjectIdsWithStoredVotes: [], entries: [], members: new Map(),
     bodyType: null, cityMayorPersonId: null,
     subjects: [{ id: 's1', name: 'one', agendaItemIndex: 1, nonAgendaReason: null, decisionNumber: '10' }, { id: 's2', name: 'two', agendaItemIndex: 2, nonAgendaReason: null, decisionNumber: '11' }],
     rollCall: [{ personId: 'p1', status: 'PRESENT', source: 'decision' }, { personId: 'p2', status: 'PRESENT', source: 'decision' }, { personId: 'mayor', status: 'ABSENT', source: 'decision' }],
@@ -283,6 +283,328 @@ describe('deriveMeetingFacts', () => {
             expect(out.issues.filter(i => i.code === 'SOURCES_DISAGREE')).toEqual([]);
             // The output is the pages' own statement, not the ranked result.
             expect(out.rollCall.find(r => r.personId === 'p1')).toMatchObject({ status: 'PRESENT', source: 'decision' });
+        });
+    });
+
+    describe('the office entry (issue 1029)', () => {
+        const manualRollCall = [
+            { personId: 'p1', status: 'PRESENT' as const, source: 'manual' as const },
+            { personId: 'p2', status: 'PRESENT' as const, source: 'manual' as const },
+            { personId: 'p3', status: 'PRESENT' as const, source: 'manual' as const },
+        ];
+        // p3 left after item 1, as the office entered it.
+        const departure = {
+            id: 'e1', personId: 'p3', kind: 'DEPARTURE' as const, anchorKind: 'AGENDA_ITEM' as const, anchorAgendaItemIndex: 1,
+            anchorNonAgendaReason: null, anchorDecisionNumber: null, anchorSubjectId: null, anchorPhase: null, timing: 'AFTER' as const,
+            rawText: '', reportingDocuments: 1, totalDocuments: 1, source: 'manual' as const,
+        };
+        const entered = {
+            ...base, conventions: { ...base.conventions!, provenance: { source: 'manual' as const } },
+            rollCall: manualRollCall, events: [departure], documents: [],
+            members: new Map(['p1', 'p2', 'p3'].map(id => [id, { partyId: id === 'p1' ? 'x' : 'y', onBody: true }])),
+            entries: [
+                { subjectId: 's1', decisionId: 'd1', voteResultPhrase: 'Ομόφωνα', decisionNumber: '10', noDecision: false, picks: [{ kind: 'person' as const, personId: 'p2', vote: 'ABSTAIN' as const }] },
+                { subjectId: 's2', decisionId: 'd2', voteResultPhrase: 'Κατά πλειοψηφία', decisionNumber: '11', noDecision: false, picks: [{ kind: 'person' as const, personId: 'p2', vote: 'AGAINST' as const }] },
+            ],
+        };
+
+        it('takes the votes from the entry and infers FOR for the other members present at the item (G5)', () => {
+            const out = deriveMeetingFacts(entered);
+            expect(out.votes.filter(v => v.subjectId === 's2')).toEqual([
+                { subjectId: 's2', personId: 'p2', voteType: 'AGAINST', origin: 'stated' },
+                { subjectId: 's2', personId: 'p1', voteType: 'FOR', origin: 'inferred' },
+            ]);
+            // p3 left after item 1: present and voting at item 1, absent at item 2.
+            expect(out.votes.filter(v => v.subjectId === 's1').map(v => [v.personId, v.voteType])).toEqual([['p2', 'ABSTAIN'], ['p1', 'FOR'], ['p3', 'FOR']]);
+            expect(out.issues).toEqual([]);
+        });
+
+        it('keeps the entry when a later document states other votes and another number, and reports each difference (G11)', () => {
+            const page = { ...base.documents[1], subjectId: 's2', decisionId: 'd2', voteResultPhrase: 'Ομόφωνα', namedVotes: [], statedDecisionNumber: '12',
+                unmatchedNames: [], incomplete: false, presidedById: null, presidedByName: null, rollCallLayout: null };
+            const out = deriveMeetingFacts({ ...entered, documents: [page] });
+            expect(out.votes.filter(v => v.subjectId === 's2').map(v => [v.personId, v.voteType])).toEqual([['p2', 'AGAINST'], ['p1', 'FOR']]);
+            const differences = out.issues.filter(i => i.code === 'ENTRY_DISAGREES').map(i => ({ personId: i.personId, params: i.params, source: i.source }));
+            expect(differences).toEqual([
+                { personId: undefined, params: { kind: 'decisionNumber', entered: '11', document: '12' }, source: 'manual' },
+                { personId: undefined, params: { kind: 'result', entered: 'majority', document: 'unanimous' }, source: 'manual' },
+                { personId: 'p2', params: { kind: 'vote', entered: 'AGAINST', document: 'FOR' }, source: 'manual' },
+            ]);
+        });
+
+        describe('of an item with no decision', () => {
+            const noDecision = { subjectId: 's2', decisionId: 'd2', voteResultPhrase: null, decisionNumber: null, noDecision: true, picks: [] };
+            const page = { ...base.documents[1], voteResultPhrase: null, namedVotes: [], incomplete: false };
+            const derive = (documents: DerivationInput['documents'], over: Partial<DerivationInput> = {}) => {
+                const out = deriveMeetingFacts({ ...entered, entries: [noDecision], documents, ...over });
+                return { votes: out.votes, issues: out.issues };
+            };
+            const statesVote = [{ code: 'ENTRY_DISAGREES', subjectId: 's2', decisionId: 'd2', source: 'manual', params: { kind: 'noDecision' } }];
+
+            it.each<[string, Partial<DerivationInput['documents'][number]>]>([
+                ['an outcome', { voteResultPhrase: 'Ομόφωνα' }],
+                ['both outcomes', { voteResultPhrase: 'α) ομόφωνα, β) κατά πλειοψηφία' }],
+                ['a count that names nobody', { voteResultPhrase: 'ΥΠΕΡ 26 ΚΑΤΑ 6' }],
+                ['a count in the tally only', { tally: { AGAINST: 6 } }],
+                ['the vote of a member', { namedVotes: [{ personId: 'p2', vote: 'AGAINST' }] }],
+            ])('writes no vote and reports once a page that states %s', (_name, over) => {
+                expect(derive([{ ...page, ...over }])).toEqual({ votes: [], issues: statesVote });
+                // Before a roll call exists, no vote of the page can be inferred.
+                expect(derive([{ ...page, ...over }], { rollCall: [], events: [] }).issues).toEqual(statesVote);
+            });
+
+            it('reports nothing for no page, and for a page that states no vote', () => {
+                expect(derive([])).toEqual({ votes: [], issues: [] });
+                expect(derive([{ ...page, voteResultPhrase: 'Το Συμβούλιο ενημερώθηκε', tally: { FOR: null, AGAINST: 0 } }])).toEqual({ votes: [], issues: [] });
+            });
+        });
+
+        it('compares a page with the members that a party pick names now, not with the pick', () => {
+            // Party y is p2 and p3, and p3 left before item 2: the entry and the page name the same dissenter.
+            const entry = { ...entered.entries[1], picks: [{ kind: 'party' as const, partyId: 'y', vote: 'AGAINST' as const }] };
+            const page = { ...base.documents[1], incomplete: false, unmatchedNames: [], statedDecisionNumber: '11' };
+            const votesDiffer = (events: typeof entered.events) => deriveMeetingFacts({ ...entered, events, entries: [entry], documents: [page] })
+                .issues.filter(i => i.code === 'ENTRY_DISAGREES').map(i => i.personId);
+            expect(votesDiffer([departure])).toEqual([]);
+            expect(votesDiffer([])).toEqual(['p3']);
+        });
+
+        it('reports a roll call the pages state differently from the entry, and keeps the entry', () => {
+            const page = { ...base.documents[0], rollCallPresentIds: ['p1', 'p2'], rollCallAbsentIds: ['p3'] };
+            const out = deriveMeetingFacts({ ...entered, documents: [page] });
+            expect(out.issues.filter(i => i.code === 'ENTRY_DISAGREES' && i.params.kind === 'rollCall')).toEqual([
+                expect.objectContaining({ personId: 'p3', params: { kind: 'rollCall', entered: 'PRESENT', document: 'ABSENT' } }),
+            ]);
+            expect(out.attendance.find(a => a.subjectId === 's1' && a.personId === 'p3')?.status).toBe('PRESENT');
+        });
+
+        describe('the attendance the office entered, against the lists and the changes of the pages', () => {
+            const three = [1, 2, 3].map(i => ({ id: `s${i}`, name: `${i}`, agendaItemIndex: i, nonAgendaReason: null, decisionNumber: `${9 + i}` }));
+            const unanimous = three.map((s, i) => ({ subjectId: s.id, decisionId: `d${i + 1}`, voteResultPhrase: 'Ομόφωνα', decisionNumber: s.decisionNumber, noDecision: false, picks: [] }));
+            const page = (i: number, over: Partial<DerivationInput['documents'][number]> = {}) => ({
+                ...base.documents[0], subjectId: `s${i}`, decisionId: `d${i}`, declaredItemNumber: i, unmatchedNames: [], presidedById: null, presidedByName: null, rollCallLayout: null, ...over,
+            });
+            const derive = (conventions: Partial<NonNullable<DerivationInput['conventions']>>, over: Partial<DerivationInput>) => deriveMeetingFacts({
+                ...entered, subjects: three, entries: unanimous, events: [], conventions: { ...entered.conventions, ...conventions }, ...over,
+            });
+            const statusOf = (out: ReturnType<typeof derive>, personId: string) => three.map(s => out.attendance.find(a => a.subjectId === s.id && a.personId === personId)?.status);
+            const votesOf = (out: ReturnType<typeof derive>, personId: string) => three.map(s => out.votes.find(v => v.subjectId === s.id && v.personId === personId)?.voteType);
+            const differences = (out: ReturnType<typeof derive>) => out.issues.map(i => [i.code, i.subjectId, i.personId, i.params]);
+            const differs = (subjectId: string, personId: string, entered: string, document: string) =>
+                ['ENTRY_DISAGREES', subjectId, personId, { kind: 'attendance', entered, document }];
+            const change = (kind: 'ARRIVAL' | 'DEPARTURE', item: number, personId = 'p3') => ({ ...departure, id: `${kind}${item}`, personId, kind,
+                anchorKind: 'SUBJECT' as const, anchorAgendaItemIndex: null, anchorSubjectId: `s${item}`, timing: 'DURING' as const });
+            const stated = (kind: 'ARRIVAL' | 'DEPARTURE', item: number, personId = 'p3') => ({ personId, kind, anchorKind: 'AGENDA_ITEM' as const, anchorAgendaItemIndex: item,
+                anchorNonAgendaReason: null, anchorDecisionNumber: null, anchorSubjectId: null, anchorPhase: null, timing: 'DURING' as const, rawText: 'όπως στη σελίδα' });
+
+            it('keeps a member that the member list of a page omits, with the votes, and reports it once', () => {
+                const out = derive({ statesPerDecisionAttendance: true }, { documents: [page(1, { presentIds: ['p1', 'p2'] })] });
+                expect(statusOf(out, 'p3')).toEqual(['PRESENT', 'PRESENT', 'PRESENT']);
+                expect(votesOf(out, 'p3')).toEqual(['FOR', 'FOR', 'FOR']);
+                expect(differences(out)).toEqual([differs('s1', 'p3', 'PRESENT', 'ABSENT')]);
+                expect(out.issues[0]).toMatchObject({ decisionId: 'd1', source: 'manual' });
+                // The rows of the item are the entry's, not a statement of the page.
+                expect(out.attendance.find(a => a.subjectId === 's1' && a.personId === 'p3')?.origin).toBe('derived');
+            });
+
+            it('keeps a member that the roll call of a per-decision page has absent, and reports it once', () => {
+                const out = derive({ presentListMeaning: 'per_decision' }, { documents: [page(1, { rollCallPresentIds: ['p1', 'p2'], rollCallAbsentIds: ['p3'] })] });
+                expect(statusOf(out, 'p3')).toEqual(['PRESENT', 'PRESENT', 'PRESENT']);
+                expect(votesOf(out, 'p3')).toEqual(['FOR', 'FOR', 'FOR']);
+                expect(differences(out)).toEqual([differs('s1', 'p3', 'PRESENT', 'ABSENT')]);
+            });
+
+            it('compares the first per-decision page with the attendance at its own item, not at the start', () => {
+                const out = derive({ presentListMeaning: 'per_decision' }, { events: [change('DEPARTURE', 2)],
+                    documents: [page(3, { rollCallPresentIds: ['p1', 'p2'], rollCallAbsentIds: ['p3'] })] });
+                expect(differences(out)).toEqual([]);
+            });
+
+            it('keeps a member who left and came back present before the departure, on a body whose list is cumulative', () => {
+                const out = derive({ presentListMeaning: 'cumulative' }, { events: [change('DEPARTURE', 2), change('ARRIVAL', 3)] });
+                expect(statusOf(out, 'p3')).toEqual(['PRESENT', 'ABSENT', 'PRESENT']);
+                expect(differences(out)).toEqual([]);
+            });
+
+            it.each([
+                ['opening', 'DEPARTURE', 's2', 'ABSENT'],
+                ['opening', 'ARRIVAL', 's1', 'ABSENT'],
+                ['cumulative', 'ARRIVAL', 's1', 'ABSENT'],
+            ] as const)('on an %s body, a page that states an unentered %s at item 2 moves nothing, and is reported', (presentListMeaning, kind, subjectId, document) => {
+                const out = derive({ presentListMeaning }, { documents: [page(1, { statedChanges: [stated(kind, 2)] })] });
+                expect(statusOf(out, 'p3')).toEqual(['PRESENT', 'PRESENT', 'PRESENT']);
+                expect(differences(out)).toEqual([differs(subjectId, 'p3', 'PRESENT', document)]);
+            });
+
+            it('reports no difference for a page that states the change as the office entered it', () => {
+                const out = derive({}, { events: [change('DEPARTURE', 2)], documents: [page(1, { statedChanges: [stated('DEPARTURE', 2)] })] });
+                expect(statusOf(out, 'p3')).toEqual(['PRESENT', 'ABSENT', 'ABSENT']);
+                expect(differences(out)).toEqual([]);
+            });
+
+            it('reports only the entry difference where a page and the office state opposite changes at one item', () => {
+                const out = derive({ statesPerDecisionAttendance: true }, { events: [change('DEPARTURE', 2)],
+                    documents: [page(2, { presentIds: ['p1', 'p2', 'p3'], statedChanges: [stated('ARRIVAL', 2)] })] });
+                expect(statusOf(out, 'p3')).toEqual(['PRESENT', 'ABSENT', 'ABSENT']);
+                expect(differences(out)).toEqual([differs('s1', 'p3', 'PRESENT', 'ABSENT'), differs('s2', 'p3', 'ABSENT', 'PRESENT')]);
+            });
+
+            it('still applies the list and the changes of the pages to a person the office did not name', () => {
+                const out = derive({ statesPerDecisionAttendance: true }, { documents: [
+                    page(1, { presentIds: ['p1', 'p2', 'p3', 'p4'], statedChanges: [stated('DEPARTURE', 2, 'p5')] }),
+                    page(3, { presentIds: ['p1', 'p2', 'p3', 'p5'] }),
+                ] });
+                expect(statusOf(out, 'p4')).toEqual(['PRESENT', 'PRESENT', 'ABSENT']);
+                expect(statusOf(out, 'p5')).toEqual(['ABSENT', 'ABSENT', 'PRESENT']);
+                expect(out.issues.filter(i => i.code === 'ENTRY_DISAGREES')).toEqual([]);
+            });
+
+            it('says no doubt about the present list where only the office states an arrival', () => {
+                const events = [change('DEPARTURE', 2), change('ARRIVAL', 3)];
+                expect(differences(derive({ presentListMeaning: 'unknown' }, { events }))).toEqual([]);
+                expect(derive({ presentListMeaning: 'unknown' }, { events, documents: [page(1, { statedChanges: [stated('ARRIVAL', 2, 'p5')] })] })
+                    .issues.map(i => i.code)).toEqual(['PRESENCE_UNKNOWN', 'PRESENCE_UNKNOWN', 'PRESENCE_UNKNOWN']);
+            });
+
+            it.each([
+                ['states the arrival', [stated('ARRIVAL', 2)]],
+                ['only lists the member', []],
+            ])('on a cumulative body, a member entered absent at the start with an arrival agrees with a page that %s', (_what, statedChanges) => {
+                const out = derive({ presentListMeaning: 'cumulative' }, {
+                    rollCall: [...manualRollCall.slice(0, 2), { personId: 'p3', status: 'ABSENT', source: 'manual' }], events: [change('ARRIVAL', 2)],
+                    documents: [page(1, { rollCallPresentIds: ['p1', 'p2', 'p3'], rollCallAbsentIds: [], statedChanges })],
+                });
+                expect(statusOf(out, 'p3')).toEqual(['ABSENT', 'PRESENT', 'PRESENT']);
+                expect(differences(out)).toEqual([]);
+            });
+
+            it('on a cumulative body, still reports a member the office has absent throughout and the pages list', () => {
+                const out = derive({ presentListMeaning: 'cumulative' }, {
+                    rollCall: [...manualRollCall.slice(0, 2), { personId: 'p3', status: 'ABSENT', source: 'manual' }],
+                    documents: [page(1, { rollCallPresentIds: ['p1', 'p2', 'p3'], rollCallAbsentIds: [] })],
+                });
+                expect(differences(out)).toEqual([['ENTRY_DISAGREES', undefined, 'p3', { kind: 'rollCall', entered: 'ABSENT', document: 'PRESENT' }]]);
+            });
+
+            describe('on an item with a document and no entry, whose votes are the document\'s', () => {
+                const p2Absent = [manualRollCall[0], { personId: 'p2', status: 'ABSENT' as const, source: 'manual' as const }];
+                const forTwo = { FOR: 2 };
+
+                it.each([
+                    ['member list', { statesPerDecisionAttendance: true }, { presentIds: ['p1', 'p2'] }],
+                    ['per-decision roll call', { presentListMeaning: 'per_decision' as const }, { rollCallPresentIds: ['p1', 'p2'], rollCallAbsentIds: ['p3'] }],
+                ])('infers FOR for the members the %s of the page has present, and keeps the presence of the office', (_list, conventions, lists) => {
+                    const out = derive(conventions, { entries: [], documents: [page(1, { ...lists, tally: forTwo })] });
+                    expect(votesOf(out, 'p1')).toEqual(['FOR', undefined, undefined]);
+                    expect(votesOf(out, 'p2')).toEqual(['FOR', undefined, undefined]);
+                    expect(votesOf(out, 'p3')).toEqual([undefined, undefined, undefined]);
+                    expect(statusOf(out, 'p3')).toEqual(['PRESENT', 'PRESENT', 'PRESENT']);
+                    expect(differences(out)).toEqual([differs('s1', 'p3', 'PRESENT', 'ABSENT')]);
+                });
+
+                it('keeps the vote of a member only the office has absent, and says only that the entry differs', () => {
+                    const out = derive({ statesPerDecisionAttendance: true }, { entries: [], rollCall: p2Absent,
+                        documents: [page(1, { presentIds: ['p1', 'p2'], voteResultPhrase: 'Κατά πλειοψηφία', namedVotes: [{ personId: 'p2', vote: 'AGAINST' }] })] });
+                    expect(votesOf(out, 'p2')[0]).toBe('AGAINST');
+                    expect(statusOf(out, 'p2')).toEqual(['ABSENT', 'ABSENT', 'ABSENT']);
+                    expect(differences(out)).toEqual([differs('s1', 'p2', 'ABSENT', 'PRESENT')]);
+                });
+
+                it('says only that the entry differs also where the page has the voter present at the start', () => {
+                    const out = derive({}, { entries: [], rollCall: p2Absent, documents: [page(1, { rollCallPresentIds: ['p1', 'p2'], rollCallAbsentIds: [],
+                        voteResultPhrase: 'Κατά πλειοψηφία', namedVotes: [{ personId: 'p2', vote: 'AGAINST' }] })] });
+                    expect(votesOf(out, 'p2')[0]).toBe('AGAINST');
+                    // Two facts: the start of the meeting, and the item whose vote the page names.
+                    expect(differences(out)).toEqual([differs('s1', 'p2', 'ABSENT', 'PRESENT'), ['ENTRY_DISAGREES', undefined, 'p2', { kind: 'rollCall', entered: 'ABSENT', document: 'PRESENT' }]]);
+                });
+
+                describe('a vote that the page names for a member the office has absent there', () => {
+                    const names = (i: number, over: Partial<DerivationInput['documents'][number]> = {}) =>
+                        page(i, { voteResultPhrase: 'Κατά πλειοψηφία', namedVotes: [{ personId: 'p2', vote: 'AGAINST' }], ...over });
+                    const allPresent = { rollCallPresentIds: ['p1', 'p2', 'p3'], rollCallAbsentIds: [] };
+                    const left = [change('DEPARTURE', 2, 'p2')];
+
+                    it.each([
+                        ['left earlier, and the page has them present at the start', 3, { events: left }, allPresent],
+                        ['left at the item before their return', 2, { events: [...left, change('ARRIVAL', 3, 'p2')] }, allPresent],
+                        ['left earlier, and the page says nothing about presence', 3, { events: left }, {}],
+                        ['was absent from the start, and the page says nothing about presence', 1, { rollCall: p2Absent }, {}],
+                    ])('is kept and is one difference with the entry: the member %s', (_what, item, office, lists) => {
+                        const out = derive({}, { entries: [], ...office, documents: [names(item, lists)] });
+                        expect(votesOf(out, 'p2')[item - 1]).toBe('AGAINST');
+                        expect(statusOf(out, 'p2')[item - 1]).toBe('ABSENT');
+                        expect(differences(out)).toEqual([differs(`s${item}`, 'p2', 'ABSENT', 'PRESENT')]);
+                        expect(out.issues[0]).toMatchObject({ decisionId: `d${item}`, source: 'manual' });
+                    });
+
+                    it('is one difference also where a list of the page has the member present', () => {
+                        const out = derive({ statesPerDecisionAttendance: true }, { entries: [], events: left, documents: [names(3, { presentIds: ['p1', 'p2', 'p3'] })] });
+                        expect(differences(out)).toEqual([differs('s3', 'p2', 'ABSENT', 'PRESENT')]);
+                    });
+
+                    it.each([
+                        ['a departure that the pages state', { events: left }, [names(3, { ...allPresent, statedChanges: [stated('DEPARTURE', 2, 'p2')] })]],
+                        ['the roll call of the page', { rollCall: p2Absent }, [names(1, { rollCallPresentIds: ['p1'], rollCallAbsentIds: ['p2'] })]],
+                        ['the roll call of the other pages', { rollCall: p2Absent }, [names(1), page(2, { rollCallPresentIds: ['p1'], rollCallAbsentIds: ['p2'] })]],
+                    ])('is a vote by an absent member where the documents have them absent too: %s', (_what, office, documents) => {
+                        const out = derive({}, { entries: [], ...office, documents });
+                        expect(out.issues.map(i => [i.code, i.personId])).toEqual([['VOTE_BY_ABSENT_MEMBER', 'p2']]);
+                    });
+
+                    it('is one difference between two arrivals that the pages state', () => {
+                        const out = derive({}, { entries: [], rollCall: p2Absent, documents: [names(2, { statedChanges: [stated('ARRIVAL', 1, 'p2'), stated('ARRIVAL', 3, 'p2')] })] });
+                        expect(differences(out).filter(([, subjectId]) => subjectId === 's2')).toEqual([differs('s2', 'p2', 'ABSENT', 'PRESENT')]);
+                    });
+
+                    it('is only a difference of votes on an item that the office entered', () => {
+                        const out = derive({}, { events: left, documents: [names(3)] });
+                        expect(out.issues.filter(i => i.personId === 'p2').map(i => i.params)).toEqual([{ kind: 'vote', entered: 'none', document: 'AGAINST' }]);
+                    });
+                });
+
+                it.each([['too', p2Absent], ['and the office has them present', manualRollCall.slice(0, 2)]])(
+                    'still reports a vote by a member the page itself has absent, %s', (_office, rollCall) => {
+                        const out = derive({ statesPerDecisionAttendance: true }, { entries: [], rollCall, documents: [page(1, { presentIds: ['p1'],
+                            voteResultPhrase: 'Κατά πλειοψηφία', namedVotes: [{ personId: 'p2', vote: 'AGAINST' }] })] });
+                        expect(out.issues.filter(i => i.code === 'VOTE_BY_ABSENT_MEMBER')).toEqual([expect.objectContaining({ subjectId: 's1', personId: 'p2' })]);
+                    });
+
+                it('infers from the presence of the office where the page says nothing about the member', () => {
+                    const out = derive({ statesPerDecisionAttendance: true }, { entries: [], documents: [page(1, { presentIds: ['p1', 'p2'] }), page(2)] });
+                    expect(votesOf(out, 'p3')).toEqual([undefined, 'FOR', undefined]);
+                });
+
+                it.each([
+                    ['opening', 'DEPARTURE', ['FOR', undefined, undefined], [{ FOR: 3 }, forTwo, forTwo]],
+                    ['cumulative', 'ARRIVAL', [undefined, 'FOR', 'FOR'], [forTwo, { FOR: 3 }, { FOR: 3 }]],
+                ] as const)('on an %s body, follows an unentered %s that the pages state to the last item', (presentListMeaning, kind, votes, tallies) => {
+                    const out = derive({ presentListMeaning }, { entries: [], documents: [1, 2, 3].map(i => page(i, {
+                        rollCallPresentIds: ['p1', 'p2', 'p3'], rollCallAbsentIds: [], statedChanges: [stated(kind, 2)], tally: tallies[i - 1] })) });
+                    expect(votesOf(out, 'p3')).toEqual(votes);
+                    expect(statusOf(out, 'p3')).toEqual(['PRESENT', 'PRESENT', 'PRESENT']);
+                    expect(out.issues.map(i => i.code)).toEqual(['ENTRY_DISAGREES']);
+                });
+
+                it('settles two opposite page changes at one item with the first one, as for any member', () => {
+                    const out = derive({}, { entries: [], documents: [page(1), page(2)].map(d => ({ ...d, statedChanges: [stated('ARRIVAL', 2), stated('DEPARTURE', 2)] })) });
+                    expect(votesOf(out, 'p3')).toEqual(['FOR', 'FOR', undefined]);
+                });
+
+                it('judges a cut list on whom the page has present, not on the office', () => {
+                    // The page has p2 present at its top and names p2 ΚΑΤΑ, and its member list lost p2: the list is cut.
+                    const out = derive({ presentListMeaning: 'per_decision', statesPerDecisionAttendance: true }, { entries: [], rollCall: p2Absent,
+                        documents: [page(1, { rollCallPresentIds: ['p1', 'p2', 'p4'], rollCallAbsentIds: [], presentIds: ['p1'], voteResultPhrase: 'Κατά πλειοψηφία', namedVotes: [{ personId: 'p2', vote: 'AGAINST' }] })] });
+                    expect(out.issues.map(i => i.code)).toEqual(['LIST_CUT', 'ENTRY_DISAGREES']);
+                    expect([votesOf(out, 'p2')[0], votesOf(out, 'p4')[0]]).toEqual(['AGAINST', 'FOR']);
+                });
+
+                it('leaves the votes of an entered item of the same meeting on the presence of the office', () => {
+                    const out = derive({ statesPerDecisionAttendance: true }, { entries: unanimous.slice(0, 1),
+                        documents: [page(1, { presentIds: ['p1', 'p2'], tally: forTwo }), page(2, { presentIds: ['p1', 'p2'], tally: forTwo })] });
+                    expect(votesOf(out, 'p3')).toEqual(['FOR', undefined, undefined]);
+                    expect(differences(out)).toEqual([differs('s1', 'p3', 'PRESENT', 'ABSENT'), differs('s2', 'p3', 'PRESENT', 'ABSENT')]);
+                });
+            });
         });
     });
 });

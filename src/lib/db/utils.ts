@@ -18,7 +18,7 @@ import { getSubjectsForMeeting, extractUtteranceIdsFromContributions } from "./s
 import { DiscussionStatus, Subject as DbSubject, type Realm, type Topic } from "@prisma/client";
 import { getPartyFromRoles } from "../utils";
 import { roleWithRelationsInclude } from "./types";
-import { agendaDescriptionsByRowId, categorizeSubjectsForUpsert } from "./subject-helpers";
+import { agendaDescriptionsByRowId, categorizeSubjectsForUpsert, heldByOfficeSelect, isHeldByOffice, matchHeldNonAgendaSubjects, outOfAgendaListClosed } from "./subject-helpers";
 import { getLatestProcessAgendaSubjects } from "./tasksInternal";
 import { getRealmCountry } from "@/lib/realm";
 import { getCityRealm } from "./cityRealm";
@@ -182,7 +182,7 @@ async function minutesUrlForTask(
     return presignGet(key, MINUTES_READ_SECONDS);
 }
 
-let getAgendaItemIndex = (subject: DbSubject): number | "BEFORE_AGENDA" | "OUT_OF_AGENDA" | null => {
+let getAgendaItemIndex = (subject: Pick<DbSubject, 'agendaItemIndex' | 'nonAgendaReason'>): number | "BEFORE_AGENDA" | "OUT_OF_AGENDA" | null => {
     if (subject.agendaItemIndex) return subject.agendaItemIndex;
 
     if (!subject.nonAgendaReason) {
@@ -194,7 +194,13 @@ let getAgendaItemIndex = (subject: DbSubject): number | "BEFORE_AGENDA" | "OUT_O
 
 export async function getSummarizeRequestBody(councilMeetingId: string, cityId: string, requestedSubjects: string[], additionalInstructions?: string, { force = false }: { force?: boolean } = {}): Promise<Omit<SummarizeRequest, 'callbackUrl'>> {
     const baseRequest = await getRequestOnTranscriptRequestBody(councilMeetingId, cityId);
-    const existingSubjects = await getSubjectsForMeeting(cityId, councilMeetingId);
+    const [existingSubjects, holdRows, meeting] = await Promise.all([
+        getSubjectsForMeeting(cityId, councilMeetingId),
+        // Read apart: the pages share getSubjectsForMeeting, and do not need the attendance changes.
+        prisma.subject.findMany({ where: { cityId, councilMeetingId }, select: { id: true, ...heldByOfficeSelect } }),
+        prisma.councilMeeting.findUnique({ where: { cityId_id: { cityId, id: councilMeetingId } }, select: { noOutOfAgendaItems: true } }),
+    ]);
+    const heldIds = new Set(holdRows.filter(isHeldByOffice).map(s => s.id));
     // A summarize that already succeeded runs again only with force, and its rows then hold the previous summary.
     // Without force, the rows still hold the text that processAgenda wrote.
     const agendaDescriptions = force
@@ -203,10 +209,15 @@ export async function getSummarizeRequestBody(councilMeetingId: string, cityId: 
     return {
         ...baseRequest,
         requestedSubjects,
+        // The office entered the out-of-agenda items, or marked that there are
+        // none (issue 1029): summarize assigns to them and creates no other.
+        ...(outOfAgendaListClosed(existingSubjects, meeting?.noOutOfAgendaItems ?? false) ? { outOfAgendaComplete: true } : {}),
         existingSubjects: existingSubjects
             // When force re-running, only send agenda subjects — non-agenda subjects
-            // (BEFORE_AGENDA/OUT_OF_AGENDA) will be rediscovered fresh by the backend
-            .filter(s => force ? s.agendaItemIndex : (s.agendaItemIndex || s.nonAgendaReason))
+            // (BEFORE_AGENDA/OUT_OF_AGENDA) will be rediscovered fresh by the backend.
+            // A subject the office holds is sent always, with its id, so the
+            // result updates it instead of adding another.
+            .filter(s => force ? (s.agendaItemIndex || heldIds.has(s.id)) : (s.agendaItemIndex || s.nonAgendaReason))
             .map(s => ({
             // The row's own id, so the result names the row it updates (issue 366).
             id: s.id,
@@ -478,27 +489,50 @@ export async function saveSubjectsForMeeting(
     const subjectIdMap = new Map<string, string>();
 
     // Fetch existing subjects for matching
-    const existingSubjects = await prisma.subject.findMany({
-        where: { councilMeetingId, cityId },
-        // `name` feeds the matcher's first pass: it is what identifies a
-        // subject across a renumbered agenda.
-        select: { id: true, agendaItemIndex: true, agendaSectionIndex: true, nonAgendaReason: true, name: true }
-    });
+    const [existingSubjects, meeting] = await Promise.all([
+        prisma.subject.findMany({
+            where: { councilMeetingId, cityId },
+            // `name` feeds the matcher's first pass: it is what identifies a
+            // subject across a renumbered agenda.
+            select: {
+                id: true, agendaItemIndex: true, agendaSectionIndex: true, nonAgendaReason: true, name: true,
+                ...heldByOfficeSelect,
+            },
+        }),
+        prisma.councilMeeting.findUnique({ where: { cityId_id: { cityId, id: councilMeetingId } }, select: { noOutOfAgendaItems: true } }),
+    ]);
 
-    const { toUpdate, toCreate, unmatched } = categorizeSubjectsForUpsert(
-        subjects,
+    // What the office entered from its Draft Minutes (issue 1029) outlives every
+    // re-run. A non-agenda subject the office holds is updated in place when the
+    // result names it, and is never deleted. When the office closed the list of
+    // out-of-agenda items, a result cannot add another.
+    const held = existingSubjects.filter(isHeldByOffice);
+    const heldNonAgenda = held.filter(s => s.nonAgendaReason !== null);
+    const heldNonAgendaIds = new Set(heldNonAgenda.map(s => s.id));
+    const listClosed = outOfAgendaListClosed(existingSubjects, meeting?.noOutOfAgendaItems ?? false);
+    const heldUpdates = matchHeldNonAgendaSubjects(subjects, heldNonAgenda);
+    const heldIncoming = new Set(heldUpdates.map(h => h.incoming));
+    const dropped = subjects.filter(s => !heldIncoming.has(s) && listClosed && s.agendaItemIndex === 'OUT_OF_AGENDA');
+    if (dropped.length > 0) console.log(`saveSubjectsForMeeting: the office closed the out-of-agenda list; dropped ${dropped.length} new out-of-agenda subject(s)`);
+
+    const categorized = categorizeSubjectsForUpsert(
+        subjects.filter(s => !heldIncoming.has(s) && !dropped.includes(s)),
         existingSubjects
     );
-    const toPrune = options.pruneUnmatched ? unmatched.map((e) => e.id) : [];
+    const { toCreate, unmatched } = categorized;
+    const toUpdate = [...categorized.toUpdate, ...heldUpdates];
+    const heldIds = new Set(held.map(s => s.id));
+    const toPrune = options.pruneUnmatched ? unmatched.filter(e => !heldIds.has(e.id)).map((e) => e.id) : [];
 
     // Delete old BEFORE_AGENDA/OUT_OF_AGENDA subjects before creating new ones.
     // These can't be matched by agendaItemIndex (they have null), so without
     // cleanup they'd accumulate on every re-run.
     const nonAgendaSubjectIds = existingSubjects
-        .filter(s => s.nonAgendaReason !== null)
+        .filter(s => s.nonAgendaReason !== null && !heldNonAgendaIds.has(s.id))
         .map(s => s.id);
 
     console.log(`saveSubjectsForMeeting: ${toUpdate.length} to update, ${toCreate.length} to create, ${nonAgendaSubjectIds.length} non-agenda to replace, ${toPrune.length} to prune, ${existingSubjects.length - toUpdate.length - nonAgendaSubjectIds.length - toPrune.length} existing kept`);
+    const officeTitleIds = new Set(existingSubjects.filter(s => s.titleSetByOffice).map(s => s.id));
 
     await prisma.$transaction(async (tx) => {
         // Delete only auto-generated highlights for subjects being updated or replaced.
@@ -563,8 +597,9 @@ export async function saveSubjectsForMeeting(
                     description: incoming.description,
                     // undefined leaves the stored outcome alone; null clears it.
                     outcome: incoming.outcome,
-                    // undefined leaves the stored title alone; null clears it.
-                    agendaItemTitle: incoming.agendaItemTitle,
+                    // undefined leaves the stored title alone; null clears it. A title
+                    // the office set stays as the office set it.
+                    agendaItemTitle: officeTitleIds.has(existingId) ? undefined : incoming.agendaItemTitle,
                     // undefined leaves the stored section alone (summarize); null
                     // clears it (a re-run on an agenda that is now one list).
                     ...(incoming.agendaSection !== undefined ? {
@@ -578,7 +613,12 @@ export async function saveSubjectsForMeeting(
                     proximityImportance: incoming.proximityImportance,
                     context: incoming.context?.text ?? null,
                     contextCitationUrls: incoming.context?.citationUrls ?? [],
-                    withdrawn: incoming.withdrawn ?? false,
+                    // An item the office entered keeps its withdrawn mark, also when the
+                    // office changed nothing but the decision: a task that now reads the
+                    // item as withdrawn would hide a decision that the office recorded.
+                    // The same holds for an arrival or a departure at the item: the
+                    // derivation leaves out a withdrawn item, and the change with it.
+                    withdrawn: heldIds.has(existingId) ? undefined : incoming.withdrawn ?? false,
                     // Clear discussedIn — will be re-established in pass 2
                     discussedInId: null,
                 }

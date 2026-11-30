@@ -5,6 +5,7 @@ import type { Decision, Prisma } from '@prisma/client';
 import prisma from './prisma';
 import { deleteDecision, replacesLinkedDocument, resetExtractionForSubject, upsertDecision, type UpsertDecisionData } from './decisions';
 import { assignCandidate, getBackedDecisionIds } from './decisionCandidates';
+import { withDocument } from '@/lib/decisions/document';
 import { DecisionWriteError, SUBJECT_HAS_DECISION_MESSAGE } from '@/lib/utils/decisionWriteCause';
 import { revalidateAfterResponse } from '@/lib/cache/afterResponse';
 
@@ -23,9 +24,13 @@ export type HeldDecision = Prisma.DecisionGetPayload<{ select: typeof heldDecisi
     candidateBacked: boolean;
 };
 
-/** The document fields of the decision that a subject holds, with its reading and its backing, or null. */
+/**
+ * The document fields of the decision that a subject holds, with its reading and
+ * its backing, or null. A decision the office entered with no document yet
+ * (issue 1029) holds none.
+ */
 export async function getHeldDecision(subjectId: string): Promise<HeldDecision | null> {
-    const decision = await prisma.decision.findUnique({ where: { subjectId }, select: heldDecisionSelect });
+    const decision = withDocument(await prisma.decision.findUnique({ where: { subjectId }, select: heldDecisionSelect }));
     if (!decision) return null;
     const backedIds = await getBackedDecisionIds([decision.id]);
     return { ...decision, candidateBacked: backedIds.has(decision.id) };

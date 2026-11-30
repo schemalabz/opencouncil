@@ -13,6 +13,7 @@ function subject(o: Partial<MinutesSubject> & { subjectId: string }): MinutesSub
         agendaSectionIndex: null,
         nonAgendaReason: null,
         withdrawn: false,
+        noDecision: false,
         name: o.subjectId,
         discussedWith: null,
         discussedElsewhere: null,

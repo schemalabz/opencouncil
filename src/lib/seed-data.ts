@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { City, CouncilMeeting, Subject, Person, Party, Topic, AdministrativeBody } from '@prisma/client';
+import { City, CouncilMeeting, Person, Party, Topic, AdministrativeBody } from '@prisma/client';
+import type { SubjectColumns } from '@/lib/db/types/subjectEditors';
 import { SeedData } from './db/types';
 import { env } from '@/env.mjs';
 
@@ -78,7 +79,7 @@ export function findMeeting(meetingId: string): CouncilMeeting | undefined {
 /**
  * Find subjects for a specific meeting
  */
-export function findSubjectsForMeeting(meetingId: string): Subject[] {
+export function findSubjectsForMeeting(meetingId: string): SubjectColumns[] {
     const data = loadSeedData();
     const meeting = data.meetings.find(m => m.id === meetingId);
     if (!meeting?.subjects) return [];
@@ -90,7 +91,7 @@ export function findSubjectsForMeeting(meetingId: string): Subject[] {
 /**
  * Find subjects that match a search query
  */
-export function findSubjectsByQuery(query: string, cityId?: string): Subject[] {
+export function findSubjectsByQuery(query: string, cityId?: string): SubjectColumns[] {
     const data = loadSeedData();
     const searchTerms = query.toLowerCase().split(' ');
     
