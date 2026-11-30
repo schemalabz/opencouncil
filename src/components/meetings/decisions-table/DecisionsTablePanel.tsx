@@ -22,7 +22,7 @@ import { tableVoters } from '@/lib/decisionsTable/namedVotes';
 import { resultCellLines, type ResultCellLine } from '@/lib/decisionsTable/resultCell';
 import { downloadFromUrl } from '@/lib/export/download';
 import { cn } from '@/lib/utils';
-import { hasRecordedVote } from '@/lib/utils/decisionResult';
+import { hasRecordedVote, type ResultKey } from '@/lib/utils/decisionResult';
 import { getWithdrawnLabel, sectionHeadingAt } from '@/lib/utils/subjects';
 import { tableRecord, VOTER_NAMES_RIGHT } from '@/lib/votesForViewer';
 import { inlinePdfUrl } from '@/components/meetings/decisions/pdfUrl';
