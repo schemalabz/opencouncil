@@ -325,6 +325,4 @@ sequenceDiagram
 6. Status tracking provides real-time visibility into meeting processing progress
 7. Human review can be manually marked as complete via admin interface
 
-
-
-
+The pipeline ends at the summarize. What the back office gets after it (the πίνακας αποφάσεων, the transcript and the minutes) is in [meeting-documents.md](./meeting-documents.md).
