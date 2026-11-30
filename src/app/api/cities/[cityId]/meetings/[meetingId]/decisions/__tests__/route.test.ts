@@ -166,7 +166,7 @@ describe('GET decisions', () => {
     beforeEach(() => jest.clearAllMocks());
 
     it('answers with the view of the meeting', async () => {
-        const view = { subjects: [], decisions: [], candidates: [], extractedData: [], derivation: null };
+        const view = { subjects: [], decisions: [], candidates: [], extractedData: [], derivation: { attendance: [], votes: [], rollCall: [], events: [], issues: [] } };
         mockView.mockResolvedValue(view as unknown as Awaited<ReturnType<typeof getMeetingDecisionsView>>);
 
         const response = await get();
@@ -175,6 +175,19 @@ describe('GET decisions', () => {
         expect(withRight).toHaveBeenCalledWith('records.read', { cityId: 'athens', councilMeetingId: 'm1' });
         expect(mockView).toHaveBeenCalledWith('athens', 'm1');
         expect(await response.json()).toEqual(view);
+    });
+
+    it.each([
+        [true, ['ENTRY_DISAGREES', 'INCOMPLETE_READ']],
+        [false, ['INCOMPLETE_READ']],
+    ])('tells only a superadmin that a document differs from the entry (superadmin: %s)', async (isSuperAdmin, codes) => {
+        const issues = [{ code: 'ENTRY_DISAGREES', source: 'manual' }, { code: 'INCOMPLETE_READ', source: 'decision' }];
+        mockView.mockResolvedValue({ derivation: { issues } } as unknown as Awaited<ReturnType<typeof getMeetingDecisionsView>>);
+        jest.mocked(getCurrentUser).mockResolvedValue({ isSuperAdmin } as unknown as Awaited<ReturnType<typeof getCurrentUser>>);
+
+        const body = await (await get()).json();
+
+        expect(body.derivation.issues.map((issue: { code: string }) => issue.code)).toEqual(codes);
     });
 
     it('reads nothing for a caller without the right to read the records', async () => {

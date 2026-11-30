@@ -13,6 +13,7 @@ function subject(o: Partial<MinutesSubject> & { subjectId: string }): MinutesSub
         agendaSectionIndex: null,
         nonAgendaReason: null,
         withdrawn: false,
+        withdrawnOrNoDecisionSetByOffice: false,
         noDecision: false,
         name: o.subjectId,
         discussedWith: null,
@@ -286,7 +287,7 @@ describe('minutesReadiness', () => {
             subject({ subjectId: 's1', decision: linked }),
             subject({ subjectId: 's2' }),
             subject({ subjectId: 's3' }),
-        ] })).toEqual({ subjects: 3, undecided: 2, unread: 0 });
+        ] })).toEqual({ subjects: 3, undecided: 2, unpublished: 0, unread: 0 });
     });
 
     it('counts a linked decision that nobody read apart from a missing one', () => {
@@ -296,13 +297,20 @@ describe('minutesReadiness', () => {
             subject({ subjectId: 's2', decision: unread }),
             subject({ subjectId: 's3', decision: unread, withdrawn: true }),
             subject({ subjectId: 's4' }),
-        ] })).toEqual({ subjects: 3, undecided: 1, unread: 1 });
+        ] })).toEqual({ subjects: 3, undecided: 1, unpublished: 0, unread: 1 });
+    });
+
+    it('counts an item with the number of the office and no document apart, so that not every item counts as decided', () => {
+        expect(minutesReadiness({ subjects: [
+            subject({ subjectId: 's1', decision: linked }),
+            subject({ subjectId: 's2', decision: { ...linked, waitsForDocument: true } }),
+        ] })).toEqual({ subjects: 2, undecided: 0, unpublished: 1, unread: 0 });
     });
 
     it('leaves a withdrawn subject out of both counts, the way isPendingDecision does', () => {
         expect(minutesReadiness({ subjects: [
             subject({ subjectId: 's1', decision: linked }),
             subject({ subjectId: 's2', withdrawn: true }),
-        ] })).toEqual({ subjects: 1, undecided: 0, unread: 0 });
+        ] })).toEqual({ subjects: 1, undecided: 0, unpublished: 0, unread: 0 });
     });
 });

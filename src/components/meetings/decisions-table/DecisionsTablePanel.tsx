@@ -47,8 +47,6 @@ const ROW_GRID = 'md:grid md:grid-cols-[36px_110px_minmax(0,1fr)_minmax(0,1fr)] 
  */
 const INDEX_COLUMN = 'hidden md:block';
 
-const RESULT_MUTED: ReadonlyArray<ResultKey> = ['withdrawn', 'noDecision', 'none', 'unread', 'noVote'];
-
 type Translate = ReturnType<typeof useTranslations>;
 
 /**
@@ -218,7 +216,7 @@ function CellLine({ line, result, t }: { line: ResultCellLine; result: ResultKey
     return (
         <div>
             <span
-                className={cn(RESULT_MUTED.includes(result) ? 'text-muted-foreground' : 'font-medium text-foreground', hint && 'cursor-help border-b border-dotted border-muted-foreground/50')}
+                className={cn(hasRecordedVote(result) ? 'font-medium text-foreground' : 'text-muted-foreground', hint && 'cursor-help border-b border-dotted border-muted-foreground/50')}
                 title={hint}
             >
                 {line.text}

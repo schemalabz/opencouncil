@@ -13,7 +13,7 @@ function renderCard(overrides: Partial<React.ComponentProps<typeof MinutesCard>>
             onPreview={jest.fn()}
             onExport={jest.fn()}
             previewDisabled={false}
-            readiness={{ subjects: 12, undecided: 3, unread: 0 }}
+            readiness={{ subjects: 12, undecided: 3, unpublished: 0, unread: 0 }}
             readsDecisions
             toRead={0}
             isSuperAdmin
@@ -56,26 +56,32 @@ describe('MinutesCard', () => {
     });
 
     it('counts the subjects still without a decision, and says what the document will print', () => {
-        renderCard({ readiness: { subjects: 12, undecided: 3, unread: 0 } });
+        renderCard({ readiness: { subjects: 12, undecided: 3, unpublished: 0, unread: 0 } });
         expect(screen.getByText('rail.minutesUndecided{"n":3}')).toBeInTheDocument();
         expect(screen.getByText('rail.minutesUndecidedHint{"n":3}')).toBeInTheDocument();
         expect(screen.queryByText('rail.minutesAllDecided')).not.toBeInTheDocument();
     });
 
     it('states the count as a fact, never as an error', () => {
-        const { container } = renderCard({ readiness: { subjects: 12, undecided: 3, unread: 0 } });
+        const { container } = renderCard({ readiness: { subjects: 12, undecided: 3, unpublished: 0, unread: 0 } });
         expect(screen.getByText('rail.minutesUndecided{"n":3}')).toHaveClass('text-amber-700');
         expect(container.querySelector('[class*="destructive"]')).toBeNull();
     });
 
+    it('says that a decision is not published, and not that the record is complete, for a number that the office typed', () => {
+        renderCard({ readiness: { subjects: 12, undecided: 0, unpublished: 2, unread: 0 } });
+        expect(screen.getByText('rail.minutesUnpublished{"n":2}')).toBeInTheDocument();
+        expect(screen.queryByText('rail.minutesAllDecided')).not.toBeInTheDocument();
+    });
+
     it('reports a complete record with no second line', () => {
-        renderCard({ readiness: { subjects: 12, undecided: 0, unread: 0 } });
+        renderCard({ readiness: { subjects: 12, undecided: 0, unpublished: 0, unread: 0 } });
         expect(screen.getByText('rail.minutesAllDecided')).toBeInTheDocument();
         expect(screen.queryByText(/rail\.minutesUndecided/)).not.toBeInTheDocument();
     });
 
     it('is not green while a decision is unread, and says that a poll reads it', () => {
-        renderCard({ readiness: { subjects: 12, undecided: 0, unread: 1 } });
+        renderCard({ readiness: { subjects: 12, undecided: 0, unpublished: 0, unread: 1 } });
         expect(screen.getByText('rail.minutesUnread{"n":1}')).toHaveClass('text-amber-700');
         expect(screen.getByText('rail.minutesUnreadHint{"n":1}')).toBeInTheDocument();
         expect(screen.queryByText('rail.minutesAllDecided')).not.toBeInTheDocument();
@@ -83,7 +89,7 @@ describe('MinutesCard', () => {
     });
 
     it('tells everyone else that we work on it, with nothing to do and no warning colour', () => {
-        renderCard({ isSuperAdmin: false, readiness: { subjects: 12, undecided: 0, unread: 1 } });
+        renderCard({ isSuperAdmin: false, readiness: { subjects: 12, undecided: 0, unpublished: 0, unread: 1 } });
         expect(screen.getByText('rail.minutesProcessing{"n":1}')).not.toHaveClass('text-amber-700');
         expect(screen.getByText('rail.minutesProcessingHint{"n":1}')).toBeInTheDocument();
         expect(screen.queryByText(/rail\.minutesUnread/)).not.toBeInTheDocument();
@@ -91,19 +97,19 @@ describe('MinutesCard', () => {
     });
 
     it('tells the links that wait for a click from the readings that wait for us', () => {
-        renderCard({ isSuperAdmin: false, toRead: 2, readiness: { subjects: 12, undecided: 0, unread: 3 } });
+        renderCard({ isSuperAdmin: false, toRead: 2, readiness: { subjects: 12, undecided: 0, unpublished: 0, unread: 3 } });
         expect(screen.getByText('rail.minutesToRead{"n":2}')).toHaveClass('text-amber-700');
         expect(screen.getByText('rail.minutesProcessing{"n":1}')).toBeInTheDocument();
     });
 
     it('never says that there is nothing to do while links wait for a click', () => {
-        renderCard({ isSuperAdmin: false, toRead: 2, readiness: { subjects: 12, undecided: 0, unread: 2 } });
+        renderCard({ isSuperAdmin: false, toRead: 2, readiness: { subjects: 12, undecided: 0, unpublished: 0, unread: 2 } });
         expect(screen.queryByText(/rail\.minutesProcessing/)).not.toBeInTheDocument();
         expect(screen.queryByText('rail.minutesAllDecided')).not.toBeInTheDocument();
     });
 
     it('promises no poll for a body with no reading rules', () => {
-        renderCard({ readsDecisions: false, readiness: { subjects: 12, undecided: 2, unread: 10 } });
+        renderCard({ readsDecisions: false, readiness: { subjects: 12, undecided: 2, unpublished: 0, unread: 10 } });
         expect(screen.getByText('rail.minutesUndecided{"n":2}')).toBeInTheDocument();
         expect(screen.getByText('rail.minutesUnreadNoRulesHint{"n":10}')).toBeInTheDocument();
         expect(screen.queryByText(/rail\.minutesUnreadHint/)).not.toBeInTheDocument();
@@ -138,7 +144,7 @@ describe('MinutesCard', () => {
     });
 
     it('explains the unavailable preview when the meeting has no subjects, instead of only greying it', () => {
-        renderCard({ readiness: { subjects: 0, undecided: 0, unread: 0 } });
+        renderCard({ readiness: { subjects: 0, undecided: 0, unpublished: 0, unread: 0 } });
         expect(screen.getByText('minutes.noSubjects')).toBeInTheDocument();
         expect(screen.getByText('previewMinutes').closest('button')).toBeDisabled();
         // A readiness line over zero subjects would report a readiness nobody asked about.

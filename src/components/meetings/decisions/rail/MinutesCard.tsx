@@ -42,7 +42,7 @@ export function MinutesCard({ available, onPreview, onExport, previewDisabled, r
      * minutes have not loaded, or failed to: the card then offers the buttons
      * and says nothing about the document, rather than describing it from the
      * decisions payload, which is a different request and can be older. */
-    readiness: { subjects: number; undecided: number; unread: number } | null;
+    readiness: { subjects: number; undecided: number; unpublished: number; unread: number } | null;
     /** A poll reads this body's decisions. Without it, a new poll is no answer to an unread one. */
     readsDecisions: boolean;
     /** The unread decisions that wait for the reader to ask for their reading
@@ -99,6 +99,9 @@ export function MinutesCard({ available, onPreview, onExport, previewDisabled, r
                     {readiness.undecided > 0 && (
                         <ReadinessLine text={tPage('rail.minutesUndecided', { n: readiness.undecided })} hint={tPage('rail.minutesUndecidedHint', { n: readiness.undecided })} />
                     )}
+                    {readiness.unpublished > 0 && (
+                        <ReadinessLine text={tPage('rail.minutesUnpublished', { n: readiness.unpublished })} hint={tPage('rail.minutesUnpublishedHint')} />
+                    )}
                     {toRead > 0 && <ReadinessLine text={tPage('rail.minutesToRead', { n: toRead })} hint={tPage('rail.minutesToReadHint')} />}
                     {unreadOurs > 0 && !isSuperAdmin && (
                         <ReadinessLine quiet text={tPage('rail.minutesProcessing', { n: unreadOurs })} hint={tPage('rail.minutesProcessingHint', { n: unreadOurs })} />
@@ -109,7 +112,7 @@ export function MinutesCard({ available, onPreview, onExport, previewDisabled, r
                             hint={tPage(readsDecisions ? 'rail.minutesUnreadHint' : 'rail.minutesUnreadNoRulesHint', { n: unreadOurs })}
                         />
                     )}
-                    {readiness.undecided === 0 && unreadOurs === 0 && toRead === 0 && <ReadinessLine text={tPage('rail.minutesAllDecided')} />}
+                    {readiness.undecided === 0 && readiness.unpublished === 0 && unreadOurs === 0 && toRead === 0 && <ReadinessLine text={tPage('rail.minutesAllDecided')} />}
                 </div>
             ) : (
                 <p className="text-xs leading-snug text-muted-foreground">{t('minutes.noSubjects')}</p>
