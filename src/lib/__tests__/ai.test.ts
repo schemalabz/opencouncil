@@ -179,31 +179,20 @@ describe('aiChat', () => {
     expect(result.result).toEqual(expectedResponse);
   });
 
-  it.skip('should handle max_tokens stop reason by making another API call', async () => {
-    // Note: This test is challenging due to the recursive nature of the function
-    // and would require more advanced mocking techniques or refactoring the function
-    // to be more testable. For now, we're skipping this test.
-    
-    const systemPrompt = 'You are a helpful assistant';
-    const userPrompt = 'Long response';
-    
-    // Just make sure the first call is made
-    mockCreate.mockResolvedValueOnce({
-      content: [{ type: 'text', text: '{"result": "test"}' }],
+  it('throws when the answer stops at max_tokens instead of continuing it', async () => {
+    mockCreate.mockResolvedValue({
+      content: [{ type: 'text', text: '{"items": [1, 2,' }],
       usage: {
         input_tokens: 100,
-        output_tokens: 50,
+        output_tokens: 8192,
         cache_creation_input_tokens: 0,
         cache_read_input_tokens: 0
       },
-      stop_reason: "end_turn"
+      stop_reason: 'max_tokens'
     });
-    
-    await aiChat(systemPrompt, userPrompt);
-    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({
-      system: systemPrompt,
-      messages: [{ role: 'user', content: userPrompt }]
-    }));
+
+    await expect(aiChat('system', 'user')).rejects.toThrow('Claude stopped at the max tokens of 8192');
+    expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
   it('should rethrow API errors', async () => {
