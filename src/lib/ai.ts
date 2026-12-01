@@ -17,7 +17,6 @@ export interface AIConfig {
     model?: string;
     logPrompts?: boolean;
     promptsDir?: string;
-    maxContinuationAttempts?: number;
 }
 
 // Default configuration
@@ -27,7 +26,6 @@ const DEFAULT_CONFIG: AIConfig = {
     model: "claude-sonnet-4-6",
     logPrompts: IS_DEV,
     promptsDir: path.join(process.cwd(), 'logs', 'prompts'),
-    maxContinuationAttempts: 3
 };
 
 let lastUseTimestamp = 0;
@@ -199,8 +197,7 @@ export async function aiChat<T>(
     userPrompt: string,
     prefillSystemResponse?: string,
     prependToResponse?: string,
-    config: Partial<AIConfig> = {},
-    continuationAttempt: number = 0
+    config: Partial<AIConfig> = {}
 ): Promise<ResultWithUsage<T>> {
     lastUseTimestamp = Date.now();
 
@@ -267,56 +264,9 @@ export async function aiChat<T>(
         const finalTextBlock = textBlocks[textBlocks.length - 1] as Anthropic.Messages.TextBlock;
 
         if (response.stop_reason === "max_tokens") {
-            console.log(`Claude stopped because it reached the max tokens of ${mergedConfig.maxTokens}`);
-
-            if (continuationAttempt >= mergedConfig.maxContinuationAttempts!) {
-                console.log(`Reached maximum continuation attempts (${mergedConfig.maxContinuationAttempts}). Stopping.`);
-                // Return what we have so far
-                let responseContent = finalTextBlock.text;
-                if (prependToResponse) {
-                    responseContent = prependToResponse + responseContent;
-                }
-
-                try {
-                    const responseJson = extractAndParseJSON<T>(responseContent, mergedConfig.logPrompts || false);
-                    return {
-                        usage: response.usage,
-                        result: responseJson
-                    };
-                } catch (e) {
-                    console.error(`Error parsing JSON from truncated response. Content (first 200 chars):`, responseContent.slice(0, 200));
-                    throw e;
-                }
-            }
-
-            console.log(`Attempting to continue with a longer response... (attempt ${continuationAttempt + 1}/${mergedConfig.maxContinuationAttempts})`);
-            const response2 = await aiChat<T>(
-                systemPrompt,
-                userPrompt,
-                (prefillSystemResponse + finalTextBlock.text).trim(),
-                (prependToResponse + finalTextBlock.text).trim(),
-                mergedConfig,
-                continuationAttempt + 1
-            );
-            return {
-                usage: {
-                    input_tokens: response.usage.input_tokens + response2.usage.input_tokens,
-                    output_tokens: response.usage.output_tokens + response2.usage.output_tokens,
-                    cache_creation_input_tokens: (response.usage.cache_creation_input_tokens || 0) + (response2.usage.cache_creation_input_tokens || 0),
-                    cache_read_input_tokens: (response.usage.cache_read_input_tokens || 0) + (response2.usage.cache_read_input_tokens || 0),
-                    server_tool_use: response.usage.server_tool_use || null,
-                    service_tier: response.usage.service_tier || null,
-                    // Required from @anthropic-ai/sdk 0.120 (speed from 0.135).
-                    // These describe a single response, so a summed Usage
-                    // carries the first response's values rather than a
-                    // meaningless total.
-                    cache_creation: response.usage.cache_creation || null,
-                    inference_geo: response.usage.inference_geo || null,
-                    output_tokens_details: response.usage.output_tokens_details || null,
-                    speed: response.usage.speed || null
-                },
-                result: response2.result
-            }
+            // A cut-off answer is not continued: a continuation needs an
+            // assistant prefill, which models from Claude 4.6 on reject.
+            throw new Error(`Claude stopped at the max tokens of ${mergedConfig.maxTokens} before the answer was complete`);
         }
 
         let responseContent = finalTextBlock.text;
