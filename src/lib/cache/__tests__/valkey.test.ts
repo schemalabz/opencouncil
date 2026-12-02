@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { cacheIncrWindow, disconnectCache, INCR_WINDOW_DEADLINE_MS } from '../valkey';
+import { cacheIncrWindow, disconnectCache, INCR_WINDOW_DEADLINE_MS, INCR_WINDOW_PAUSE_MS } from '../valkey';
 
 const mockConnect = jest.fn();
 const mockEval = jest.fn();
@@ -54,5 +54,33 @@ describe('cacheIncrWindow deadline', () => {
         await jest.advanceTimersByTimeAsync(INCR_WINDOW_DEADLINE_MS);
         await expect(counted).resolves.toBe('unavailable');
         expect(mockEval).not.toHaveBeenCalled();
+    });
+
+    // One request counts several keys. Each of them must not wait the whole deadline.
+    it('does not wait for Valkey again right after a count ran into the deadline', async () => {
+        mockConnect.mockImplementation(async () => {
+            fakeClient.isReady = true;
+        });
+        mockEval.mockImplementation(never);
+        const first = cacheIncrWindow('k', 1000);
+        await jest.advanceTimersByTimeAsync(INCR_WINDOW_DEADLINE_MS);
+        await expect(first).resolves.toBe('unavailable');
+
+        await expect(cacheIncrWindow('other', 1000)).resolves.toBe('unavailable');
+        expect(mockEval).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks Valkey again when the pause ends', async () => {
+        mockConnect.mockImplementation(async () => {
+            fakeClient.isReady = true;
+        });
+        mockEval.mockImplementation(never);
+        const first = cacheIncrWindow('k', 1000);
+        await jest.advanceTimersByTimeAsync(INCR_WINDOW_DEADLINE_MS);
+        await first;
+
+        await jest.advanceTimersByTimeAsync(INCR_WINDOW_PAUSE_MS);
+        mockEval.mockResolvedValue([1, 1000]);
+        await expect(cacheIncrWindow('k', 1000)).resolves.toEqual({ count: 1, resetInMs: 1000 });
     });
 });

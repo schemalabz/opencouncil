@@ -162,15 +162,27 @@ return {count, ttl}
 export const INCR_WINDOW_DEADLINE_MS = 1000;
 
 /**
+ * After a count ran into the deadline, the next counts do not wait for
+ * Valkey for this long: they are 'unavailable' at once. One request counts
+ * several keys, and without the pause each key waits its own deadline for as
+ * long as Valkey is down.
+ */
+export const INCR_WINDOW_PAUSE_MS = 5000;
+let incrPausedUntil = 0;
+
+/**
  * Count a hit against a key that expires windowMs after its first hit: a
  * fixed window, so the count resets when the key does, not one hit at a
  * time. Every container shares the count. The rate limiter
  * (src/lib/rate-limit) is built on it. Answers within
- * INCR_WINDOW_DEADLINE_MS, with 'unavailable' when Valkey does not.
+ * INCR_WINDOW_DEADLINE_MS, with 'unavailable' when Valkey does not, and
+ * then does not ask Valkey again for INCR_WINDOW_PAUSE_MS.
  */
 export async function cacheIncrWindow(key: string, windowMs: number): Promise<CacheWindow> {
+    if (Date.now() < incrPausedUntil) return 'unavailable';
     const result = await withinDeadline(incrWindow(key, windowMs), INCR_WINDOW_DEADLINE_MS);
     if (result !== 'timeout') return result;
+    incrPausedUntil = Date.now() + INCR_WINDOW_PAUSE_MS;
     console.error(`[valkey] incr timed out for ${key} after ${INCR_WINDOW_DEADLINE_MS} ms`);
     return 'unavailable';
 }
@@ -212,5 +224,6 @@ export async function disconnectCache(): Promise<void> {
     const existing = client;
     client = null;
     connectingPromise = null;
+    incrPausedUntil = 0;
     if (existing) await existing.quit().catch(() => existing.disconnect());
 }
