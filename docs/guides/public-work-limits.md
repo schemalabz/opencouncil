@@ -28,7 +28,7 @@ Both live in `src/lib/rate-limit/publicWork.ts`, which holds one table for each.
 
 **A shared budget** counts the billed calls where the call is made, whoever asked for it (`claimSharedBudget`). It is the real ceiling. When it is spent, the work stops for every caller until the window ends. Put the claim inside the cached function, so that only a cache miss counts.
 
-Both fail open: when Valkey does not answer, the request goes through uncounted, and the team gets one alert per ten minutes. The cache of the paid answers is in the same Valkey, so the answers are paid again in that time.
+Both fail open: when Valkey does not answer, the request goes through uncounted, and the team gets one alert per ten minutes. A count waits at most one second for Valkey. After such a wait, the counts of the next five seconds do not wait. The cache of the paid answers is in the same Valkey, so the answers are paid again in that time.
 
 The cache of the paid answers is the Next cache (`createCache`). Its namespace changes with each build, so each deploy starts it again, and the first search for each known text or place after a deploy pays again.
 
