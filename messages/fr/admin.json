@@ -687,6 +687,11 @@
       "derived": "Calculé",
       "alsoAtStep": "also at step {n}",
       "footer": "Les <b>règles de lecture</b> de l’organe servent à deux endroits. À l’étape 0, elles disent à la lecture ce qu’elle doit attendre. Aux étapes 1 et 3, elles disent ce que signifient les ΠΑΡΟΝΤΕΣ en tête de chaque décision, et si les décisions indiquent des membres signataires. Si aucune personne ne les a confirmées, chaque séance de l’organe le montre comme un problème.",
+      "tabs": {
+        "steps": "Les six étapes",
+        "minutes": "Le procès-verbal",
+        "line": "La ligne d’audit"
+      },
       "lineKinds": {
         "title": "Ce que la ligne d’audit peut montrer",
         "intro": "Sous chaque sujet, la ligne d’audit montre l’un des éléments suivants, dans cet ordre.",
@@ -694,6 +699,15 @@
         "inferred": "<b>POUR, sans nom : N sur M votes.</b> Le sujet n’a pas de problème, et N de ses M votes sont des votes POUR que la décision ne nomme pas. L’étape 4 les calcule d’après les présents au sujet. « 7 sur 7 » signifie que la décision ne nomme personne.",
         "named": "<b>Votes nommés dans la décision.</b> Le sujet n’a pas de problème, et chacun de ses votes est un nom que la décision imprime.",
         "none": "Un sujet sans problème et sans votes n’a pas de ligne d’audit."
+      },
+      "minutes": {
+        "title": "Les présences dans le procès-verbal",
+        "intro": "Le procès-verbal imprime les lignes que l’étape 5 a enregistrées, et non la liste des membres de l’organe. Un membre que les décisions ne nomment pas, ou dont le nom n’a pas trouvé de correspondance à l’étape 0, manque au procès-verbal.",
+        "composition": "<b>ΣΥΝΘΕΣΗ.</b> Au conseil municipal et au conseil de communauté, ce sont toutes les personnes des présences au début, présentes et absentes. Le nombre entre parenthèses est leur nombre. Le président compte. Le maire ne compte pas, car il a sa propre ligne ΔΗΜΑΡΧΟΣ. Après la liste, une phrase nomme les absents au début. Au conseil des jeunes, la liste s’appelle ΜΕΛΗ, et il n’y a pas de ligne ΔΗΜΑΡΧΟΣ.",
+        "committee": "<b>Commission municipale.</b> Le procès-verbal n’imprime pas de ΣΥΝΘΕΣΗ. Il imprime ΠΑΡΟΝΤΑ ΜΕΛΗ et ΑΠΟΝΤΑ ΜΕΛΗ, avec les membres suppléants. Quand le maire est membre de la commission, il compte comme tout membre. Quand il préside, la ligne ΠΡΟΕΔΡΟΣ ajoute « (ΔΗΜΑΡΧΟΣ) ».",
+        "president": "<b>ΠΡΟΕΔΡΟΣ.</b> Le président de l’organe à la date de la séance. Quand le président était absent, la ligne l’indique. Quand une décision indique qui a présidé à sa place, la ligne nomme cette personne, et la parenthèse indique l’absence du président.",
+        "changes": "<b>Arrivées et départs.</b> Ceux de la liste de l’étape 1, au sujet où l’étape 2 a placé chacun. Là où il y a une ligne ΔΗΜΑΡΧΟΣ, les arrivées et départs du maire vont sur cette ligne. Pour une séance sans arrivées ni départs enregistrés, ils viennent des changements des présents d’un sujet à l’autre.",
+        "noRollCall": "<b>Sans présences au début.</b> Quand la séance n’a aucune présence au début enregistrée, la ΣΥΝΘΕΣΗ est la liste des membres de l’organe à la date de la séance, sans présents ni absents. À la commission municipale, le procès-verbal n’imprime alors aucune liste de membres."
       },
       "stages": {
         "read": {
@@ -745,7 +759,7 @@
           "INCOMPLETE_READ": "La lecture n’a pas atteint ΑΠΟΦΑΣΙΖΕΙ, donc le résultat manque.",
           "CLOSING_BLOCK_CUT": "Après le texte de la décision, la lecture ne lit que quelques pages du PDF. Quand les signatures continuent au-delà, les noms des pages non lues sont perdus.",
           "CLOSING_READ_FAILED": "La lecture des pages du PDF après le texte de la décision a échoué, donc il ne reste que ce que les pages précédentes indiquent. Les votes, les membres signataires et le numéro imprimés sur ces pages peuvent manquer.",
-          "UNMATCHED_NAME": "Un nom sans correspondance avec une personne de la commune ne compte ni pour les présences ni pour les votes.",
+          "UNMATCHED_NAME": "Un nom sans correspondance avec une personne de la commune ne compte ni pour les présences ni pour les votes, et il manque au procès-verbal.",
           "PRESIDING_DISAGREES": "Des décisions de la même séance nomment des présidents différents.",
           "CONVENTIONS_UNCONFIRMED": "Les règles de l’organe viennent d’un échantillon de décisions, et aucune personne ne les a confirmées.",
           "NAMED_VOTERS_UNEXPECTED": "Une décision qui nomme les votants autrement que ne le disent les règles de l’organe est soit une erreur de lecture, soit le signe que la règle de l’organe est fausse.",

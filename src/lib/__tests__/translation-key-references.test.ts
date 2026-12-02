@@ -383,6 +383,10 @@ const COMPUTED_GROUPS: { group: string; members?: MemberSource; why?: string }[]
         why: 'keyed by LINE_KINDS in DerivationDialog.tsx, but the group also holds the literal title and intro; DerivationDialog.test.tsx renders every member in each locale',
     },
     {
+        group: 'admin.decisionsPage.derivation.minutes.',
+        why: 'keyed by MINUTES_PARTS in DerivationDialog.tsx, but the group also holds the literal title and intro; DerivationDialog.test.tsx renders every member in each locale',
+    },
+    {
         // The leaf below the stage is the code, and which codes a stage lists
         // is ISSUE_STAGES' business — `DerivationDialog.test.tsx` checks every
         // (stage, code) pair in every locale, and renders the dialog in each.

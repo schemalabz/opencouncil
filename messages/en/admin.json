@@ -687,6 +687,11 @@
       "derived": "Computed",
       "alsoAtStep": "also at step {n}",
       "footer": "The body's <b>reading rules</b> are used in two places. At step 0 they tell the reader what to expect. At steps 1 and 3 they say what ΠΑΡΟΝΤΕΣ at the top of each decision means, and whether the decisions print signing members. If no person has confirmed them, every meeting of the body shows this as an issue.",
+      "tabs": {
+        "steps": "The six steps",
+        "minutes": "The minutes",
+        "line": "The audit line"
+      },
       "lineKinds": {
         "title": "What the audit line can show",
         "intro": "Under each subject, the audit line shows one of these, in this order.",
@@ -694,6 +699,15 @@
         "inferred": "<b>FOR, not named: N of the M votes.</b> The subject has no issue, and N of its M votes are FOR votes that the decision does not name. Step 4 computes them from who was present for the subject. “7 of the 7” means that the decision names nobody.",
         "named": "<b>Votes named in the decision.</b> The subject has no issue, and each of its votes is a name that the decision prints.",
         "none": "A subject with no issue and no votes has no audit line."
+      },
+      "minutes": {
+        "title": "Attendance in the minutes",
+        "intro": "The minutes print the rows that step 5 saved, not the member list of the body. A member whom the decisions do not name, or whose name did not match at step 0, is missing from the minutes.",
+        "composition": "<b>ΣΥΝΘΕΣΗ.</b> On a municipal council and a community council, it is every person of the attendance at the start, present and absent. The number in brackets is how many there are. The president counts. The mayor does not count, because the mayor has a ΔΗΜΑΡΧΟΣ line of their own. After the list, one sentence names who was absent at the start. On a youth council the list is called ΜΕΛΗ, and there is no ΔΗΜΑΡΧΟΣ line.",
+        "committee": "<b>Municipal committee.</b> The minutes print no ΣΥΝΘΕΣΗ. They print ΠΑΡΟΝΤΑ ΜΕΛΗ and ΑΠΟΝΤΑ ΜΕΛΗ, with the substitute members. When the mayor is a member of the committee, the mayor counts like any member. When the mayor presides, the ΠΡΟΕΔΡΟΣ line adds «(ΔΗΜΑΡΧΟΣ)».",
+        "president": "<b>ΠΡΟΕΔΡΟΣ.</b> The president of the body on the date of the meeting. When the president was absent, the line says so. When a decision states who presided in the president’s place, the line names that person, and the brackets state the president’s absence.",
+        "changes": "<b>Arrivals and departures.</b> From the list of step 1, at the subject where step 2 placed each one. Where there is a ΔΗΜΑΡΧΟΣ line, the mayor’s arrivals and departures go on that line. For a meeting with no saved arrivals and departures, they come from the changes in who was present from subject to subject.",
+        "noRollCall": "<b>No attendance at the start.</b> When the meeting has no saved attendance at the start, the ΣΥΝΘΕΣΗ is the members of the body on the date of the meeting, with no present or absent. On a municipal committee the minutes then print no member list."
       },
       "stages": {
         "read": {
@@ -745,7 +759,7 @@
           "INCOMPLETE_READ": "The reading did not reach ΑΠΟΦΑΣΙΖΕΙ, so the result is missing.",
           "CLOSING_BLOCK_CUT": "After the decision text, the reader reads only a few PDF pages. When the signatures continue past them, the names on the pages it did not read are lost.",
           "CLOSING_READ_FAILED": "The reader could not read the PDF pages after the decision text, so only what the earlier pages state remains. The votes, the signing members and the number printed on those pages can be missing.",
-          "UNMATCHED_NAME": "A name that did not match one of the city's people counts neither for presence nor for votes.",
+          "UNMATCHED_NAME": "A name that did not match one of the city's people counts neither for presence nor for votes, and it is missing from the minutes.",
           "PRESIDING_DISAGREES": "Decisions of the same meeting name different presiding members.",
           "CONVENTIONS_UNCONFIRMED": "The body's rules came from sample decisions, and no person has confirmed them.",
           "NAMED_VOTERS_UNEXPECTED": "A decision that names voters differently from the body's rules is either a reading error or a sign that the body's rule is wrong.",
