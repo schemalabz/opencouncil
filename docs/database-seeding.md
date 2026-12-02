@@ -140,6 +140,39 @@ SEED_DATA_URL=https://custom-url/seed_data.json
 SEED_DATA_PATH=./custom/path/seed_data.json
 ```
 
+## Fixtures
+
+A fixture is data that a check needs and that the seed artifact cannot carry. The artifact holds the public content of production and no accounts. It has no reader, no petition, and no state that production does not have yet.
+
+`ensureFixtures` in `scripts/seed/cli.ts` lists the fixtures. `seed setup`, `seed reset`, and `seed fixtures` run them. `seed restore` alone does not. A preview runs `seed setup` when it builds its database, and a staging refresh runs `seed reset`.
+
+When a feature needs such data, its pull request adds a fixture or extends one:
+
+- Write a function `ensure<Name>Fixture(db, log)` in `src/lib/db/`. It takes the Prisma client as an argument. Do not import `server-only` or `@/lib/db/prisma` in its module: the seed command runs outside Next.js, connects to an explicit database, and must not load the app's environment.
+- Use fixed ids and upserts. A second run then changes nothing, and a run after a refresh puts back what the refresh removed.
+- Call the function from `ensureFixtures`, before the test users.
+- Add an integration test in `tests/integration/`.
+- Put a new kind of account, or new data of an account, into the [test users](#test-users) (`src/lib/db/testUsers.ts`), not into a new fixture.
+
+A fixture is part of the feature, as a test is. The pull request of the feature adds the fixture, and the fixture stays. The next change to the feature needs the same data, and a later preview has only the fixtures that its branch holds.
+
+A change to a fixture changes the seed command, so the preview of that pull request builds its database again. The new build removes every row that someone added by hand.
+
+Do not add a fixture for state that only one check needs. An exact count is an example, and so is the state that reproduces one bug. Prepare that state in the app or with SQL, on a local database or on the database of a preview.
+
+### Review fixtures
+
+The seed artifact holds the public content of production. Production has no Serbian city. It has one region, `attica`, with status `pending`. The fixtures give a review a Serbian city and a region with known content. `npm run seed -- fixtures`, `setup` and `reset` add two fixtures. A preview runs `seed setup` when it builds its database. Each fixture uses fixed ids and upserts, so a second run adds no rows. A second run writes the fields again, so `updatedAt` of each row that it upserts changes.
+
+| Fixture | City id | Status | Source |
+|---|---|---|---|
+| The Serbian review city (Belgrade) | `beograd` | `demo` | `src/lib/db/serbianFixture.ts` |
+| The review region (Thessaly) | `seed-thessalia` | `pending` | `src/lib/db/regionFixture.ts` |
+
+The review region is a `City` row with `authorityType = region`. It has a regional council, two committees, a head with no stored role name, a deputy with a stored role name, a councillor with no party, two released meetings, and two subjects with a location. The head, the deputy and the councillor with no party make statements on the subjects. The councillor with no party also sits on the second committee. Its outline is a rough `MultiPolygon`, not the official boundary. The party and the people are fictional.
+
+The region is `pending`. It is not in the sitemap, on the landing map, or in the list of supported cities. Open it by its link: `/seed-thessalia`. Two lists hold a city of any status, so they hold the region too: the city picker of the petition and of the notifications, and `GET /api/cities/all`. `GET /api/cities/at` returns the smallest outline at a point, so it returns the region only where no municipality covers the point. The test accounts get rights in the supported cities only, so use the Super Admin account to edit the region.
+
 ## Test Users
 
 The seeding process automatically creates test users with different permission levels:
@@ -151,6 +184,8 @@ The seeding process automatically creates test users with different permission l
 - **Body Admin**: Admin access to one administrative body in each supported city: the body with the most meetings, other than the council when the city has one
 - **Read Only**: No administrative permissions
 
+Each test user has a phone with the phone channel on. When a supported city exists, each test user also has a notification signup by email for the first one (by id), with up to two topics. The super admin and the read-only user share two pinned locations in that city. The super admin also has a signup for the second supported city, with one pinned location.
+
 `src/lib/db/testUsers.ts` holds the only implementation. A run adds only what is missing, so it also puts back rights that a refresh removed. On a database restored from a seed artifact, run it with:
 
 ```bash
@@ -159,19 +194,6 @@ npm run --silent seed -- status --db postgresql://opencouncil@localhost:5432/ope
 ```
 
 In development mode, a floating panel appears for instant user switching without email authentication.
-
-## Review fixtures
-
-The seed artifact holds the public content of production. Production has no Serbian city. It has one region, `attica`, with status `pending`. The fixtures give a review a Serbian city and a region with known content. `npm run seed -- fixtures`, `setup` and `reset` add two fixtures, and `prisma/seed.ts` adds them to a preview. Each fixture uses fixed ids and upserts, so a second run adds no rows. A second run writes the fields again, so `updatedAt` of each row that it upserts changes.
-
-| Fixture | City id | Status | Source |
-|---|---|---|---|
-| The Serbian review city (Belgrade) | `beograd` | `demo` | `src/lib/db/serbianFixture.ts` |
-| The review region (Thessaly) | `seed-thessalia` | `pending` | `src/lib/db/regionFixture.ts` |
-
-The review region is a `City` row with `authorityType = region`. It has a regional council, two committees, a head with no stored role name, a deputy with a stored role name, a councillor with no party, two released meetings, and two subjects with a location. The head, the deputy and the councillor with no party make statements on the subjects. The councillor with no party also sits on the second committee. Its outline is a rough `MultiPolygon`, not the official boundary. The party and the people are fictional.
-
-The region is `pending`. It is not in the sitemap, on the landing map, or in the list of supported cities. Open it by its link: `/seed-thessalia`. Two lists hold a city of any status, so they hold the region too: the city picker of the petition and of the notifications, and `GET /api/cities/all`. `GET /api/cities/at` returns the smallest outline at a point, so it returns the region only where no municipality covers the point. The test accounts get rights in the supported cities only, so use the Super Admin account to edit the region.
 
 ## Refreshing staging
 
