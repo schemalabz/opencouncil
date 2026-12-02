@@ -1,5 +1,4 @@
 import * as z from 'zod';
-import type { User } from '@prisma/client';
 
 // Input validation for the public onboarding Server Actions
 // (saveNotificationPreferences / savePetition in src/lib/db/notifications.ts).
@@ -19,12 +18,6 @@ const onboardingBaseFields = {
     // account: the page the reader is filling in. Validated again server-side
     // by safeRedirectPath — a relative path only, never another origin.
     returnTo: z.string().max(512).optional(),
-    // Dev-seed-only convenience: lets the seed-users API create users without
-    // a session and without a magic link. It is carried through unvalidated,
-    // so it is attacker-controllable. sanitizeSeedUser() neutralizes it: it
-    // returns undefined off local dev and otherwise keeps only benign fields,
-    // never isSuperAdmin or identity fields. Never spread the raw value.
-    seedUser: z.custom<Partial<User>>().optional(),
 };
 
 export const saveNotificationPreferencesSchema = z.object({
@@ -38,8 +31,8 @@ export const saveNotificationPreferencesSchema = z.object({
     })),
     topicIds: z.array(z.string()),
     // Channel consent, as the signup's delivery step records it. Optional
-    // so older callers (the dev seed route) keep the schema defaults; the
-    // signup flow always sends both.
+    // so a caller that omits them keeps the schema defaults; the signup
+    // flow always sends both.
     notifyByPhone: z.boolean().optional(),
     notifyByEmail: z.boolean().optional(),
     // The secondary bodies of the city the reader follows (#829). Absent

@@ -19,7 +19,7 @@ import { matchUsersToSubjects } from "@/lib/notifications/matching";
 import { generateEmailContent } from "@/lib/notifications/content";
 import { sendWelcomeEmail } from "@/lib/notifications/welcome";
 import { setNotisSubscription } from "@/lib/notis/client";
-import { IS_DEV, sortSubjectsByDiscussion, type SortableSubject } from "@/lib/utils";
+import { sortSubjectsByDiscussion, type SortableSubject } from "@/lib/utils";
 import { pageSlice, paginationOf, type Pagination } from "@/lib/zod-schemas/listQuery";
 import type { SubjectImportance } from "@/lib/zod-schemas/notification";
 import { saveNotificationPreferencesSchema, savePetitionSchema } from "@/lib/zod-schemas/onboarding";
@@ -240,18 +240,6 @@ export async function getUserPreferences(): Promise<UserPreference[]> {
     }
 }
 
-// Neutralize the dev-seed convenience field before it can influence auth or user
-// creation. Off local dev (production/preview: IS_DEV === false) it is ignored
-// entirely, so the onboarding Server Actions cannot skip the session check or
-// mass-assign privileges. In local dev only the four benign seed fields survive.
-function sanitizeSeedUser(
-    seedUser: Partial<User> | undefined
-): Partial<Pick<User, 'createdAt' | 'onboarded' | 'allowProductUpdates' | 'allowPetitionUpdates'>> | undefined {
-    if (!IS_DEV || !seedUser) return undefined;
-    const { createdAt, onboarded, allowProductUpdates, allowPetitionUpdates } = seedUser;
-    return { createdAt, onboarded, allowProductUpdates, allowPetitionUpdates };
-}
-
 /**
  * What a signed-in signup save sets on the account: the onboarded flag, for
  * a user who has a name and lacks the flag. The signup asked for what the
@@ -294,7 +282,7 @@ export async function saveNotificationPreferences(
     // Older callers omit them and keep the defaults. The phone channel is the
     // person's (User.notifyByPhone), the email summary is this municipality's.
     const {
-        cityId, locations, topicIds, phone: rawPhone, email, name, seedUser: rawSeedUser,
+        cityId, locations, topicIds, phone: rawPhone, email, name,
         notifyByPhone, notifyByEmail, bodyIds, returnTo,
     } = validation.data;
     // A phone is stored as a mobile number in E.164 or not at all (@/lib/phone):
@@ -305,11 +293,7 @@ export async function saveNotificationPreferences(
         if (!parsed.ok) return createError(PHONE_REJECTION_CODES[parsed.reason]);
         phone = parsed.e164;
     }
-    // Harden the attacker-controllable seed field: undefined off local dev, and
-    // otherwise stripped to benign fields only (see sanitizeSeedUser).
-    const seedUser = sanitizeSeedUser(rawSeedUser);
-    // Only call getServerSession if not in seed/CLI mode (avoids Next.js request context requirement)
-    const session = seedUser ? null : await getServerSession();
+    const session = await getServerSession();
 
     let userId: string;
     let isNewlyCreatedUser = false;
@@ -320,7 +304,7 @@ export async function saveNotificationPreferences(
 
     try {
         // Get or create user
-        if (!seedUser && session?.user?.email) {
+        if (session?.user?.email) {
             // Authenticated user
             const user = await prisma.user.findUnique({
                 where: { email: session.user.email }
@@ -383,17 +367,13 @@ export async function saveNotificationPreferences(
                         phone,
                         allowProductUpdates: true,
                         onboarded: true,
-                        ...seedUser
                     }
                 });
 
                 userId = newUser.id;
                 isNewlyCreatedUser = true;
 
-                if (!seedUser) {
-                    // seed users are created during development, so we don't need to send a magic link
-                    await sendMagicLink(email);
-                }
+                await sendMagicLink(email);
             }
         } else {
             throw new Error("Either authenticated session or email must be provided");
@@ -542,7 +522,7 @@ export async function savePetition(
     if (!validation.success || isMachineAccountAddress(validation.data.email)) {
         return createError('Invalid input');
     }
-    const { cityId, isResident, isCitizen, otherRelation, phone: rawPhone, email, name, seedUser: rawSeedUser, returnTo } = validation.data;
+    const { cityId, isResident, isCitizen, otherRelation, phone: rawPhone, email, name, returnTo } = validation.data;
     // otherRelation: null clears it, undefined keeps it.
     const relation = {
         is_resident: isResident,
@@ -556,9 +536,6 @@ export async function savePetition(
         if (!parsed.ok) return createError(PHONE_REJECTION_CODES[parsed.reason]);
         phone = parsed.e164;
     }
-    // Harden the attacker-controllable seed field: undefined off local dev, and
-    // otherwise stripped to benign fields only (see sanitizeSeedUser).
-    const seedUser = sanitizeSeedUser(rawSeedUser);
     const session = await getServerSession();
 
     let userId: string;
@@ -568,7 +545,7 @@ export async function savePetition(
 
     try {
         // Get or create user
-        if (!seedUser && session?.user?.email) {
+        if (session?.user?.email) {
             // Authenticated user
             const user = await prisma.user.findUnique({
                 where: { email: session.user.email }
@@ -623,17 +600,13 @@ export async function savePetition(
                         allowProductUpdates: true,
                         allowPetitionUpdates: true,
                         onboarded: true,
-                        ...seedUser
                     }
                 });
 
                 userId = newUser.id;
                 isNewlyCreatedUser = true;
 
-                if (!seedUser) {
-                    // seed users are created during development, so we don't need to send a magic link
-                    await sendMagicLink(email);
-                }
+                await sendMagicLink(email);
             }
         } else {
             throw new Error("Either authenticated session or email must be provided");
