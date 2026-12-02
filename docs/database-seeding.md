@@ -169,7 +169,7 @@ The seed artifact holds the public content of production. Production has no Serb
 | The Serbian review city (Belgrade) | `beograd` | `demo` | `src/lib/db/serbianFixture.ts` |
 | The review region (Thessaly) | `seed-thessalia` | `pending` | `src/lib/db/regionFixture.ts` |
 
-The review region is a `City` row with `authorityType = region`. It has a regional council, two committees, a head with no stored role name, a deputy with a stored role name, a councillor with no party, two released meetings, and two subjects with a location. Its outline is a rough `MultiPolygon`, not the official boundary. The party and the people are fictional.
+The review region is a `City` row with `authorityType = region`. It has a regional council, two committees, a head with no stored role name, a deputy with a stored role name, a councillor with no party, two released meetings, and two subjects with a location. The head, the deputy and the councillor with no party make statements on the subjects. The councillor with no party also sits on the second committee. Its outline is a rough `MultiPolygon`, not the official boundary. The party and the people are fictional.
 
 The region is `pending`. It is not in the sitemap, on the landing map, or in the list of supported cities. Open it by its link: `/seed-thessalia`. Two lists hold a city of any status, so they hold the region too: the city picker of the petition and of the notifications, and `GET /api/cities/all`. `GET /api/cities/at` returns the smallest outline at a point, so it returns the region only where no municipality covers the point. The test accounts get rights in the supported cities only, so use the Super Admin account to edit the region.
 
