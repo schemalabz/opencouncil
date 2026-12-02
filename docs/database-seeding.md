@@ -90,7 +90,7 @@ The seeding process is handled by `prisma/seed.ts` which:
 2. If not found, downloads it from the project's GitHub repository
 3. Seeds the database with the data in dependency order
 4. Creates synthetic task statuses for meetings with processed data
-5. Creates predefined [test users for development](#test-users)
+5. Runs the [fixtures](#fixtures), the [test users](#test-users) last. When the database already holds the seed data, it runs only this step.
 6. Prints a per-meeting summary table showing what was seeded
 
 ### Dependencies and Order
@@ -126,7 +126,7 @@ The seeding process follows a specific order to respect entity dependencies:
    - Task statuses (synthetic, based on meeting data state)
    - Voiceprints (depend on speaker segments and persons)
    - Consultations (hardcoded for Athens)
-   - Test users
+   - The fixtures, with the test users last
 
 ### Configuration
 
@@ -140,29 +140,29 @@ SEED_DATA_URL=https://custom-url/seed_data.json
 SEED_DATA_PATH=./custom/path/seed_data.json
 ```
 
-## Test Users
+## Fixtures
 
-The seeding process automatically creates test users with different permission levels:
+A fixture is data that a check needs and that the seed artifact cannot carry. The artifact holds the public content of production and no accounts. It has no reader, no petition, and no state that production does not have yet.
 
-- **Super Admin**: Full access across all cities
-- **City Admin**: Admin access to every supported city
-- **Party Admin**: Admin access to one party in each supported city: the party with the most roles
-- **Person Admin**: Admin access to one person in each supported city, as a claim: the person with the most speaker segments that no other account has claimed
-- **Body Admin**: Admin access to one administrative body in each supported city: the body with the most meetings, other than the council when the city has one
-- **Read Only**: No administrative permissions
+`ensureFixtures` in `src/lib/db/fixtures.ts` is the one list of fixtures. `seed setup`, `seed reset`, and `seed fixtures` run it. `seed restore` alone does not. A preview runs `seed setup` when it builds its database, and a staging refresh runs `seed reset`. The legacy `prisma/seed.ts` also runs it, and `prisma migrate reset` runs that script.
 
-`src/lib/db/testUsers.ts` holds the only implementation. A run adds only what is missing, so it also puts back rights that a refresh removed. On a database restored from a seed artifact, run it with:
+When a feature needs such data, its pull request adds a fixture or extends one:
 
-```bash
-npm run seed -- fixtures --db postgresql://opencouncil@localhost:5432/opencouncil
-npm run --silent seed -- status --db postgresql://opencouncil@localhost:5432/opencouncil --json
-```
+- Write a function `ensure<Name>Fixture(db, log)` in `src/lib/db/`. It takes the Prisma client as an argument. Do not import `server-only` or `@/lib/db/prisma` in its module: the seed command runs outside Next.js, connects to an explicit database, and must not load the app's environment.
+- Use fixed ids and upserts. A second run then adds no rows, and a run after a refresh puts back what the refresh removed.
+- Call the function from `ensureFixtures`, before the test users. Then the test accounts also get rights in a supported city that the fixture adds.
+- Add an integration test in `tests/integration/`.
+- Put a new kind of account, or new data of an account, into the [test users](#test-users) (`src/lib/db/testUsers.ts`), not into a new fixture.
 
-In development mode, a floating panel appears for instant user switching without email authentication.
+A fixture is part of the feature, as a test is. The pull request of the feature adds the fixture, and the fixture stays. The next change to the feature needs the same data, and a later preview has only the fixtures that its branch holds.
 
-## Review fixtures
+A change to a fixture changes the seed command, so the preview of that pull request builds its database again. The new build removes every row that someone added by hand.
 
-The seed artifact holds the public content of production. Production has no Serbian city. It has one region, `attica`, with status `pending`. The fixtures give a review a Serbian city and a region with known content. `npm run seed -- fixtures`, `setup` and `reset` add two fixtures, and `prisma/seed.ts` adds them to a preview. Each fixture uses fixed ids and upserts, so a second run adds no rows. A second run writes the fields again, so `updatedAt` of each row that it upserts changes.
+Do not add a fixture for state that only one check needs. An exact count is an example, and so is the state that reproduces one bug. Prepare that state in the app or with SQL, on a local database or on the database of a preview.
+
+### Review fixtures
+
+The seed artifact holds the public content of production. Production has no Serbian city. It has one region, `attica`, with status `pending`. The fixtures give a review a Serbian city and a region with known content. `ensureFixtures` adds two fixtures. Each fixture uses fixed ids and upserts, so a second run adds no rows. A second run writes the fields again, so `updatedAt` of each row that it upserts changes.
 
 | Fixture | City id | Status | Source |
 |---|---|---|---|
@@ -172,6 +172,21 @@ The seed artifact holds the public content of production. Production has no Serb
 The review region is a `City` row with `authorityType = region`. It has a regional council, two committees, a head with no stored role name, a deputy with a stored role name, a councillor with no party, two released meetings, and two subjects with a location. The head, the deputy and the councillor with no party make statements on the subjects. The councillor with no party also sits on the second committee. Its outline is a rough `MultiPolygon`, not the official boundary. The party and the people are fictional.
 
 The region is `pending`. It is not in the sitemap, on the landing map, or in the list of supported cities. Open it by its link: `/seed-thessalia`. Two lists hold a city of any status, so they hold the region too: the city picker of the petition and of the notifications, and `GET /api/cities/all`. `GET /api/cities/at` returns the smallest outline at a point, so it returns the region only where no municipality covers the point. The test accounts get rights in the supported cities only, so use the Super Admin account to edit the region.
+
+## Test Users
+
+The fixtures create one test account for each common role. `TEST_USERS` in `src/lib/dev/test-users.ts` lists them, with the email and a short description of each. `grantsFor` in `src/lib/db/testUsers.ts` gives each account its grants, one for each city or entity of its scope. The super admin and the read-only account get none: the super admin is a flag on the account (`isSuperAdmin`). The comment above `busiestEntities` in that file says which party, person and body each account gets. For a role or a scope that no test account has, see "An account for a role" in `CLAUDE.md`.
+
+Each test user has a phone with the phone channel on. When a supported city exists, each test user also has a notification signup by email for the first one (by id), with up to two topics. The super admin and the read-only user share two pinned locations in that city. The super admin also has a signup for the second supported city, with one pinned location.
+
+`src/lib/db/testUsers.ts` holds the only implementation. A run adds only what is missing, so it also puts back rights that a refresh removed. On a database restored from a seed artifact, run it with:
+
+```bash
+npm run seed -- fixtures --db postgresql://opencouncil@localhost:5432/opencouncil
+npm run --silent seed -- status --db postgresql://opencouncil@localhost:5432/opencouncil --json
+```
+
+On a local dev server and on a preview, the QuickLogin panel lists the test accounts and logs in as one of them without email.
 
 ## Refreshing staging
 
