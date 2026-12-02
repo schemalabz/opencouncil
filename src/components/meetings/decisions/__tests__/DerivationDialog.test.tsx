@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider, type IntlError } from 'next-intl';
 import { DerivationDialog } from '../DerivationDialog';
 import admin from '../../../../../messages/el/admin.json';
@@ -7,6 +8,13 @@ import frAdmin from '../../../../../messages/fr/admin.json';
 import srAdmin from '../../../../../messages/sr/admin.json';
 import { ISSUE_CODES } from '@/lib/derivation/types';
 import { DERIVATION_STAGES, ISSUE_STAGES } from '@/lib/derivation/issueCatalogue';
+
+// The dialog's tabs keep their state in memory (`local`), but `Tabs` reads the
+// router on every render, and a test has no router.
+jest.mock('next/navigation', () => ({
+    usePathname: () => '/',
+    useSearchParams: () => new URLSearchParams(),
+}));
 
 /**
  * The real Greek catalogue, not a mock: the dialog's whole claim is that a code
@@ -27,6 +35,8 @@ const show = () =>
             <DerivationDialog open onOpenChange={() => undefined} />
         </NextIntlClientProvider>,
     );
+
+const openTab = (label: string) => userEvent.click(screen.getByRole('button', { name: label }));
 
 /** The card of one step, found by the step's own name. */
 const stageCard = (stage: typeof DERIVATION_STAGES[number]) => {
@@ -70,8 +80,19 @@ describe('DerivationDialog', () => {
     });
 
 
-    it('explains the notes the audit line shows beside the issues, in the table\'s own words', () => {
+    it('opens on the steps, and shows the reading-rules footer with them only', async () => {
         show();
+        expect(screen.getByText(el.derivation.stages.read.name)).toBeInTheDocument();
+        expect(screen.queryByRole('region', { name: el.derivation.minutes.title })).not.toBeInTheDocument();
+        expect(screen.getByText(/Στο βήμα 0 λένε στην ανάγνωση/)).toBeInTheDocument();
+        await openTab(el.derivation.tabs.minutes);
+        expect(screen.queryByText(el.derivation.stages.read.name)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Στο βήμα 0 λένε στην ανάγνωση/)).not.toBeInTheDocument();
+    });
+
+    it('explains the notes the audit line shows beside the issues, in the table\'s own words', async () => {
+        show();
+        await openTab(el.derivation.tabs.line);
         const section = screen.getByRole('region', { name: el.derivation.lineKinds.title });
         const items = within(section).getAllByRole('listitem');
         expect(items).toHaveLength(4);
@@ -79,6 +100,15 @@ describe('DerivationDialog', () => {
         expect(items[0]).toHaveTextContent(el.audit.moreIssues.replace('{n}', 'X'));
         expect(items[1]).toHaveTextContent(el.audit.inferredVotes);
         expect(items[2]).toHaveTextContent(el.audit.namedInDocument);
+    });
+
+    it('says what the πρακτικά print from the saved rows, the ΣΥΝΘΕΣΗ first', async () => {
+        show();
+        await openTab(el.derivation.tabs.minutes);
+        const section = screen.getByRole('region', { name: el.derivation.minutes.title });
+        const items = within(section).getAllByRole('listitem');
+        expect(items).toHaveLength(5);
+        expect(items[0]).toHaveTextContent('ΣΥΝΘΕΣΗ.');
     });
 
     // The dialog asks for `derivation.why.<stage>.<code>` for every pair
@@ -92,16 +122,21 @@ describe('DerivationDialog', () => {
         expect(missing).toEqual([]);
     });
 
-    it.each(Object.keys(CATALOGS))('renders in %s with no missing message and no raw key', (locale) => {
+    // A tab renders its content only while it is selected, so each tab is opened in turn.
+    it.each(Object.keys(CATALOGS))('renders every tab in %s with no missing message and no raw key', async (locale) => {
+        const catalog = CATALOGS[locale as keyof typeof CATALOGS];
         const errors: string[] = [];
         render(
-            <NextIntlClientProvider locale={locale} messages={{ admin: CATALOGS[locale as keyof typeof CATALOGS] }}
+            <NextIntlClientProvider locale={locale} messages={{ admin: catalog }}
                 onError={(error: IntlError) => errors.push(error.message)}>
                 <DerivationDialog open onOpenChange={() => undefined} />
             </NextIntlClientProvider>,
         );
-        expect(errors).toEqual([]);
-        // next-intl renders a missing message as its path.
-        expect(screen.queryByText(/decisionsPage\.|derivation\.(why|stages)\./)).not.toBeInTheDocument();
+        for (const tab of Object.values(catalog.decisionsPage.derivation.tabs)) {
+            await openTab(tab);
+            expect(errors).toEqual([]);
+            // next-intl renders a missing message as its path.
+            expect(screen.queryByText(/decisionsPage\.|derivation\.(why|stages|minutes|lineKinds|tabs)\./)).not.toBeInTheDocument();
+        }
     });
 });
