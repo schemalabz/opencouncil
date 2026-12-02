@@ -584,6 +584,11 @@ describe('simplifyRoleName', () => {
     expect(simplifyRoleName('Δήμαρχος')).toBe('Δήμαρχος');
     expect(simplifyRoleName('Πρόεδρος')).toBe('Πρόεδρος');
   });
+
+  it('keeps the whole title when the name writes an accent as a separate mark', () => {
+    expect(simplifyRoleName('Αντιπεριφερειάρχης Τουρισμού'.normalize('NFD'))).toBe('Αντιπεριφερειάρχης'.normalize('NFD'));
+    expect(simplifyRoleName('Αντιδήμαρχος Παιδείας'.normalize('NFD'))).toBe('Αντιδήμαρχος'.normalize('NFD'));
+  });
 });
 
 // --- getRoleText / getRoleLabelAt (the label MCP and the badges share) ---

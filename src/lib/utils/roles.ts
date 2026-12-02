@@ -538,8 +538,9 @@ const DEPUTY_HEAD_TITLES = ['Αντιδήμαρχος', 'Αντιπεριφερ�
  */
 export function simplifyRoleName(name: string | null): string | null {
   if (!name) return null;
-  // NFKC folds the micro sign (µ) that some records carry for μ, and keeps
-  // the length, so the index is valid in the original text.
+  // NFKC folds the micro sign (µ) that some records carry for μ. It also
+  // composes a decomposed accent, so the folded text can be shorter than the
+  // name: the cut is mapped back to the name by originalLength.
   const folded = name.normalize('NFKC');
   // The first title in the text, not the first in the list: a name with both
   // titles is cut after the one that comes first.
@@ -547,7 +548,16 @@ export function simplifyRoleName(name: string | null): string | null {
     .map(keyword => ({ start: folded.indexOf(keyword), length: keyword.length }))
     .filter(match => match.start !== -1)
     .sort((a, b) => a.start - b.start);
-  return found.length > 0 ? name.slice(0, found[0].start + found[0].length) : name;
+  return found.length > 0 ? name.slice(0, originalLength(name, found[0].start + found[0].length)) : name;
+}
+
+/** The length of the shortest start of `name` whose NFKC form has `foldedLength` characters. */
+function originalLength(name: string, foldedLength: number): number {
+  let end = 0;
+  while (end < name.length && name.slice(0, end).normalize('NFKC').length < foldedLength) end++;
+  // A combining mark belongs to the letter before it.
+  while (end < name.length && /\p{M}/u.test(name[end])) end++;
+  return end;
 }
 
 /**
