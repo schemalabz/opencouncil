@@ -5,7 +5,6 @@ import { roleDateSchema } from '@/lib/zod-schemas/role';
 import { searchRequestSchema } from '@/lib/zod-schemas/search';
 import { decisionUpsertSchema } from '@/lib/zod-schemas/decision';
 import { createAdminUserSchema } from '@/lib/zod-schemas/user';
-import { saveNotificationPreferencesSchema } from '@/lib/zod-schemas/onboarding';
 import { meetingSchema } from '@/lib/zod-schemas/meeting';
 import { decisionConventionsSchema } from '@/lib/decisionConventions';
 
@@ -50,13 +49,6 @@ describe('createAdminUserSchema email', () => {
     it('refuses a value that is not an address, with its message', () => {
         const parsed = createAdminUserSchema.safeParse({ email: 'nope', name: null, isSuperAdmin: false });
         expect(parsed.error?.issues).toEqual([expect.objectContaining({ path: ['email'], message: 'Invalid email address' })]);
-    });
-});
-
-describe('saveNotificationPreferencesSchema', () => {
-    it('carries seedUser through unvalidated, for sanitizeSeedUser to read', () => {
-        const parsed = saveNotificationPreferencesSchema.safeParse({ cityId: 'c', locations: [], topicIds: [], seedUser: { isSuperAdmin: true } });
-        expect(parsed.success && parsed.data).toMatchObject({ seedUser: { isSuperAdmin: true } });
     });
 });
 

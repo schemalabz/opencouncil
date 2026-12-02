@@ -50,3 +50,18 @@ describe('savePetitionSchema other relation', () => {
         expect(savePetitionSchema.safeParse({ ...petition, otherRelation: 'α'.repeat(121) }).success).toBe(false);
     });
 });
+
+// The signup is a public Server Action that can create an account. On a local
+// dev server, a client once could send `seedUser` to set fields of that account
+// (#1057 removed it); no schema field may carry account data through again.
+describe('onboarding schemas take no account fields', () => {
+    const seedUser = { isSuperAdmin: true, onboarded: true };
+
+    it.each([
+        ['saveNotificationPreferencesSchema', saveNotificationPreferencesSchema, base],
+        ['savePetitionSchema', savePetitionSchema, { cityId: 'rhodes', isResident: false, isCitizen: false }],
+    ] as const)('%s drops seedUser and a top-level isSuperAdmin', (_name, schema, input) => {
+        const parsed = schema.safeParse({ ...input, seedUser, isSuperAdmin: true });
+        expect(parsed.success && parsed.data).toEqual(input);
+    });
+});
