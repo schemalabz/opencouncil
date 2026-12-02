@@ -42,7 +42,8 @@ export async function createCityDirect(cityData: Omit<City, 'createdAt' | 'updat
 type CityEdit = Partial<Omit<City, 'id' | 'createdAt' | 'updatedAt' | 'authorityType'>>;
 
 /**
- * Update a city with no auth check, for `editCity` after its session gate.
+ * Update a city with no auth check. The PUT route of a city checks the session
+ * and picks the fields that each editor may change before it calls this.
  * The demo rule and the write run in one transaction. The row is not locked,
  * so a concurrent customer upgrade in the same realm can still pass: the
  * guard is against a mistaken write, not a race.
