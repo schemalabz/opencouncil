@@ -129,7 +129,13 @@ export async function ensureRegionFixture(db: PrismaClient, log: (line: string) 
             id: 'seed-region-person-independent',
             name: 'Κατερίνα Ντόβα', name_en: 'Katerina Ntova', name_short: 'Κ. Ντόβα', name_short_en: 'K. Ntova',
             // A council seat and no party: an independent regional councillor.
-            roles: [{ key: 'council', ...councilSeat }],
+            // Her seat on the second committee gives the region members on
+            // two committees, so the committee row of the party chart counts
+            // the party's member out of two.
+            roles: [
+                { key: 'council', ...councilSeat },
+                { key: 'environment', administrativeBodyId: 'seed-region-committee-environment' },
+            ],
         },
     ]
     for (const { id, roles, ...person } of persons) {
@@ -158,6 +164,7 @@ export async function ensureRegionFixture(db: PrismaClient, log: (line: string) 
         {
             id: 'seed-region-seg-1',
             personId: 'seed-region-person-governor',
+            subjectId: 'seed-region-subj-pineios',
             label: 'Ελένη Καρανίκα',
             startTimestamp: 0,
             endTimestamp: 90,
@@ -171,6 +178,7 @@ export async function ensureRegionFixture(db: PrismaClient, log: (line: string) 
         {
             id: 'seed-region-seg-2',
             personId: 'seed-region-person-independent',
+            subjectId: 'seed-region-subj-skiathos',
             label: 'Κατερίνα Ντόβα',
             startTimestamp: 90,
             endTimestamp: 180,
@@ -179,6 +187,19 @@ export async function ensureRegionFixture(db: PrismaClient, log: (line: string) 
                 'Ευχαριστώ, κυρία Πρόεδρε.',
                 'Τα έργα στο λιμάνι της Σκιάθου καθυστερούν εδώ και δύο χρόνια.',
                 'Ζητώ δεσμευτικό χρονοδιάγραμμα πριν από την επόμενη τουριστική περίοδο.',
+            ],
+        },
+        {
+            id: 'seed-region-seg-3',
+            personId: 'seed-region-person-deputy',
+            subjectId: 'seed-region-subj-skiathos',
+            label: 'Νίκος Παπαστεργίου',
+            startTimestamp: 180,
+            endTimestamp: 270,
+            summary: 'Ο Αντιπεριφερειάρχης απάντησε ότι η ανάθεση των έργων στο λιμάνι της Σκιάθου θα γίνει έως τον Δεκέμβριο.',
+            utterances: [
+                'Η μελέτη για το λιμάνι της Σκιάθου εγκρίθηκε τον Ιούλιο.',
+                'Η ανάθεση των έργων θα γίνει έως τον Δεκέμβριο, και η πρώτη φάση θα τελειώσει πριν από το καλοκαίρι.',
             ],
         },
     ]
@@ -253,6 +274,32 @@ export async function ensureRegionFixture(db: PrismaClient, log: (line: string) 
             ON CONFLICT (id) DO UPDATE SET text = EXCLUDED.text, coordinates = EXCLUDED.coordinates`
         const data = { ...subject, topicId: topicId(index), locationId: location.id }
         await db.subject.upsert({ where: { id }, update: data, create: { id, cityId, councilMeetingId: MEETING_ID, ...data } })
+    }
+
+    // The statements of each subject: the utterances of a segment belong to
+    // the discussion of its subject, and each speaker has one contribution.
+    // The subject page shows a speaker with the title of a regional role.
+    const nextOrder = new Map<string, number>()
+    for (const seg of segments) {
+        const order = nextOrder.get(seg.subjectId) ?? 0
+        nextOrder.set(seg.subjectId, order + 1)
+        await db.utterance.updateMany({
+            where: { speakerSegmentId: seg.id },
+            data: { discussionSubjectId: seg.subjectId, discussionStatus: 'SUBJECT_DISCUSSION' },
+        })
+        const contribution = {
+            subjectId: seg.subjectId,
+            speakerId: seg.personId,
+            text: `${seg.summary} [${seg.utterances[0]}](REF:UTTERANCE:${seg.id}-utt-0)`,
+            order,
+        }
+        await db.speakerContribution.upsert({
+            // By the key of the table, not the id: a summarize of the meeting
+            // replaces the contributions with rows that have new ids.
+            where: { subjectId_speakerId: { subjectId: seg.subjectId, speakerId: seg.personId } },
+            update: contribution,
+            create: { id: `seed-region-contribution-${seg.id}`, ...contribution },
+        })
     }
 
     log('Region review fixture seeded.')
