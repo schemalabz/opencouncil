@@ -54,9 +54,9 @@ describe('createAdminUserSchema email', () => {
 });
 
 describe('saveNotificationPreferencesSchema', () => {
-    it('carries seedUser through unvalidated, for sanitizeSeedUser to read', () => {
-        const parsed = saveNotificationPreferencesSchema.safeParse({ cityId: 'c', locations: [], topicIds: [], seedUser: { isSuperAdmin: true } });
-        expect(parsed.success && parsed.data).toMatchObject({ seedUser: { isSuperAdmin: true } });
+    it('drops a field that the schema does not name', () => {
+        const parsed = saveNotificationPreferencesSchema.safeParse({ cityId: 'c', locations: [], topicIds: [], isSuperAdmin: true });
+        expect(parsed.success && parsed.data).toEqual({ cityId: 'c', locations: [], topicIds: [] });
     });
 });
 

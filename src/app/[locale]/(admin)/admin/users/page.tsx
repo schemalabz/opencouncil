@@ -12,9 +12,7 @@ import { UserDialog } from "@/components/admin/users/user-dialog"
 import { toast } from "@/hooks/use-toast"
 import { UserStats } from "@/components/admin/users/user-stats"
 import { AnalyticsDashboard } from "@/components/admin/users/analytics-dashboard"
-import { SeedUsersDialog } from "@/components/admin/users/seed-users-dialog"
 import { ExpandableUserRow } from "@/components/admin/users/expandable-user-row"
-import { IS_DEV } from '@/lib/utils'
 import { UserWithRelations } from "@/lib/db/users"
 import { clampPage, pageSlice, totalPagesOf } from '@/lib/zod-schemas/listQuery'
 
@@ -175,13 +173,10 @@ export default function UsersPage() {
             {/* Page Header */}
             <div className="flex justify-between items-center">
                 <h1 className="text-2xl font-bold">User Management</h1>
-                <div className="flex gap-2">
-                    {IS_DEV && <SeedUsersDialog onUsersCreated={refreshUsers} />}
-                    <Button onClick={onCreateUser}>
-                        <PlusIcon className="mr-2 h-4 w-4" />
-                        Create User
-                    </Button>
-                </div>
+                <Button onClick={onCreateUser}>
+                    <PlusIcon className="mr-2 h-4 w-4" />
+                    Create User
+                </Button>
             </div>
 
             {/* Analytics Dashboard */}
