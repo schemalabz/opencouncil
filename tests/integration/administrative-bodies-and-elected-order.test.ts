@@ -55,6 +55,20 @@ describe('administrative body and elected order routes', () => {
         })
     })
 
+    it('gives a region a council and committees only (#993)', async () => {
+        await prisma.city.update({ where: { id: cityId }, data: { authorityType: 'region' } })
+        const community = { name: 'Κοινότητα', name_en: 'Community', type: 'community' }
+        const refused = await createBody(jsonRequest('administrative-bodies', community) as never, { params: Promise.resolve({ cityId }) })
+        expect(refused.status).toBe(400)
+        expect(await refused.json()).toMatchObject({ error: 'A region has no administrative body of type community' })
+
+        const committee = await createAdministrativeBody(cityId, { type: 'committee' })
+        const params = { params: Promise.resolve({ cityId, bodyId: committee.id }) }
+        const changed = await updateBody(jsonRequest(`administrative-bodies/${committee.id}`, { type: 'community' }, 'PUT') as never, params)
+        expect(changed.status).toBe(400)
+        expect(await prisma.administrativeBody.findMany({ where: { cityId }, select: { type: true } })).toEqual([{ type: 'committee' }])
+    })
+
     it('updates a body and rejects an invalid one', async () => {
         const body = await createAdministrativeBody(cityId)
         const params = { params: Promise.resolve({ cityId, bodyId: body.id }) }

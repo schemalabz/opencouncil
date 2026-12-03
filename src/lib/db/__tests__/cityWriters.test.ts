@@ -8,37 +8,19 @@ jest.mock('../../realm.server', () => ({ getRealm: jest.fn() }));
 jest.mock('@/lib/auth', () => ({ withUserAuthorizedToEdit: jest.fn(), getCurrentUser: jest.fn() }));
 jest.mock('../citiesAdmin', () => ({
     CITY_COUNT_SELECT: {}, CITY_ORDER_BY: [],
-    createCityDirect: jest.fn(), editCityDirect: jest.fn(), updateCityGeometryDirect: jest.fn(), getCityWithCountsDirect: jest.fn(),
+    createCityDirect: jest.fn(), updateCityGeometryDirect: jest.fn(), getCityWithCountsDirect: jest.fn(),
 }));
 
-import { createCity, editCity } from '../cities';
-import { createCityDirect, editCityDirect } from '../citiesAdmin';
+import { createCity } from '../cities';
+import { createCityDirect } from '../citiesAdmin';
 import { withUserAuthorizedToEdit } from '@/lib/auth';
-import { ConflictError, NotFoundError } from '@/lib/api/errors';
+import { ConflictError } from '@/lib/api/errors';
 
 const refusal = new ConflictError('Cannot publish "trikala" as a demo: realm greece already has a supported city (Athens).');
 
 beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
-});
-
-describe('editCity', () => {
-    it('passes the refusal of the demo rule through as it is', async () => {
-        jest.mocked(editCityDirect).mockRejectedValueOnce(refusal);
-        await expect(editCity('trikala', { status: 'demo' })).rejects.toBe(refusal);
-        expect(withUserAuthorizedToEdit).toHaveBeenCalledWith({ cityId: 'trikala' });
-    });
-
-    it('passes a missing city through as not found', async () => {
-        jest.mocked(editCityDirect).mockRejectedValueOnce(new NotFoundError('City not found'));
-        await expect(editCity('gone', { status: 'demo' })).rejects.toBeInstanceOf(NotFoundError);
-    });
-
-    it('still hides any other failure behind the generic message', async () => {
-        jest.mocked(editCityDirect).mockRejectedValueOnce(new Error('connection lost'));
-        await expect(editCity('trikala', { name: 'x' })).rejects.toThrow('Failed to edit city');
-    });
 });
 
 describe('createCity', () => {

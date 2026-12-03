@@ -8,12 +8,14 @@ import type { ReactElement } from 'react';
 const mockIsUserAuthorizedToEdit = jest.fn();
 const mockGetBodyPageRow = jest.fn();
 const mockGetMeetings = jest.fn();
+const CHANIA = { id: 'chania', name: 'Χανιά', timezone: 'Europe/Athens', authorityType: 'municipality' };
+const mockGetCity = jest.fn();
 const mockNotFound = jest.fn(() => { throw new Error('notFound'); });
 
 jest.mock('next/navigation', () => ({ notFound: () => mockNotFound() }));
 jest.mock('@/lib/auth', () => ({ isUserAuthorizedToEdit: (...a: unknown[]) => mockIsUserAuthorizedToEdit(...a) }));
 jest.mock('@/lib/cache', () => ({
-    getCityCached: jest.fn().mockResolvedValue({ id: 'chania', name: 'Χανιά', timezone: 'Europe/Athens' }),
+    getCityCached: (...a: unknown[]) => mockGetCity(...a),
     getAdministrativeBodiesWithPublicMeetingsCached: jest.fn().mockResolvedValue([
         { id: 'council', name: 'Δημοτικό Συμβούλιο', name_en: 'Council', type: 'council', tier: 'primary', cityId: 'chania' },
         { id: 'youth', name: 'Δημοτικό Συμβούλιο Νέων', name_en: 'Youth Council', type: 'youthCouncil', tier: 'secondary', cityId: 'chania' },
@@ -38,6 +40,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     mockGetMeetings.mockResolvedValue([]);
     mockGetBodyPageRow.mockResolvedValue(YOUTH);
+    mockGetCity.mockResolvedValue(CHANIA);
 });
 
 describe('the widget configurator', () => {
@@ -63,6 +66,12 @@ describe('the widget configurator', () => {
         mockIsUserAuthorizedToEdit.mockResolvedValue(false);
         await expect(render()).rejects.toThrow('notFound');
         await expect(render('youth')).rejects.toThrow('notFound');
+    });
+
+    it('is not found for a city that does not exist', async () => {
+        mockIsUserAuthorizedToEdit.mockResolvedValue(true);
+        mockGetCity.mockResolvedValue(null);
+        await expect(render()).rejects.toThrow('notFound');
     });
 
     it('is not found for a body that is not of the city', async () => {
