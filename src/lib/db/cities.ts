@@ -6,7 +6,7 @@ import { createCache } from "../cache";
 import { withUserAuthorizedToEdit, getCurrentUser } from "@/lib/auth";
 import { ApiError, UnauthorizedError } from "../api/errors";
 import { getRealm } from "../realm.server";
-import { createCityDirect, editCityDirect, updateCityGeometryDirect, getCityWithCountsDirect } from "./citiesAdmin";
+import { createCityDirect, updateCityGeometryDirect, getCityWithCountsDirect } from "./citiesAdmin";
 import { CUSTOMER_CITY_WHERE, OUT_OF_NETWORK_CITY_WHERE, PUBLIC_CITY_WHERE, PUBLIC_THROUGH_SECONDARY_WHERE } from "../cityStatus";
 import { countMeetingHours, releasedMeetingsWhere } from "./meetingsList";
 import { CITY_COUNT_SELECT, CITY_ORDER_BY, cityListTags } from "./cityListing";
@@ -66,17 +66,6 @@ export async function createCity(cityData: Omit<City, 'createdAt' | 'updatedAt' 
         if (error instanceof ApiError) throw error;
         console.error('Error creating city:', error);
         throw new Error('Failed to create city');
-    }
-}
-
-export async function editCity(id: string, cityData: Partial<Omit<City, 'id' | 'createdAt' | 'updatedAt'>>): Promise<City> {
-    await withUserAuthorizedToEdit({ cityId: id });
-    try {
-        return await editCityDirect(id, cityData);
-    } catch (error) {
-        if (error instanceof ApiError) throw error;
-        console.error('Error editing city:', error);
-        throw new Error('Failed to edit city');
     }
 }
 

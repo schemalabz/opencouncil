@@ -7,7 +7,6 @@ jest.mock('@/lib/auth', () => ({
 }));
 jest.mock('@/lib/db/cities', () => ({
     deleteCity: jest.fn(),
-    editCity: jest.fn().mockResolvedValue({ id: 'athens' }),
     getCity: jest.fn(),
     updateCityGeometry: jest.fn(),
 }));
@@ -15,7 +14,10 @@ jest.mock('@/lib/db/cityMessages', () => ({
     upsertCityMessage: jest.fn(),
     deleteCityMessage: jest.fn(),
 }));
-jest.mock('@/lib/db/citiesAdmin', () => ({ assertDemoChangeAllowed: jest.fn() }));
+jest.mock('@/lib/db/citiesAdmin', () => ({
+    assertDemoChangeAllowed: jest.fn(),
+    editCityDirect: jest.fn().mockResolvedValue({ id: 'athens' }),
+}));
 jest.mock('@/lib/s3', () => ({ uploadFile: jest.fn().mockResolvedValue({ url: 'https://cdn.example.com/logo.png' }) }));
 const order: string[] = [];
 jest.mock('@/lib/db/voiceprintsDelete', () => ({
@@ -24,8 +26,8 @@ jest.mock('@/lib/db/voiceprintsDelete', () => ({
 
 import { DELETE, PUT } from '@/app/api/cities/[cityId]/route';
 import { getCurrentUser, isUserAuthorizedToEdit } from '@/lib/auth';
-import { deleteCity, editCity } from '@/lib/db/cities';
-import { assertDemoChangeAllowed } from '@/lib/db/citiesAdmin';
+import { deleteCity } from '@/lib/db/cities';
+import { assertDemoChangeAllowed, editCityDirect } from '@/lib/db/citiesAdmin';
 import { ConflictError } from '@/lib/api/errors';
 import { deleteVoiceDataWithoutConsent } from '@/lib/db/voiceprintsDelete';
 import { deleteCityMessage, upsertCityMessage } from '@/lib/db/cityMessages';
@@ -66,7 +68,7 @@ describe('PUT /api/cities/[cityId]', () => {
         const refused = await put({ name: 'x' });
         expect(refused.status).toBe(403);
         expect(await refused.json()).toEqual({ error: 'Not authorized' });
-        expect(editCity).not.toHaveBeenCalled();
+        expect(editCityDirect).not.toHaveBeenCalled();
     });
 
     it('reads the message flags that CityForm sends', async () => {
@@ -92,9 +94,17 @@ describe('PUT /api/cities/[cityId]', () => {
         const sent = await put({ name: 'Αθήνα', ...MESSAGE });
         expect(saved.status).toBe(200);
         expect(sent.status).toBe(200);
-        expect(editCity).toHaveBeenCalledTimes(2);
+        expect(editCityDirect).toHaveBeenCalledTimes(2);
         expect(deleteCityMessage).not.toHaveBeenCalled();
         expect(upsertCityMessage).not.toHaveBeenCalled();
+    });
+
+    // The kind is set when the city is created (#993): no editor changes it.
+    it.each([true, false])('writes no kind of the authority on an update (superadmin: %s)', async (isSuperAdmin) => {
+        jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin } as Awaited<ReturnType<typeof getCurrentUser>>);
+        const response = await put({ name: 'Θεσσαλία', authorityType: 'region' });
+        expect(response.status).toBe(200);
+        expect(editCityDirect).toHaveBeenLastCalledWith('athens', { name: 'Θεσσαλία' });
     });
 
     it.each(['https://example.org/a', 'http://δήμος.ελ/x', '/athens/meetings'])('stores the call-to-action link %s', async (link) => {
@@ -111,21 +121,21 @@ describe('PUT /api/cities/[cityId]', () => {
             path: ['messageCallToActionUrl'],
             message: 'Must be an http(s) URL or a path that starts with a single /',
         })]);
-        expect(editCity).not.toHaveBeenCalled();
+        expect(editCityDirect).not.toHaveBeenCalled();
         expect(upsertCityMessage).not.toHaveBeenCalled();
     });
 
     it('removes the logo on removeLogoImage=true', async () => {
         await put({ removeLogoImage: 'true' });
-        expect(editCity).toHaveBeenCalledWith('athens', { logoImage: null });
+        expect(editCityDirect).toHaveBeenCalledWith('athens', { logoImage: null });
         await put({});
-        expect(editCity).toHaveBeenLastCalledWith('athens', {});
+        expect(editCityDirect).toHaveBeenLastCalledWith('athens', {});
     });
 
     it('refuses a flag outside the stringbool lists before it writes', async () => {
         const response = await put({ ...MESSAGE, messageIsActive: 'maybe' });
         expect(response.status).toBe(400);
-        expect(editCity).not.toHaveBeenCalled();
+        expect(editCityDirect).not.toHaveBeenCalled();
     });
 
     it('refuses a logo of another type with 400 and uploads nothing', async () => {
@@ -133,13 +143,13 @@ describe('PUT /api/cities/[cityId]', () => {
         expect(response.status).toBe(400);
         expect(JSON.stringify(await response.json())).toContain('Logo must be one of: image/png, image/jpeg');
         expect(uploadFile).not.toHaveBeenCalled();
-        expect(editCity).not.toHaveBeenCalled();
+        expect(editCityDirect).not.toHaveBeenCalled();
     });
 
     it('uploads a PNG logo', async () => {
         const response = await put({ logoImage: new File(['x'], 'logo.png', { type: 'image/png' }) });
         expect(response.status).toBe(200);
-        expect(editCity).toHaveBeenCalledWith('athens', { logoImage: 'https://cdn.example.com/logo.png' });
+        expect(editCityDirect).toHaveBeenCalledWith('athens', { logoImage: 'https://cdn.example.com/logo.png' });
     });
 });
 
@@ -150,7 +160,7 @@ describe('PUT /api/cities/[cityId] demo policy', () => {
         const response = await put({ status: 'demo', realm: 'cyprus' });
         expect(response.status).toBe(200);
         expect(assertDemoChangeAllowed).toHaveBeenCalledWith('athens', { status: 'demo', realm: 'cyprus' });
-        expect(editCity).toHaveBeenCalledWith('athens', { status: 'demo', realm: 'cyprus' });
+        expect(editCityDirect).toHaveBeenCalledWith('athens', { status: 'demo', realm: 'cyprus' });
     });
 
     it('answers 409 with the refusal and uploads nothing, so the form can show it', async () => {
@@ -159,11 +169,11 @@ describe('PUT /api/cities/[cityId] demo policy', () => {
         expect(response.status).toBe(409);
         expect(await response.json()).toEqual({ error: 'Cannot publish "athens" as a demo: realm greece already has a supported city (Chania).' });
         expect(uploadFile).not.toHaveBeenCalled();
-        expect(editCity).not.toHaveBeenCalled();
+        expect(editCityDirect).not.toHaveBeenCalled();
     });
 
     it('passes a refusal of the write itself through as 409', async () => {
-        jest.mocked(editCity).mockRejectedValueOnce(new ConflictError('Cannot publish "athens" as a demo: realm greece already has a supported city (Chania).'));
+        jest.mocked(editCityDirect).mockRejectedValueOnce(new ConflictError('Cannot publish "athens" as a demo: realm greece already has a supported city (Chania).'));
         const response = await put({ status: 'demo' });
         expect(response.status).toBe(409);
         expect(await response.json()).toEqual({ error: 'Cannot publish "athens" as a demo: realm greece already has a supported city (Chania).' });
@@ -173,7 +183,7 @@ describe('PUT /api/cities/[cityId] demo policy', () => {
         jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
         expect((await put({ status: 'demo' })).status).toBe(200);
         expect(assertDemoChangeAllowed).not.toHaveBeenCalled();
-        expect(editCity).toHaveBeenCalledWith('athens', {});
+        expect(editCityDirect).toHaveBeenCalledWith('athens', {});
     });
 });
 
