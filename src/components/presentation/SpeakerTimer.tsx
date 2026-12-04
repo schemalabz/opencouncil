@@ -1,77 +1,121 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { Pause, Play, RotateCcw, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { SpeakerTimerState } from "@/hooks/useSpeakerTimer";
+import { formatMinutesSeconds } from "@/lib/formatters/time";
+import { COUNTDOWN_PRESETS_MINUTES } from "@/lib/speakerTimer";
+import { cn } from "@/lib/utils";
+import KeyHint from "./KeyHint";
 
-function formatTimerDisplay(seconds: number): string {
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+interface SpeakerTimerProps {
+    timer: SpeakerTimerState;
+    /** "clock" fills the screen with the digits, for the clock-only view. */
+    variant?: "slide" | "clock";
 }
 
-export default function SpeakerTimer() {
+/**
+ * The president runs the timer during a meeting, often with a touchpad and
+ * little time to aim, so every control is a large target and the main action
+ * (start / pause) stands out. The digits must be readable across the room.
+ */
+export default function SpeakerTimer({ timer, variant = "slide" }: SpeakerTimerProps) {
     const t = useTranslations("presentation.timer");
-    const [startedAt, setStartedAt] = useState<number | null>(null);
-    const [pausedElapsed, setPausedElapsed] = useState(0);
-    const [running, setRunning] = useState(false);
-    const [elapsed, setElapsed] = useState(0);
-    const [countdownFrom, setCountdownFrom] = useState<number | null>(null);
-
-    useEffect(() => {
-        if (!running || startedAt === null) return;
-        const update = () => {
-            const next = pausedElapsed + Math.floor((Date.now() - startedAt) / 1000);
-            setElapsed((prev) => (prev === next ? prev : next));
-        };
-        update();
-        const interval = setInterval(update, 250);
-        return () => clearInterval(interval);
-    }, [running, startedAt, pausedElapsed]);
-
-    const hasStarted = startedAt !== null;
-    // During a countdown, show remaining time (inclusive of the 00:00 tick).
-    // Once it reaches zero the timer keeps running and the display flips to a
-    // count-up that resumes from the original countdown duration (e.g. a 1'
-    // countdown becomes 0:00 → 1:00 → 1:01 → …). The `- 1` offset makes the
-    // first count-up tick display `countdownFrom` itself rather than skipping it.
-    const displayed = countdownFrom !== null && elapsed <= countdownFrom
-        ? countdownFrom - elapsed
-        : countdownFrom !== null
-            ? elapsed - 1
-            : elapsed;
-    // Red once we enter the final 30s of the countdown and stays red after it ends.
-    const isCountdownWarning = countdownFrom !== null && elapsed >= countdownFrom - 30;
-
-    const handleToggle = () => {
-        if (running && startedAt !== null) {
-            setPausedElapsed(pausedElapsed + Math.floor((Date.now() - startedAt) / 1000));
-            setRunning(false);
-            return;
-        }
-        setStartedAt(Date.now());
-        if (!hasStarted) setPausedElapsed(0);
-        setRunning(true);
-    };
-
-    const startCountdown = (minutes: number) => {
-        setCountdownFrom(minutes * 60);
-        setPausedElapsed(0);
-        setElapsed(0);
-        setStartedAt(Date.now());
-        setRunning(true);
-    };
-
-    const handleReset = () => {
-        setStartedAt(null);
-        setPausedElapsed(0);
-        setRunning(false);
-        setElapsed(0);
-        setCountdownFrom(null);
-    };
-
+    const { running, hasStarted, countdownMinutes } = timer;
+    const isClock = variant === "clock";
     const mainLabel = running ? t("pause") : hasStarted ? t("resume") : t("start");
+
+    const buttonSize = isClock ? "h-16 text-xl" : "h-12 text-base";
+    const squareSize = isClock ? "h-16 w-16 text-xl" : "h-12 w-12 text-base";
+    const iconSize = isClock ? "w-6 h-6" : "w-5 h-5";
+    const selected = "bg-foreground text-background hover:bg-foreground/90 hover:text-background border-foreground";
+
+    const digits = (
+        <button
+            type="button"
+            onClick={timer.toggle}
+            className={cn(
+                "font-mono tabular-nums font-bold leading-none tracking-tight hover:opacity-80 active:opacity-70 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg text-center",
+                // "00:00" is about 3em wide: 31vw keeps it inside the screen width,
+                // and the vh bound leaves room for the controls below it.
+                isClock ? "text-[min(31vw,60vh)]" : "text-[20vh] px-4",
+                timer.warning && "text-red-600",
+            )}
+            aria-label={mainLabel}
+        >
+            {formatMinutesSeconds(timer.seconds)}
+        </button>
+    );
+
+    const startPause = (
+        <Button
+            onClick={timer.toggle}
+            aria-keyshortcuts="Space"
+            className={cn(buttonSize, "px-6 justify-center font-semibold", isClock ? "min-w-52" : "min-w-40")}
+        >
+            {running ? <Pause className={cn(iconSize, "mr-2 shrink-0")} /> : <Play className={cn(iconSize, "mr-2 shrink-0")} />}
+            {mainLabel}
+            <KeyHint>Space</KeyHint>
+        </Button>
+    );
+
+    const reset = (
+        <Button
+            variant="outline"
+            onClick={timer.reset}
+            disabled={!hasStarted}
+            aria-keyshortcuts="R"
+            className={cn(buttonSize, "px-5", isClock ? "min-w-52" : "min-w-40")}
+        >
+            <RotateCcw className={cn(iconSize, "mr-2 shrink-0")} />
+            {t("reset")}
+            <KeyHint>R</KeyHint>
+        </Button>
+    );
+
+    const presets = (
+        <div className="flex items-center gap-2">
+            {COUNTDOWN_PRESETS_MINUTES.map((minutes) => (
+                <Button
+                    key={minutes}
+                    variant="outline"
+                    onClick={() => timer.startCountdown(minutes)}
+                    className={cn(squareSize, "px-0 tabular-nums font-semibold", countdownMinutes === minutes && selected)}
+                    aria-label={t("countdown", { minutes })}
+                    aria-pressed={countdownMinutes === minutes}
+                    aria-keyshortcuts={String(minutes)}
+                >
+                    {minutes}&apos;
+                </Button>
+            ))}
+            <Button
+                variant="ghost"
+                onClick={timer.startCountUp}
+                aria-label={t("countUp")}
+                title={t("countUp")}
+                aria-pressed={countdownMinutes === null}
+                className={cn(squareSize, "px-0", countdownMinutes === null ? selected : "text-muted-foreground/50")}
+            >
+                <Timer className={iconSize} />
+            </Button>
+        </div>
+    );
+
+    if (isClock) {
+        return (
+            <div className="flex flex-col items-center gap-[3vh] w-full">
+                {digits}
+                <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+                    <div className="flex gap-3">
+                        {startPause}
+                        {reset}
+                    </div>
+                    {presets}
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="flex items-center gap-[3vw]">
@@ -80,63 +124,13 @@ export default function SpeakerTimer() {
             <div className="text-[1.8vh] uppercase tracking-widest text-muted-foreground max-w-[12ch] text-center leading-tight">
                 {t("label")}
             </div>
-            <button
-                type="button"
-                onClick={handleToggle}
-                className={`font-mono tabular-nums font-bold text-[16vh] leading-none tracking-tight hover:opacity-80 active:opacity-70 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg px-4 text-center min-w-[5ch] ${isCountdownWarning ? "text-red-600" : ""}`}
-                aria-label={mainLabel}
-            >
-                {formatTimerDisplay(displayed)}
-            </button>
-            <div className="flex flex-col gap-2">
-                <div className="flex gap-2">
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={handleToggle}
-                        className="h-9 px-3 text-sm w-28 justify-start"
-                    >
-                        {running ? (
-                            <>
-                                <Pause className="w-4 h-4 mr-1.5" />
-                                {t("pause")}
-                            </>
-                        ) : (
-                            <>
-                                <Play className="w-4 h-4 mr-1.5" />
-                                {hasStarted ? t("resume") : t("start")}
-                            </>
-                        )}
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => startCountdown(1)}
-                        className="h-9 w-12 px-0 text-sm tabular-nums"
-                        aria-label={t("countdown", { minutes: 1 })}
-                    >
-                        1&apos;
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => startCountdown(3)}
-                        className="h-9 w-12 px-0 text-sm tabular-nums"
-                        aria-label={t("countdown", { minutes: 3 })}
-                    >
-                        3&apos;
-                    </Button>
+            {digits}
+            <div className="flex flex-col gap-3">
+                <div className="flex gap-3">
+                    {startPause}
+                    {reset}
                 </div>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleReset}
-                    disabled={!hasStarted}
-                    className="h-9 px-3 text-sm w-28 justify-start"
-                >
-                    <RotateCcw className="w-4 h-4 mr-1.5" />
-                    {t("reset")}
-                </Button>
+                {presets}
             </div>
         </div>
     );
