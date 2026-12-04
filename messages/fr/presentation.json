@@ -11,12 +11,15 @@
   "exitFullscreen": "Quitter le plein écran",
   "exit": "Quitter",
   "exitPresentation": "Quitter la présentation",
+  "clockOnly": "Chronomètre seul",
+  "showSlides": "Retour à la présentation",
   "timer": {
     "label": "Temps de parole",
     "start": "Démarrer",
     "resume": "Reprendre",
     "pause": "Pause",
     "reset": "Réinitialiser",
-    "countdown": "{minutes, plural, one {Compte à rebours d'une minute} other {Compte à rebours de # minutes}}"
+    "countdown": "{minutes, plural, one {Compte à rebours d'une minute} other {Compte à rebours de # minutes}}",
+    "countUp": "Sans limite de temps"
   }
 }

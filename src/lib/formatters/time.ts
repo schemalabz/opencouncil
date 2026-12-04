@@ -58,6 +58,16 @@ export function formatTime(time: number): string {
 }
 
 /**
+ * Formats time in seconds as MM:SS, zero-padded, with minutes past 59 kept as
+ * minutes (e.g. "03:05", "75:00"). For a clock whose width must not change.
+ */
+export function formatMinutesSeconds(time: number): string {
+  const minutes = Math.floor(time / 60);
+  const seconds = Math.floor(time % 60);
+  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+}
+
+/**
  * Formats time in seconds to a fixed HH:MM:SS format
  * Always includes hours, minutes, and seconds padded with zeros
  * @param time - Time in seconds
