@@ -33,20 +33,32 @@
         "adminOnly": "Admin only",
         "collapse": "Collapse",
         "filter": "Filter: {label}",
-        "municipalityMap": "Municipality map",
+        "municipalityMap": {
+            "municipality": "Municipality map",
+            "region": "Region map"
+        },
         "webglNotSupported": "Interactive map unavailable",
         "webglFallbackMessage": "Your browser does not support WebGL, which is required for the interactive map. You are viewing a static map instead.",
         "transcript": "Transcript",
         "meetingNavigation": "Meeting navigation",
-        "searchAddressInMunicipality": "Search address in {cityName}",
-        "searchAddressPlaceholder": "Search address in {cityName}…",
+        "searchAddressInMunicipality": {
+            "municipality": "Search address in {cityName}",
+            "region": "Search address in {cityName}"
+        },
+        "searchAddressPlaceholder": {
+            "municipality": "Search address in {cityName}…",
+            "region": "Search address in {cityName}…"
+        },
         "selectedLocationsCount": "Selected locations ({count})",
         "remove": "Remove",
         "removeShort": "Remove",
         "noLocationsSelected": "You haven't selected any locations yet.",
         "noLocationsHint": "Use the search to add locations of interest.",
         "locationLabel": "Location {index}",
-        "locationSearchNoResults": "No results found for \"{query}\" in {cityName}",
+        "locationSearchNoResults": {
+            "municipality": "No results found for \"{query}\" in {cityName}",
+            "region": "No results found for \"{query}\" in {cityName}"
+        },
         "locationSearchUnavailable": "The location search service is currently unavailable. Please try again later.",
         "locationSearchLimitExceeded": "The search limit has been exceeded. Please try again later.",
         "locationSearchApiError": "Location search error ({status}). Please try again.",
@@ -91,7 +103,10 @@
         "mcpShort": "MCP",
         "login": "Sign in",
         "notificationsBreadcrumb": "Notifications",
-        "petitionBreadcrumb": "Support your municipality",
+        "petitionBreadcrumb": {
+            "municipality": "Support your municipality",
+            "region": "Support your region"
+        },
         "explain": "Guide to local government",
         "explainShort": "Guide",
         "canEditHint": "Whatever you change is published at once.",
@@ -279,7 +294,10 @@
         "noItems": "There are no cities in OpenCouncil.",
         "allAdministrativeBodies": "All Bodies",
         "filterByAdminBody": "Filter by Administrative Body",
-        "citySections": "City sections",
+        "citySections": {
+            "municipality": "City sections",
+            "region": "Region sections"
+        },
         "openConsultations": "{count, plural, one {# open consultation} other {# open consultations}}",
         "widget": "Widget",
         "supportBadgeOfficialAthens": "With the support of the municipality and DAEM S.A.",
@@ -397,12 +415,18 @@
         },
         "scheduleStatusDescription": "A postponed or cancelled meeting stays visible. The calendar is updated automatically.",
         "scheduleStatusReason": "Reason",
-        "scheduleStatusReasonPlaceholder": "As the municipality published it",
+        "scheduleStatusReasonPlaceholder": {
+            "municipality": "As the municipality published it",
+            "region": "As the region published it"
+        },
         "postponedFrom": "New meeting of a postponed meeting",
         "postponedFromNone": "None",
         "postponedFromDescription": "Choose the postponed meeting if this is its new meeting. When this meeting is published, the old one is hidden from readers.",
         "sessionNumber": "Session number",
-        "sessionNumberDescription": "As the municipality prints it, for example 15 for «15η». A cancelled meeting keeps its number, and the new meeting after a postponement takes the same one.",
+        "sessionNumberDescription": {
+            "municipality": "As the municipality prints it, for example 15 for «15η». A cancelled meeting keeps its number, and the new meeting after a postponement takes the same one.",
+            "region": "As the region prints it, for example 15 for «15η». A cancelled meeting keeps its number, and the new meeting after a postponement takes the same one."
+        },
         "format": "Format",
         "formatOptions": {
             "inPerson": "In person",
@@ -1046,7 +1070,10 @@
         "youtubeChannelUrlPlaceholder": "https://youtube.com/@channel",
         "youtubeChannelUrlDescription": "Enter the YouTube channel URL for this administrative body.",
         "place": "Meeting hall",
-        "placePlaceholder": "e.g. Council Hall, Town Hall",
+        "placePlaceholder": {
+            "municipality": "e.g. Council Hall, Town Hall",
+            "region": "e.g. Regional Council Hall, building of the Region"
+        },
         "placeDescription": "Where the body meets as a rule. The page of every in-person meeting shows it, unless the meeting has its own place.",
         "notificationBehavior": "Notification Behavior",
         "notificationBehaviorDescription": "Choose the notification behavior for meetings of this body.",
@@ -1235,9 +1262,15 @@
         "imageUpdated": "Image updated",
         "imageUpdateFailed": "Could not update the image",
         "relatedSubjects": "Related subjects",
-        "relatedOtherCities": "Other municipalities",
+        "relatedOtherCities": {
+            "municipality": "Other municipalities",
+            "region": "Elsewhere"
+        },
         "relatedSeeMore": "See more in search",
-        "relatedSameCity": "In this municipality, over time",
+        "relatedSameCity": {
+            "municipality": "In this municipality, over time",
+            "region": "In this region, over time"
+        },
         "relatedCurrent": "This subject",
         "relatedRecurring": "Similar subjects within six months"
     },

@@ -33,20 +33,32 @@
         "adminOnly": "Само за администраторе",
         "collapse": "Скупи",
         "filter": "Филтер: {label}",
-        "municipalityMap": "Мапа општине",
+        "municipalityMap": {
+            "municipality": "Мапа општине",
+            "region": "Мапа општине"
+        },
         "webglNotSupported": "Интерактивна мапа није доступна",
         "webglFallbackMessage": "Ваш прегледач не подржава WebGL, који је неопходан за интерактивну мапу. Уместо ње приказана вам је статична мапа.",
         "transcript": "Транскрипт",
         "meetingNavigation": "Навигација кроз седницу",
-        "searchAddressInMunicipality": "Претражите адресу у {cityName}",
-        "searchAddressPlaceholder": "Претражите адресу у {cityName}…",
+        "searchAddressInMunicipality": {
+            "municipality": "Претражите адресу у {cityName}",
+            "region": "Претражите адресу у {cityName}"
+        },
+        "searchAddressPlaceholder": {
+            "municipality": "Претражите адресу у {cityName}…",
+            "region": "Претражите адресу у {cityName}…"
+        },
         "selectedLocationsCount": "Изабране локације ({count})",
         "remove": "Уклони",
         "removeShort": "Уклони",
         "noLocationsSelected": "Још увек нисте изабрали ниједну локацију.",
         "noLocationsHint": "Користите претрагу да додате локације које вас занимају.",
         "locationLabel": "Локација {index}",
-        "locationSearchNoResults": "Нема резултата за \"{query}\" у {cityName}",
+        "locationSearchNoResults": {
+            "municipality": "Нема резултата за \"{query}\" у {cityName}",
+            "region": "Нема резултата за \"{query}\" у {cityName}"
+        },
         "locationSearchUnavailable": "Услуга претраге локација тренутно није доступна. Молимо покушајте поново касније.",
         "locationSearchLimitExceeded": "Прекорачено је ограничење броја претрага. Молимо покушајте поново касније.",
         "locationSearchApiError": "Грешка при претрази локација ({status}). Молимо покушајте поново.",
@@ -91,7 +103,10 @@
         "mcpShort": "MCP",
         "login": "Пријавите се",
         "notificationsBreadcrumb": "Обавештења",
-        "petitionBreadcrumb": "Подржите своју општину",
+        "petitionBreadcrumb": {
+            "municipality": "Подржите своју општину",
+            "region": "Подржите своју општину"
+        },
         "explain": "Водич кроз локалну самоуправу",
         "explainShort": "Водич",
         "canEditHint": "Све што промените одмах се објављује.",
@@ -279,7 +294,10 @@
         "noItems": "Нема градова на OpenCouncil-у.",
         "allAdministrativeBodies": "Сва тела",
         "filterByAdminBody": "Филтрирај по управном телу",
-        "citySections": "Секције града",
+        "citySections": {
+            "municipality": "Секције града",
+            "region": "Секције града"
+        },
         "openConsultations": "{count, plural, one {# отворена јавна расправа} few {# отворене јавне расправе} other {# отворених јавних расправа}}",
         "widget": "Виџет",
         "supportBadgeOfficialAthens": "Уз подршку града и компаније ДАЕМ",
@@ -397,12 +415,18 @@
         },
         "scheduleStatusDescription": "Одложена или отказана седница остаје видљива. Календар се ажурира аутоматски.",
         "scheduleStatusReason": "Разлог",
-        "scheduleStatusReasonPlaceholder": "Како га је општина објавила",
+        "scheduleStatusReasonPlaceholder": {
+            "municipality": "Како га је општина објавила",
+            "region": "Како га је општина објавила"
+        },
         "postponedFrom": "Нова седница одложене седнице",
         "postponedFromNone": "Ниједна",
         "postponedFromDescription": "Изаберите одложену седницу ако је ово њена нова седница. Када се ова објави, стара се скрива од читалаца.",
         "sessionNumber": "Број седнице",
-        "sessionNumberDescription": "Како га општина штампа. Отказана седница задржава свој број, а нова седница после одлагања добија исти.",
+        "sessionNumberDescription": {
+            "municipality": "Како га општина штампа. Отказана седница задржава свој број, а нова седница после одлагања добија исти.",
+            "region": "Како га општина штампа. Отказана седница задржава свој број, а нова седница после одлагања добија исти."
+        },
         "format": "Облик",
         "formatOptions": {
             "inPerson": "Уживо",
@@ -1046,7 +1070,10 @@
         "youtubeChannelUrlPlaceholder": "https://youtube.com/@channel",
         "youtubeChannelUrlDescription": "Унесите URL YouTube канала овог административног тела.",
         "place": "Сала за седнице",
-        "placePlaceholder": "нпр. Сала скупштине, Градска кућа",
+        "placePlaceholder": {
+            "municipality": "нпр. Сала скупштине, Градска кућа",
+            "region": "нпр. Сала скупштине, Градска кућа"
+        },
         "placeDescription": "Где орган по правилу заседа. Страница сваке седнице уживо то приказује, осим ако седница има своје место.",
         "notificationBehavior": "Понашање обавештења",
         "notificationBehaviorDescription": "Изаберите понашање обавештења за седнице овог тела.",
@@ -1235,9 +1262,15 @@
         "imageUpdated": "Слика је ажурирана",
         "imageUpdateFailed": "Ажурирање слике није успело",
         "relatedSubjects": "Повезане теме",
-        "relatedOtherCities": "Друге општине",
+        "relatedOtherCities": {
+            "municipality": "Друге општине",
+            "region": "Друге општине"
+        },
         "relatedSeeMore": "Погледајте више у претрази",
-        "relatedSameCity": "У истој општини, кроз време",
+        "relatedSameCity": {
+            "municipality": "У истој општини, кроз време",
+            "region": "У истој општини, кроз време"
+        },
         "relatedCurrent": "Ова тема",
         "relatedRecurring": "Сличне теме у року од шест месеци"
     },
