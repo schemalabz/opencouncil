@@ -5,14 +5,16 @@ import { filterActiveRoles, getPartyFromRoles } from "@/lib/utils";
 import { getRoleTitle, type RoleTitleCity } from "@/lib/utils/roles";
 import { useRoleTitles } from '@/hooks/useRoleTitles';
 import { getLocalizedName } from "@/lib/formatters/name";
+import type { SpeakerTimerState } from "@/hooks/useSpeakerTimer";
 import SpeakerTimer from "./SpeakerTimer";
 
 interface SubjectSlideProps {
     subject: SubjectWithRelations;
     roleCity: RoleTitleCity;
+    timer: SpeakerTimerState;
 }
 
-export default function SubjectSlide({ subject, roleCity }: SubjectSlideProps) {
+export default function SubjectSlide({ subject, roleCity, timer }: SubjectSlideProps) {
     const t = useTranslations("presentation");
     const roleTitles = useRoleTitles(roleCity);
     const locale = useLocale();
@@ -28,7 +30,7 @@ export default function SubjectSlide({ subject, roleCity }: SubjectSlideProps) {
     return (
         <div className="relative h-full w-full flex flex-col">
             <div className="flex-1 flex flex-col items-center justify-center px-[4vw] gap-[3vh] min-h-0">
-                <div className="text-[6vw] font-bold leading-[1] text-left max-w-[92%] flex items-center gap-[0.3em]">
+                <div className="text-[min(6vw,8vh)] font-bold leading-[1] text-left max-w-[92%] flex items-center gap-[0.3em]">
                     {subject.agendaItemIndex !== null && (
                         <span
                             className="inline-flex items-center justify-center rounded-full bg-foreground text-background tabular-nums shrink-0"
@@ -71,8 +73,8 @@ export default function SubjectSlide({ subject, roleCity }: SubjectSlideProps) {
                 )}
             </div>
 
-            <div className="flex items-center justify-center h-[28vh] border-t border-border/40 flex-shrink-0">
-                <SpeakerTimer />
+            <div className="flex items-center justify-center h-[32vh] border-t border-border/40 flex-shrink-0">
+                <SpeakerTimer timer={timer} />
             </div>
         </div>
     );
