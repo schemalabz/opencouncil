@@ -10,7 +10,7 @@ jest.mock("@/lib/discord-core", () => ({ sendAdminAlert: jest.fn() }));
 
 import { mintHmacToken } from "@/lib/hmacToken";
 import { addressGroup } from "@/lib/utils/clientAddress.cjs";
-import { CLIENT_CAPS, SHARED_BUDGETS, claimClientWork, claimClientWorkAt, claimSharedBudget } from "../publicWork";
+import { ADDRESS_CAPS, CLIENT_CAPS, SHARED_BUDGETS, claimAddressWork, claimClientWork, claimClientWorkAt, claimSharedBudget } from "../publicWork";
 
 const DAY = 24 * 60 * 60_000;
 const from = (ip: string) => new Headers({ "do-connecting-ip": ip });
@@ -107,6 +107,36 @@ describe("claimClientWork", () => {
         mockIncr.mockClear();
         expect(await claimClientWorkAt("search", null)).toEqual({ ok: true });
         expect(mockIncr).not.toHaveBeenCalled();
+    });
+});
+
+describe("claimAddressWork", () => {
+    it("counts every client on the key of the address, whatever its case and spacing", async () => {
+        expect(await claimAddressWork("contact-form", " Maria@Example.org")).toEqual({ ok: true });
+        await claimAddressWork("contact-form", "maria@example.org");
+
+        expect(counted()[0]).toBe(counted()[1]);
+        expect(mockIncr).toHaveBeenCalledWith(counted()[0], ADDRESS_CAPS["contact-form"].windowMs);
+    });
+
+    // An email address is personal data, and a counter key reaches the log when Valkey fails.
+    it("keeps the address out of the counter key", async () => {
+        await claimAddressWork("magic-link", "maria@example.org");
+
+        expect(counted()[0]).toMatch(/^rate-limit:production:magic-link:address:[0-9a-f]{64}$/);
+    });
+
+    it("keeps the counts of two surfaces apart", async () => {
+        await claimAddressWork("magic-link", "maria@example.org");
+        await claimAddressWork("contact-form", "maria@example.org");
+
+        expect(counted()[0]).not.toBe(counted()[1]);
+    });
+
+    it("refuses the email past the cap of the address", async () => {
+        full(":address:");
+
+        expect(await claimAddressWork("magic-link", "maria@example.org")).toMatchObject({ ok: false, retryAfterMs: 5000 });
     });
 });
 

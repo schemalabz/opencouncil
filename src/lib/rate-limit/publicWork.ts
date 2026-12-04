@@ -2,12 +2,14 @@ import "server-only";
 
 import { env } from "@/env.mjs";
 import { mintHmacToken } from "@/lib/hmacToken";
+import { normalizeEmail } from "@/lib/personJoin/email";
 import { claimAllowance } from "./limiter";
 import { clientIp, type Allowance, type Cap } from "./rules";
 
 /**
  * The ceilings on work that a request without a session can start and that
- * a provider bills: a model call, a Google lookup, a task-server job. Each
+ * a provider bills: a model call, a Google lookup, a task-server job, an
+ * email. Each
  * such entry point names its ceiling here, so one table shows what a day of
  * the worst traffic can cost.
  *
@@ -64,7 +66,22 @@ export const CLIENT_CAPS = {
     "reverse-geocode": { max: 20, windowMs: 10 * MINUTE, perDay: 300 },
     /** The "fetch decision" button of a subject. */
     "decision-poll": { max: 10, windowMs: HOUR, perDay: 60 },
+    /** Sign-in emails, to any address. An office or a campus shares one network address. */
+    "magic-link": { max: 30, windowMs: HOUR },
+    /** Emails of the contact form of the about page. */
+    "contact-form": { max: 5, windowMs: HOUR },
 } as const satisfies Record<string, ClientCeiling>;
+
+/**
+ * Emails to one address, from every client together. A form that sends an
+ * email to the address that a stranger types has one: the cap keeps that
+ * inbox quiet, whoever fills in the form.
+ */
+export const ADDRESS_CAPS = {
+    /** A reader who taps "resend" a few times stays inside. */
+    "magic-link": { max: 5, windowMs: HOUR },
+    "contact-form": { max: 3, windowMs: HOUR },
+} as const satisfies Record<string, Ceiling>;
 
 /** Billed calls, from every client together. */
 export const SHARED_BUDGETS = {
@@ -87,17 +104,25 @@ export const SHARED_BUDGETS = {
      * addresses that all their users share.
      */
     "mcp-anonymous-semantic": { max: 5000, windowMs: HOUR },
+    /**
+     * Emails of the contact form, from every sender together. It bounds a
+     * run from many addresses: nobody submits the form sixty times an hour
+     * in good faith.
+     */
+    "contact-form": { max: 60, windowMs: HOUR },
 } as const satisfies Record<string, Ceiling>;
 
 export type ClientSurface = keyof typeof CLIENT_CAPS;
+export type AddressSurface = keyof typeof ADDRESS_CAPS;
 export type SharedBudget = keyof typeof SHARED_BUDGETS;
 
 // Staging and production can share one Valkey. The deployment in the key
 // keeps a test on one of them from spending the counts of the other.
 const KEY_PREFIX = `rate-limit:${env.DEPLOYMENT_ENV ?? "development"}`;
 
-// Keeps a counter key apart from every other use of the app secret.
+// Each keeps a counter key apart from every other use of the app secret.
 const CLIENT_KEY_DOMAIN = "rate-limit-client:";
+const ADDRESS_KEY_DOMAIN = "rate-limit-address:";
 
 /**
  * Count one request of the client behind these headers against a surface.
@@ -127,6 +152,17 @@ export async function claimClientWorkAt(surface: ClientSurface, clientAddress: s
         caps.push({ name: "client-day", key: `${KEY_PREFIX}:${surface}:client-day:${client}`, max: ceiling.perDay, windowMs: DAY });
     }
     return claimAllowance(surface, caps);
+}
+
+/**
+ * Count one email against the cap of the address that it goes to. The key
+ * holds a keyed hash of the address, never the address.
+ */
+export async function claimAddressWork(surface: AddressSurface, email: string): Promise<Allowance> {
+    const address = mintHmacToken(ADDRESS_KEY_DOMAIN, normalizeEmail(email));
+    return claimAllowance(surface, [
+        { name: "address", key: `${KEY_PREFIX}:${surface}:address:${address}`, ...ADDRESS_CAPS[surface] },
+    ]);
 }
 
 /** Count one billed call against a budget that every client shares. */

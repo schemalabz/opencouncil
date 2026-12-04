@@ -28,7 +28,9 @@ Both live in `src/lib/rate-limit/publicWork.ts`, which holds one table for each.
 
 **A shared budget** counts the billed calls where the call is made, whoever asked for it (`claimSharedBudget`). It is the real ceiling. When it is spent, the work stops for every caller until the window ends. Put the claim inside the cached function, so that only a cache miss counts.
 
-Both fail open: when Valkey does not answer, the request goes through uncounted, and the team gets one alert per ten minutes. A count waits at most one second for Valkey. After such a wait, the counts of the next five seconds do not wait. The cache of the paid answers is in the same Valkey, so the answers are paid again in that time.
+**A cap per address** counts the emails to one email address, from every client together (`claimAddressWork`). A sign-in email has one (5 per hour) and the contact form has one (3 per hour). The key holds a keyed hash of the address.
+
+All of them fail open: when Valkey does not answer, the request goes through uncounted, and the team gets one alert per ten minutes. A count waits at most one second for Valkey. After such a wait, the counts of the next five seconds do not wait. The cache of the paid answers is in the same Valkey, so the answers are paid again in that time.
 
 ### Caps per client
 
@@ -41,6 +43,8 @@ Both fail open: when Valkey does not answer, the request goes through uncounted,
 | `geocode` | 40 per 10 minutes | 300 | `GET /api/geocode` | 429 |
 | `reverse-geocode` | 20 per 10 minutes | 300 | `reverseGeocodePlace` | Answers `unavailable` |
 | `decision-poll` | 10 per hour | 60 | `requestPollDecisionForSubject` | Status `refused` |
+| `magic-link` | 30 per hour | | the `signIn` callback of `src/auth.ts`, before each sign-in email | The sign-in page names the wait |
+| `contact-form` | 5 per hour | | `submitContactForm` | The form answers "Too many requests" |
 
 The search page searches at each pause in typing, so one question is three or four readings. That is why the cap on readings counts only the ones that are paid, and why it is higher than a count of questions suggests.
 
@@ -55,6 +59,7 @@ The search page searches at each pause in typing, so one question is three or fo
 | `google-geocoding` | 2,000 per day | `src/lib/google/geo.ts` | The lookup answers `OVER_QUERY_LIMIT` |
 | `decision-poll` | 300 per day | `src/lib/tasks/pollDecisions.ts`, polls that readers start | Status `refused` |
 | `mcp-anonymous-semantic` | 5,000 per hour | `src/lib/mcp/data.ts`, callers without a token | The search runs on the words alone |
+| `contact-form` | 60 per hour | `src/lib/actions/contact.ts`, emails of the contact form | The form answers "Too many requests" |
 
 A window starts at the first hit and lasts its length. It is not a calendar day.
 
@@ -76,7 +81,7 @@ Not counted here: the hosted embedding of a search on the page, the map and the 
 - The MCP server has no cap per client. claude.ai and ChatGPT reach it from a few addresses that all their users share.
 - Every Places or Geocoding request of the app leaves from `src/lib/google/geo.ts`. A new use of those APIs goes through that module, so that it is counted.
 - Avoid one link per record to a URL that starts paid work when it opens. Where one exists (the "see more" link of a subject), it has `rel="nofollow"`, its target is disallowed in `robots.txt`, and the target is cheap for a program.
-- The contact form has its own, older limiter (`src/lib/rateLimit.ts`). The sign-in emails have none. Neither is on the shared limiter yet.
+- The two public forms that send an email have their caps in the same table: the sign-in email (`src/lib/auth/magicLinkLimit.ts`) and the contact form (`src/lib/actions/contact.ts`). Each counts the client first, then the address, so that a client past its cap does not use up the count of an address.
 
 ## What an alert means
 
