@@ -9,8 +9,8 @@ Welcome to OpenCouncil - an open-source platform making local government more tr
   <a href="https://discord.gg/VdwtVG43WB" target="_blank">
     <img src="https://img.shields.io/badge/Discord-7289DA?style=for-the-badge&logo=discord&logoColor=white" alt="Discord">
   </a>
-  <a href="https://github.com/orgs/schemalabz/projects/1" target="_blank">
-    <img src="https://img.shields.io/badge/Project%20Board-000000?style=for-the-badge&logo=github&logoColor=white" alt="Project Board">
+  <a href="https://github.com/schemalabz/opencouncil/issues" target="_blank">
+    <img src="https://img.shields.io/badge/Roadmap-000000?style=for-the-badge&logo=github&logoColor=white" alt="Roadmap">
   </a>
   <a href="https://twitter.com/opencouncil_gr" target="_blank">
     <img src="https://img.shields.io/badge/X-000000?style=for-the-badge&logo=x&logoColor=white" alt="X (formerly Twitter)">

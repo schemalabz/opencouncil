@@ -65,24 +65,29 @@ Our development methodology is founded on a **co-creation partnership** between 
 
 This workflow is designed to be flexible. A single contributor can take a task from start to finish, or different contributors can collaborate on separate steps. Anyone is welcome to initiate any part of the process.
 
+### How We Plan Work
+
+All work is tracked in GitHub Issues. Each issue has three issue fields:
+
+- **Stage** tells you if we want the issue and if you can start it.
+  - **Proposal**: somebody filed it. Nobody decided yet. This is the default.
+  - **Roadmap**: a maintainer accepted it. It is not specified enough to start.
+  - **Ready**: a maintainer says to start it. Pick your work from here.
+- **Priority**: P1 (highest) to P4. Only Roadmap and Ready issues have a priority.
+- **Pillar**: the goal that the issue serves: Safety + i18n readiness, User Facing Product + Growth, Backoffice Stickiness, Fast Operations, or Infra + Dev.
+
+Only the product leads (Christos and Andreas) set an issue to Roadmap or Ready, or set its priority.
+
+**The roadmap** is the set of issues with Stage Roadmap or Ready, ordered by priority. A large goal is a short, general parent issue. Its sub-issues hold the specific work.
+
+**Triage** happens in the weekly team meeting. We move new Proposal issues to Roadmap, to Ready, or close them. Then we pick the next work from the Ready issues with the highest priority.
+
 ### How to Contribute: From Idea to Issue
 
-All work is tracked via GitHub Issues. Whether an idea comes from our public roadmap or a new proposal from a contributor, it must become a well-defined issue before development can begin. This ensures every task is clearly specified.
+- **To pick up work**: choose a Ready issue. Comment on it before you start, so that two people do not do the same work.
+- **To propose something new**: open an issue. It starts as Proposal. A product lead triages it.
 
-There are two primary sources for contributions:
-
-1.  **Our Public Roadmap**: Our [GitHub Projects board](https://github.com/orgs/schemalabz/projects/1) contains our high-level roadmap. When an item from the backlog is ready to be worked on, we move it to the "Ready" column. This signals that it's ready to be fleshed out into a full GitHub Issue.
-
-2.  **New Proposals**: If you have a new feature idea, a bug report, or a suggestion not on our roadmap, you can propose it directly.
-
-#### The Issue Creation Process
-
-Both roadmap items and new proposals are transformed into a formal GitHub Issue through a collaborative process between a contributor and an AI co-pilot.
-
-1.  A contributor takes a raw idea—either from the roadmap's "Ready" column or their own proposal.
-2.  They work through the idea with an AI assistant.
-3.  Through a collaborative dialogue, the AI helps the contributor clarify their thoughts, link it to a Feature Pillar (an existing Architectural Guide), and formulate a clear description.
-4.  The final output is a perfectly formatted GitHub Issue, ready to be created. Once the issue is created, it is ready to be picked up for development.
+Write the issue with an AI assistant. The assistant helps you clarify the idea, link it to the relevant architectural guide, and write a clear description.
 
 ### Collaborative Planning: The PRD
 
