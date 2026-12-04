@@ -294,8 +294,9 @@ export function RelatedSubjects({ subjectId, subjectName, cityId, current, city,
     });
 
     // The search box shows the query, so it carries the title in the reader's
-    // script; the index was asked with the authored one.
-    const searchHref = buildSearchHref({ query: localize(subjectName) });
+    // script; the index was asked with the authored one. A title is not a
+    // question, so the search page takes it as it is.
+    const searchHref = buildSearchHref({ query: localize(subjectName), literal: true });
 
     return (
         <section ref={sectionRef}>
@@ -304,8 +305,14 @@ export function RelatedSubjects({ subjectId, subjectName, cityId, current, city,
             {other && <RelatedElsewhere level={other} onOpen={onOpen} />}
             <div className="mt-4 flex justify-end">
                 <Button asChild variant="outline" size="sm">
+                    {/* One such link per subject is one search per subject for whoever
+                        follows them all. robots.txt keeps crawlers off the target;
+                        nofollow says the same on the link, and no prefetch keeps
+                        the browser from opening it before the reader does. */}
                     <Link
                         href={searchHref}
+                        rel="nofollow"
+                        prefetch={false}
                         onClick={() => captureEvent("subject_action", { action: 'search_related', subject_id: subjectId, city_id: cityId })}
                     >
                         <Search className="h-4 w-4 mr-2" aria-hidden="true" />

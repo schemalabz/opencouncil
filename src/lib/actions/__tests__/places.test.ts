@@ -4,6 +4,10 @@ import type { Result } from '@/lib/result';
 jest.mock('@/lib/discord-core', () => ({
     sendErrorAdminAlert: jest.fn().mockResolvedValue(undefined),
 }));
+// The budgets and the client caps have their own tests; here every call is inside them unless a case says otherwise.
+jest.mock('@/lib/rate-limit/publicWork', () => ({ claimSharedBudget: async () => ({ ok: true }) }));
+const mockAdmitClient = jest.fn();
+jest.mock('@/lib/rate-limit/request', () => ({ admitClient: (...args: unknown[]) => mockAdmitClient(...args) }));
 
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
@@ -12,14 +16,14 @@ global.fetch = mockFetch;
 // env it needs. The discord mock factory re-runs per isolated registry, which
 // gives a clean spy too. Mirrors src/lib/search/__tests__/hits.test.ts.
 const load = (deploymentEnv: string) => {
-    let actions!: typeof import('../actions');
+    let actions!: typeof import('../places');
     let discord!: { sendErrorAdminAlert: jest.Mock };
     jest.isolateModules(() => {
         jest.doMock('@/env.mjs', () => ({
             env: { GOOGLE_API_KEY: 'test-google-key', DEPLOYMENT_ENV: deploymentEnv },
         }));
         discord = require('@/lib/discord-core');
-        actions = require('../actions');
+        actions = require('../places');
     });
     return { ...actions, alert: discord.sendErrorAdminAlert };
 };
@@ -31,6 +35,7 @@ const googleReplies = (data: unknown) => {
 describe('Google Places outage alerting', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        mockAdmitClient.mockResolvedValue(true);
         jest.spyOn(console, 'error').mockImplementation(() => { });
         jest.spyOn(console, 'warn').mockImplementation(() => { });
         jest.spyOn(console, 'log').mockImplementation(() => { });
@@ -74,7 +79,9 @@ describe('Google Places outage alerting', () => {
         expect(alert.mock.calls[0][0].context).toEqual({ operation: 'details', status: 'REQUEST_DENIED' });
     });
 
-    it('alerts on every failed lookup, with no throttle', async () => {
+    // While Google refuses, every lookup fails the same way: each pause in a
+    // reader's typing, and each municipality of a search that names a place.
+    it('alerts once for a run of failed lookups, not once for each', async () => {
         const { getPlaceSuggestions, alert } = load('production');
         googleReplies({ status: 'REQUEST_DENIED' });
 
@@ -82,7 +89,23 @@ describe('Google Places outage alerting', () => {
         await getPlaceSuggestions({ input: 'Πατησ' });
         await getPlaceSuggestions({ input: 'Πατησίων 100' });
 
-        expect(alert).toHaveBeenCalledTimes(3);
+        expect(alert).toHaveBeenCalledTimes(1);
+    });
+
+    it('alerts for each kind of failure on its own', async () => {
+        const { getPlaceSuggestions, getPlaceDetails, alert } = load('production');
+
+        googleReplies({ status: 'REQUEST_DENIED' });
+        await getPlaceSuggestions({ input: 'Πατησίων 100' });
+        await getPlaceDetails({ placeId: 'abc' });
+        googleReplies({ status: 'OVER_QUERY_LIMIT' });
+        await getPlaceSuggestions({ input: 'Πατησίων 100' });
+
+        expect(alert.mock.calls.map(([payload]) => payload.context)).toEqual([
+            { operation: 'suggestions', status: 'REQUEST_DENIED' },
+            { operation: 'details', status: 'REQUEST_DENIED' },
+            { operation: 'suggestions', status: 'OVER_QUERY_LIMIT' },
+        ]);
     });
 
     it.each(['ZERO_RESULTS', 'NOT_FOUND', 'INVALID_REQUEST'])(
@@ -120,6 +143,7 @@ describe('Google Places outage alerting', () => {
 describe('Google Places status pass-through', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        mockAdmitClient.mockResolvedValue(true);
         jest.spyOn(console, 'error').mockImplementation(() => { });
         jest.spyOn(console, 'log').mockImplementation(() => { });
     });
@@ -160,5 +184,74 @@ describe('Google Places status pass-through', () => {
         expect(logged).toContain('Google Places autocomplete answered HTTP 500');
         expect(logged).not.toContain('test-google-key');
         expect(logged).not.toContain('Πατησίων');
+    });
+});
+
+describe('Address lookups as public endpoints', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockAdmitClient.mockResolvedValue(true);
+        jest.spyOn(console, 'error').mockImplementation(() => { });
+        jest.spyOn(console, 'log').mockImplementation(() => { });
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('answers a client past its cap with the spent-quota status and asks Google nothing', async () => {
+        const { getPlaceSuggestions, getPlaceDetails, alert } = load('production');
+        mockAdmitClient.mockResolvedValue(false);
+
+        const suggestions = await getPlaceSuggestions({ input: 'Πατησίων 100' });
+        const details = await getPlaceDetails({ placeId: 'abc' });
+
+        // The address fields word OVER_QUERY_LIMIT already, so a refusal needs no new message.
+        expect(suggestions.data?.status).toBe('OVER_QUERY_LIMIT');
+        expect(details.data?.status).toBe('OVER_QUERY_LIMIT');
+        expect(mockFetch).not.toHaveBeenCalled();
+        // The limiter reports its own refusals; the outage alert is for Google's.
+        expect(alert).not.toHaveBeenCalled();
+    });
+
+    it('counts suggestions and details on their own surfaces', async () => {
+        const { getPlaceSuggestions, getPlaceDetails } = load('production');
+        googleReplies({ status: 'ZERO_RESULTS' });
+
+        await getPlaceSuggestions({ input: 'Πατησίων 100' });
+        await getPlaceDetails({ placeId: 'abc' });
+
+        expect(mockAdmitClient.mock.calls).toEqual([['places-autocomplete'], ['places-details']]);
+    });
+
+    it.each([
+        ['a text longer than an address', { input: 'α'.repeat(201) }],
+        ['a location that is not a point', { input: 'Πατησίων', location: '37.9;23.7&key=x' }],
+        ['a country that is not a code', { input: 'Πατησίων', country: 'gr|country:us' }],
+        ['a language that is not a tag', { input: 'Πατησίων', language: 'el&key=x' }],
+    ])('refuses %s before it counts or asks', async (_what, data) => {
+        const { getPlaceSuggestions } = load('production');
+
+        const result = await getPlaceSuggestions(data);
+
+        expect(result.success).toBe(false);
+        expect(mockAdmitClient).not.toHaveBeenCalled();
+        expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('keeps the bias towards a point and the realm restriction that the field sends', async () => {
+        const { getPlaceSuggestions } = load('production');
+        googleReplies({ status: 'OK', predictions: [] });
+
+        await getPlaceSuggestions({ input: ' Rue de Rivoli ', location: '48.8566,2.3522', country: 'fr', language: 'fr' });
+
+        const sent = Object.fromEntries(new URL(mockFetch.mock.calls[0][0] as string).searchParams);
+        expect(sent).toMatchObject({
+            input: 'Rue de Rivoli',
+            location: '48.8566,2.3522',
+            radius: '40000',
+            components: 'country:fr',
+            language: 'fr',
+        });
     });
 });

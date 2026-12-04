@@ -3,6 +3,7 @@ import { Prisma, DiscussionStatus, type Realm, type AdministrativeBodyType, type
 import { noRecordingReason, takesPlace } from '@/lib/meetingLifecycleRules';
 import { stageSignalsFromPreview } from '@/lib/meetingStage';
 import { searchInRealm } from '@/lib/search/core';
+import { claimSharedBudget } from '@/lib/rate-limit/publicWork';
 import { openDateRange } from '@/lib/search/dateRange';
 import { getCities, getCity, getListedCityAtPoint } from '@/lib/db/cities';
 import { getHotSubjectsNearPoint, withDistances } from '@/lib/hotSubjects';
@@ -978,6 +979,11 @@ export async function mcpSearch(
         await requireRealmBodies(args.administrativeBodyIds, args.cityIds);
     }
 
+    // A semantic search embeds its query with a hosted model. A caller with
+    // a token is a known account. A caller without one shares a budget with
+    // every other: past it, the search still answers, on the words alone.
+    const semantic = !args.query || identity !== null || (await claimSharedBudget('mcp-anonymous-semantic')).ok;
+
     const response = await searchInRealm({
         query: args.query,
         cityIds: args.cityIds,
@@ -991,7 +997,7 @@ export async function mcpSearch(
         config: {
             size: args.pageSize,
             from: (args.page - 1) * args.pageSize,
-            enableSemanticSearch: true,
+            enableSemanticSearch: semantic,
             detailed: false,
             // This tool takes its filters as arguments, and the tool description
             // tells the caller to resolve names to ids first, so there is nothing
@@ -1001,7 +1007,7 @@ export async function mcpSearch(
             // two pages of one query can be computed over different city sets.
             extractFilters: false,
         },
-    }, currentRealm());
+    }, currentRealm(), { origin: { surface: 'mcp', automated: false } });
 
     // Stale-index hits (unreleased/deleted after indexing) are dropped inside
     // search() at the DB-hydration boundary, which also alerts admins. When

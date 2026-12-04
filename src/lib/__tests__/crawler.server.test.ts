@@ -1,7 +1,7 @@
 jest.mock('next/headers', () => ({ headers: jest.fn() }));
 
 import { headers } from 'next/headers';
-import { isCrawlerRequest } from '../crawler.server';
+import { isAutomatedClient, isCrawlerRequest } from '../crawler.server';
 
 const withUserAgent = (value: string | null) =>
     (headers as jest.Mock).mockResolvedValue(new Headers(value === null ? {} : { 'user-agent': value }));
@@ -40,5 +40,26 @@ describe('isCrawlerRequest', () => {
     it('treats a request without a User-Agent as a reader', async () => {
         withUserAgent(null);
         expect(await isCrawlerRequest()).toBe(false);
+    });
+});
+
+describe('isAutomatedClient', () => {
+    const from = (userAgent: string | null) => new Headers(userAgent === null ? {} : { 'user-agent': userAgent });
+
+    it.each([
+        'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+        'python-requests/2.32',
+        'curl/8.5.0',
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/120.0 Safari/537.36',
+    ])('recognises a program: %s', (userAgent) => {
+        expect(isAutomatedClient(from(userAgent))).toBe(true);
+    });
+
+    it('counts a request with no user agent as a program', () => {
+        expect(isAutomatedClient(from(null))).toBe(true);
+    });
+
+    it('lets a browser through', () => {
+        expect(isAutomatedClient(from('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'))).toBe(false);
     });
 });

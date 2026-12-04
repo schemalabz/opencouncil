@@ -51,6 +51,10 @@ export const searchErrorSchema = z.object({
             code: z.literal('SEARCH_ERROR'),
             message: z.string(),
         }),
+        z.object({
+            code: z.literal('RATE_LIMITED'),
+            message: z.string(),
+        }),
     ]),
 }).meta({ id: 'SearchError' });
 
@@ -162,6 +166,18 @@ export function searchError(error: unknown): NextResponse<SearchErrorBody> {
     return NextResponse.json<SearchErrorBody>({
         error: { code: 'SEARCH_ERROR', message: 'An error occurred while performing the search' },
     }, { status: 500 });
+}
+
+/** The response of POST /api/search to a client past its cap on searches (429, with `Retry-After` in seconds). */
+export function searchRateLimited(retryAfterMs: number): NextResponse<SearchErrorBody> {
+    return NextResponse.json<SearchErrorBody>({
+        error: { code: 'RATE_LIMITED', message: 'Too many searches from this client. Try again later.' },
+    }, { status: 429, headers: retryAfterHeader(retryAfterMs) });
+}
+
+/** The `Retry-After` header for a wait in milliseconds: whole seconds, rounded up. */
+export function retryAfterHeader(retryAfterMs: number): { 'Retry-After': string } {
+    return { 'Retry-After': String(Math.max(Math.ceil(retryAfterMs / 1000), 1)) };
 }
 
 /**

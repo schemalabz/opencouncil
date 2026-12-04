@@ -10,6 +10,7 @@ import SearchFilterSections from "./SearchFilterSections";
 import {
     DERIVED_FILTER_PARAM,
     DERIVED_FILTER_PARAMS,
+    LITERAL_QUERY_PARAM,
     filterDateRange,
     formatFilterDate,
     hasActiveSearchFilters,
@@ -89,6 +90,9 @@ export default function SearchPage() {
     // is keyed on something stable.
     const derivedParam = searchParams.get(DERIVED_FILTER_PARAM) || undefined;
     const derivedKeys = useMemo(() => parseDerivedKeys(derivedParam), [derivedParam]);
+    // The query came from a link as a text to search for, not from the box
+    // as a question: see LITERAL_QUERY_PARAM.
+    const literalQuery = searchParams.has(LITERAL_QUERY_PARAM);
 
     const filters = useMemo<SearchFilterParams>(
         () => ({ cityId, personId, partyId, adminBodyType, adminBodyId, tier, topicIds, dateFrom, dateTo }),
@@ -134,6 +138,11 @@ export default function SearchPage() {
                 for (const param of DERIVED_FILTER_PARAMS[key]) params.delete(param);
             }
             stillDerived = [];
+            // The mark of a literal query belongs to the query it came with.
+            // Enter on the same text is not another query.
+            if ((updates.query ?? '') !== (params.get('query') ?? '')) {
+                params.delete(LITERAL_QUERY_PARAM);
+            }
         } else {
             // The reader set or cleared the filter by hand: it is theirs now,
             // so it survives the next query instead of being re-derived.
@@ -308,7 +317,7 @@ export default function SearchPage() {
             return;
         }
 
-        const shouldExtract = derivedKeys.length === 0 && extractedQueryRef.current !== query;
+        const shouldExtract = !literalQuery && derivedKeys.length === 0 && extractedQueryRef.current !== query;
 
         setState(prev => ({ ...prev, isLoading: true, error: null }));
 
@@ -350,6 +359,16 @@ export default function SearchPage() {
             }, { skipQueryLog, searchId: searchIdRef.current ?? undefined });
 
             if (!isCurrentRun()) return;
+
+            // The server did not search: this client is past its cap. Shown
+            // as a failed search, which is what it is to the reader. Not
+            // thrown: it is no exception to report, and the query was not
+            // searched, so the next try may log it.
+            if (response.limited) {
+                lastLoggedQueryRef.current = null;
+                setState(prev => ({ ...prev, error: new Error('Too many searches'), isLoading: false, resultsFor: query }));
+                return;
+            }
 
             if (shouldExtract) extractedQueryRef.current = query;
 
@@ -447,7 +466,7 @@ export default function SearchPage() {
             });
             console.error('Search error:', err);
         }
-    }, [query, cityId, personId, partyId, adminBodyType, adminBodyId, tier, topicIds, dateFrom, dateTo, page, derivedKeys, applyDerivedFilters, toast]);
+    }, [query, cityId, personId, partyId, adminBodyType, adminBodyId, tier, topicIds, dateFrom, dateTo, page, derivedKeys, literalQuery, applyDerivedFilters, toast]);
 
     // Search when URL parameters change
     useEffect(() => {

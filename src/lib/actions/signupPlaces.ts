@@ -5,6 +5,8 @@ import { latitude, longitude } from "@/lib/zod-schemas/primitives";
 import { env } from "@/env.mjs";
 import { createCache, getAllCitiesMinimalCached, getCityWithGeometryCached } from "@/lib/cache";
 import { isPointInGeometry } from "@/lib/geo";
+import { geocode } from "@/lib/google/geo";
+import { admitClient } from "@/lib/rate-limit/request";
 import { getHotSubjectsNearPoint, withDistances } from "@/lib/hotSubjects";
 import { subjectPath } from "@/lib/landing/landingData";
 import { getRealmGeocoding } from "@/lib/realm";
@@ -118,12 +120,6 @@ export type ReverseGeocodeResult =
     | { ok: true; location: Location }
     | { ok: false; reason: "outside" | "not_found" | "unavailable" };
 
-type GeocodeResponse = {
-    status?: string;
-    error_message?: string;
-    results?: { formatted_address: string; geometry: { location: { lat: number; lng: number } } }[];
-};
-
 /**
  * Google's street or area at a grid cell, as a place inside the municipality.
  * Google's own coordinate for a street or an area near the boundary can fall
@@ -136,15 +132,11 @@ async function geocodeCell(
     language: string,
     geometry: GeoJSON.Geometry,
 ): Promise<Location | null> {
-    const params = new URLSearchParams({
+    const data = await geocode({
         latlng: `${lat},${lng}`,
         result_type: "route|neighborhood|sublocality|locality",
         language,
-        key: env.GOOGLE_API_KEY ?? "",
     });
-    const data = (await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${params}`).then((r) =>
-        r.json(),
-    )) as GeocodeResponse;
 
     if (data.status === "ZERO_RESULTS") return null;
     if (data.status !== "OK") {
@@ -181,6 +173,10 @@ export async function reverseGeocodePlace(input: PointInput): Promise<ReverseGeo
         return { ok: false, reason: "outside" };
     }
     if (!env.GOOGLE_API_KEY) return { ok: false, reason: "unavailable" };
+    // A lookup of a new cell is a billed request, and the cells of one
+    // municipality are thousands. Counted for a cached cell too: the cap is
+    // on how often one client asks, and a person asks a few times.
+    if (!(await admitClient("reverse-geocode"))) return { ok: false, reason: "unavailable" };
 
     const geometry = city.geometry;
     const { language } = getRealmGeocoding(city.realm);

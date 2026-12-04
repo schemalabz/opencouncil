@@ -1,34 +1,12 @@
-import { getPlaceSuggestions as fetchPlaceSuggestions, getPlaceDetails as fetchPlaceDetails } from './actions';
-import { ApiResult } from '@/lib/result';
+import { getPlaceSuggestions as fetchPlaceSuggestions, getPlaceDetails as fetchPlaceDetails } from './actions/places';
+import { placeFrom, suggestionsFrom, type PlacePoint, type PlaceSuggestionsResult } from '@/lib/google/placesShape';
 
-// Define types for Google API responses
+export type { PlaceSuggestion, PlaceSuggestionsResult } from '@/lib/google/placesShape';
+
 export type LatLng = {
     lat: number;
     lng: number;
 };
-
-export type PlaceSuggestion = {
-    id: string;
-    text: string;
-    placeId: string;
-};
-
-// The fields this module reads from a Google autocomplete prediction. The
-// server action passes Google's body through untyped.
-type PlacePrediction = {
-    place_id: string;
-    description: string;
-};
-
-// Error type for API failures
-export type PlaceSuggestionsError = {
-    type: 'API_ERROR' | 'NETWORK_ERROR';
-    message: string;
-    status?: string;
-};
-
-// Result type that can either be suggestions or an error
-export type PlaceSuggestionsResult = ApiResult<PlaceSuggestion[], PlaceSuggestionsError>;
 
 /**
  * Get place suggestions based on input text
@@ -69,37 +47,7 @@ export async function getPlaceSuggestions(
             };
         }
 
-        const response = result.data;
-
-        // Check for Google API error status (ZERO_RESULTS is not an error)
-        if (response.status !== 'OK') {
-            // ZERO_RESULTS is not an error, it's a valid response with no results
-            if (response.status === 'ZERO_RESULTS') {
-                return { data: [] };
-            }
-
-            return {
-                data: [],
-                error: {
-                    type: 'API_ERROR',
-                    message: `Google API error: ${response.status}${response.error_message ? `: ${response.error_message}` : ''}`,
-                    status: response.status
-                }
-            };
-        }
-
-        // Check if we have valid predictions
-        if (response.predictions && Array.isArray(response.predictions)) {
-            const predictions: PlacePrediction[] = response.predictions;
-            const suggestions = predictions.map((prediction) => ({
-                id: prediction.place_id,
-                placeId: prediction.place_id,
-                text: prediction.description
-            }));
-            return { data: suggestions };
-        }
-
-        return { data: [] };
+        return suggestionsFrom(result.data);
     } catch (error) {
         console.error('Error fetching place suggestions:', error);
         return {
@@ -115,7 +63,7 @@ export async function getPlaceSuggestions(
 /**
  * Get place details from a place ID
  */
-export async function getPlaceDetails(placeId: string, language?: string): Promise<{ text: string; coordinates: [number, number] } | null> {
+export async function getPlaceDetails(placeId: string, language?: string): Promise<PlacePoint | null> {
     if (!placeId) {
         return null;
     }
@@ -130,32 +78,13 @@ export async function getPlaceDetails(placeId: string, language?: string): Promi
             return null;
         }
 
-        const response = result.data;
-
-        // Check for Google API error status
-        if (response.status !== 'OK') {
-            console.error('Error getting place details:', response.status);
-            return null;
+        const place = placeFrom(result.data);
+        if (!place) {
+            console.error('Error getting place details:', result.data.status);
         }
-
-        // Check if we have a valid result
-        if (response.result && response.status === 'OK') {
-            const { formatted_address, geometry } = response.result;
-
-            if (!geometry || !geometry.location) {
-                console.error('Location geometry missing in place details');
-                return null;
-            }
-
-            return {
-                text: formatted_address,
-                coordinates: [geometry.location.lng, geometry.location.lat]
-            };
-        }
-
-        return null;
+        return place;
     } catch (error) {
         console.error('Error fetching place details:', error);
         return null;
     }
-} 
+}
