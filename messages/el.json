@@ -33,20 +33,32 @@
         "adminOnly": "Μόνο για διαχειριστές",
         "collapse": "Σύμπτυξη",
         "filter": "Φίλτρο: {label}",
-        "municipalityMap": "Χάρτης δήμου",
+        "municipalityMap": {
+            "municipality": "Χάρτης δήμου",
+            "region": "Χάρτης περιφέρειας"
+        },
         "webglNotSupported": "Ο διαδραστικός χάρτης δεν είναι διαθέσιμος",
         "webglFallbackMessage": "Ο browser σας δεν υποστηρίζει WebGL, που απαιτείται για τον διαδραστικό χάρτη. Βλέπετε μια στατική εκδοχή του χάρτη.",
         "transcript": "Απομαγνητοφώνηση",
         "meetingNavigation": "Πλοήγηση συνεδρίασης",
-        "searchAddressInMunicipality": "Αναζητήστε διεύθυνση στον δήμο {cityName}",
-        "searchAddressPlaceholder": "Αναζητήστε διεύθυνση στον δήμο {cityName}...",
+        "searchAddressInMunicipality": {
+            "municipality": "Αναζητήστε διεύθυνση στον δήμο {cityName}",
+            "region": "Αναζητήστε διεύθυνση στην περιφέρεια {cityName}"
+        },
+        "searchAddressPlaceholder": {
+            "municipality": "Αναζητήστε διεύθυνση στον δήμο {cityName}...",
+            "region": "Αναζητήστε διεύθυνση στην περιφέρεια {cityName}..."
+        },
         "selectedLocationsCount": "Επιλεγμένες τοποθεσίες ({count})",
         "remove": "Αφαίρεση",
         "removeShort": "Αφαίρ.",
         "noLocationsSelected": "Δεν έχετε επιλέξει τοποθεσίες ακόμα.",
         "noLocationsHint": "Χρησιμοποιήστε την αναζήτηση για να προσθέσετε τοποθεσίες ενδιαφέροντος.",
         "locationLabel": "Τοποθεσία {index}",
-        "locationSearchNoResults": "Δεν βρέθηκαν αποτελέσματα για \"{query}\" στον δήμο {cityName}",
+        "locationSearchNoResults": {
+            "municipality": "Δεν βρέθηκαν αποτελέσματα για \"{query}\" στον δήμο {cityName}",
+            "region": "Δεν βρέθηκαν αποτελέσματα για \"{query}\" στην περιφέρεια {cityName}"
+        },
         "locationSearchUnavailable": "Η υπηρεσία αναζήτησης τοποθεσιών δεν είναι διαθέσιμη προς το παρόν. Παρακαλώ δοκιμάστε ξανά αργότερα.",
         "locationSearchLimitExceeded": "Έχει γίνει υπέρβαση του ορίου αναζητήσεων. Παρακαλώ δοκιμάστε ξανά αργότερα.",
         "locationSearchApiError": "Σφάλμα υπηρεσίας αναζήτησης ({status}). Παρακαλώ δοκιμάστε ξανά.",
@@ -105,7 +117,10 @@
         "mcpShort": "MCP",
         "login": "Σύνδεση",
         "notificationsBreadcrumb": "Ενημερώσεις",
-        "petitionBreadcrumb": "Υποστήριξη Δήμου",
+        "petitionBreadcrumb": {
+            "municipality": "Υποστήριξη Δήμου",
+            "region": "Υποστήριξη Περιφέρειας"
+        },
         "explain": "Οδηγός τοπικής αυτοδιοίκησης",
         "explainShort": "Οδηγός",
         "canEditHint": "Ό,τι αλλάξετε δημοσιεύεται αμέσως.",
@@ -293,7 +308,10 @@
         "noItems": "Δεν υπάρχουν πόλεις στο OpenCouncil.",
         "allAdministrativeBodies": "Όλα τα όργανα",
         "filterByAdminBody": "Φιλτράρισμα ανά Διοικητικό Όργανο",
-        "citySections": "Ενότητες δήμου",
+        "citySections": {
+            "municipality": "Ενότητες δήμου",
+            "region": "Ενότητες περιφέρειας"
+        },
         "openConsultations": "{count, plural, one {# ανοιχτή διαβούλευση} other {# ανοιχτές διαβουλεύσεις}}",
         "widget": "Widget",
         "supportBadgeOfficialAthens": "Με την υποστήριξη του δήμου και της ΔΑΕΜ Α.Ε.",
@@ -416,12 +434,18 @@
         },
         "scheduleStatusDescription": "Μια συνεδρίαση που αναβάλλεται ή ακυρώνεται μένει ορατή. Το ημερολόγιο ενημερώνεται αυτόματα.",
         "scheduleStatusReason": "Αιτία",
-        "scheduleStatusReasonPlaceholder": "Όπως τη δημοσίευσε ο δήμος",
+        "scheduleStatusReasonPlaceholder": {
+            "municipality": "Όπως τη δημοσίευσε ο δήμος",
+            "region": "Όπως τη δημοσίευσε η περιφέρεια"
+        },
         "postponedFrom": "Από αναβολή της συνεδρίασης",
         "postponedFromNone": "Καμία",
         "postponedFromDescription": "Επιλέξτε τη συνεδρίαση που αναβλήθηκε, αν αυτή είναι η νέα της. Μόλις δημοσιευτεί αυτή, η παλιά κρύβεται από τους αναγνώστες.",
         "sessionNumber": "Αριθμός συνεδρίασης",
-        "sessionNumberDescription": "Όπως τον γράφει ο δήμος, π.χ. 15 για «15η». Μια συνεδρίαση που ακυρώθηκε κρατά τον αριθμό της, και η νέα συνεδρίαση μετά από αναβολή παίρνει τον ίδιο.",
+        "sessionNumberDescription": {
+            "municipality": "Όπως τον γράφει ο δήμος, π.χ. 15 για «15η». Μια συνεδρίαση που ακυρώθηκε κρατά τον αριθμό της, και η νέα συνεδρίαση μετά από αναβολή παίρνει τον ίδιο.",
+            "region": "Όπως τον γράφει η περιφέρεια, π.χ. 15 για «15η». Μια συνεδρίαση που ακυρώθηκε κρατά τον αριθμό της, και η νέα συνεδρίαση μετά από αναβολή παίρνει τον ίδιο."
+        },
         "format": "Μορφή",
         "formatOptions": {
             "inPerson": "Δια ζώσης",
@@ -1040,7 +1064,10 @@
         "youtubeChannelUrlPlaceholder": "https://youtube.com/@channel",
         "youtubeChannelUrlDescription": "Εισάγετε το URL του καναλιού YouTube για αυτό το διοικητικό όργανο.",
         "place": "Αίθουσα συνεδριάσεων",
-        "placePlaceholder": "π.χ. Αίθουσα Δημοτικού Συμβουλίου, Δημαρχείο",
+        "placePlaceholder": {
+            "municipality": "π.χ. Αίθουσα Δημοτικού Συμβουλίου, Δημαρχείο",
+            "region": "π.χ. Αίθουσα Περιφερειακού Συμβουλίου, κτίριο της Περιφέρειας"
+        },
         "placeDescription": "Εκεί συνεδριάζει το όργανο κατά κανόνα. Η σελίδα κάθε δια ζώσης συνεδρίασης τη δείχνει, εκτός αν η συνεδρίαση έχει δικό της τόπο.",
         "notificationBehavior": "Συμπεριφορά Ενημερώσεων",
         "notificationBehaviorDescription": "Επιλέξτε τη συμπεριφορά των ενημερώσεων για συνεδριάσεις αυτού του οργάνου.",
@@ -1229,9 +1256,15 @@
         "imageUpdated": "Η εικόνα ενημερώθηκε",
         "imageUpdateFailed": "Η ενημέρωση της εικόνας απέτυχε",
         "relatedSubjects": "Σχετικά θέματα",
-        "relatedOtherCities": "Άλλοι δήμοι",
+        "relatedOtherCities": {
+            "municipality": "Άλλοι δήμοι",
+            "region": "Αλλού"
+        },
         "relatedSeeMore": "Δες περισσότερα στην αναζήτηση",
-        "relatedSameCity": "Στον ίδιο δήμο, στον χρόνο",
+        "relatedSameCity": {
+            "municipality": "Στον ίδιο δήμο, στον χρόνο",
+            "region": "Στην ίδια περιφέρεια, στον χρόνο"
+        },
         "relatedCurrent": "Αυτό το θέμα",
         "relatedRecurring": "Παρόμοια θέματα μέσα σε έξι μήνες"
     },
