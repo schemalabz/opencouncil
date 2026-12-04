@@ -1,4 +1,4 @@
-import { allowance, clientIp, hashIdentifier, MemoryWindows, type Cap } from "../rules";
+import { allowance, clientIp, MemoryWindows, type Cap } from "../rules";
 
 const address: Cap = { name: "address", key: "k:address", max: 5, windowMs: 3_600_000 };
 const ip: Cap = { name: "ip", key: "k:ip", max: 30, windowMs: 3_600_000 };
@@ -42,15 +42,6 @@ describe("clientIp", () => {
         expect(clientIp(new Headers())).toBeNull();
         expect(clientIp(new Headers({ "x-forwarded-for": "1.2.3.4, 203.0.113.9" }))).toBeNull();
         expect(clientIp(new Headers({ "do-connecting-ip": " " }))).toBeNull();
-    });
-});
-
-describe("hashIdentifier", () => {
-    it("is one key per address, whatever the case and spacing", () => {
-        expect(hashIdentifier("s", "Anna@Example.com ")).toBe(hashIdentifier("s", "anna@example.com"));
-        expect(hashIdentifier("s", "anna@example.com")).not.toBe(hashIdentifier("s", "anna@example.org"));
-        expect(hashIdentifier("s", "anna@example.com")).not.toBe(hashIdentifier("t", "anna@example.com"));
-        expect(hashIdentifier("s", "anna@example.com")).not.toContain("anna");
     });
 });
 

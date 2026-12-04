@@ -1,5 +1,5 @@
 /** @jest-environment node */
-jest.mock("@/env.mjs", () => ({ env: { DEPLOYMENT_ENV: "production", NEXTAUTH_SECRET: "test-secret" } }));
+jest.mock("@/env.mjs", () => ({ env: { NEXTAUTH_SECRET: "test-secret" } }));
 const mockIncr = jest.fn();
 jest.mock("@/lib/cache/valkey", () => ({
     cacheIncrWindow: (...args: unknown[]) => mockIncr(...args),
@@ -10,7 +10,8 @@ jest.mock("@/lib/discord-core", () => ({ sendAdminAlert: jest.fn() }));
 
 import { mintHmacToken } from "@/lib/hmacToken";
 import { addressGroup } from "@/lib/utils/clientAddress.cjs";
-import { CLIENT_CAPS, SHARED_BUDGETS, claimClientWork, claimClientWorkAt, claimSharedBudget } from "../publicWork";
+import { RATE_LIMIT_KEY_PREFIX } from "../limiter";
+import { ADDRESS_CAPS, CLIENT_CAPS, SHARED_BUDGETS, claimAddressWork, claimClientWork, claimClientWorkAt, claimSharedBudget } from "../publicWork";
 
 const DAY = 24 * 60 * 60_000;
 const from = (ip: string) => new Headers({ "do-connecting-ip": ip });
@@ -33,7 +34,7 @@ beforeEach(() => {
 describe("claimClientWork", () => {
     it("counts the request against the address that the ingress named", async () => {
         expect(await claimClientWork("search", from("203.0.113.9"))).toEqual({ ok: true });
-        expect(mockIncr).toHaveBeenCalledWith(`rate-limit:production:search:client:${CLIENT}`, CLIENT_CAPS.search.windowMs);
+        expect(mockIncr).toHaveBeenCalledWith(`${RATE_LIMIT_KEY_PREFIX}:search:client:${CLIENT}`, CLIENT_CAPS.search.windowMs);
     });
 
     // A counter key reaches the log when Valkey fails, and the store is not a place for addresses.
@@ -48,7 +49,7 @@ describe("claimClientWork", () => {
         await claimClientWork("search", from("2a02:587:1a2b:3c4d:ffff:ffff:ffff:ffff"));
 
         expect(counted()[0]).toBe(counted()[1]);
-        expect(counted()[0]).not.toBe(`rate-limit:production:search:client:${CLIENT}`);
+        expect(counted()[0]).not.toBe(`${RATE_LIMIT_KEY_PREFIX}:search:client:${CLIENT}`);
     });
 
     it("refuses the request past the cap of its surface", async () => {
@@ -81,8 +82,8 @@ describe("claimClientWork", () => {
         await claimClientWork("places-details", from("203.0.113.9"));
 
         expect(mockIncr.mock.calls).toEqual([
-            [`rate-limit:production:places-details:client:${CLIENT}`, CLIENT_CAPS["places-details"].windowMs],
-            [`rate-limit:production:places-details:client-day:${CLIENT}`, DAY],
+            [`${RATE_LIMIT_KEY_PREFIX}:places-details:client:${CLIENT}`, CLIENT_CAPS["places-details"].windowMs],
+            [`${RATE_LIMIT_KEY_PREFIX}:places-details:client-day:${CLIENT}`, DAY],
         ]);
     });
 
@@ -97,12 +98,12 @@ describe("claimClientWork", () => {
 
         await claimClientWork("places-details", from("203.0.113.9"));
 
-        expect(counted()).toEqual([`rate-limit:production:places-details:client:${CLIENT}`]);
+        expect(counted()).toEqual([`${RATE_LIMIT_KEY_PREFIX}:places-details:client:${CLIENT}`]);
     });
 
     it("counts an address that was read earlier the same way", async () => {
         await claimClientWorkAt("search", "203.0.113.9");
-        expect(counted()).toEqual([`rate-limit:production:search:client:${CLIENT}`]);
+        expect(counted()).toEqual([`${RATE_LIMIT_KEY_PREFIX}:search:client:${CLIENT}`]);
 
         mockIncr.mockClear();
         expect(await claimClientWorkAt("search", null)).toEqual({ ok: true });
@@ -110,11 +111,41 @@ describe("claimClientWork", () => {
     });
 });
 
+describe("claimAddressWork", () => {
+    it("counts every client on the key of the address, whatever its case and spacing", async () => {
+        expect(await claimAddressWork("contact-form", " Maria@Example.org")).toEqual({ ok: true });
+        await claimAddressWork("contact-form", "maria@example.org");
+
+        expect(counted()[0]).toBe(counted()[1]);
+        expect(mockIncr).toHaveBeenCalledWith(counted()[0], ADDRESS_CAPS["contact-form"].windowMs);
+    });
+
+    // An email address is personal data, and a counter key reaches the log when Valkey fails.
+    it("keeps the address out of the counter key", async () => {
+        await claimAddressWork("magic-link", "maria@example.org");
+
+        expect(counted()[0]).toMatch(new RegExp(`^${RATE_LIMIT_KEY_PREFIX}:magic-link:address:[0-9a-f]{64}$`));
+    });
+
+    it("keeps the counts of two surfaces apart", async () => {
+        await claimAddressWork("magic-link", "maria@example.org");
+        await claimAddressWork("contact-form", "maria@example.org");
+
+        expect(counted()[0]).not.toBe(counted()[1]);
+    });
+
+    it("refuses the email past the cap of the address", async () => {
+        full(":address:");
+
+        expect(await claimAddressWork("magic-link", "maria@example.org")).toMatchObject({ ok: false, retryAfterMs: 5000 });
+    });
+});
+
 describe("claimSharedBudget", () => {
     it("counts every client on one key", async () => {
         expect(await claimSharedBudget("google-places-details")).toEqual({ ok: true });
         expect(mockIncr).toHaveBeenCalledWith(
-            "rate-limit:production:google-places-details:all",
+            `${RATE_LIMIT_KEY_PREFIX}:google-places-details:all`,
             SHARED_BUDGETS["google-places-details"].windowMs,
         );
     });

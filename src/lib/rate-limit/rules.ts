@@ -1,17 +1,16 @@
-import { createHmac } from "node:crypto";
 import { addressGroup, connectingAddress } from "@/lib/utils/clientAddress.cjs";
 
 /**
  * The pure rules of the rate limiter: what a cap is, when a set of counts
- * refuses, which client a request came from, and how an identity
- * becomes a key. The limiter (limiter.ts) counts; tests need no store.
+ * refuses, and which client a request came from. The limiter (limiter.ts)
+ * counts; tests need no store.
  */
 
 /** One ceiling on one counter: at most `max` hits per `windowMs`. */
 export interface Cap {
-    /** What the cap guards, for the refusal and the alert: "address", "ip", "all". */
+    /** What the cap guards, for the refusal and the alert: "client", "address", "all". */
     name: string;
-    /** The counter. Names the surface and the identity: "rate-limit:magic-link:ip:203.0.113.9". */
+    /** The counter. Names the surface and the identity, as a keyed hash: "rate-limit:production:magic-link:client:9363b350…". */
     key: string;
     max: number;
     windowMs: number;
@@ -55,15 +54,6 @@ export function allowance(samples: WindowSample[]): Allowance {
 export function clientIp(headers: Headers): string | null {
     const address = connectingAddress((name) => headers.get(name));
     return address ? addressGroup(address) : null;
-}
-
-/**
- * A key for an identity that is personal data, such as an email address.
- * Keyed, so a dump of the store gives up no address, and the purpose prefix
- * keeps it apart from every other use of the secret.
- */
-export function hashIdentifier(secret: string, value: string): string {
-    return createHmac("sha256", secret).update(`rate-limit:${value.trim().toLowerCase()}`).digest("hex");
 }
 
 /** How many keys the in-process store holds before a hit sweeps the expired ones. */
