@@ -202,7 +202,7 @@ When the agenda has something that a person must decide, a second alert follows,
 
 **Rate limit alerts:**
 
-The shared rate limiter (`src/lib/rate-limit/limiter.ts`) caps the emails that a public form can send. The magic-link sign-in has a cap per address and a cap per client. The contact form has a cap per client, a cap per address and a cap on the whole form. When a cap refuses a request, one alert names the surface and the cap. The same cap is not reported again for an hour. The alert carries no address and no client, only the cap:
+The shared rate limiter (`src/lib/rate-limit/limiter.ts`) caps the paid work that a request without a session can start: emails, model calls, Google lookups, task-server jobs. `docs/guides/public-work-limits.md` lists every cap. The magic-link sign-in has a cap per address and a cap per client. The contact form has a cap per client, a cap per address and a cap on the whole form. When a cap refuses a request, one alert names the surface and the cap. The same cap is not reported again for an hour. The alert carries no address and no client, only the cap:
 
 ```
 🚦 Rate limit reached: magic-link

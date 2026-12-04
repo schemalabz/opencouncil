@@ -20,19 +20,21 @@ When an entry point needs no session and reaches a paid service, answer each of 
 | **Ceiling.** What is the most a day can cost? | A cap per client and a shared budget, both in `src/lib/rate-limit/publicWork.ts`. |
 | **Visibility.** Who called, and how much? | The limiter alerts Discord on the first refusal of a cap in an hour. Every search logs its entry point and whether a program sent it, next to the id of the search. The request record of the same trace holds the path, the user agent and the client address (`docs/infrastructure.md`, Logs). |
 
-## The two kinds of ceiling
+## The three kinds of ceiling
 
-Both live in `src/lib/rate-limit/publicWork.ts`, which holds one table for each. They use the shared limiter (`src/lib/rate-limit/limiter.ts`): the counts are in Valkey, so every container sees the same window. Without `CACHE_URL` the counts are in the memory of the process.
+All three live in `src/lib/rate-limit/publicWork.ts`, which holds one table for each. They use the shared limiter (`src/lib/rate-limit/limiter.ts`): the counts are in Valkey, so every container sees the same window. Without `CACHE_URL` the counts are in the memory of the process.
 
-**A cap per client** counts the requests of one network address at the entry point (`claimClientWork`). Where the entry point decides later whether the work starts, the cap counts where the work starts (`claimClientWorkAt`), as `decision-poll` does. An IPv6 client is its /64 (`addressGroup` in `src/lib/utils/clientAddress.cjs`). A counter key holds a keyed hash of the address, never the address. The cap stops a script. It does not stop a slow crawler, which stays under any cap that a person can live with. Where the work draws on a shared budget, the cap has a second part per day, so that one client cannot spend the budget alone. The place lookups of a search are the exception: see "What the numbers mean".
+**A cap per client** counts the requests of one network address at the entry point (`claimClientWork`). Where the entry point decides later whether the work starts, the cap counts where the work starts (`claimClientWorkAt`), as `decision-poll` does. `reverse-geocode` is the exception on purpose. It also counts a cell that the cache already holds. Its cap is on how often one client asks, and a person asks a few times. An IPv6 client is its /64 (`addressGroup` in `src/lib/utils/clientAddress.cjs`). A counter key holds a keyed hash of the address, never the address. The cap stops a script. It does not stop a slow crawler, which stays under any cap that a person can live with. Where the work draws on a shared budget per day, the cap has a second part per day, so that one client cannot spend the budget alone. The place lookups of a search are the exception: see "What the numbers mean". The contact form has no part per day, because its budget is per hour. The cap per client of the contact form holds one client to 5 in each of its own hour windows. The window of the client and the window of the budget do not start at the same time. So one client can send up to 10 of the 60 in one window of the budget.
 
 **A shared budget** counts the billed calls where the call is made, whoever asked for it (`claimSharedBudget`). It is the real ceiling. When it is spent, the work stops for every caller until the window ends. Put the claim inside the cached function, so that only a cache miss counts.
 
-Both fail open: when Valkey does not answer, the request goes through uncounted, and the team gets one alert per ten minutes. A count waits at most one second for Valkey. After such a wait, the counts of the next five seconds do not wait. The cache of the paid answers is in the same Valkey, so the answers are paid again in that time.
+**A cap per address** counts the emails to one email address, from every client together (`claimAddressWork`). A sign-in email has one (5 per hour) and the contact form has one (3 per hour). The key holds a keyed hash of the address.
 
-The cache of the paid answers is the Next cache (`createCache`). Its namespace changes with each build, so each deploy starts it again, and the first search for each known text or place after a deploy pays again.
+All of them fail open: when Valkey does not answer, the request goes through uncounted, and the team gets one alert per ten minutes. A count waits at most one second for Valkey. After such a wait, the counts of the next five seconds do not wait. The cached paid answers are in the same Valkey, so they are paid again in that time.
 
-Three paid answers have no cache: the suggestions and the place details of the address fields (`getPlaceSuggestions`, `getPlaceDetails`), and `GET /api/geocode`. None had one before these limits. Their caps and budgets bound the cost of a repeat.
+Where a paid answer is cached, the cache is the Next cache (`createCache`). Its namespace changes with each build, so each deploy starts it again, and the first search for each known text or place after a deploy pays again.
+
+These Google lookups have no cache: the suggestions and the place details of an address field (`getPlaceSuggestions`, `getPlaceDetails`), and `GET /api/geocode`. None of the three had a cache before these limits. Their caps and budgets bound the cost of a repeat. The reverse geocode of the signup and the place lookups of a search have a cache.
 
 ### Caps per client
 
@@ -45,6 +47,8 @@ Three paid answers have no cache: the suggestions and the place details of the a
 | `geocode` | 40 per 10 minutes | 300 | `GET /api/geocode` | 429 |
 | `reverse-geocode` | 20 per 10 minutes | 300 | `reverseGeocodePlace` | Answers `unavailable` |
 | `decision-poll` | 10 per hour | 60 | `requestPollDecisionForSubject`, counted on a job start in `src/lib/tasks/pollDecisions.ts`. A click that joins a running poll is not counted | Status `refused` |
+| `magic-link` | 30 per hour | | the `signIn` callback of `src/auth.ts`, before each sign-in email | The sign-in page names the wait |
+| `contact-form` | 5 per hour | | `submitContactForm` | The form answers "Too many requests" |
 
 The search page searches at each pause in typing, so one question is three or four readings. That is why the cap on readings counts only the ones that are paid, and why it is higher than a count of questions suggests.
 
@@ -61,6 +65,7 @@ A query longer than 300 characters (`MAX_EXTRACTION_QUERY_LENGTH`) is not read f
 | `google-geocoding` | 2,000 per day | `src/lib/google/geo.ts` | The lookup answers `OVER_QUERY_LIMIT` |
 | `decision-poll` | 300 per day | `src/lib/tasks/pollDecisions.ts`, polls that readers start | Status `refused` |
 | `mcp-anonymous-semantic` | 5,000 per hour | `src/lib/mcp/data.ts`, callers without a token | The search runs on the words alone |
+| `contact-form` | 60 per hour | `src/lib/actions/contact.ts`, emails of the contact form | The form answers "Too many requests" |
 
 A window starts at the first hit and lasts its length. It is not a calendar day.
 
@@ -76,7 +81,7 @@ The place lookups of a search are the exception. They have no part per client, b
 
 A shared budget can also be spent by several clients together. The feature is then off for every reader until the window ends. The other choice is no ceiling.
 
-Not counted here: the hosted embedding of a search on the page, the map and the API. The cap of `search` per client is its only bound.
+Not counted here: the hosted embedding of a search on the page, the map and the API. It has no cache either. The cap of `search` per client is its only bound.
 
 ## Business rules
 
@@ -88,7 +93,7 @@ Not counted here: the hosted embedding of a search on the page, the map and the 
 - The MCP server has no cap per client. claude.ai and ChatGPT reach it from a few addresses that all their users share. Notis (`services/notis`) calls it without a token too, so the searches of Notis share the budget `mcp-anonymous-semantic` with every other caller without a token.
 - Every Places or Geocoding request of the app leaves from `src/lib/google/geo.ts`. A new use of those APIs goes through that module, so that it is counted.
 - Avoid one link per record to a URL that starts paid work when it opens. Where one exists (the "see more" link of a subject), it has `rel="nofollow"`, its target is disallowed in `robots.txt`, and the target is cheap for a program.
-- The contact form has its own, older limiter (`src/lib/rateLimit.ts`). The sign-in emails have none. Neither is on the shared limiter yet.
+- The two public forms that send an email have their caps in the same table: the sign-in email (`src/lib/auth/magicLinkLimit.ts`) and the contact form (`src/lib/actions/contact.ts`). Each counts the client first, then the address, so that a client past its cap does not use up the count of an address.
 
 ## What an alert means
 
