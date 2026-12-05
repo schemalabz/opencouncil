@@ -50,7 +50,7 @@ const mockEnv: { YOUTUBE_API_KEY?: string; NEXTAUTH_URL: string } = {
 };
 jest.mock('@/env.mjs', () => ({ env: mockEnv }));
 
-import { pollLivestreamsForRecentMeetings, matchMeetingToVideo } from '../pollLivestreams';
+import { pollLivestreamsForRecentMeetings, matchMeetingToVideo, plausibleRecordings } from '../pollLivestreams';
 
 const CHANNEL = 'https://www.youtube.com/@cityofathens.youtube';
 
@@ -129,6 +129,43 @@ describe('matchMeetingToVideo', () => {
         );
         expect(result).toEqual({ decision: 'match', videoId: 'v1', confidence: 0.9, reasoning: 'aligned' });
         expect(mockAiChat).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('plausibleRecordings', () => {
+    const meetingTime = new Date('2026-06-10T18:00:00Z');
+    const video = (overrides: Record<string, unknown>) => ({ ...VIDEO, ...overrides });
+
+    it('drops a video that started more than 12 hours from the meeting', () => {
+        const old = video({ videoId: 'old', startedAt: '2026-06-03T18:00:00Z', durationSec: 3 * 3600 });
+        const current = video({ videoId: 'current', startedAt: '2026-06-10T17:55:00Z', durationSec: 3 * 3600 });
+        expect(plausibleRecordings(meetingTime, [old, current]).map(v => v.videoId)).toEqual(['current']);
+    });
+
+    it('reads the start of the broadcast before the publish time', () => {
+        // Published the next morning, but the stream began with the meeting.
+        const stream = video({ publishedAt: '2026-06-11T09:00:00Z', startedAt: '2026-06-10T18:05:00Z' });
+        expect(plausibleRecordings(meetingTime, [stream])).toHaveLength(1);
+    });
+
+    it('drops a stream that broke off within a minute, and keeps a two-minute meeting', () => {
+        const brokenOff = video({ videoId: 'broken-off', startedAt: '2026-06-10T18:00:00Z', durationSec: 21 });
+        const shortMeeting = video({ videoId: 'short-meeting', startedAt: '2026-06-10T18:05:00Z', durationSec: 116 });
+        expect(plausibleRecordings(meetingTime, [brokenOff, shortMeeting]).map(v => v.videoId)).toEqual(['short-meeting']);
+    });
+
+    it('keeps a video with no start time or length, as a cache entry written before the fields', () => {
+        expect(plausibleRecordings(meetingTime, [VIDEO])).toEqual([VIDEO]);
+    });
+
+    it('keeps a one-minute video that started exactly 12 hours before or after the meeting', () => {
+        const before = video({ videoId: 'before', startedAt: '2026-06-10T06:00:00Z', durationSec: 60 });
+        const after = video({ videoId: 'after', startedAt: '2026-06-11T06:00:00Z', durationSec: 60 });
+        expect(plausibleRecordings(meetingTime, [before, after]).map(v => v.videoId)).toEqual(['before', 'after']);
+    });
+
+    it('keeps a video with no start time and no publish time', () => {
+        expect(plausibleRecordings(meetingTime, [video({ publishedAt: '' })])).toHaveLength(1);
     });
 });
 
@@ -425,5 +462,16 @@ describe('pollLivestreamsForRecentMeetings', () => {
 
         expect(mockResolveChannelId).toHaveBeenCalledTimes(1);
         expect(mockListRecentChannelVideos).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not call the matcher when no video started near the meeting', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockListRecentChannelVideos.mockResolvedValue([{ ...VIDEO, startedAt: '2026-06-03T18:00:00Z' }]);
+
+        const summary = await pollLivestreamsForRecentMeetings();
+
+        expect(mockAiChat).not.toHaveBeenCalled();
+        expect(summary.results[0]).toMatchObject({ decision: 'no_match', action: 'skipped' });
     });
 });

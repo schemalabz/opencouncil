@@ -33,6 +33,12 @@ const MAX_AUTO_TRANSCRIBE_ATTEMPTS = 5;
 const ERROR_PREVIEW_LENGTH = 200;
 /** Transcribe statuses that mean "already handled" — anything but a failed attempt. */
 const TRANSCRIBE_ACTIVE_STATUSES = new Set(["pending", "processing", "running", "succeeded"]);
+/**
+ * A shorter video is a stream that broke off at its start. Matched, it would be transcribed in
+ * place of the restart, which is still live and not listed yet, and the meeting would count as
+ * done. Kept low because some committee meetings last only two minutes (Sparta, Xylokastro).
+ */
+const MIN_RECORDING_SECONDS = 60;
 
 function meetingKey(cityId: string, meetingId: string): string {
     return `${cityId}:${meetingId}`;
@@ -52,7 +58,7 @@ export interface LivestreamMatchDecision {
 
 const MATCH_SYSTEM_PROMPT = `You match a Greek municipal council meeting to its livestream video on the body's official YouTube channel.
 
-You are given one meeting (title, scheduled date/time, administrative body, agenda subjects) and a list of recent videos from the channel (id, title, publish date).
+You are given one meeting (title, scheduled date/time, administrative body, agenda subjects) and a list of recent videos from the channel (id, title, publish date, start time, length in minutes). Every video started within 12 hours of the meeting.
 
 Decide which single video IS the recording/livestream of THIS specific meeting, and return ONLY a JSON object:
 {
@@ -66,8 +72,24 @@ Rules:
 - "match": exactly one video clearly corresponds to this meeting (title and date align). Set videoId and a confidence reflecting certainty.
 - "no_match": no video corresponds to this meeting (it may not be uploaded yet). Use this when unsure rather than guessing.
 - "multiple_meetings": the best-matching video appears to cover MORE THAN ONE council meeting in a single stream (e.g. a "Λογοδοσία" special session combined with a "Τακτική Συνεδρίαση", or two numbered sessions in one title). Do NOT pick such a video as a match — these are handled manually. Set videoId to the offending video and explain.
-- Greek council titles often include a session number and a date (e.g. "21η Τακτική Συνεδρίαση 10/06/2026"). Use both the title and the publish date to judge alignment.
+- Greek council titles often include a session number and a date (e.g. "21η Τακτική Συνεδρίαση 10/06/2026"). Use the title, the start time and the length to judge alignment.
 - Return strictly valid JSON, no markdown, no extra text.`;
+
+/**
+ * The videos that can be the recording of a meeting at meetingTime: started within the
+ * ±12h window around it, and not too short to be a meeting. Each one left out is one
+ * the matcher need not read, and with none left the matcher is not called at all.
+ *
+ * A video with no length (a cache entry from before the field existed) passes the
+ * length check, so that a gap in the data never hides a recording.
+ */
+export function plausibleRecordings(meetingTime: Date, videos: YouTubeVideo[]): YouTubeVideo[] {
+    return videos.filter(video => {
+        const startedAt = Date.parse(video.startedAt ?? video.publishedAt);
+        if (Number.isFinite(startedAt) && Math.abs(startedAt - meetingTime.getTime()) > WINDOW_MS) return false;
+        return video.durationSec === undefined || video.durationSec >= MIN_RECORDING_SECONDS;
+    });
+}
 
 /**
  * Asks the LLM to match a meeting to one of the channel's recent videos.
@@ -87,7 +109,7 @@ export async function matchMeetingToVideo(
     videos: YouTubeVideo[],
 ): Promise<LivestreamMatchDecision> {
     if (videos.length === 0) {
-        return { decision: 'no_match', confidence: 1, reasoning: 'No recent videos on the channel.' };
+        return { decision: 'no_match', confidence: 1, reasoning: 'No video on the channel can be the recording of this meeting.' };
     }
 
     const userPrompt = JSON.stringify({
@@ -107,6 +129,8 @@ export async function matchMeetingToVideo(
             videoId: v.videoId,
             title: v.title,
             publishedAt: v.publishedAt,
+            startedAt: v.startedAt,
+            lengthMinutes: v.durationSec === undefined ? undefined : Math.round(v.durationSec / 60),
         })),
     }, null, 2);
 
@@ -294,7 +318,7 @@ export async function pollLivestreamsForRecentMeetings(
         const channelUrl = meeting.administrativeBody!.youtubeChannelUrl!;
 
         try {
-            const videos = await getChannelVideos(channelUrl);
+            const videos = plausibleRecordings(meeting.dateTime, await getChannelVideos(channelUrl));
             const decision = await matchMeetingToVideo(
                 {
                     name: meetingLabelInCity(meeting, 'el'),
