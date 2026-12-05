@@ -10,7 +10,7 @@ jest.mock('@/lib/cache/valkey', () => ({
     cacheSetJSON: (...args: unknown[]) => mockCacheSetJSON(...args),
 }));
 
-import { listRecentChannelVideos } from '../youtube';
+import { listRecentChannelVideos, parseIsoDurationSeconds } from '../youtube';
 
 const CHANNEL_ID = 'UCX5CxaBSCrAJxQawnE1sKHw';
 
@@ -49,6 +49,7 @@ function finished(id: string, title = id) {
         id,
         snippet: { title, publishedAt: '2026-07-03T09:13:39Z', liveBroadcastContent: 'none' },
         liveStreamingDetails: { actualStartTime: '2026-07-03T10:06:46Z', actualEndTime: '2026-07-03T12:40:21Z' },
+        contentDetails: { duration: 'PT2H33M35S' },
     };
 }
 function plainUpload(id: string, title = id) {
@@ -83,6 +84,27 @@ describe('listRecentChannelVideos', () => {
         const videos = await listRecentChannelVideos(CHANNEL_ID);
 
         expect(videos.map(v => v.videoId)).toEqual(['a', 'b']);
+    });
+
+    it('asks for the length, and keeps the start of the broadcast and the length', async () => {
+        installFetch(['a', 'b'], { a: finished('a'), b: plainUpload('b') });
+
+        const videos = await listRecentChannelVideos(CHANNEL_ID);
+
+        const videosCall = (global.fetch as jest.Mock).mock.calls.map(([url]) => new URL(String(url)))
+            .find(url => url.pathname.endsWith('/videos'))!;
+        expect(videosCall.searchParams.get('part')).toBe('snippet,liveStreamingDetails,contentDetails');
+        expect(videos[0]).toMatchObject({ startedAt: '2026-07-03T10:06:46Z', durationSec: 2 * 3600 + 33 * 60 + 35 });
+        // An upload has no broadcast: it starts when it is published, and here YouTube gave no length.
+        expect(videos[1]).toMatchObject({ startedAt: '2026-07-03T09:13:39Z', durationSec: undefined });
+    });
+
+    it('reads a length of zero as no length', async () => {
+        installFetch(['a'], { a: { ...finished('a'), contentDetails: { duration: 'P0D' } } });
+
+        const videos = await listRecentChannelVideos(CHANNEL_ID);
+
+        expect(videos[0].durationSec).toBeUndefined();
     });
 
     it('excludes scheduled ("upcoming") and in-progress ("live") streams', async () => {
@@ -142,5 +164,22 @@ describe('listRecentChannelVideos', () => {
 
         expect(videos.map(v => v.videoId)).toEqual(['cached']);
         expect(global.fetch).not.toHaveBeenCalled();
+    });
+});
+
+describe('parseIsoDurationSeconds', () => {
+    it.each([
+        ['PT2H33M35S', 9215],
+        ['PT8M', 480],
+        ['PT45S', 45],
+        ['P1DT2H', 26 * 3600],
+        ['P0D', 0],
+    ])('reads %s as %d seconds', (duration, seconds) => {
+        expect(parseIsoDurationSeconds(duration)).toBe(seconds);
+    });
+
+    it('returns undefined for a missing or malformed duration', () => {
+        expect(parseIsoDurationSeconds(undefined)).toBeUndefined();
+        expect(parseIsoDurationSeconds('2h')).toBeUndefined();
     });
 });
