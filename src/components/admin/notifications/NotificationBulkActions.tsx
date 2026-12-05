@@ -149,19 +149,11 @@ export function NotificationBulkActions({
             <div className="flex items-center gap-4">
                 {/* Select All Checkbox */}
                 <div className="flex items-center gap-2">
-                    <div className="relative flex items-center">
-                        <Checkbox
-                            checked={isAllSelected}
-                            onCheckedChange={handleSelectAll}
-                            aria-label="Select all meetings"
-                        />
-                        {/* Visual indicator for indeterminate state */}
-                        {isPartiallySelected && !isAllSelected && (
-                            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none">
-                                <div className="w-1.5 h-1.5 rounded-full bg-current" />
-                            </div>
-                        )}
-                    </div>
+                    <Checkbox
+                        checked={isAllSelected ? true : isPartiallySelected ? "indeterminate" : false}
+                        onCheckedChange={handleSelectAll}
+                        aria-label="Select all meetings"
+                    />
                     <span className="text-sm text-muted-foreground">
                         {selectedMeetingKeys.size > 0
                             ? `${selectedMeetingKeys.size} selected`
