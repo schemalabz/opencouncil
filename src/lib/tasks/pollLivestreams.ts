@@ -5,9 +5,9 @@ import { aiChat } from "../ai";
 import { resolveChannelId, listRecentChannelVideos, watchUrl, type YouTubeVideo } from "../youtube";
 import { parseVideoId } from "@/lib/utils/youtube";
 import { getRecentTranscribeFailureErrors } from "@/lib/db/tasksInternal";
-import { cacheHas, cacheSetJSON } from "../cache/valkey";
+import { cacheDelete, cacheHas, cacheIncrWindow, cacheSetJSON } from "../cache/valkey";
 import { requestTranscribeInternal } from "./transcribeInternal";
-import { sendLivestreamMatchedAlert, sendLivestreamMultipleMeetingsAlert, sendLivestreamRetriesExhaustedAlert } from "../discord";
+import { sendLivestreamMatchedAlert, sendLivestreamMatcherFailingAlert, sendLivestreamMultipleMeetingsAlert, sendLivestreamRetriesExhaustedAlert } from "../discord";
 import type { MeetingKind } from "@prisma/client";
 import { meetingLabelInCity } from "@/lib/meetingName";
 import { PUBLIC_RECORDING_WHERE, TAKES_PLACE_WHERE } from "@/lib/meetingLifecycleRules";
@@ -39,6 +39,13 @@ const TRANSCRIBE_ACTIVE_STATUSES = new Set(["pending", "processing", "running", 
  * done. Kept low because some committee meetings last only two minutes (Sparta, Xylokastro).
  */
 const MIN_RECORDING_SECONDS = 60;
+/**
+ * Consecutive failed polls of one meeting before an admin alert: about one hour at the cron's
+ * 15-minute interval. One failure is usually a passing API error that the next tick clears.
+ */
+const MATCHER_FAILURE_ALERT_THRESHOLD = 4;
+/** A meeting is a candidate for at most the ±12h window, so its failure count need not outlive it. */
+const MATCHER_FAILURE_WINDOW_MS = 2 * WINDOW_MS;
 /** The matcher's model. A classification of a short list does not need a larger one. */
 const MATCH_MODEL = "claude-sonnet-5-5";
 
@@ -200,6 +207,33 @@ async function distinctFailureErrors(cityId: string, councilMeetingId: string): 
     return distinct;
 }
 
+function matcherFailuresKey(cityId: string, meetingId: string): string {
+    return `oc:livestream:matcher-failures:${cityId}:${meetingId}`;
+}
+
+/**
+ * Keeps the count of consecutive failed polls of a meeting, and posts one alert when the count
+ * reaches the threshold. A poll without an error deletes the count, so each run of failures
+ * alerts once. Without Valkey nothing is counted and no alert is posted: the error stays in the logs.
+ */
+async function recordPollOutcome(
+    meeting: { cityId: string; cityName: string; meetingId: string; meetingName: string },
+    failure: string | undefined,
+): Promise<void> {
+    const key = matcherFailuresKey(meeting.cityId, meeting.meetingId);
+    if (failure === undefined) {
+        await cacheDelete(key);
+        return;
+    }
+    const count = await cacheIncrWindow(key, MATCHER_FAILURE_WINDOW_MS);
+    if (count === 'unavailable' || count.count !== MATCHER_FAILURE_ALERT_THRESHOLD) return;
+    await sendLivestreamMatcherFailingAlert({
+        ...meeting,
+        failures: count.count,
+        error: failure.slice(0, ERROR_PREVIEW_LENGTH),
+    });
+}
+
 /**
  * Finds meetings whose livestream should now exist, matches each to a YouTube video
  * via the LLM, and triggers transcription for confident single-meeting matches.
@@ -333,6 +367,7 @@ export async function pollLivestreamsForRecentMeetings(
         const cityId = meeting.cityId;
         const meetingId = meeting.id;
         const channelUrl = meeting.administrativeBody!.youtubeChannelUrl!;
+        let failure: string | undefined;
 
         try {
             const videos = plausibleRecordings(meeting.dateTime, await getChannelVideos(channelUrl));
@@ -473,6 +508,17 @@ export async function pollLivestreamsForRecentMeetings(
             const msg = error instanceof Error ? error.message : String(error);
             console.error(`[pollLivestreams] error for ${cityId}/${meetingId}:`, msg);
             results.push({ cityId, meetingId, decision: 'error', action: 'error', error: msg });
+            failure = msg;
+        } finally {
+            // In finally, because the branches above leave the loop body with continue.
+            if (!dryRun) {
+                await recordPollOutcome({
+                    cityId,
+                    cityName: meeting.city.name,
+                    meetingId,
+                    meetingName: meetingLabelInCity(meeting, 'el'),
+                }, failure).catch(err => console.error('[pollLivestreams] failure count or alert failed:', err));
+            }
         }
     }
 

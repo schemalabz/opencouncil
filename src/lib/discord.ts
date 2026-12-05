@@ -993,6 +993,57 @@ export async function sendLivestreamRetriesExhaustedAlert(data: {
     });
 }
 
+/**
+ * Posted when the poll-livestreams cron failed on the same meeting several polls in a row:
+ * the YouTube listing, the matcher or the transcribe request threw each time. Fired once
+ * per run of failures (counted in Valkey at the call site).
+ */
+export async function sendLivestreamMatcherFailingAlert(data: {
+    cityId: string;
+    cityName: string;
+    meetingId: string;
+    meetingName: string;
+    failures: number;
+    error: string;
+}): Promise<void> {
+    const meetingAdminUrl = await meetingUrl(data, '/admin');
+
+    await sendAdminAlert({
+        title: `\u{1F6A8} Livestream poll keeps failing - ${data.cityId}`,
+        description:
+            `The poller failed on ${data.meetingId} ${data.failures} times in a row, so it cannot find the livestream. ` +
+            `Link the video from the admin panel if the cause is not fixed in time.`,
+        color: 0xe74c3c, // Red
+        fields: [
+            {
+                name: 'Municipality',
+                value: data.cityName,
+                inline: true,
+            },
+            {
+                name: 'Failures in a row',
+                value: String(data.failures),
+                inline: true,
+            },
+            {
+                name: 'Meeting',
+                value: data.meetingName,
+                inline: false,
+            },
+            {
+                name: 'Latest error',
+                value: truncateField(data.error),
+                inline: false,
+            },
+            {
+                name: 'Admin Panel',
+                value: `[Open Meeting Admin](${meetingAdminUrl})`,
+                inline: false,
+            },
+        ],
+    });
+}
+
 export async function sendLivestreamMultipleMeetingsAlert(data: {
     cityId: string;
     cityName: string;
