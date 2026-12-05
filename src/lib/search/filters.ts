@@ -139,8 +139,6 @@ export async function extractFilters(query: string, realm: Realm): Promise<Extra
     const { result } = await aiChat<unknown>(
         prompt,
         query,
-        undefined,
-        undefined,
         { maxTokens: EXTRACTION_MAX_TOKENS, model: EXTRACTION_MODEL },
     );
     return extractedFiltersSchema.parse(result);

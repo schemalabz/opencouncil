@@ -39,6 +39,8 @@ const TRANSCRIBE_ACTIVE_STATUSES = new Set(["pending", "processing", "running", 
  * done. Kept low because some committee meetings last only two minutes (Sparta, Xylokastro).
  */
 const MIN_RECORDING_SECONDS = 60;
+/** The matcher's model. A classification of a short list does not need a larger one. */
+const MATCH_MODEL = "claude-sonnet-5-5";
 
 function meetingKey(cityId: string, meetingId: string): string {
     return `${cityId}:${meetingId}`;
@@ -60,20 +62,29 @@ const MATCH_SYSTEM_PROMPT = `You match a Greek municipal council meeting to its 
 
 You are given one meeting (title, scheduled date/time, administrative body, agenda subjects) and a list of recent videos from the channel (id, title, publish date, start time, length in minutes). Every video started within 12 hours of the meeting.
 
-Decide which single video IS the recording/livestream of THIS specific meeting, and return ONLY a JSON object:
-{
-  "decision": "match" | "no_match" | "multiple_meetings",
-  "videoId": "<the matching video id, only when decision is 'match'>",
-  "confidence": <number 0..1>,
-  "reasoning": "<one or two sentences>"
-}
+Decide which single video IS the recording/livestream of THIS specific meeting.
 
 Rules:
-- "match": exactly one video clearly corresponds to this meeting (title and date align). Set videoId and a confidence reflecting certainty.
-- "no_match": no video corresponds to this meeting (it may not be uploaded yet). Use this when unsure rather than guessing.
+- "match": exactly one video clearly corresponds to this meeting (title and date align). Set videoId and a confidence from 0 to 1 that reflects certainty.
+- "no_match": no video corresponds to this meeting (it may not be uploaded yet). Use this when unsure rather than guessing. Set videoId to null.
 - "multiple_meetings": the best-matching video appears to cover MORE THAN ONE council meeting in a single stream (e.g. a "Λογοδοσία" special session combined with a "Τακτική Συνεδρίαση", or two numbered sessions in one title). Do NOT pick such a video as a match — these are handled manually. Set videoId to the offending video and explain.
 - Greek council titles often include a session number and a date (e.g. "21η Τακτική Συνεδρίαση 10/06/2026"). Use the title, the start time and the length to judge alignment.
-- Return strictly valid JSON, no markdown, no extra text.`;
+- Keep the reasoning to one or two sentences.`;
+
+/** The answer schema: every field is required, so a missing video id comes back as null. */
+const MATCH_DECISION_SCHEMA = {
+    type: "object",
+    properties: {
+        decision: { type: "string", enum: ["match", "no_match", "multiple_meetings"] },
+        videoId: { anyOf: [{ type: "string" }, { type: "null" }] },
+        confidence: { type: "number" },
+        reasoning: { type: "string" },
+    },
+    required: ["decision", "videoId", "confidence", "reasoning"],
+    additionalProperties: false,
+};
+
+type MatchDecisionAnswer = Omit<LivestreamMatchDecision, 'videoId'> & { videoId: string | null };
 
 /**
  * The videos that can be the recording of a meeting at meetingTime: started within the
@@ -134,15 +145,21 @@ export async function matchMeetingToVideo(
         })),
     }, null, 2);
 
-    const { result } = await aiChat<LivestreamMatchDecision>(
+    const { result } = await aiChat<MatchDecisionAnswer>(
         MATCH_SYSTEM_PROMPT,
         userPrompt,
-        undefined,
-        undefined,
-        { maxTokens: 500 },
+        {
+            model: MATCH_MODEL,
+            maxTokens: 500,
+            temperature: null,
+            outputSchema: MATCH_DECISION_SCHEMA,
+            // The model answers at once. A short list of titles and dates needs no thinking.
+            thinking: { type: "between_tools" },
+            effort: "low",
+        },
     );
 
-    return result;
+    return { ...result, videoId: result.videoId ?? undefined };
 }
 
 export interface PollLivestreamsMeetingResult {

@@ -130,6 +130,28 @@ describe('matchMeetingToVideo', () => {
         expect(result).toEqual({ decision: 'match', videoId: 'v1', confidence: 0.9, reasoning: 'aligned' });
         expect(mockAiChat).toHaveBeenCalledTimes(1);
     });
+
+    it('asks Sonnet 5.5 for an answer that follows the decision schema', async () => {
+        aiDecision({ decision: 'no_match', videoId: null, confidence: 0.9, reasoning: 'none' });
+        await matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [VIDEO],
+        );
+        expect(mockAiChat.mock.calls[0][2]).toMatchObject({
+            model: 'claude-sonnet-5-5',
+            temperature: null,
+            outputSchema: { required: ['decision', 'videoId', 'confidence', 'reasoning'], additionalProperties: false },
+        });
+    });
+
+    it('reads a null videoId as no video', async () => {
+        aiDecision({ decision: 'no_match', videoId: null, confidence: 0.9, reasoning: 'none' });
+        const result = await matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [VIDEO],
+        );
+        expect(result.videoId).toBeUndefined();
+    });
 });
 
 describe('plausibleRecordings', () => {
