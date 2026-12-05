@@ -130,6 +130,68 @@ describe('matchMeetingToVideo', () => {
         expect(result).toEqual({ decision: 'match', videoId: 'v1', confidence: 0.9, reasoning: 'aligned' });
         expect(mockAiChat).toHaveBeenCalledTimes(1);
     });
+
+    it('asks Sonnet 5.5 for an answer that follows the decision schema', async () => {
+        aiDecision({ decision: 'no_match', videoId: null, confidence: 0.9, reasoning: 'none' });
+        await matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [VIDEO],
+        );
+        expect(mockAiChat.mock.calls[0][2]).toMatchObject({
+            model: 'claude-sonnet-5-5',
+            temperature: null,
+            maxTokens: 500,
+            thinking: { type: 'between_tools' },
+            effort: 'low',
+            outputSchema: { required: ['decision', 'videoId', 'confidence', 'reasoning'], additionalProperties: false },
+        });
+    });
+
+    it('sends a schema that structured outputs take: an enum, no number bounds', async () => {
+        aiDecision({ decision: 'no_match', videoId: null, confidence: 0.9, reasoning: 'none' });
+        await matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [VIDEO],
+        );
+        expect(mockAiChat.mock.calls[0][2].outputSchema).toEqual({
+            type: 'object',
+            properties: {
+                decision: { type: 'string', enum: ['match', 'no_match', 'multiple_meetings'] },
+                videoId: { type: ['string', 'null'] },
+                confidence: { type: 'number' },
+                reasoning: { type: 'string' },
+            },
+            required: ['decision', 'videoId', 'confidence', 'reasoning'],
+            additionalProperties: false,
+        });
+    });
+
+    it('rejects an answer that does not fit the schema', async () => {
+        aiDecision({ decision: 'match', videoId: 'v1', confidence: 85, reasoning: 'a percentage' });
+        await expect(matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [VIDEO],
+        )).rejects.toThrow("The matcher's answer does not fit its schema");
+    });
+
+    it('gives the matcher the start time and the length in minutes of each video', async () => {
+        aiDecision({ decision: 'no_match', videoId: null, confidence: 0.9, reasoning: 'none' });
+        await matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [{ ...VIDEO, startedAt: '2026-06-10T18:05:00Z', durationSec: 5430 }],
+        );
+        expect(JSON.parse(mockAiChat.mock.calls[0][1]).candidateVideos[0])
+            .toMatchObject({ startedAt: '2026-06-10T18:05:00Z', lengthMinutes: 91 });
+    });
+
+    it('reads a null videoId as no video', async () => {
+        aiDecision({ decision: 'no_match', videoId: null, confidence: 0.9, reasoning: 'none' });
+        const result = await matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [VIDEO],
+        );
+        expect(result.videoId).toBeUndefined();
+    });
 });
 
 describe('plausibleRecordings', () => {

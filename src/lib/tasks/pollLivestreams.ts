@@ -1,7 +1,9 @@
+import * as z from 'zod';
 import prisma from "../db/prisma";
 import { pipelineRunsUnattended, unattendedMeetingWhere } from '@/lib/utils/youthCouncil';
 import { env } from "@/env.mjs";
 import { aiChat } from "../ai";
+import { jsonSchemaOf } from "@/lib/promptJsonSchema";
 import { resolveChannelId, listRecentChannelVideos, watchUrl, type YouTubeVideo } from "../youtube";
 import { parseVideoId } from "@/lib/utils/youtube";
 import { getRecentTranscribeFailureErrors } from "@/lib/db/tasksInternal";
@@ -39,41 +41,45 @@ const TRANSCRIBE_ACTIVE_STATUSES = new Set(["pending", "processing", "running", 
  * done. Kept low because some committee meetings last only two minutes (Sparta, Xylokastro).
  */
 const MIN_RECORDING_SECONDS = 60;
+/** The matcher's model. A classification of a short list does not need a larger one. */
+const MATCH_MODEL = "claude-sonnet-5-5";
 
 function meetingKey(cityId: string, meetingId: string): string {
     return `${cityId}:${meetingId}`;
 }
 
 /**
- * The matcher's structured verdict. `multiple_meetings` is a deliberate refusal:
- * the best candidate appears to cover more than one council meeting (e.g. a combined
- * λογοδοσία + τακτική συνεδρίαση stream), which we never auto-match.
+ * The matcher's answer. `multiple_meetings` is a deliberate refusal: the best candidate
+ * appears to cover more than one council meeting (e.g. a combined λογοδοσία + τακτική
+ * συνεδρίαση stream), which we never auto-match. Every field is required, so a missing
+ * video id comes back as null.
  */
-export interface LivestreamMatchDecision {
-    decision: 'match' | 'no_match' | 'multiple_meetings';
-    videoId?: string;
-    confidence: number;
-    reasoning: string;
-}
+const matchDecisionSchema = z.strictObject({
+    decision: z.enum(['match', 'no_match', 'multiple_meetings']),
+    videoId: z.string().nullable(),
+    // A refinement, not .min/.max: the JSON Schema leaves a refinement out. Structured
+    // outputs do not take number bounds: the SDK's own transform moves them into the description.
+    confidence: z.number().refine(n => n >= 0 && n <= 1, 'confidence must be from 0 to 1'),
+    reasoning: z.string(),
+});
+
+const MATCH_DECISION_JSON_SCHEMA = jsonSchemaOf(matchDecisionSchema);
+
+export type LivestreamMatchDecision =
+    Omit<z.infer<typeof matchDecisionSchema>, 'videoId'> & { videoId?: string };
 
 const MATCH_SYSTEM_PROMPT = `You match a Greek municipal council meeting to its livestream video on the body's official YouTube channel.
 
-You are given one meeting (title, scheduled date/time, administrative body, agenda subjects) and a list of recent videos from the channel (id, title, publish date, start time, length in minutes). Every video started within 12 hours of the meeting.
+You are given one meeting (title, scheduled date/time, administrative body, agenda subjects) and a list of recent videos from the channel (id, title, publish date, start time, length in minutes). Every video started within ${WINDOW_MS / 3_600_000} hours of the meeting.
 
-Decide which single video IS the recording/livestream of THIS specific meeting, and return ONLY a JSON object:
-{
-  "decision": "match" | "no_match" | "multiple_meetings",
-  "videoId": "<the matching video id, only when decision is 'match'>",
-  "confidence": <number 0..1>,
-  "reasoning": "<one or two sentences>"
-}
+Decide which single video IS the recording/livestream of THIS specific meeting.
 
 Rules:
-- "match": exactly one video clearly corresponds to this meeting (title and date align). Set videoId and a confidence reflecting certainty.
-- "no_match": no video corresponds to this meeting (it may not be uploaded yet). Use this when unsure rather than guessing.
+- "match": exactly one video clearly corresponds to this meeting (title and date align). Set videoId and a confidence from 0 to 1 that reflects certainty.
+- "no_match": no video corresponds to this meeting (it may not be uploaded yet). Use this when unsure rather than guessing. Set videoId to null.
 - "multiple_meetings": the best-matching video appears to cover MORE THAN ONE council meeting in a single stream (e.g. a "Λογοδοσία" special session combined with a "Τακτική Συνεδρίαση", or two numbered sessions in one title). Do NOT pick such a video as a match — these are handled manually. Set videoId to the offending video and explain.
 - Greek council titles often include a session number and a date (e.g. "21η Τακτική Συνεδρίαση 10/06/2026"). Use the title, the start time and the length to judge alignment.
-- Return strictly valid JSON, no markdown, no extra text.`;
+- Keep the reasoning to one or two sentences.`;
 
 /**
  * The videos that can be the recording of a meeting at meetingTime: started within the
@@ -134,15 +140,27 @@ export async function matchMeetingToVideo(
         })),
     }, null, 2);
 
-    const { result } = await aiChat<LivestreamMatchDecision>(
+    const { result } = await aiChat<unknown>(
         MATCH_SYSTEM_PROMPT,
         userPrompt,
-        undefined,
-        undefined,
-        { maxTokens: 500 },
+        {
+            model: MATCH_MODEL,
+            maxTokens: 500,
+            temperature: null,
+            outputSchema: MATCH_DECISION_JSON_SCHEMA,
+            // A short list of titles and dates needs no thinking. Sonnet 5.5 rejects
+            // "disabled" with a 400. "between_tools" thinks only between tool calls, and
+            // this call has no tools, so the model answers at once.
+            thinking: { type: "between_tools" },
+            effort: "low",
+        },
     );
 
-    return result;
+    const answer = matchDecisionSchema.safeParse(result);
+    if (!answer.success) {
+        throw new Error(`The matcher's answer does not fit its schema: ${z.prettifyError(answer.error)}`);
+    }
+    return { ...answer.data, videoId: answer.data.videoId ?? undefined };
 }
 
 export interface PollLivestreamsMeetingResult {

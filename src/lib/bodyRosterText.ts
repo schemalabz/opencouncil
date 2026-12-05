@@ -40,7 +40,7 @@ export async function parseRosterText(
     context: { bodyName: string; cityName: string; language: string },
 ): Promise<RosterEntry[]> {
     const userPrompt = JSON.stringify({ ...context, list: text }, null, 2);
-    const { result } = await aiChat<unknown>(SYSTEM_PROMPT, userPrompt, undefined, undefined, { maxTokens: 8192 });
+    const { result } = await aiChat<unknown>(SYSTEM_PROMPT, userPrompt, { maxTokens: 8192 });
     const parsed = rosterParseResultSchema.safeParse(result);
     if (!parsed.success) {
         throw new RosterParseError('The list could not be read. Check that it names one person per line and try again.');

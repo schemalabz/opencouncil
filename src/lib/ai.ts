@@ -13,10 +13,15 @@ export type ResultWithUsage<T> = { result: T, usage: Anthropic.Messages.Usage };
 // Configuration types
 export interface AIConfig {
     maxTokens?: number;
-    temperature?: number;
+    /** null sends no temperature: models from Claude Opus 4.7 on reject one. */
+    temperature?: number | null;
     model?: string;
     logPrompts?: boolean;
     promptsDir?: string;
+    /** A JSON schema that the answer must follow (structured outputs). */
+    outputSchema?: Anthropic.Messages.JSONOutputFormat['schema'];
+    effort?: Anthropic.Messages.OutputConfig['effort'];
+    thinking?: Anthropic.Messages.ThinkingConfigParam;
 }
 
 // Default configuration
@@ -195,8 +200,6 @@ function extractAndParseJSON<T>(content: string, debug: boolean = false): T {
 export async function aiChat<T>(
     systemPrompt: string,
     userPrompt: string,
-    prefillSystemResponse?: string,
-    prependToResponse?: string,
     config: Partial<AIConfig> = {}
 ): Promise<ResultWithUsage<T>> {
     lastUseTimestamp = Date.now();
@@ -206,11 +209,7 @@ export async function aiChat<T>(
 
     try {
         console.log(`Sending message to claude...`);
-        let messages: Anthropic.Messages.MessageParam[] = [];
-        messages.push({ "role": "user", "content": userPrompt });
-        if (prefillSystemResponse) {
-            messages.push({ "role": "assistant", "content": prefillSystemResponse });
-        }
+        const messages: Anthropic.Messages.MessageParam[] = [{ role: "user", content: userPrompt }];
 
         let response: Anthropic.Messages.Message;
         try {
@@ -219,7 +218,14 @@ export async function aiChat<T>(
                 max_tokens: mergedConfig.maxTokens!,
                 system: systemPrompt,
                 messages,
-                temperature: mergedConfig.temperature,
+                ...(mergedConfig.temperature !== null && { temperature: mergedConfig.temperature }),
+                ...(mergedConfig.thinking && { thinking: mergedConfig.thinking }),
+                ...((mergedConfig.outputSchema || mergedConfig.effort) && {
+                    output_config: {
+                        ...(mergedConfig.outputSchema && { format: { type: "json_schema", schema: mergedConfig.outputSchema } }),
+                        ...(mergedConfig.effort && { effort: mergedConfig.effort }),
+                    },
+                }),
             };
 
             response = await anthropic.messages.create(requestConfig);
@@ -236,6 +242,12 @@ export async function aiChat<T>(
             systemPrompt: systemPrompt.substring(0, 100) + '...',
             userPrompt: userPrompt.substring(0, 100) + '...',
         });
+
+        // Before the content checks: a refusal can come with no text, and must not
+        // read as an empty answer.
+        if (response.stop_reason === "refusal") {
+            throw new Error("Claude refused to answer");
+        }
 
         if (!response.content || response.content.length === 0) {
             throw new Error("No content received from Claude");
@@ -269,10 +281,7 @@ export async function aiChat<T>(
             throw new Error(`Claude stopped at the max tokens of ${mergedConfig.maxTokens} before the answer was complete`);
         }
 
-        let responseContent = finalTextBlock.text;
-        if (prependToResponse) {
-            responseContent = prependToResponse + responseContent;
-        }
+        const responseContent = finalTextBlock.text;
 
         // Try to extract and fix JSON from the response
         let responseJson: T;

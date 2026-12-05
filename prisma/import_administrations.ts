@@ -77,7 +77,7 @@ so your response should be an array of ${municipalitiesData.length} objects. It 
 and if the city ID exists in the list of municipalities, you should use that id.
 `
 
-        const response = await aiChat<any[]>(systemPrompt, userPrompt, "Your answer in json:\n[", "[")
+        const response = await aiChat<any[]>(systemPrompt, userPrompt)
         const aiResponse = response.result
 
         console.log(`AI returned data for ${aiResponse.length} cities in this batch`)
