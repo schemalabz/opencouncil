@@ -23,10 +23,19 @@ jest.mock('../../youtube', () => ({
 
 const mockCacheHas = jest.fn();
 const mockCacheSetJSON = jest.fn();
+const mockCacheIncrWindow = jest.fn();
+const mockCacheDelete = jest.fn();
 jest.mock('../../cache/valkey', () => ({
     cacheHas: (...args: unknown[]) => mockCacheHas(...args),
     cacheSetJSON: (...args: unknown[]) => mockCacheSetJSON(...args),
+    cacheIncrWindow: (...args: unknown[]) => mockCacheIncrWindow(...args),
+    cacheDelete: (...args: unknown[]) => mockCacheDelete(...args),
     cacheGetJSON: jest.fn(),
+}));
+
+const mockClaimAlertWindow = jest.fn();
+jest.mock('../../cache/alertWindow', () => ({
+    claimAlertWindow: (...args: unknown[]) => mockClaimAlertWindow(...args),
 }));
 
 const mockRequestTranscribeInternal = jest.fn();
@@ -37,7 +46,9 @@ jest.mock('../transcribeInternal', () => ({
 const mockMatchedAlert = jest.fn().mockResolvedValue(undefined);
 const mockMultiAlert = jest.fn().mockResolvedValue(undefined);
 const mockExhaustedAlert = jest.fn().mockResolvedValue(undefined);
+const mockFailingAlert = jest.fn().mockResolvedValue(undefined);
 jest.mock('../../discord', () => ({
+    sendLivestreamMatcherFailingAlert: (...args: unknown[]) => mockFailingAlert(...args),
     sendLivestreamMatchedAlert: (...args: unknown[]) => mockMatchedAlert(...args),
     sendLivestreamMultipleMeetingsAlert: (...args: unknown[]) => mockMultiAlert(...args),
     sendLivestreamRetriesExhaustedAlert: (...args: unknown[]) => mockExhaustedAlert(...args),
@@ -81,6 +92,9 @@ beforeEach(() => {
     mockListRecentChannelVideos.mockResolvedValue([VIDEO]);
     mockCacheHas.mockResolvedValue(false);
     mockCacheSetJSON.mockResolvedValue(true);
+    mockCacheIncrWindow.mockResolvedValue({ count: 1, resetInMs: 1000 });
+    mockCacheDelete.mockResolvedValue(undefined);
+    mockClaimAlertWindow.mockResolvedValue(true);
     mockRequestTranscribeInternal.mockResolvedValue(undefined);
 });
 
@@ -535,5 +549,138 @@ describe('pollLivestreamsForRecentMeetings', () => {
 
         expect(mockAiChat).not.toHaveBeenCalled();
         expect(summary.results[0]).toMatchObject({ decision: 'no_match', action: 'skipped' });
+    });
+
+    it('alerts once the same meeting has failed four polls in a row', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 4, resetInMs: 1000 });
+
+        const summary = await pollLivestreamsForRecentMeetings();
+
+        expect(mockCacheIncrWindow).toHaveBeenCalledWith('oc:livestream:matcher-failures:athens:m1', 24 * 60 * 60 * 1000);
+        expect(mockClaimAlertWindow).toHaveBeenCalledWith('oc:livestream:matcher-failing-alert:athens:m1', 24 * 60 * 60);
+        expect(mockFailingAlert).toHaveBeenCalledTimes(1);
+        expect(mockFailingAlert.mock.calls[0][0]).toEqual([
+            expect.objectContaining({ meetingId: 'm1', cityName: 'Athens', failures: 4, error: 'overloaded' }),
+        ]);
+        expect(summary.errors).toBe(1);
+    });
+
+    it('does not alert before the fourth failure', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 3, resetInMs: 1000 });
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockClaimAlertWindow).not.toHaveBeenCalled();
+        expect(mockFailingAlert).not.toHaveBeenCalled();
+    });
+
+    it('alerts past the fourth failure when the poll at the fourth did not', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 5, resetInMs: 1000 });
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockFailingAlert).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not alert again while the run of failures has its alert', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 5, resetInMs: 1000 });
+        mockClaimAlertWindow.mockResolvedValue(false);
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockFailingAlert).not.toHaveBeenCalled();
+    });
+
+    it('names every failing meeting of a run in one alert', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting(), meeting({ id: 'm2' })]);
+        taskRows([...processAgendaDone(), ...processAgendaDone('m2')]);
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 4, resetInMs: 1000 });
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockFailingAlert).toHaveBeenCalledTimes(1);
+        expect(mockFailingAlert.mock.calls[0][0].map((m: { meetingId: string }) => m.meetingId)).toEqual(['m1', 'm2']);
+    });
+
+    it('cuts the error in the alert to 200 characters', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('x'.repeat(500)));
+        mockCacheIncrWindow.mockResolvedValue({ count: 4, resetInMs: 1000 });
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockFailingAlert.mock.calls[0][0][0].error).toHaveLength(200);
+    });
+
+    it('finishes the poll when the alert fails', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 4, resetInMs: 1000 });
+        mockFailingAlert.mockRejectedValueOnce(new Error('discord is down'));
+
+        await expect(pollLivestreamsForRecentMeetings()).resolves.toMatchObject({ errors: 1 });
+    });
+
+    it('clears the failure count and its alert when the matcher answers, a match included', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        aiDecision({ decision: 'match', videoId: 'v1', confidence: 0.95, reasoning: 'x' });
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockCacheDelete).toHaveBeenCalledWith('oc:livestream:matcher-failures:athens:m1');
+        expect(mockCacheDelete).toHaveBeenCalledWith('oc:livestream:matcher-failing-alert:athens:m1');
+        expect(mockCacheIncrWindow).not.toHaveBeenCalled();
+    });
+
+    it('does not count a failed transcribe start, which the retry budget covers', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        aiDecision({ decision: 'match', videoId: 'v1', confidence: 0.95, reasoning: 'x' });
+        mockRequestTranscribeInternal.mockRejectedValue(new Error('Failed to start task'));
+
+        const summary = await pollLivestreamsForRecentMeetings();
+
+        expect(summary.errors).toBe(1);
+        expect(mockCacheIncrWindow).not.toHaveBeenCalled();
+        expect(mockCacheDelete).toHaveBeenCalledWith('oc:livestream:matcher-failures:athens:m1');
+    });
+
+    it('counts a failed listing of the channel', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockListRecentChannelVideos.mockRejectedValue(new Error('quotaExceeded'));
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockCacheIncrWindow).toHaveBeenCalledWith('oc:livestream:matcher-failures:athens:m1', expect.any(Number));
+    });
+
+    it('neither counts nor alerts in a dry run', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 4, resetInMs: 1000 });
+
+        await pollLivestreamsForRecentMeetings({ dryRun: true });
+
+        expect(mockCacheIncrWindow).not.toHaveBeenCalled();
+        expect(mockCacheDelete).not.toHaveBeenCalled();
+        expect(mockFailingAlert).not.toHaveBeenCalled();
     });
 });

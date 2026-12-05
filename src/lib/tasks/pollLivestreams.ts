@@ -7,9 +7,10 @@ import { jsonSchemaOf } from "@/lib/promptJsonSchema";
 import { resolveChannelId, listRecentChannelVideos, watchUrl, type YouTubeVideo } from "../youtube";
 import { parseVideoId } from "@/lib/utils/youtube";
 import { getRecentTranscribeFailureErrors } from "@/lib/db/tasksInternal";
-import { cacheHas, cacheSetJSON } from "../cache/valkey";
+import { cacheDelete, cacheHas, cacheIncrWindow, cacheSetJSON } from "../cache/valkey";
+import { claimAlertWindow } from "../cache/alertWindow";
 import { requestTranscribeInternal } from "./transcribeInternal";
-import { sendLivestreamMatchedAlert, sendLivestreamMultipleMeetingsAlert, sendLivestreamRetriesExhaustedAlert } from "../discord";
+import { sendLivestreamMatchedAlert, sendLivestreamMatcherFailingAlert, sendLivestreamMultipleMeetingsAlert, sendLivestreamRetriesExhaustedAlert, type LivestreamMatcherFailure } from "../discord";
 import type { MeetingKind } from "@prisma/client";
 import { meetingLabelInCity } from "@/lib/meetingName";
 import { PUBLIC_RECORDING_WHERE, TAKES_PLACE_WHERE } from "@/lib/meetingLifecycleRules";
@@ -41,6 +42,14 @@ const TRANSCRIBE_ACTIVE_STATUSES = new Set(["pending", "processing", "running", 
  * done. Kept low because some committee meetings last only two minutes (Sparta, Xylokastro).
  */
 const MIN_RECORDING_SECONDS = 60;
+/**
+ * Consecutive polls of one meeting in which the listing or the matcher failed, before an admin
+ * alert: 45 minutes from the first failure at the cron's 15-minute interval. One failure is
+ * usually a passing API error that the next tick clears.
+ */
+const MATCHER_FAILURE_ALERT_THRESHOLD = 4;
+/** A meeting is a candidate for at most the ±12h window, so its failure count need not outlive it. */
+const MATCHER_FAILURE_WINDOW_MS = 2 * WINDOW_MS;
 /** The matcher's model. A classification of a short list does not need a larger one. */
 const MATCH_MODEL = "claude-sonnet-5-5";
 
@@ -201,6 +210,38 @@ async function distinctFailureErrors(cityId: string, councilMeetingId: string): 
     return distinct;
 }
 
+function matcherFailuresKey(cityId: string, meetingId: string): string {
+    return `oc:livestream:matcher-failures:${cityId}:${meetingId}`;
+}
+
+function matcherAlertKey(cityId: string, meetingId: string): string {
+    return `oc:livestream:matcher-failing-alert:${cityId}:${meetingId}`;
+}
+
+/**
+ * Keeps the count of consecutive polls of a meeting in which the listing or the matcher failed.
+ * Returns the meeting for this run's alert on the first poll at or past the threshold that
+ * claims the alert marker: a Valkey that missed the threshold poll delays the alert and does
+ * not lose it. A poll in which the matcher answered deletes the count and the marker, so each
+ * run of failures alerts once. Without Valkey nothing is counted and no alert is posted: the
+ * error stays in the logs.
+ */
+async function recordMatcherOutcome(
+    meeting: { cityId: string; cityName: string; meetingId: string; meetingName: string },
+    failure: string | undefined,
+): Promise<LivestreamMatcherFailure | undefined> {
+    const countKey = matcherFailuresKey(meeting.cityId, meeting.meetingId);
+    const alertKey = matcherAlertKey(meeting.cityId, meeting.meetingId);
+    if (failure === undefined) {
+        await Promise.all([cacheDelete(countKey), cacheDelete(alertKey)]);
+        return undefined;
+    }
+    const count = await cacheIncrWindow(countKey, MATCHER_FAILURE_WINDOW_MS);
+    if (count === 'unavailable' || count.count < MATCHER_FAILURE_ALERT_THRESHOLD) return undefined;
+    if (!(await claimAlertWindow(alertKey, MATCHER_FAILURE_WINDOW_MS / 1000))) return undefined;
+    return { ...meeting, failures: count.count, error: failure.slice(0, ERROR_PREVIEW_LENGTH) };
+}
+
 /**
  * Finds meetings whose livestream should now exist, matches each to a YouTube video
  * via the LLM, and triggers transcription for confident single-meeting matches.
@@ -329,11 +370,15 @@ export async function pollLivestreamsForRecentMeetings(
     let skipped = 0;
     let errors = 0;
     let transcribesTriggered = 0;
+    // One alert per run for every meeting whose matcher keeps failing: one outage, one alert.
+    const matcherFailures: LivestreamMatcherFailure[] = [];
 
     for (const meeting of candidates) {
         const cityId = meeting.cityId;
         const meetingId = meeting.id;
         const channelUrl = meeting.administrativeBody!.youtubeChannelUrl!;
+        let matcherAnswered = false;
+        let matcherFailure: string | undefined;
 
         try {
             const videos = plausibleRecordings(meeting.dateTime, await getChannelVideos(channelUrl));
@@ -350,6 +395,7 @@ export async function pollLivestreamsForRecentMeetings(
                 },
                 videos,
             );
+            matcherAnswered = true;
 
             // Guard: only honor a videoId the channel actually returned.
             const matchedVideo = decision.videoId
@@ -474,7 +520,29 @@ export async function pollLivestreamsForRecentMeetings(
             const msg = error instanceof Error ? error.message : String(error);
             console.error(`[pollLivestreams] error for ${cityId}/${meetingId}:`, msg);
             results.push({ cityId, meetingId, decision: 'error', action: 'error', error: msg });
+            // A failure after the matcher answered is not the matcher's. A failed transcribe
+            // start counts against the retry budget, which has its own alert.
+            if (!matcherAnswered) matcherFailure = msg;
+        } finally {
+            // In finally, because the branches above leave the loop body with continue.
+            if (!dryRun) {
+                const failing = await recordMatcherOutcome({
+                    cityId,
+                    cityName: meeting.city.name,
+                    meetingId,
+                    meetingName: meetingLabelInCity(meeting, 'el'),
+                }, matcherFailure).catch(err => {
+                    console.error('[pollLivestreams] matcher failure count failed:', err);
+                    return undefined;
+                });
+                if (failing) matcherFailures.push(failing);
+            }
         }
+    }
+
+    if (matcherFailures.length > 0) {
+        await sendLivestreamMatcherFailingAlert(matcherFailures)
+            .catch(err => console.error('[pollLivestreams] matcher failing alert failed:', err));
     }
 
     return {

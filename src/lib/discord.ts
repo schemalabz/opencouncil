@@ -993,6 +993,56 @@ export async function sendLivestreamRetriesExhaustedAlert(data: {
     });
 }
 
+/** A meeting whose channel listing or matcher failed several polls in a row. */
+export interface LivestreamMatcherFailure {
+    cityId: string;
+    cityName: string;
+    meetingId: string;
+    meetingName: string;
+    failures: number;
+    error: string;
+}
+
+/** Meetings listed one by one in the matcher-failing alert. Discord allows 25 fields. */
+const MATCHER_FAILING_ALERT_LISTED = 10;
+/** Discord's limit on the name of a field. */
+const DISCORD_FIELD_NAME_LIMIT = 256;
+
+/**
+ * Posted when the poll-livestreams cron could not list the YouTube channel of a meeting, or get
+ * an answer from the matcher, several polls in a row. One alert per cron run names every meeting
+ * that reached the count in that run, so an outage of YouTube or of the API posts one alert.
+ * Each run of failures of a meeting is in one alert only (marked in Valkey at the call site).
+ */
+export async function sendLivestreamMatcherFailingAlert(meetings: LivestreamMatcherFailure[]): Promise<void> {
+    const listed = meetings.slice(0, MATCHER_FAILING_ALERT_LISTED);
+    const fields = await Promise.all(listed.map(async meeting => ({
+        name: truncateField(`${meeting.cityName} · ${meeting.meetingName}`, DISCORD_FIELD_NAME_LIMIT),
+        value: truncateField(
+            `${meeting.failures} failures in a row · [Open Meeting Admin](${await meetingUrl(meeting, '/admin')})\n` +
+            meeting.error,
+        ),
+        inline: false,
+    })));
+    if (meetings.length > listed.length) {
+        fields.push({
+            name: 'More meetings',
+            value: `${meetings.length - listed.length} more meetings are not listed.`,
+            inline: false,
+        });
+    }
+
+    await sendAdminAlert({
+        title: `\u{1F6A8} Livestream matcher keeps failing - ${meetings.length === 1 ? meetings[0].cityId : `${meetings.length} meetings`}`,
+        description:
+            `The poller could not list the YouTube channel, or get an answer from the matcher, several polls in a row, ` +
+            `so it cannot find the livestream of the meetings below. ` +
+            `Link the video from the admin panel if the cause is not fixed in time.`,
+        color: 0xe74c3c, // Red
+        fields,
+    });
+}
+
 export async function sendLivestreamMultipleMeetingsAlert(data: {
     cityId: string;
     cityName: string;
