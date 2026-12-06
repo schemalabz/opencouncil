@@ -31,6 +31,28 @@ describe('getUsers city filters', () => {
         }));
     });
 
+    it('filters by notification city with no channel condition, so phone subscribers count', async () => {
+        await getUsersFiltered({ notificationCityId: 'athens' });
+
+        expect(mockFindMany).toHaveBeenCalledWith(expect.objectContaining({
+            where: { isMachine: false, notificationPreferences: { some: { cityId: 'athens' } } },
+        }));
+    });
+
+    it('joins both city filters with OR, so each person appears once', async () => {
+        await getUsersFiltered({ petitionCityId: 'athens', notificationCityId: 'athens' });
+
+        expect(mockFindMany).toHaveBeenCalledWith(expect.objectContaining({
+            where: {
+                isMachine: false,
+                OR: [
+                    { petitions: { some: { cityId: 'athens' } } },
+                    { notificationPreferences: { some: { cityId: 'athens' } } },
+                ],
+            },
+        }));
+    });
+
     it('lists people only when no city filter is given', async () => {
         await getUsersFiltered({});
 

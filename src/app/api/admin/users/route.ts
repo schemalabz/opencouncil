@@ -10,8 +10,13 @@ import { createUserRequestSchema, updateAdminUserSchema } from "@/lib/zod-schema
 export async function GET(request: Request) {
     try {
         await withUserAuthorizedToEdit({})
-        const petitionCityId = new URL(request.url).searchParams.get("petitionCityId") || undefined
-        const users = await getUsers(petitionCityId ? { petitionCityId } : {})
+        const params = new URL(request.url).searchParams
+        const petitionCityId = params.get("petitionCityId") || undefined
+        const notificationCityId = params.get("notificationCityId") || undefined
+        const users = await getUsers({
+            ...(petitionCityId ? { petitionCityId } : {}),
+            ...(notificationCityId ? { notificationCityId } : {}),
+        })
         return NextResponse.json(users)
     } catch (error) {
         return handleApiError(error, "Failed to fetch users")

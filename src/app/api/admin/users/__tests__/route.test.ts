@@ -98,6 +98,20 @@ describe('GET /api/admin/users', () => {
         expect(mockGetUsers).toHaveBeenCalledWith({ petitionCityId: 'athens' });
     });
 
+    it('passes the notification city to the user list', async () => {
+        const response = await get('?notificationCityId=athens');
+
+        expect(response.status).toBe(200);
+        expect(mockGetUsers).toHaveBeenCalledWith({ notificationCityId: 'athens' });
+    });
+
+    it('passes both city filters to the user list', async () => {
+        const response = await get('?petitionCityId=athens&notificationCityId=athens');
+
+        expect(response.status).toBe(200);
+        expect(mockGetUsers).toHaveBeenCalledWith({ petitionCityId: 'athens', notificationCityId: 'athens' });
+    });
+
     it('lists every user when no city filter is sent', async () => {
         const response = await get();
 
