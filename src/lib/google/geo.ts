@@ -4,7 +4,7 @@ import { env } from '@/env.mjs';
 import { claimAlertWindow } from '@/lib/cache/alertWindow';
 import { sendErrorAdminAlert } from '@/lib/discord-core';
 import { claimSharedBudget, type SharedBudget } from '@/lib/rate-limit/publicWork';
-import type { GeocodeBody, PlaceAutocompleteBody, PlaceDetailsBody } from './placesShape';
+import { LOOKUP_LIMIT_STATUS, type GeocodeBody, type PlaceAutocompleteBody, type PlaceDetailsBody } from './placesShape';
 
 /**
  * Every request the app makes to Google's Places and Geocoding APIs. Each
@@ -20,9 +20,6 @@ import type { GeocodeBody, PlaceAutocompleteBody, PlaceDetailsBody } from './pla
  * handles it. The limiter tells the team; the outage alert below is for
  * what Google says, and stays silent.
  */
-
-/** The status of a lookup that did not leave because its budget is spent. Google's own word for a spent quota. */
-export const LOOKUP_LIMIT_STATUS = 'OVER_QUERY_LIMIT';
 
 async function budgetSpent(budget: SharedBudget): Promise<boolean> {
     return !(await claimSharedBudget(budget)).ok;

@@ -66,8 +66,8 @@ export function EmbedLocationInput({ cityName, value, onChange }: EmbedLocationI
         setInput('');
         setSuggestions([]);
         const details = await getPlaceDetails(suggestion.placeId);
-        if (!details) return;
-        onChange({ geohash: encodeGeohash(details.coordinates, 6), address: details.text });
+        if (!details.ok) return;
+        onChange({ geohash: encodeGeohash(details.place.coordinates, 6), address: details.place.text });
     };
 
     if (value) {

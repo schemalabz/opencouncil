@@ -9,6 +9,12 @@ import type { Location } from '@/lib/types/onboarding';
  * Google answers 200 with the outcome in `status`, so every body carries one.
  */
 
+/**
+ * The status of a lookup that a limit refused: Google's own quota, or one of
+ * ours, so that the lookup did not leave. Google's own word for a spent quota.
+ */
+export const LOOKUP_LIMIT_STATUS = 'OVER_QUERY_LIMIT';
+
 export interface PlaceAutocompleteBody {
     status: string;
     error_message?: string;

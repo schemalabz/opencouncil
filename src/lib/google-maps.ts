@@ -1,5 +1,5 @@
 import { getPlaceSuggestions as fetchPlaceSuggestions, getPlaceDetails as fetchPlaceDetails } from './actions/places';
-import { placeFrom, suggestionsFrom, type PlacePoint, type PlaceSuggestionsResult } from '@/lib/google/placesShape';
+import { LOOKUP_LIMIT_STATUS, placeFrom, suggestionsFrom, type PlacePoint, type PlaceSuggestionsResult } from '@/lib/google/placesShape';
 
 export type { PlaceSuggestion, PlaceSuggestionsResult } from '@/lib/google/placesShape';
 
@@ -61,11 +61,22 @@ export async function getPlaceSuggestions(
 }
 
 /**
+ * The point of a picked suggestion, or why there is none. `limitExceeded`:
+ * the cap of this client or the daily budget refused the lookup, so the
+ * reader should try again later, not pick another suggestion.
+ */
+export type PlaceDetailsResult =
+    | { ok: true; place: PlacePoint }
+    | { ok: false; reason: 'limitExceeded' | 'unavailable' };
+
+const UNAVAILABLE: PlaceDetailsResult = { ok: false, reason: 'unavailable' };
+
+/**
  * Get place details from a place ID
  */
-export async function getPlaceDetails(placeId: string, language?: string): Promise<PlacePoint | null> {
+export async function getPlaceDetails(placeId: string, language?: string): Promise<PlaceDetailsResult> {
     if (!placeId) {
-        return null;
+        return UNAVAILABLE;
     }
 
     try {
@@ -75,16 +86,18 @@ export async function getPlaceDetails(placeId: string, language?: string): Promi
         // Check if the server action failed
         if (!result.success) {
             console.error('Error getting place details:', result.error);
-            return null;
+            return UNAVAILABLE;
         }
+        if (result.data.status === LOOKUP_LIMIT_STATUS) return { ok: false, reason: 'limitExceeded' };
 
         const place = placeFrom(result.data);
         if (!place) {
             console.error('Error getting place details:', result.data.status);
+            return UNAVAILABLE;
         }
-        return place;
+        return { ok: true, place };
     } catch (error) {
         console.error('Error fetching place details:', error);
-        return null;
+        return UNAVAILABLE;
     }
 }
