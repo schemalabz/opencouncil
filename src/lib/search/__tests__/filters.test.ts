@@ -9,7 +9,6 @@ jest.mock('@/lib/db/cities', () => ({
     filterCityIdsByRealm: jest.fn(),
 }));
 jest.mock('@/lib/google/geo', () => ({
-    LOOKUP_LIMIT_STATUS: 'OVER_QUERY_LIMIT',
     placeAutocomplete: jest.fn(),
     placeDetails: jest.fn(),
 }));
