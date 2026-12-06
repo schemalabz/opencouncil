@@ -342,4 +342,4 @@ export const OFFICE = {
 }
 
 export const GITHUB_REPO_URL = 'https://github.com/schemalabz/opencouncil'
-export const ROADMAP_URL = 'https://github.com/orgs/schemalabz/projects/1'
+export const ROADMAP_URL = 'https://github.com/schemalabz/opencouncil/issues'
