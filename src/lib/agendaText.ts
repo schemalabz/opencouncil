@@ -128,7 +128,7 @@ export async function processAgendaText(cityId: string, meetingId: string, text:
         agendaText: text,
     }, null, 2);
 
-    const { result } = await aiChat<unknown>(SYSTEM_PROMPT, userPrompt, undefined, undefined, { maxTokens: 8192 });
+    const { result } = await aiChat<unknown>(SYSTEM_PROMPT, userPrompt, { maxTokens: 8192 });
     const extraction = agendaExtractionSchema.safeParse(result);
     if (!extraction.success) {
         throw new Error(`The answer of the model for the agenda of ${cityId}/${meetingId} does not match its schema: ${z.prettifyError(extraction.error)}`);

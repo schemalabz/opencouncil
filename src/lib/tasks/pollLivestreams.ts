@@ -5,9 +5,9 @@ import { aiChat } from "../ai";
 import { resolveChannelId, listRecentChannelVideos, watchUrl, type YouTubeVideo } from "../youtube";
 import { parseVideoId } from "@/lib/utils/youtube";
 import { getRecentTranscribeFailureErrors } from "@/lib/db/tasksInternal";
-import { cacheHas, cacheSetJSON } from "../cache/valkey";
+import { cacheDelete, cacheHas, cacheIncrWindow, cacheSetJSON } from "../cache/valkey";
 import { requestTranscribeInternal } from "./transcribeInternal";
-import { sendLivestreamMatchedAlert, sendLivestreamMultipleMeetingsAlert, sendLivestreamRetriesExhaustedAlert } from "../discord";
+import { sendLivestreamMatchedAlert, sendLivestreamMatcherFailingAlert, sendLivestreamMultipleMeetingsAlert, sendLivestreamRetriesExhaustedAlert } from "../discord";
 import type { MeetingKind } from "@prisma/client";
 import { meetingLabelInCity } from "@/lib/meetingName";
 import { PUBLIC_RECORDING_WHERE, TAKES_PLACE_WHERE } from "@/lib/meetingLifecycleRules";
@@ -33,6 +33,21 @@ const MAX_AUTO_TRANSCRIBE_ATTEMPTS = 5;
 const ERROR_PREVIEW_LENGTH = 200;
 /** Transcribe statuses that mean "already handled" — anything but a failed attempt. */
 const TRANSCRIBE_ACTIVE_STATUSES = new Set(["pending", "processing", "running", "succeeded"]);
+/**
+ * A shorter video is a stream that broke off at its start. Matched, it would be transcribed in
+ * place of the restart, which is still live and not listed yet, and the meeting would count as
+ * done. Kept low because some committee meetings last only two minutes (Sparta, Xylokastro).
+ */
+const MIN_RECORDING_SECONDS = 60;
+/**
+ * Consecutive failed polls of one meeting before an admin alert: about one hour at the cron's
+ * 15-minute interval. One failure is usually a passing API error that the next tick clears.
+ */
+const MATCHER_FAILURE_ALERT_THRESHOLD = 4;
+/** A meeting is a candidate for at most the ±12h window, so its failure count need not outlive it. */
+const MATCHER_FAILURE_WINDOW_MS = 2 * WINDOW_MS;
+/** The matcher's model. A classification of a short list does not need a larger one. */
+const MATCH_MODEL = "claude-sonnet-5-5";
 
 function meetingKey(cityId: string, meetingId: string): string {
     return `${cityId}:${meetingId}`;
@@ -52,22 +67,47 @@ export interface LivestreamMatchDecision {
 
 const MATCH_SYSTEM_PROMPT = `You match a Greek municipal council meeting to its livestream video on the body's official YouTube channel.
 
-You are given one meeting (title, scheduled date/time, administrative body, agenda subjects) and a list of recent videos from the channel (id, title, publish date).
+You are given one meeting (title, scheduled date/time, administrative body, agenda subjects) and a list of recent videos from the channel (id, title, publish date, start time, length in minutes). Every video started within 12 hours of the meeting.
 
-Decide which single video IS the recording/livestream of THIS specific meeting, and return ONLY a JSON object:
-{
-  "decision": "match" | "no_match" | "multiple_meetings",
-  "videoId": "<the matching video id, only when decision is 'match'>",
-  "confidence": <number 0..1>,
-  "reasoning": "<one or two sentences>"
-}
+Decide which single video IS the recording/livestream of THIS specific meeting.
 
 Rules:
-- "match": exactly one video clearly corresponds to this meeting (title and date align). Set videoId and a confidence reflecting certainty.
-- "no_match": no video corresponds to this meeting (it may not be uploaded yet). Use this when unsure rather than guessing.
+- "match": exactly one video clearly corresponds to this meeting (title and date align). Set videoId and a confidence from 0 to 1 that reflects certainty.
+- "no_match": no video corresponds to this meeting (it may not be uploaded yet). Use this when unsure rather than guessing. Set videoId to null.
 - "multiple_meetings": the best-matching video appears to cover MORE THAN ONE council meeting in a single stream (e.g. a "Λογοδοσία" special session combined with a "Τακτική Συνεδρίαση", or two numbered sessions in one title). Do NOT pick such a video as a match — these are handled manually. Set videoId to the offending video and explain.
-- Greek council titles often include a session number and a date (e.g. "21η Τακτική Συνεδρίαση 10/06/2026"). Use both the title and the publish date to judge alignment.
-- Return strictly valid JSON, no markdown, no extra text.`;
+- Greek council titles often include a session number and a date (e.g. "21η Τακτική Συνεδρίαση 10/06/2026"). Use the title, the start time and the length to judge alignment.
+- Keep the reasoning to one or two sentences.`;
+
+/** The answer schema: every field is required, so a missing video id comes back as null. */
+const MATCH_DECISION_SCHEMA = {
+    type: "object",
+    properties: {
+        decision: { type: "string", enum: ["match", "no_match", "multiple_meetings"] },
+        videoId: { anyOf: [{ type: "string" }, { type: "null" }] },
+        confidence: { type: "number" },
+        reasoning: { type: "string" },
+    },
+    required: ["decision", "videoId", "confidence", "reasoning"],
+    additionalProperties: false,
+};
+
+type MatchDecisionAnswer = Omit<LivestreamMatchDecision, 'videoId'> & { videoId: string | null };
+
+/**
+ * The videos that can be the recording of a meeting at meetingTime: started within the
+ * ±12h window around it, and not too short to be a meeting. Each one left out is one
+ * the matcher need not read, and with none left the matcher is not called at all.
+ *
+ * A video with no length (a cache entry from before the field existed) passes the
+ * length check, so that a gap in the data never hides a recording.
+ */
+export function plausibleRecordings(meetingTime: Date, videos: YouTubeVideo[]): YouTubeVideo[] {
+    return videos.filter(video => {
+        const startedAt = Date.parse(video.startedAt ?? video.publishedAt);
+        if (Number.isFinite(startedAt) && Math.abs(startedAt - meetingTime.getTime()) > WINDOW_MS) return false;
+        return video.durationSec === undefined || video.durationSec >= MIN_RECORDING_SECONDS;
+    });
+}
 
 /**
  * Asks the LLM to match a meeting to one of the channel's recent videos.
@@ -87,7 +127,7 @@ export async function matchMeetingToVideo(
     videos: YouTubeVideo[],
 ): Promise<LivestreamMatchDecision> {
     if (videos.length === 0) {
-        return { decision: 'no_match', confidence: 1, reasoning: 'No recent videos on the channel.' };
+        return { decision: 'no_match', confidence: 1, reasoning: 'No video on the channel can be the recording of this meeting.' };
     }
 
     const userPrompt = JSON.stringify({
@@ -107,18 +147,26 @@ export async function matchMeetingToVideo(
             videoId: v.videoId,
             title: v.title,
             publishedAt: v.publishedAt,
+            startedAt: v.startedAt,
+            lengthMinutes: v.durationSec === undefined ? undefined : Math.round(v.durationSec / 60),
         })),
     }, null, 2);
 
-    const { result } = await aiChat<LivestreamMatchDecision>(
+    const { result } = await aiChat<MatchDecisionAnswer>(
         MATCH_SYSTEM_PROMPT,
         userPrompt,
-        undefined,
-        undefined,
-        { maxTokens: 500 },
+        {
+            model: MATCH_MODEL,
+            maxTokens: 500,
+            temperature: null,
+            outputSchema: MATCH_DECISION_SCHEMA,
+            // The model answers at once. A short list of titles and dates needs no thinking.
+            thinking: { type: "between_tools" },
+            effort: "low",
+        },
     );
 
-    return result;
+    return { ...result, videoId: result.videoId ?? undefined };
 }
 
 export interface PollLivestreamsMeetingResult {
@@ -157,6 +205,33 @@ async function distinctFailureErrors(cityId: string, councilMeetingId: string): 
         if (text && !distinct.includes(text)) distinct.push(text);
     }
     return distinct;
+}
+
+function matcherFailuresKey(cityId: string, meetingId: string): string {
+    return `oc:livestream:matcher-failures:${cityId}:${meetingId}`;
+}
+
+/**
+ * Keeps the count of consecutive failed polls of a meeting, and posts one alert when the count
+ * reaches the threshold. A poll without an error deletes the count, so each run of failures
+ * alerts once. Without Valkey nothing is counted and no alert is posted: the error stays in the logs.
+ */
+async function recordPollOutcome(
+    meeting: { cityId: string; cityName: string; meetingId: string; meetingName: string },
+    failure: string | undefined,
+): Promise<void> {
+    const key = matcherFailuresKey(meeting.cityId, meeting.meetingId);
+    if (failure === undefined) {
+        await cacheDelete(key);
+        return;
+    }
+    const count = await cacheIncrWindow(key, MATCHER_FAILURE_WINDOW_MS);
+    if (count === 'unavailable' || count.count !== MATCHER_FAILURE_ALERT_THRESHOLD) return;
+    await sendLivestreamMatcherFailingAlert({
+        ...meeting,
+        failures: count.count,
+        error: failure.slice(0, ERROR_PREVIEW_LENGTH),
+    });
 }
 
 /**
@@ -292,9 +367,10 @@ export async function pollLivestreamsForRecentMeetings(
         const cityId = meeting.cityId;
         const meetingId = meeting.id;
         const channelUrl = meeting.administrativeBody!.youtubeChannelUrl!;
+        let failure: string | undefined;
 
         try {
-            const videos = await getChannelVideos(channelUrl);
+            const videos = plausibleRecordings(meeting.dateTime, await getChannelVideos(channelUrl));
             const decision = await matchMeetingToVideo(
                 {
                     name: meetingLabelInCity(meeting, 'el'),
@@ -432,6 +508,17 @@ export async function pollLivestreamsForRecentMeetings(
             const msg = error instanceof Error ? error.message : String(error);
             console.error(`[pollLivestreams] error for ${cityId}/${meetingId}:`, msg);
             results.push({ cityId, meetingId, decision: 'error', action: 'error', error: msg });
+            failure = msg;
+        } finally {
+            // In finally, because the branches above leave the loop body with continue.
+            if (!dryRun) {
+                await recordPollOutcome({
+                    cityId,
+                    cityName: meeting.city.name,
+                    meetingId,
+                    meetingName: meetingLabelInCity(meeting, 'el'),
+                }, failure).catch(err => console.error('[pollLivestreams] failure count or alert failed:', err));
+            }
         }
     }
 
