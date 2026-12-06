@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Pagination } from "@/components/ui/pagination"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { PlusIcon, Search } from "lucide-react"
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { UserDialog } from "@/components/admin/users/user-dialog"
 import { toast } from "@/hooks/use-toast"
 import { UserStats } from "@/components/admin/users/user-stats"
@@ -33,6 +33,7 @@ export default function UsersPage() {
     const [petitionCityId, setPetitionCityId] = useState("all")
     const [notificationCityId, setNotificationCityId] = useState("all")
     const [cityUsers, setCityUsers] = useState<UserWithRelations[]>([])
+    const cityFetchSeq = useRef(0)
     const [page, setPage] = useState(1)
 
     // Calculate enhanced stats
@@ -87,16 +88,29 @@ export default function UsersPage() {
         return params.toString()
     }
 
+    // One guard for every city fetch. Callers take the next sequence number
+    // when their intent starts (a filter change, or a refresh), so a fetch
+    // that finishes after a newer intent drops its result instead of
+    // writing over the newer rows, and a superseded failure stays silent.
+    async function fetchCityUsers(query: string, seq: number) {
+        const response = await fetch(`/api/admin/users?${query}`)
+        if (seq !== cityFetchSeq.current) return
+        if (!response.ok) throw new Error("Failed to fetch users")
+        const data = await response.json()
+        if (seq !== cityFetchSeq.current) return
+        setCityUsers(data)
+    }
+
     async function refreshUsers() {
+        const citySeq = ++cityFetchSeq.current
+        const cityQuery = cityFilterQuery()
         try {
             const response = await fetch("/api/admin/users")
             if (!response.ok) throw new Error("Failed to fetch users")
             const data = await response.json()
             setUsers(data)
             if (hasCityFilter) {
-                const cityResponse = await fetch(`/api/admin/users?${cityFilterQuery()}`)
-                if (!cityResponse.ok) throw new Error("Failed to fetch users")
-                setCityUsers(await cityResponse.json())
+                await fetchCityUsers(cityQuery, citySeq)
             }
         } catch (error) {
             console.error("Failed to fetch users:", error)
@@ -117,14 +131,8 @@ export default function UsersPage() {
     useEffect(() => {
         if (!hasCityFilter) return
         let ignore = false
-        fetch(`/api/admin/users?${cityFilterQuery()}`)
-            .then(async (response) => {
-                if (!response.ok) throw new Error("Failed to fetch users")
-                return response.json()
-            })
-            .then((data) => {
-                if (!ignore) setCityUsers(data)
-            })
+        const seq = ++cityFetchSeq.current
+        fetchCityUsers(cityFilterQuery(), seq)
             .catch((error) => {
                 if (ignore) return
                 console.error("Failed to fetch users:", error)

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UserWithRelations } from '@/lib/db/users';
 import UsersPage from '../page';
@@ -162,5 +162,58 @@ describe('UsersPage city filters', () => {
 
         expect(screen.getByText('phone@example.com')).toBeInTheDocument();
         expect(screen.queryByText('petition-only@example.com')).not.toBeInTheDocument();
+    });
+
+    it('keeps the selected city when a dialog refresh resolves late', async () => {
+        const athensPetitioner = cityUser('athens-petitioner@example.com', { petitionCity: ATHENS });
+        const chaniaPetitioner = cityUser('chania-petitioner@example.com', { petitionCity: CHANIA });
+        const plain = cityUser('plain@example.com');
+        const all = [athensPetitioner, chaniaPetitioner, plain];
+        users = all;
+
+        const deferredResponse = <T,>(rows: T[]) => ({ ok: true, json: async () => rows });
+        let resolveUnfilteredRefresh!: () => void;
+        let resolveAthensRefresh!: () => void;
+        const unfilteredRefresh = new Promise<void>((resolve) => { resolveUnfilteredRefresh = resolve; });
+        const athensRefresh = new Promise<void>((resolve) => { resolveAthensRefresh = resolve; });
+        let unfilteredCalls = 0;
+        let athensCalls = 0;
+        let athensRefreshStarted = false;
+        global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+            const url = String(input);
+            if (url.includes('petitionCityId=chania')) {
+                return deferredResponse([chaniaPetitioner]);
+            }
+            if (url.includes('petitionCityId=athens')) {
+                athensCalls += 1;
+                if (athensCalls === 1) return deferredResponse([athensPetitioner]);
+                athensRefreshStarted = true;
+                await athensRefresh;
+                return deferredResponse([athensPetitioner]);
+            }
+            unfilteredCalls += 1;
+            if (unfilteredCalls === 1) return deferredResponse(all);
+            await unfilteredRefresh;
+            return deferredResponse(all);
+        }) as unknown as typeof fetch;
+
+        render(<UsersPage />);
+        await screen.findByText('plain@example.com');
+        await pickCity('Petition city', 'Athens');
+        expect(await screen.findByText('athens-petitioner@example.com')).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole('button', { name: 'athens-petitioner@example.com' }));
+        await userEvent.click(screen.getByText('close dialog'));
+
+        await pickCity('Petition city', 'Chania');
+        expect(await screen.findByText('chania-petitioner@example.com')).toBeInTheDocument();
+
+        resolveUnfilteredRefresh();
+        await waitFor(() => expect(athensRefreshStarted).toBe(true));
+        resolveAthensRefresh();
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+        expect(screen.queryByText('athens-petitioner@example.com')).not.toBeInTheDocument();
+        expect(screen.getByText('chania-petitioner@example.com')).toBeInTheDocument();
     });
 });
