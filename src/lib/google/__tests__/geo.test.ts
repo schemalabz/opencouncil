@@ -61,7 +61,7 @@ describe('geocode', () => {
     // A dead key stops the address box of the map and the signup's position
     // in silence, as it stops the address fields.
     it('alerts the team when Google denies the request', async () => {
-        fetchMock.mockResolvedValue({ json: async () => ({ status: 'REQUEST_DENIED', error_message: 'The provided API key is expired.' }) });
+        fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: 'REQUEST_DENIED', error_message: 'The provided API key is expired.' }) });
 
         await geocode({ address: 'Πατησίων 100' });
 
@@ -70,7 +70,7 @@ describe('geocode', () => {
     });
 
     it('does not alert for an address that Google does not know', async () => {
-        fetchMock.mockResolvedValue({ json: async () => ({ status: 'ZERO_RESULTS', results: [] }) });
+        fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: 'ZERO_RESULTS', results: [] }) });
 
         await geocode({ address: 'Πατησίων 100' });
 
@@ -90,5 +90,14 @@ describe('geocode', () => {
             language: 'el',
             key: 'test-google-key',
         });
+    });
+
+    // A Google that does not answer must not hold the address box of the map.
+    it('gives the request a deadline, as the Places requests have', async () => {
+        fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: 'OK', results: [] }) });
+
+        await geocode({ address: 'Πατησίων 100' });
+
+        expect(fetchMock.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
     });
 });
