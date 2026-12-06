@@ -64,3 +64,103 @@ describe('UsersPage paging', () => {
         expect(screen.getByText('user-39@example.com')).toBeInTheDocument();
     });
 });
+
+const ATHENS = { id: 'athens', name: 'Athens' };
+const CHANIA = { id: 'chania', name: 'Chania' };
+type PageUser = ReturnType<typeof usersOf>[number];
+const cityUser = (email: string, relations: { petitionCity?: typeof ATHENS; preferenceCity?: typeof ATHENS; notifyByEmail?: boolean } = {}) => ({
+    ...usersOf(1)[0],
+    id: email,
+    email,
+    petitions: relations.petitionCity ? [{ city: relations.petitionCity }] : [],
+    notificationPreferences: relations.preferenceCity
+        ? [{ city: relations.preferenceCity, notifyByEmail: relations.notifyByEmail ?? true }]
+        : [],
+}) as unknown as PageUser;
+
+function mockCityFetch(all: PageUser[], filtered: (url: string) => PageUser[] | undefined) {
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        return { ok: true, json: async () => filtered(url) ?? all };
+    }) as unknown as typeof fetch;
+}
+
+async function pickCity(label: string, cityName: string) {
+    await userEvent.click(screen.getByRole('combobox', { name: label }));
+    await userEvent.click(await screen.findByRole('option', { name: cityName }));
+}
+
+describe('UsersPage city filters', () => {
+    beforeEach(() => {
+        Element.prototype.scrollIntoView = jest.fn();
+        Element.prototype.hasPointerCapture = jest.fn(() => false);
+        Element.prototype.releasePointerCapture = jest.fn();
+    });
+
+    it('filters the list by petition city through the API', async () => {
+        const athensPetitioner = cityUser('petitioner@example.com', { petitionCity: ATHENS });
+        const chaniaPetitioner = cityUser('other@example.com', { petitionCity: CHANIA });
+        const plain = cityUser('plain@example.com');
+        const all = [athensPetitioner, chaniaPetitioner, plain];
+        users = all;
+        mockCityFetch(all, (url) => url.includes('petitionCityId=athens') ? [athensPetitioner] : undefined);
+        render(<UsersPage />);
+
+        await screen.findByText('plain@example.com');
+        await pickCity('Petition city', 'Athens');
+
+        expect(await screen.findByText('petitioner@example.com')).toBeInTheDocument();
+        expect(screen.queryByText('other@example.com')).not.toBeInTheDocument();
+        expect(screen.queryByText('plain@example.com')).not.toBeInTheDocument();
+        expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('petitionCityId=athens'));
+    });
+
+    it('filters by notification city and keeps a phone only subscriber', async () => {
+        const phoneSubscriber = cityUser('phone@example.com', { preferenceCity: ATHENS, notifyByEmail: false });
+        const emailSubscriber = cityUser('mail@example.com', { preferenceCity: ATHENS });
+        const petitionOnly = cityUser('petition-only@example.com', { petitionCity: ATHENS });
+        const all = [phoneSubscriber, emailSubscriber, petitionOnly];
+        users = all;
+        mockCityFetch(all, (url) => url.includes('notificationCityId=athens') ? [phoneSubscriber, emailSubscriber] : undefined);
+        render(<UsersPage />);
+
+        await screen.findByText('petition-only@example.com');
+        await pickCity('Notification city', 'Athens');
+
+        expect(await screen.findByText('phone@example.com')).toBeInTheDocument();
+        expect(screen.getByText('mail@example.com')).toBeInTheDocument();
+        expect(screen.queryByText('petition-only@example.com')).not.toBeInTheDocument();
+        expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('notificationCityId=athens'));
+    });
+
+    it('shows the union of both city filters and narrows it by the search text', async () => {
+        const petitionOnly = cityUser('petition-only@example.com', { petitionCity: ATHENS });
+        const phoneSubscriber = cityUser('phone@example.com', { preferenceCity: ATHENS, notifyByEmail: false });
+        const plain = cityUser('plain@example.com');
+        const both = [petitionOnly, phoneSubscriber];
+        const all = [...both, plain];
+        users = all;
+        mockCityFetch(all, (url) => {
+            const hasPetition = url.includes('petitionCityId=athens');
+            const hasNotification = url.includes('notificationCityId=athens');
+            if (hasPetition && hasNotification) return both;
+            if (hasPetition) return [petitionOnly];
+            if (hasNotification) return [phoneSubscriber];
+            return undefined;
+        });
+        render(<UsersPage />);
+
+        await screen.findByText('plain@example.com');
+        await pickCity('Petition city', 'Athens');
+        await pickCity('Notification city', 'Athens');
+
+        expect(await screen.findByText('petition-only@example.com')).toBeInTheDocument();
+        expect(screen.getByText('phone@example.com')).toBeInTheDocument();
+        expect(screen.queryByText('plain@example.com')).not.toBeInTheDocument();
+
+        await userEvent.type(screen.getByPlaceholderText('Search by name or email'), 'phone@');
+
+        expect(screen.getByText('phone@example.com')).toBeInTheDocument();
+        expect(screen.queryByText('petition-only@example.com')).not.toBeInTheDocument();
+    });
+});
