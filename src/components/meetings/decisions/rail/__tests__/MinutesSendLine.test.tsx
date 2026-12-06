@@ -38,7 +38,7 @@ function renderLine(overrides: Partial<DocumentState> = {}, { isSuperAdmin = tru
 describe('MinutesSendLine', () => {
     it('states the last send, provisional, with its date, its To address and the missing count', () => {
         renderLine();
-        expect(screen.getByText('Πρακτικά: στάλθηκαν πρόχειρα στις 11/10/2026 σε grammateia@example.gr, 3 θέματα χωρίς απόφαση.')).toBeInTheDocument();
+        expect(screen.getByText('Πρακτικά: στάλθηκαν με εκκρεμείς αποφάσεις στις 11/10/2026 σε grammateia@example.gr, 3 θέματα χωρίς απόφαση.')).toBeInTheDocument();
     });
 
     it('offers a superadmin the send, inside the back-of-house strip', () => {
@@ -49,7 +49,7 @@ describe('MinutesSendLine', () => {
 
     it('offers no send, and no strip, to anyone else', () => {
         renderLine({}, { isSuperAdmin: false });
-        expect(screen.getByText(/στάλθηκαν πρόχειρα/)).toBeInTheDocument();
+        expect(screen.getByText(/στάλθηκαν με εκκρεμείς αποφάσεις/)).toBeInTheDocument();
         expect(screen.queryByRole('button')).not.toBeInTheDocument();
         expect(screen.queryByTestId('admin-strip')).not.toBeInTheDocument();
     });

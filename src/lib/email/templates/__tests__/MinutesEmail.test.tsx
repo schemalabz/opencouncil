@@ -13,7 +13,7 @@ const decisionsUrl = `${meetingUrl}/decisions`;
 describe('the minutes emails', () => {
     it('marks the provisional minutes in the subject, before anyone opens the attachment', () => {
         expect(minutesEmailCopy.subject('Δημοτικό Συμβούλιο', meetingDate, timeZone)).toBe('Πρακτικά: Δημοτικό Συμβούλιο, 10 Μαρτίου 2026');
-        expect(minutesEmailCopy.subjectIncomplete('Δημοτικό Συμβούλιο', meetingDate, timeZone)).toBe('Πρόχειρα πρακτικά: Δημοτικό Συμβούλιο, 10 Μαρτίου 2026');
+        expect(minutesEmailCopy.subjectIncomplete('Δημοτικό Συμβούλιο', meetingDate, timeZone)).toBe('Πρακτικά με εκκρεμείς αποφάσεις: Δημοτικό Συμβούλιο, 10 Μαρτίου 2026');
     });
 
     it('dates the subject and the intro in the timezone of the meeting\'s city', () => {
@@ -39,7 +39,7 @@ describe('the minutes emails', () => {
         expect(html).toContain(`είμαστε στην διάθεσή σας στο ${contactPhone}`);
         expect(html).not.toContain('2111980212');
         expect(html).not.toContain('<a ');
-        expect(html).not.toContain('πρόχειρα');
+        expect(html).not.toContain('εκκρεμείς αποφάσεις');
     });
 
     it('says why the minutes are provisional, lists the subjects, and gives the three steps with both links', () => {
@@ -57,7 +57,7 @@ describe('the minutes emails', () => {
         }));
 
         // The first sentence names the attachment without a link
-        expect(html).toMatch(/<p[^>]*>Επισυνάπτουμε τα πρόχειρα πρακτικά της συνεδρίασης \(Δημοτική Επιτροπή\) που πραγματοποιήθηκε στις 10 Μαρτίου 2026\.<\/p>/);
+        expect(html).toMatch(/<p[^>]*>Επισυνάπτουμε τα πρακτικά με εκκρεμείς αποφάσεις της συνεδρίασης \(Δημοτική Επιτροπή\) που πραγματοποιήθηκε στις 10 Μαρτίου 2026\.<\/p>/);
         expect(html).toContain('δεν καταφέραμε να αντιστοιχίσουμε 2 θέματα με την απόφασή τους στη Διαύγεια');
         expect(html).toContain('2. Έγκριση δαπάνης');
         expect(html).toContain('Εκτός ημερήσιας διάταξης: Ψήφισμα για το νερό');
