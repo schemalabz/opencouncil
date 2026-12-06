@@ -74,30 +74,18 @@ export default function GeoSetItem({
         <div className="space-y-2">
             {/* GeoSet Header */}
             <div className="flex items-center gap-2">
-                <div className="relative flex items-center">
-                    <Checkbox
-                        id={`geoset-${id}`}
-                        checked={checkboxState === 'checked'}
-                        onCheckedChange={() => onToggleGeoSet(id)}
-                        className="data-[state=checked]:text-current data-[state=checked]:border-current data-[state=checked]:bg-white border-current bg-white"
-                        style={{
-                            color: color,
-                            borderColor: color,
-                            backgroundColor: 'white'
-                        }}
-                        disabled={hasInvalidGeometries && !isEditingMode}
-                    />
-                    {checkboxState === 'indeterminate' && (
-                        <div
-                            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                            style={{
-                                color: color,
-                            }}
-                        >
-                            <div className="w-1.5 h-1.5 rounded-full bg-current" />
-                        </div>
-                    )}
-                </div>
+                <Checkbox
+                    id={`geoset-${id}`}
+                    checked={checkboxState === 'checked' ? true : checkboxState === 'indeterminate' ? 'indeterminate' : false}
+                    onCheckedChange={() => onToggleGeoSet(id)}
+                    className="data-[state=checked]:text-current data-[state=checked]:border-current data-[state=checked]:bg-white border-current bg-white"
+                    style={{
+                        color: color,
+                        borderColor: color,
+                        backgroundColor: 'white'
+                    }}
+                    disabled={hasInvalidGeometries && !isEditingMode}
+                />
                 <button
                     onClick={() => onOpenGeoSetDetail(id)}
                     className="text-sm font-medium flex-1 cursor-pointer text-left hover:text-primary transition-colors flex items-center gap-1"
