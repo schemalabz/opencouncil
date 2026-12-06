@@ -132,11 +132,12 @@ export function useLocationSearch(city: Pick<CityWithGeometry, 'name' | 'geometr
         setError(null);
 
         try {
-            const placeDetails = await getPlaceDetails(suggestion.placeId, getRealmGeocoding(city.realm).language);
-            if (!placeDetails) {
-                setError({ kind: 'detailsUnavailable' });
+            const details = await getPlaceDetails(suggestion.placeId, getRealmGeocoding(city.realm).language);
+            if (!details.ok) {
+                setError({ kind: details.reason === 'limitExceeded' ? 'limitExceeded' : 'detailsUnavailable' });
                 return null;
             }
+            const placeDetails = details.place;
             currentInput.current = '';
             setInputValue('');
             setSuggestions([]);

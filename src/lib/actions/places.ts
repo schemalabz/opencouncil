@@ -2,9 +2,9 @@
 
 import * as z from 'zod';
 import { env } from '@/env.mjs';
-import { LOOKUP_LIMIT_STATUS, placeAutocomplete, placeDetails } from '@/lib/google/geo';
+import { placeAutocomplete, placeDetails } from '@/lib/google/geo';
 import { admitClient } from '@/lib/rate-limit/request';
-import type { PlaceAutocompleteBody, PlaceDetailsBody } from '@/lib/google/placesShape';
+import { LOOKUP_LIMIT_STATUS, type PlaceAutocompleteBody, type PlaceDetailsBody } from '@/lib/google/placesShape';
 import { Result, createSuccess, createError } from '@/lib/result';
 
 /**
