@@ -20,12 +20,12 @@
     "@prisma/client": "^5.22.0",
     "@t3-oss/env-nextjs": "^0.13.11",
     "facehash": "^0.1.0",
-    "mapbox-gl": "^3.35.2",
+    "mapbox-gl": "^3.36.0",
     "next": "^16.4.6",
     "prisma": "^5.22.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "recharts": "^3.11.1",
+    "recharts": "^3.11.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
