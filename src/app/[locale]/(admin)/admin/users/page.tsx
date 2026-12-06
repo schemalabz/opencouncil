@@ -6,8 +6,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Pagination } from "@/components/ui/pagination"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { PlusIcon, Search } from "lucide-react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { UserDialog } from "@/components/admin/users/user-dialog"
 import { toast } from "@/hooks/use-toast"
 import { UserStats } from "@/components/admin/users/user-stats"
@@ -29,6 +30,11 @@ export default function UsersPage() {
     const [deleting, setDeleting] = useState(false)
     const [resendingInvite, setResendingInvite] = useState<string | null>(null)
     const [searchQuery, setSearchQuery] = useState("")
+    const [petitionCityId, setPetitionCityId] = useState("all")
+    const [notificationCityId, setNotificationCityId] = useState("all")
+    const [cityUsers, setCityUsers] = useState<UserWithRelations[]>([])
+    const [cityUsersKey, setCityUsersKey] = useState("")
+    const cityFetchSeq = useRef(0)
     const [page, setPage] = useState(1)
 
     // Calculate enhanced stats
@@ -47,25 +53,74 @@ export default function UsersPage() {
     const newUsersThisWeek = users.filter(user => new Date(user.createdAt) >= weekAgo).length
     const newUsersThisMonth = users.filter(user => new Date(user.createdAt) >= monthAgo).length
 
+    // The stats and the Cities card read every user. The table reads the
+    // city filtered list when a city filter stands, and the search then
+    // narrows that list, so both conditions hold at once.
+    const hasCityFilter = petitionCityId !== "all" || notificationCityId !== "all"
+    // The key is the query string the rows were fetched with. Rows render
+    // only under the filters that produced them, so a pending or failed
+    // fetch shows the empty state instead of the previous city rows.
+    const currentCityKey = [
+        petitionCityId !== "all" ? `petitionCityId=${petitionCityId}` : null,
+        notificationCityId !== "all" ? `notificationCityId=${notificationCityId}` : null,
+    ].filter(Boolean).join("&")
+    const listedUsers = hasCityFilter && cityUsersKey === currentCityKey ? cityUsers : hasCityFilter ? [] : users
+    const petitionCities = useMemo(() => {
+        const byId = new Map<string, { id: string; name: string }>()
+        users.forEach(user => user.petitions.forEach(petition => byId.set(petition.city.id, { id: petition.city.id, name: petition.city.name })))
+        return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+    }, [users])
+    const notificationCities = useMemo(() => {
+        const byId = new Map<string, { id: string; name: string }>()
+        users.forEach(user => user.notificationPreferences.forEach(preference => byId.set(preference.city.id, { id: preference.city.id, name: preference.city.name })))
+        return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+    }, [users])
+
     // Search + client-side pagination for the users table
     const query = searchQuery.trim().toLowerCase()
     const filteredUsers = query
-        ? users.filter(user =>
+        ? listedUsers.filter(user =>
             user.name?.toLowerCase().includes(query) ||
             user.email.toLowerCase().includes(query))
-        : users
+        : listedUsers
     const totalPages = totalPagesOf(filteredUsers.length, PAGE_SIZE)
     // Clamp instead of resetting via effect so deletions and narrowing
     // searches can't leave us on a page that no longer exists.
     const currentPage = clampPage(page, filteredUsers.length, PAGE_SIZE)
     const pagedUsers = pageSlice(filteredUsers, currentPage, PAGE_SIZE)
 
+    function cityFilterQuery() {
+        const params = new URLSearchParams()
+        if (petitionCityId !== "all") params.set("petitionCityId", petitionCityId)
+        if (notificationCityId !== "all") params.set("notificationCityId", notificationCityId)
+        return params.toString()
+    }
+
+    // One guard for every city fetch. Callers take the next sequence number
+    // when their intent starts (a filter change, or a refresh), so a fetch
+    // that finishes after a newer intent drops its result instead of
+    // writing over the newer rows, and a superseded failure stays silent.
+    async function fetchCityUsers(query: string, seq: number) {
+        const response = await fetch(`/api/admin/users?${query}`)
+        if (seq !== cityFetchSeq.current) return
+        if (!response.ok) throw new Error("Failed to fetch users")
+        const data = await response.json()
+        if (seq !== cityFetchSeq.current) return
+        setCityUsersKey(query)
+        setCityUsers(data)
+    }
+
     async function refreshUsers() {
+        const citySeq = ++cityFetchSeq.current
+        const cityQuery = cityFilterQuery()
         try {
             const response = await fetch("/api/admin/users")
             if (!response.ok) throw new Error("Failed to fetch users")
             const data = await response.json()
             setUsers(data)
+            if (hasCityFilter) {
+                await fetchCityUsers(cityQuery, citySeq)
+            }
         } catch (error) {
             console.error("Failed to fetch users:", error)
             toast({
@@ -81,6 +136,23 @@ export default function UsersPage() {
     useEffect(() => {
         refreshUsers()
     }, [])
+
+    useEffect(() => {
+        if (!hasCityFilter) return
+        let ignore = false
+        const seq = ++cityFetchSeq.current
+        fetchCityUsers(cityFilterQuery(), seq)
+            .catch((error) => {
+                if (ignore) return
+                console.error("Failed to fetch users:", error)
+                toast({
+                    title: "Error",
+                    description: "Failed to fetch users",
+                    variant: "destructive",
+                })
+            })
+        return () => { ignore = true }
+    }, [petitionCityId, notificationCityId])
 
     function onCreateUser() {
         setSelectedUser(undefined)
@@ -216,6 +288,30 @@ export default function UsersPage() {
                             />
                         </div>
                     </div>
+                    <div className="flex flex-wrap gap-2 pt-4">
+                        <Select value={petitionCityId} onValueChange={(value) => { setPetitionCityId(value); setPage(1) }}>
+                            <SelectTrigger className="w-full sm:w-56" aria-label="Petition city">
+                                <SelectValue placeholder="Petition city" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All petition cities</SelectItem>
+                                {petitionCities.map((city) => (
+                                    <SelectItem key={city.id} value={city.id}>{city.name}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <Select value={notificationCityId} onValueChange={(value) => { setNotificationCityId(value); setPage(1) }}>
+                            <SelectTrigger className="w-full sm:w-56" aria-label="Notification city">
+                                <SelectValue placeholder="Notification city" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All notification cities</SelectItem>
+                                {notificationCities.map((city) => (
+                                    <SelectItem key={city.id} value={city.id}>{city.name}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -234,7 +330,7 @@ export default function UsersPage() {
                             {pagedUsers.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                                        {query ? "No users match your search." : "No users yet."}
+                                        {query ? "No users match your search." : hasCityFilter ? "No users match the city filters." : "No users yet."}
                                     </TableCell>
                                 </TableRow>
                             ) : (

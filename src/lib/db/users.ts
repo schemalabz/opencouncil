@@ -69,11 +69,33 @@ function normalizeAdminUserData(data: AdminUserData): AdminUserData {
     return normalizedData;
 }
 
-export async function getUsers(): Promise<UserWithRelations[]> {
+/** The city filters of the admin users list. An absent city filters nothing. */
+export interface AdminUserCityFilters {
+    petitionCityId?: string;
+    notificationCityId?: string;
+}
+
+export async function getUsers(filters: AdminUserCityFilters = {}): Promise<UserWithRelations[]> {
     await withUserAuthorizedToEdit({});
     try {
+        // A notification preference counts for its city on either channel.
+        // The phone channel lives on the user, so a condition on the email
+        // channel would drop the phone subscribers the Cities card counts.
+        const cityConditions: Prisma.UserWhereInput[] = [];
+        if (filters.petitionCityId) {
+            cityConditions.push({ petitions: { some: { cityId: filters.petitionCityId } } });
+        }
+        if (filters.notificationCityId) {
+            cityConditions.push({ notificationPreferences: { some: { cityId: filters.notificationCityId } } });
+        }
+        const where: Prisma.UserWhereInput = {
+            ...peopleOnly,
+            ...(cityConditions.length === 1 ? cityConditions[0]
+                : cityConditions.length > 1 ? { OR: cityConditions }
+                : {}),
+        };
         const users = await prisma.user.findMany({
-            where: peopleOnly,
+            where,
             include: userWithRelationsInclude,
             orderBy: {
                 createdAt: 'desc'
