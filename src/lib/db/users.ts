@@ -69,11 +69,22 @@ function normalizeAdminUserData(data: AdminUserData): AdminUserData {
     return normalizedData;
 }
 
-export async function getUsers(): Promise<UserWithRelations[]> {
+/** The city filters of the admin users list. An absent city filters nothing. */
+export interface AdminUserCityFilters {
+    petitionCityId?: string;
+}
+
+export async function getUsers(filters: AdminUserCityFilters = {}): Promise<UserWithRelations[]> {
     await withUserAuthorizedToEdit({});
     try {
+        const where: Prisma.UserWhereInput = {
+            ...peopleOnly,
+            ...(filters.petitionCityId
+                ? { petitions: { some: { cityId: filters.petitionCityId } } }
+                : {}),
+        };
         const users = await prisma.user.findMany({
-            where: peopleOnly,
+            where,
             include: userWithRelationsInclude,
             orderBy: {
                 createdAt: 'desc'

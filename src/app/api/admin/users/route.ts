@@ -7,10 +7,11 @@ import { handleApiError } from "@/lib/api/errors"
 import { sendInviteEmail } from "@/lib/auth/invite"
 import { createUserRequestSchema, updateAdminUserSchema } from "@/lib/zod-schemas/user"
 
-export async function GET() {
+export async function GET(request: Request) {
     try {
         await withUserAuthorizedToEdit({})
-        const users = await getUsers()
+        const petitionCityId = new URL(request.url).searchParams.get("petitionCityId") || undefined
+        const users = await getUsers(petitionCityId ? { petitionCityId } : {})
         return NextResponse.json(users)
     } catch (error) {
         return handleApiError(error, "Failed to fetch users")
