@@ -33,6 +33,7 @@ export default function UsersPage() {
     const [petitionCityId, setPetitionCityId] = useState("all")
     const [notificationCityId, setNotificationCityId] = useState("all")
     const [cityUsers, setCityUsers] = useState<UserWithRelations[]>([])
+    const [cityUsersKey, setCityUsersKey] = useState("")
     const cityFetchSeq = useRef(0)
     const [page, setPage] = useState(1)
 
@@ -56,7 +57,14 @@ export default function UsersPage() {
     // city filtered list when a city filter stands, and the search then
     // narrows that list, so both conditions hold at once.
     const hasCityFilter = petitionCityId !== "all" || notificationCityId !== "all"
-    const listedUsers = hasCityFilter ? cityUsers : users
+    // The key is the query string the rows were fetched with. Rows render
+    // only under the filters that produced them, so a pending or failed
+    // fetch shows the empty state instead of the previous city rows.
+    const currentCityKey = [
+        petitionCityId !== "all" ? `petitionCityId=${petitionCityId}` : null,
+        notificationCityId !== "all" ? `notificationCityId=${notificationCityId}` : null,
+    ].filter(Boolean).join("&")
+    const listedUsers = hasCityFilter && cityUsersKey === currentCityKey ? cityUsers : hasCityFilter ? [] : users
     const petitionCities = useMemo(() => {
         const byId = new Map<string, { id: string; name: string }>()
         users.forEach(user => user.petitions.forEach(petition => byId.set(petition.city.id, { id: petition.city.id, name: petition.city.name })))
@@ -98,6 +106,7 @@ export default function UsersPage() {
         if (!response.ok) throw new Error("Failed to fetch users")
         const data = await response.json()
         if (seq !== cityFetchSeq.current) return
+        setCityUsersKey(query)
         setCityUsers(data)
     }
 

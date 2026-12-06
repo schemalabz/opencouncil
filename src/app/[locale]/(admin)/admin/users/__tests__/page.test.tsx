@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UserWithRelations } from '@/lib/db/users';
+import { toast } from '@/hooks/use-toast';
 import UsersPage from '../page';
 
 // The page's own job is the paging of the table: the rows, the dashboards and
@@ -215,5 +216,66 @@ describe('UsersPage city filters', () => {
 
         expect(screen.queryByText('athens-petitioner@example.com')).not.toBeInTheDocument();
         expect(screen.getByText('chania-petitioner@example.com')).toBeInTheDocument();
+    });
+
+    it('shows no stale rows when the city fetch fails', async () => {
+        const athensPetitioner = cityUser('athens-petitioner@example.com', { petitionCity: ATHENS });
+        const chaniaPetitioner = cityUser('chania-petitioner@example.com', { petitionCity: CHANIA });
+        const plain = cityUser('plain@example.com');
+        const all = [athensPetitioner, chaniaPetitioner, plain];
+        users = all;
+        global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+            const url = String(input);
+            if (url.includes('petitionCityId=chania')) {
+                return { ok: false, json: async () => ({}) };
+            }
+            if (url.includes('petitionCityId=athens')) {
+                return { ok: true, json: async () => [athensPetitioner] };
+            }
+            return { ok: true, json: async () => all };
+        }) as unknown as typeof fetch;
+
+        render(<UsersPage />);
+        await screen.findByText('plain@example.com');
+        await pickCity('Petition city', 'Athens');
+        expect(await screen.findByText('athens-petitioner@example.com')).toBeInTheDocument();
+
+        await pickCity('Petition city', 'Chania');
+
+        await waitFor(() => expect(toast).toHaveBeenCalled());
+        expect(screen.queryByText('athens-petitioner@example.com')).not.toBeInTheDocument();
+        expect(screen.getByText('No users match the city filters.')).toBeInTheDocument();
+    });
+
+    it('shows no previous city rows while the next city fetch is pending', async () => {
+        const athensPetitioner = cityUser('athens-petitioner@example.com', { petitionCity: ATHENS });
+        const chaniaPetitioner = cityUser('chania-petitioner@example.com', { petitionCity: CHANIA });
+        const plain = cityUser('plain@example.com');
+        const all = [athensPetitioner, chaniaPetitioner, plain];
+        users = all;
+        let resolveChania!: () => void;
+        const chaniaFetch = new Promise<void>((resolve) => { resolveChania = resolve; });
+        global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+            const url = String(input);
+            if (url.includes('petitionCityId=chania')) {
+                await chaniaFetch;
+                return { ok: true, json: async () => [chaniaPetitioner] };
+            }
+            if (url.includes('petitionCityId=athens')) {
+                return { ok: true, json: async () => [athensPetitioner] };
+            }
+            return { ok: true, json: async () => all };
+        }) as unknown as typeof fetch;
+
+        render(<UsersPage />);
+        await screen.findByText('plain@example.com');
+        await pickCity('Petition city', 'Athens');
+        expect(await screen.findByText('athens-petitioner@example.com')).toBeInTheDocument();
+
+        await pickCity('Petition city', 'Chania');
+        expect(screen.queryByText('athens-petitioner@example.com')).not.toBeInTheDocument();
+
+        resolveChania();
+        expect(await screen.findByText('chania-petitioner@example.com')).toBeInTheDocument();
     });
 });
