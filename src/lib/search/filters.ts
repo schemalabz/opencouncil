@@ -4,8 +4,12 @@ import { ExtractedFilters } from './types';
 import { aiChat } from '@/lib/ai';
 import { getCities, filterCityIdsByRealm } from '@/lib/db/cities';
 import { getCity } from '@/lib/db/cities';
-import { getPlaceSuggestions, getPlaceDetails } from '@/lib/google-maps';
+import { placeAutocomplete, placeDetails } from '@/lib/google/geo';
+import { LOOKUP_LIMIT_STATUS, placeFrom, suggestionsFrom } from '@/lib/google/placesShape';
 import { calculateGeometryBounds } from '@/lib/geo';
+import { createCache } from '@/lib/cache/index';
+import { getRealmGeocoding } from '@/lib/realm';
+import { claimSharedBudget, type SharedBudget } from '@/lib/rate-limit/publicWork';
 import { Location } from './types';
 import { isoDateOrDateTime } from '@/lib/zod-schemas/dates';
 
@@ -23,7 +27,8 @@ import { isoDateOrDateTime } from '@/lib/zod-schemas/dates';
 // tool defaults to 1km. Not imported from either: one is a client UI hook and
 // the other a tool default, so they are free to diverge from search ranking.
 //
-// This replaces the 40km SEARCH_RADIUS copied from actions.ts, which is a
+// This replaces the 40km radius of the address lookups (NEAR_RADIUS_METERS in
+// src/lib/google/geo.ts), which was copied here once and which is a
 // Google Places geocoding bias — a different job. At 40km the boost covered the
 // whole Attica basin, so nearly every pinned subject in an Attica city received
 // it and proximity did not discriminate.
@@ -40,6 +45,61 @@ const LOCATION_BOOST_RADIUS_METERS = 2000;
  */
 const EXTRACTION_MODEL = 'claude-haiku-4-5';
 const EXTRACTION_MAX_TOKENS = 512;
+
+/**
+ * Reading a query costs a model call, and a place in it costs Google lookups.
+ * The same text gives the same reading, so each is paid for once and then
+ * served from the cache: a crawler that walks one link per subject, or a
+ * client that repeats a query, pays nothing after the first time.
+ *
+ * The reading holds for a day, because the prompt carries today's date and
+ * "last month" means another period tomorrow. A place keeps its point far
+ * longer; 30 days matches the signup's reverse geocode. Both live in the
+ * Next cache, whose namespace changes with each build, so a deploy starts
+ * them again.
+ */
+const EXTRACTION_CACHE_SECONDS = 24 * 60 * 60;
+const PLACE_CACHE_SECONDS = 30 * 24 * 60 * 60;
+
+/** One spelling of a text for a cache key: the same words in other case or spacing are the same query. */
+function cacheText(text: string): string {
+    return text.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * A ceiling of this work refused it (src/lib/rate-limit/publicWork.ts): the
+ * shared budget is spent, or the client is past its own cap. Thrown from
+ * inside the cached functions, so the refusal is not cached and the work
+ * resumes when the window ends. The search goes on without it.
+ */
+export class SearchBudgetSpentError extends Error {
+    constructor(readonly budget: SharedBudget, readonly refusedBy: 'shared budget' | 'client cap' = 'shared budget') {
+        super(refusedBy === 'client cap'
+            ? `The client is past its cap on ${budget}`
+            : `The ${budget} budget is spent`);
+        this.name = 'SearchBudgetSpentError';
+    }
+}
+
+async function spend(budget: SharedBudget): Promise<void> {
+    if (!(await claimSharedBudget(budget)).ok) throw new SearchBudgetSpentError(budget);
+}
+
+const isBudgetRefusal = (error: unknown) => error instanceof SearchBudgetSpentError;
+
+/**
+ * A reading that is good for this search and not worth keeping: the model
+ * answered with a wrong shape, and what could be saved of it is in
+ * `filters`. Thrown from inside the cached function, because a returned
+ * value is kept, and a bad answer would then stand for every reader of the
+ * query until the day ends.
+ */
+class UnstoredReading extends Error {
+    constructor(readonly filters: ExtractedFilters) {
+        super('The model answered the filter extraction with a wrong shape');
+        this.name = 'UnstoredReading';
+    }
+}
 
 // Define the system prompt for filter extraction
 const FILTER_EXTRACTION_PROMPT = `Εξαγωγή Φίλτρων Αναζήτησης
@@ -94,16 +154,25 @@ export const NO_EXTRACTED_FILTERS: ExtractedFilters = {
  */
 const parsableDate = isoDateOrDateTime({ zoneless: true });
 
-const extractedFiltersSchema = z.object({
-    cityIds: z.array(z.string()).nullable().catch(null),
+const extractedFiltersShape = {
+    cityIds: z.array(z.string()).nullable(),
     // Both bounds go straight into the Elasticsearch `meeting_date` range, so a
     // string the model invented has to be rejected here or it narrows the search
     // to a period nobody asked for — silently, since a range no date filter can
-    // parse never reaches a pill either. The `.catch(null)` on the object turns
-    // a bad bound into no date filter, which is what "extraction is advisory"
-    // is supposed to mean.
-    dateRange: z.object({ start: parsableDate, end: parsableDate }).nullable().catch(null),
-    locationName: z.string().nullable().catch(null),
+    // parse never reaches a pill either.
+    dateRange: z.object({ start: parsableDate, end: parsableDate }).nullable(),
+    locationName: z.string().nullable(),
+};
+
+/** The shape the prompt asks for, with no repair: an answer that passes is safe to keep. */
+const wellFormedFiltersSchema = z.object(extractedFiltersShape);
+
+// The same shape with repair. The `.catch(null)` on a field turns a bad value
+// into no filter, which is what "extraction is advisory" is supposed to mean.
+const extractedFiltersSchema = z.object({
+    cityIds: extractedFiltersShape.cityIds.catch(null),
+    dateRange: extractedFiltersShape.dateRange.catch(null),
+    locationName: extractedFiltersShape.locationName.catch(null),
 }).catch(NO_EXTRACTED_FILTERS);
 
 // Get cities for the prompt. Realm-scoped: a city the search cannot return is a
@@ -118,18 +187,59 @@ async function getCitiesForPrompt(realm: Realm): Promise<{ id: string; name: str
     }));
 }
 
-// Extract filters using AI
-export async function extractFilters(query: string, realm: Realm): Promise<ExtractedFilters> {
-    // Get cities for the prompt
+/**
+ * Extract filters using AI. Cached per realm, day and query text; see
+ * EXTRACTION_CACHE_SECONDS.
+ *
+ * `claimReading` is the cap of the client that asked, from the admission of
+ * the search. It runs on a cache miss only, so a client pays for the
+ * readings that cost something and not for the ones another reader already
+ * paid for. False means that the client is past its cap.
+ */
+export async function extractFilters(
+    query: string,
+    realm: Realm,
+    claimReading?: () => Promise<boolean>,
+): Promise<ExtractedFilters> {
+    // Get today's date in ISO format
+    const today = new Date().toISOString().split('T')[0];
+    try {
+        return await createCache(
+            () => readFiltersFromQuery(query, realm, today, claimReading),
+            ['search', 'extractedFilters', realm, today, cacheText(query)],
+            // The key holds the text that the reader wrote, so the log names the cache without it.
+            // A bad answer is expected too: the line below logs it, without
+            // the filters, which hold the place that the reader named.
+            {
+                revalidate: EXTRACTION_CACHE_SECONDS,
+                expected: (error) => isBudgetRefusal(error) || error instanceof UnstoredReading,
+                logKey: `search:extractedFilters:${realm}`,
+            },
+        )();
+    } catch (error) {
+        if (error instanceof UnstoredReading) {
+            console.warn('[Search] The model answered the filter extraction with a wrong shape; the usable part is used and not cached');
+            return error.filters;
+        }
+        throw error;
+    }
+}
+
+async function readFiltersFromQuery(
+    query: string,
+    realm: Realm,
+    today: string,
+    claimReading?: () => Promise<boolean>,
+): Promise<ExtractedFilters> {
+    if (claimReading && !(await claimReading())) throw new SearchBudgetSpentError('search-extraction', 'client cap');
+    await spend('search-extraction');
+
     const cities = await getCitiesForPrompt(realm);
 
     // Format cities list for the prompt
     const citiesList = cities.map(city =>
         `- ${city.name} (${city.name_en}): ${city.id}`
     ).join('\n');
-
-    // Get today's date in ISO format
-    const today = new Date().toISOString().split('T')[0];
 
     // Create the prompt with cities list and today's date
     const prompt = FILTER_EXTRACTION_PROMPT
@@ -141,55 +251,80 @@ export async function extractFilters(query: string, realm: Realm): Promise<Extra
         query,
         undefined,
         undefined,
-        { maxTokens: EXTRACTION_MAX_TOKENS, model: EXTRACTION_MODEL },
+        // No continuation: the answer is a few tokens, and an answer that
+        // fills the cap is not one. Each continuation is one more model call
+        // that the budget above did not count.
+        { maxTokens: EXTRACTION_MAX_TOKENS, model: EXTRACTION_MODEL, maxContinuationAttempts: 0 },
     );
-    return extractedFiltersSchema.parse(result);
+    const wellFormed = wellFormedFiltersSchema.safeParse(result);
+    if (wellFormed.success) return wellFormed.data;
+    throw new UnstoredReading(extractedFiltersSchema.parse(result));
 }
 
-// Resolve location coordinates
-export async function resolveLocationCoordinates(locationName: string, cityId: string): Promise<Location | undefined> {
+/**
+ * The point of a place name near one municipality, as a proximity boost.
+ * Cached per municipality and name; see PLACE_CACHE_SECONDS. A lookup that
+ * fails, or that the budget refuses, gives no boost and is not cached.
+ */
+export async function resolveLocationCoordinates(
+    locationName: string,
+    cityId: string,
+    geocoding: { country: string; language: string },
+): Promise<Location | undefined> {
+    const input = locationName.trim();
+    if (input.length < 2) return undefined;
     try {
-        // Get city with geometry
-        const cityWithGeometry = await getCity(cityId, { includeGeometry: true });
-
-        if (!cityWithGeometry || !cityWithGeometry.geometry) {
-            return undefined;
-        }
-
-        // Calculate city center from geometry
-        const { center } = calculateGeometryBounds(cityWithGeometry.geometry);
-
-        // Get place suggestions with city center
-        const result = await getPlaceSuggestions(locationName, cityWithGeometry.name, center);
-
-        // Check for API errors
-        if (result.error) {
-            console.error('[Location] API error getting place suggestions:', result.error);
-            return undefined;
-        }
-
-        if (result.data.length === 0) {
-            return undefined;
-        }
-
-        // Get details for the first suggestion
-        const details = await getPlaceDetails(result.data[0].placeId);
-        if (!details) {
-            return undefined;
-        }
-
-        // Convert coordinates to the expected format
-        return {
-            point: {
-                lat: details.coordinates[1],
-                lng: details.coordinates[0]
-            },
-            radiusMeters: LOCATION_BOOST_RADIUS_METERS
-        };
+        const point = await createCache(
+            () => lookUpPlaceNearCity(input, cityId, geocoding),
+            ['search', 'placeNearCity', cityId, geocoding.country, geocoding.language, cacheText(input)],
+            // The key holds a place that the reader named, so the log names the cache without it.
+            { tags: [`city:${cityId}:geometry`], revalidate: PLACE_CACHE_SECONDS, expected: isBudgetRefusal, logKey: `search:placeNearCity:${cityId}` },
+        )();
+        return point ? { point, radiusMeters: LOCATION_BOOST_RADIUS_METERS } : undefined;
     } catch (error) {
-        console.error('[Location] Error resolving location coordinates:', error);
+        // A spent budget is expected under load, and the limiter has told the team.
+        if (!isBudgetRefusal(error)) {
+            console.error('[Location] Error resolving location coordinates:', error);
+        }
         return undefined;
     }
+}
+
+/**
+ * Null when Google knows no such place near the municipality: a real answer,
+ * so it is cached. A failed request throws, which keeps it out of the cache.
+ */
+async function lookUpPlaceNearCity(
+    input: string,
+    cityId: string,
+    { country, language }: { country: string; language: string },
+): Promise<Location['point'] | null> {
+    const cityWithGeometry = await getCity(cityId, { includeGeometry: true });
+    if (!cityWithGeometry || !cityWithGeometry.geometry) return null;
+
+    await spend('search-geocode');
+
+    // Suggestions biased to the city centre, in the realm's country and language.
+    const { center } = calculateGeometryBounds(cityWithGeometry.geometry);
+    const found = await placeAutocomplete({
+        input,
+        near: `${center[1]},${center[0]}`,
+        country,
+        language,
+    });
+    // The lookup did not leave, or Google has no quota left: a spent budget
+    // like the ones of this module, not a failure to report for each city.
+    if (found.status === LOOKUP_LIMIT_STATUS) throw new SearchBudgetSpentError('google-places-autocomplete');
+    const suggestions = suggestionsFrom(found);
+    if (suggestions.error) throw new Error(suggestions.error.message);
+    if (suggestions.data.length === 0) return null;
+
+    // The point of the first suggestion
+    const details = await placeDetails({ placeId: suggestions.data[0].placeId, language });
+    if (details.status === LOOKUP_LIMIT_STATUS) throw new SearchBudgetSpentError('google-places-details');
+    if (details.status !== 'OK') throw new Error(`Google API error: ${details.status}`);
+    const place = placeFrom(details);
+    return place ? { lat: place.coordinates[1], lng: place.coordinates[0] } : null;
 }
 
 /**
@@ -215,6 +350,7 @@ export async function processFilters(
     // Resolve location coordinates if a location name was extracted
     if (extractedFilters.locationName) {
         const locationName = extractedFilters.locationName;
+        const geocoding = getRealmGeocoding(realm);
         // The model reads a realm-scoped city list but can still name anything,
         // and getCity() applies no realm filter of its own. Cap the id here too,
         // so the one caller-influenced id that reaches the database on this path
@@ -226,7 +362,8 @@ export async function processFilters(
             // If we have a specific city, try that first
             const location = await resolveLocationCoordinates(
                 locationName,
-                extractedCityId
+                extractedCityId,
+                geocoding
             );
             if (location) {
                 locations.push(location);
@@ -236,7 +373,8 @@ export async function processFilters(
             const locationPromises = candidateCityIds.map(async (cityId) => {
                 const location = await resolveLocationCoordinates(
                     locationName,
-                    cityId
+                    cityId,
+                    geocoding
                 );
                 return location;
             });

@@ -1,6 +1,9 @@
 /** @jest-environment node */
 jest.mock('@/lib/realm.server', () => ({ getRealm: jest.fn().mockResolvedValue('greece') }));
 jest.mock('@/lib/search/core', () => ({ searchSubjectsInRealm: jest.fn() }));
+// The admission has its own tests. Here it lets every search through as it came, unless a case says otherwise.
+const mockAdmit = jest.fn();
+jest.mock('@/lib/search/admission', () => ({ admitPublicSearch: (...args: unknown[]) => mockAdmit(...args) }));
 jest.mock('@/lib/landing/landingCore', () => ({ SUBJECT_DOT_THRESHOLD: 300 }));
 jest.mock('@/lib/db/prisma', () => ({ __esModule: true, default: {} }));
 // The real parser, so the route is tested with the rules the map endpoints use.
@@ -15,6 +18,7 @@ import { searchSubjectsInRealm } from '@/lib/search/core';
 
 const searchMock = searchSubjectsInRealm as jest.Mock;
 const NOW = '2026-10-05T14:03:12.000Z';
+const MAP_ORIGIN = { surface: 'map', automated: false };
 
 const get = (qs: string) => GET(new Request(`http://localhost/api/map/search?q=${encodeURIComponent('πάρκα')}&${qs}`));
 const sent = () => searchMock.mock.calls[0][0];
@@ -23,6 +27,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers().setSystemTime(new Date(NOW));
     searchMock.mockResolvedValue({ hits: [], total: 0, dropped: 0, derivedFilters: {} });
+    mockAdmit.mockImplementation(async (_surface, request) => ({ ok: true, request, options: { origin: MAP_ORIGIN } }));
 });
 afterEach(() => jest.useRealTimers());
 
@@ -104,5 +109,29 @@ describe('GET /api/map/search extract flag', () => {
         await get(qs);
 
         expect(sent().config.extractFilters).toBe(expected);
+    });
+});
+
+describe('GET /api/map/search as a public search', () => {
+    it('admits the search as the map, and searches with what the admission gives back', async () => {
+        const admitted = { query: 'πάρκα', config: { extractFilters: false } };
+        mockAdmit.mockResolvedValue({ ok: true, request: admitted, options: { origin: MAP_ORIGIN } });
+
+        await get('');
+
+        expect(mockAdmit.mock.calls[0][0]).toBe('map');
+        expect(mockAdmit.mock.calls[0][2]).toBeInstanceOf(Headers);
+        expect(searchMock.mock.calls[0][0]).toBe(admitted);
+        expect(searchMock.mock.calls[0][2]).toEqual({ origin: MAP_ORIGIN });
+    });
+
+    it('answers a client past its cap with 429 and the wait, and does not search', async () => {
+        mockAdmit.mockResolvedValue({ ok: false, retryAfterMs: 1500 });
+
+        const response = await get('');
+
+        expect(response.status).toBe(429);
+        expect(response.headers.get('Retry-After')).toBe('2');
+        expect(searchMock).not.toHaveBeenCalled();
     });
 });

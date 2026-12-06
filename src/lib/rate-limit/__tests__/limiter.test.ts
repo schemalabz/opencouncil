@@ -42,7 +42,7 @@ describe("claimAllowance with Valkey", () => {
         const cap: Cap = { name: "address", key: "a", max: 5, windowMs: 3_600_000 };
         expect(await claimAllowance("magic-link", [cap])).toEqual({ ok: false, cap, retryAfterMs: 30_000 });
         await flush();
-        expect(mockClaimAlertWindow).toHaveBeenCalledWith("rate-limit:alert:magic-link:address", 3600);
+        expect(mockClaimAlertWindow).toHaveBeenCalledWith("rate-limit:production:alert:magic-link:address", 3600);
         expect(mockAlert).toHaveBeenCalledTimes(1);
         expect(mockAlert.mock.calls[0][0].title).toContain("magic-link");
 
@@ -65,7 +65,7 @@ describe("claimAllowance with Valkey", () => {
         mockIncr.mockResolvedValue("unavailable");
         expect(await claimAllowance("s", [{ name: "ip", key: "b", max: 1, windowMs: 1000 }])).toEqual({ ok: true });
         await flush();
-        expect(mockClaimAlertWindow).toHaveBeenCalledWith("rate-limit:alert:degraded", 600);
+        expect(mockClaimAlertWindow).toHaveBeenCalledWith("rate-limit:production:alert:degraded", 600);
         expect(mockAlert.mock.calls[0][0].title).toContain("degraded");
     });
 
@@ -109,5 +109,37 @@ describe("claimAllowance without CACHE_URL", () => {
         const full = await claimAllowance("s", capsFor("third"));
         expect(full.ok).toBe(false);
         if (!full.ok) expect(full.cap.name).toBe("all");
+    });
+});
+
+// Staging and production can share one Valkey. A refusal in one of them must
+// not close the alert window of the same cap in the other.
+describe("the alert window of a refusal", () => {
+    const keyIn = async (deployment: string) => {
+        const saved = process.env.DEPLOYMENT_ENV;
+        process.env.DEPLOYMENT_ENV = deployment;
+        try {
+            let claim: typeof claimAllowance = claimAllowance;
+            jest.isolateModules(() => {
+                claim = (jest.requireActual("../limiter") as { claimAllowance: typeof claimAllowance }).claimAllowance;
+            });
+            mockClaimAlertWindow.mockClear();
+            mockConfigured.mockReturnValue(true);
+            mockIncr.mockResolvedValue({ count: 6, resetInMs: 1000 });
+            await claim("search", [{ name: "all", key: "k", max: 5, windowMs: 1000 }]);
+            await flush();
+            return mockClaimAlertWindow.mock.calls[0][0] as string;
+        } finally {
+            if (saved === undefined) delete process.env.DEPLOYMENT_ENV;
+            else process.env.DEPLOYMENT_ENV = saved;
+        }
+    };
+
+    it("is a different key in staging and in production", async () => {
+        const staging = await keyIn("staging");
+        const production = await keyIn("production");
+
+        expect(staging).toBe("rate-limit:staging:alert:search:all");
+        expect(production).toBe("rate-limit:production:alert:search:all");
     });
 });

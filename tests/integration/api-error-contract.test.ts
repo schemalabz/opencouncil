@@ -23,7 +23,10 @@ jest.mock('next/cache', () => ({
     revalidatePath: jest.fn(),
 }))
 jest.mock('@/lib/realm.server', () => ({ getRealm: async () => 'greece' }))
-jest.mock('@/lib/search', () => ({ search: jest.fn() }))
+jest.mock('@/lib/search/core', () => ({
+    ...jest.requireActual('@/lib/search/core'),
+    searchInRealm: jest.fn(),
+}))
 jest.mock('@/lib/derivation/persist', () => ({ deriveAndPersist: jest.fn(), explainMeeting: jest.fn() }))
 
 const cityId = 'testcity'

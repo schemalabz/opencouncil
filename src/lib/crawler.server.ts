@@ -17,3 +17,15 @@ import { isbot } from 'isbot';
 export async function isCrawlerRequest(): Promise<boolean> {
     return isbot((await headers()).get('user-agent'));
 }
+
+/**
+ * Whether these request headers come from something other than a person's
+ * browser: a crawler, an HTTP library, a headless browser, or a client that
+ * names no user agent at all. For an entry point that only a browser
+ * reaches, such as a Server Action behind a form field. Not for the public
+ * API, where a program is the expected caller.
+ */
+export function isAutomatedClient(requestHeaders: Headers): boolean {
+    const userAgent = requestHeaders.get('user-agent');
+    return !userAgent || isbot(userAgent);
+}
