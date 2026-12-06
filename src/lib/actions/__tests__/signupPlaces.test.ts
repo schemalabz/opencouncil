@@ -39,7 +39,7 @@ const hot = (id: string, distanceMeters: number | null) => ({
     distanceMeters,
 });
 
-const geocodeReply = (body: object) => ({ json: async () => body });
+const geocodeReply = (body: object) => ({ ok: true, status: 200, json: async () => body });
 const place = (text: string, lng: number, lat: number) => ({ formatted_address: text, geometry: { location: { lat, lng } } });
 
 const fetchMock = jest.fn();

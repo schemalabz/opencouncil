@@ -38,16 +38,20 @@ const NEAR_RADIUS_METERS = 40000;
 const REQUEST_TIMEOUT_MS = 5000;
 
 /**
- * A GET to the Places API. It uses fetch, not axios: an AxiosError prints its
- * request config, with the API key and the text that a reader typed, and a
- * failed fetch names neither.
+ * A GET to a Google Maps API, with the key added. It uses fetch, not axios:
+ * an AxiosError prints its request config, with the API key and the text
+ * that a reader typed, and a failed fetch names neither. A Google that does
+ * not answer must not hold the request of a reader, so it has a deadline.
  */
-async function getPlacesJson<Body>(endpoint: 'autocomplete' | 'details', params: Record<string, string | number>): Promise<Body> {
-    const query = new URLSearchParams(Object.entries(params).map(([name, value]) => [name, String(value)]));
-    const response = await fetch(`https://maps.googleapis.com/maps/api/place/${endpoint}/json?${query}`, {
+async function getGoogleJson<Body>(api: 'place/autocomplete' | 'place/details' | 'geocode', params: Record<string, string | number>): Promise<Body> {
+    const query = new URLSearchParams([
+        ...Object.entries(params).map(([name, value]): [string, string] => [name, String(value)]),
+        ['key', env.GOOGLE_API_KEY ?? ''],
+    ]);
+    const response = await fetch(`https://maps.googleapis.com/maps/api/${api}/json?${query}`, {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    if (!response.ok) throw new Error(`Google Places ${endpoint} answered HTTP ${response.status}`);
+    if (!response.ok) throw new Error(`Google ${api} answered HTTP ${response.status}`);
     return response.json() as Promise<Body>;
 }
 
@@ -101,11 +105,10 @@ export interface PlaceAutocompleteParams {
 /** Address suggestions for a typed text (Places Autocomplete). */
 export async function placeAutocomplete({ input, near, country, language }: PlaceAutocompleteParams): Promise<PlaceAutocompleteBody> {
     if (await budgetSpent('google-places-autocomplete')) return { ...SPENT, predictions: [] };
-    const body = await getPlacesJson<PlaceAutocompleteBody>('autocomplete', {
+    const body = await getGoogleJson<PlaceAutocompleteBody>('place/autocomplete', {
         input,
         components: `country:${country}`,
         language,
-        key: env.GOOGLE_API_KEY,
         ...(near && { location: near, radius: NEAR_RADIUS_METERS }),
     });
     console.log(`[Google] places autocomplete: ${body.status}`);
@@ -120,11 +123,10 @@ export async function placeAutocomplete({ input, near, country, language }: Plac
 /** The address and the point of one suggestion (Places Details). */
 export async function placeDetails({ placeId, language }: { placeId: string; language: string }): Promise<PlaceDetailsBody> {
     if (await budgetSpent('google-places-details')) return SPENT;
-    const body = await getPlacesJson<PlaceDetailsBody>('details', {
+    const body = await getGoogleJson<PlaceDetailsBody>('place/details', {
         place_id: placeId,
         fields: 'geometry,formatted_address,name,address_components',
         language,
-        key: env.GOOGLE_API_KEY,
     });
     console.log(`[Google] places details: ${body.status}`);
 
@@ -142,8 +144,7 @@ export async function placeDetails({ placeId, language }: { placeId: string; lan
  */
 export async function geocode(params: Record<string, string>): Promise<GeocodeBody> {
     if (await budgetSpent('google-geocoding')) return { ...SPENT, results: [] };
-    const query = new URLSearchParams({ ...params, key: env.GOOGLE_API_KEY ?? '' });
-    const body = (await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${query}`).then((r) => r.json())) as GeocodeBody;
+    const body = await getGoogleJson<GeocodeBody>('geocode', params);
     console.log(`[Google] geocode: ${body.status}`);
     if (body.status) await alertOnPlacesOutage('geocoding', body.status, body.error_message);
     return body;
