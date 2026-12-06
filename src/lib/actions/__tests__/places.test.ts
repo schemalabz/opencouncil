@@ -181,7 +181,7 @@ describe('Google Places status pass-through', () => {
 
         expect(result.success).toBe(false);
         const logged = (console.error as jest.Mock).mock.calls.map((args: unknown[]) => format(...args)).join('\n');
-        expect(logged).toContain('Google Places autocomplete answered HTTP 500');
+        expect(logged).toContain('Google place/autocomplete answered HTTP 500');
         expect(logged).not.toContain('test-google-key');
         expect(logged).not.toContain('Πατησίων');
     });
