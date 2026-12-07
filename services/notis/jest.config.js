@@ -1,5 +1,8 @@
 /** @type {import('jest').Config} */
 module.exports = {
+  // The same worker limit as the root jest.config.js. Without it Jest starts
+  // one worker for every core but one.
+  maxWorkers: '50%',
   testEnvironment: 'node',
   testMatch: ['<rootDir>/src/**/*.test.ts'],
   setupFiles: ['<rootDir>/jest.setup.js'],
