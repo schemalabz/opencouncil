@@ -6,10 +6,12 @@ import {
     NAME_COLUMN_WIDTH,
     NAME_FONT_SIZE,
     NAME_MIN_FONT_SIZE,
+    NAME_WORD_SPACE,
     SHEET_HEIGHT,
     SHEET_WIDTH,
     cardFrame,
     nameFontSize,
+    nameLines,
     namePieces,
     textWidth,
     toSheets,
@@ -68,6 +70,13 @@ describe('namePieces', () => {
         expect(namePieces('Ελευθεριάδου\u2014Παπαδάκη').map(p => p.text)).toEqual(['Ελευθεριάδου\u2014', 'Παπαδάκη']);
     });
 
+    it('keeps every letter of a name', () => {
+        expect(namePieces('Ελένη Βασιλάκη')).toEqual([
+            { text: 'Ελένη', spaceAfter: true },
+            { text: 'Βασιλάκη', spaceAfter: false },
+        ]);
+    });
+
     it('keeps a non-breaking hyphen in one piece', () => {
         expect(namePieces('Ελευθεριάδου\u2011Παπαδάκη').map(p => p.text)).toEqual(['Ελευθεριάδου\u2011Παπαδάκη']);
     });
@@ -105,5 +114,36 @@ describe('nameFontSize', () => {
 
     it('does not shrink a name below the minimum size', () => {
         expect(nameFontSize(namePieces('Παπαδημητροπουλοπαπαδημητρόπουλος'))).toBe(NAME_MIN_FONT_SIZE);
+    });
+});
+
+describe('nameLines', () => {
+    it('prints a name that fits on one line', () => {
+        expect(nameLines(namePieces('Ελένη Βασιλάκη'), NAME_FONT_SIZE)).toEqual(['Ελένη Βασιλάκη']);
+    });
+
+    it('wraps at a space when two words do not fit', () => {
+        expect(nameLines(namePieces('Αικατερίνη Χατζημιχαηλίδου'), NAME_FONT_SIZE)).toEqual(['Αικατερίνη', 'Χατζημιχαηλίδου']);
+    });
+
+    it('wraps a compound surname after its dash, keeping the dash once', () => {
+        expect(nameLines(namePieces('Αγγελική Παπαγεωργίου\u2013Σταματοπούλου'), NAME_FONT_SIZE)).toEqual([
+            'Αγγελική',
+            'Παπαγεωργίου\u2013',
+            'Σταματοπούλου',
+        ]);
+    });
+
+    it('keeps every line inside the name column and every letter of the name', () => {
+        for (const name of ['Αλεξάνδρα Νικολοπούλου-Δημητρίου', 'Κωνσταντίνος\u2013Αλέξανδρος Λαμπρόπουλος', 'Ιωάννης Παπαδημητρόπουλος']) {
+            const pieces = namePieces(name);
+            const size = nameFontSize(pieces);
+            const lines = nameLines(pieces, size);
+            for (const line of lines) {
+                const spaces = line.split(' ').length - 1;
+                expect(textWidth(line.replace(/ /g, ''), size) + spaces * NAME_WORD_SPACE * size).toBeLessThanOrEqual(NAME_COLUMN_WIDTH);
+            }
+            expect(lines.join('').replace(/\s/g, '')).toBe(name.replace(/\s/g, ''));
+        }
     });
 });
