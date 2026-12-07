@@ -38,6 +38,8 @@ const MeetingSchema = z.object({
     postponedFromId: baseMeetingFields.postponedFromId.nullable().optional().meta({ description: 'Admin responses only. Public responses carry postponedFromDate instead.' }),
     hiddenByPostponement: z.boolean().optional().meta({ description: 'Admin responses only.' }),
     postponedFromDate: z.iso.datetime().nullable().optional().meta({ description: 'Public responses only: the date for which the meeting was first scheduled, when it replaces a postponed meeting.' }),
+    decisionsTableProtocolNumber: z.string().nullable().meta({ description: 'The protocol number that the council office gives the decisions table (πίνακας αποφάσεων) of the meeting.' }),
+    noOutOfAgendaItems: z.boolean().meta({ description: 'The council office stated that the meeting took up no item out of the agenda.' }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
 }).meta({ id: 'Meeting' });
