@@ -3,14 +3,14 @@ jest.mock('@/lib/auth', () => ({
     getCurrentUser: jest.fn(),
 }));
 
-jest.mock('@/lib/db/utterance', () => ({
+jest.mock('@/lib/db/utteranceDeletion', () => ({
     deleteUtterances: jest.fn(),
 }));
 
 import { NextRequest } from 'next/server';
 import { DELETE } from '../route';
 import { getCurrentUser } from '@/lib/auth';
-import { deleteUtterances } from '@/lib/db/utterance';
+import { deleteUtterances } from '@/lib/db/utteranceDeletion';
 import { ForbiddenError, UnauthorizedError } from '@/lib/api/errors';
 
 const mockGetCurrentUser = getCurrentUser as jest.MockedFunction<typeof getCurrentUser>;

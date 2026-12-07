@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as z from 'zod';
-import { deleteUtterances } from '@/lib/db/utterance';
+import { deleteUtterances } from '@/lib/db/utteranceDeletion';
 import { getCurrentUser } from '@/lib/auth';
 import { handleApiError, notAuthorizedErrorResponse } from '@/lib/api/errors';
 import { MAX_BULK_DELETE_IDS } from '@/lib/utils/utterance-deletion';

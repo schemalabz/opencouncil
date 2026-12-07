@@ -1,6 +1,6 @@
 // Caps a single bulk-delete request to keep the wrapping Prisma transaction
 // from timing out and to avoid an unconstrained deletion vector. The editor
-// checks it before it offers the deletion.
+// checks it before it offers the deletion, and deleteUtterances() enforces it.
 export const MAX_BULK_DELETE_IDS = 500;
 
 type UtteranceWithTimestamps = {

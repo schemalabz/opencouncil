@@ -28,8 +28,8 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 
 import { isUserAuthorizedToEdit, withUserAuthorizedToEdit, getUnreleasedScope, getRoleLimitForCity, personIsOwnedByBodyAdmin } from '../auth';
-import { deleteUtterances } from '../db/utterance';
-import { ForbiddenError, UnauthorizedError } from '@/lib/api/errors';
+import { deleteUtterances } from '../db/utteranceDeletion';
+import { BadRequestError, ForbiddenError, UnauthorizedError } from '@/lib/api/errors';
 
 type Row = { cityId?: string | null; partyId?: string | null; personId?: string | null; administrativeBodyId?: string | null };
 
@@ -266,5 +266,12 @@ describe('bulk utterance deletion meeting authorization', () => {
         await expect(deleteUtterances(['u1', 'u2'])).rejects.toBeInstanceOf(ForbiddenError);
         expect(mockTransaction).not.toHaveBeenCalled();
         expect(mockDeleteMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses more than 500 ids before it reads any utterance', async () => {
+        const ids = Array.from({ length: 501 }, (_, i) => `u${i}`);
+        await expect(deleteUtterances(ids)).rejects.toBeInstanceOf(BadRequestError);
+        expect(mockUtteranceFindMany).not.toHaveBeenCalled();
+        expect(mockTransaction).not.toHaveBeenCalled();
     });
 });
