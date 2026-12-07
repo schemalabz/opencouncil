@@ -71,18 +71,29 @@ export interface NamePiece {
     spaceAfter: boolean;
 }
 
+/** The dashes that a compound name may wrap after. U+2011 is a non-breaking hyphen, so it is not here. */
+const NAME_DASHES = new Set(['-', '\u2010', '\u2013', '\u2014']);
+
 /**
  * A name cut into the pieces it may wrap between: at spaces, and after each
  * hyphen or dash of a compound name ("Ελευθεριάδου-Παπαδάκη",
  * "Ελευθεριάδου–Παπαδάκη"). react-pdf breaks a line only at a space, and at
  * a hyphenation point it adds a hyphen of its own, so a compound name either
- * ran past the card or printed with two hyphens. Laid out as a wrapping row,
- * a piece that does not fit moves to the next line as it is.
+ * ran past the card or printed with two hyphens.
  */
 export function namePieces(name: string): NamePiece[] {
     const words = name.trim().split(/\s+/).filter(Boolean);
     return words.flatMap((word, w) => {
-        const parts = word.split(/(?<=[-\u2010\u2013\u2014])/);
+        const parts: string[] = [];
+        let part = '';
+        for (const char of word) {
+            part += char;
+            if (NAME_DASHES.has(char)) {
+                parts.push(part);
+                part = '';
+            }
+        }
+        if (part) parts.push(part);
         return parts.map((text, p) => ({ text, spaceAfter: p === parts.length - 1 && w < words.length - 1 }));
     });
 }
@@ -101,7 +112,7 @@ export function textWidth(text: string, fontSize: number): number {
     return (width / 1000) * fontSize;
 }
 
-/** The width a piece takes in the wrapping row, with the space after it. */
+/** The width a piece takes on a line, with the space after it. */
 function pieceWidth(piece: NamePiece, fontSize: number): number {
     return textWidth(piece.text, fontSize) + (piece.spaceAfter ? NAME_WORD_SPACE * fontSize : 0);
 }
@@ -116,4 +127,35 @@ export function nameFontSize(pieces: readonly NamePiece[]): number {
     if (widest <= NAME_COLUMN_WIDTH) return NAME_FONT_SIZE;
     const fitted = Math.floor(((NAME_FONT_SIZE * NAME_COLUMN_WIDTH) / widest) * 2) / 2;
     return Math.max(NAME_MIN_FONT_SIZE, fitted);
+}
+
+/**
+ * The name as the lines it prints on: as many pieces on each line as fit the
+ * name column at `fontSize`. The space after the last piece of a line does
+ * not count toward its width.
+ *
+ * The card prints each line as one Text. NAME_WORD_SPACE is wider than the
+ * space of Inter SemiBold (0.252 em), so a line that fits here also fits
+ * when react-pdf sets it.
+ */
+export function nameLines(pieces: readonly NamePiece[], fontSize: number): string[] {
+    const lines: string[] = [];
+    let line = '';
+    let width = 0;
+    let spaceBefore = false;
+    for (const piece of pieces) {
+        const space = spaceBefore ? NAME_WORD_SPACE * fontSize : 0;
+        const pieceOnly = textWidth(piece.text, fontSize);
+        if (line && width + space + pieceOnly > NAME_COLUMN_WIDTH) {
+            lines.push(line);
+            line = piece.text;
+            width = pieceOnly;
+        } else {
+            line += (spaceBefore ? ' ' : '') + piece.text;
+            width += space + pieceOnly;
+        }
+        spaceBefore = piece.spaceAfter;
+    }
+    if (line) lines.push(line);
+    return lines;
 }

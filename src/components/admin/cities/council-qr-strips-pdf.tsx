@@ -21,13 +21,13 @@ import {
     CARD_PADDING_X,
     CARD_PADDING_Y,
     CUTS,
-    NAME_WORD_SPACE,
     QR_BOX_WIDTH,
     QR_NAME_GAP,
     SHEET_HEIGHT,
     SHEET_WIDTH,
     cardFrame,
     nameFontSize,
+    nameLines,
     namePieces,
     toSheets,
 } from "./qrSheetLayout";
@@ -51,6 +51,7 @@ const QR_SIZE = 112;
 function Card({ person, cityName, labels }: { person: QrStripPerson; cityName: string; labels: QrStripLabels }) {
     const pieces = namePieces(person.name);
     const fontSize = nameFontSize(pieces);
+    const lines = nameLines(pieces, fontSize);
     return (
         <View
             style={{
@@ -90,11 +91,11 @@ function Card({ person, cityName, labels }: { person: QrStripPerson; cityName: s
                     </Text>
                 </View>
                 <View style={{ flex: 1, gap: 3 }}>
-                    {/* A wrapping row of pieces, so a compound surname breaks after its dash (see namePieces). */}
-                    <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-                        {pieces.map((piece, i) => (
-                            <Text key={i} style={{ fontWeight: 600, fontSize, color: C.ink, lineHeight: 1.2, marginRight: piece.spaceAfter ? fontSize * NAME_WORD_SPACE : 0 }}>
-                                {piece.text}
+                    {/* One Text per line, with the lines broken here (see nameLines). */}
+                    <View>
+                        {lines.map((line, i) => (
+                            <Text key={i} style={{ fontWeight: 600, fontSize, color: C.ink, lineHeight: 1.2 }}>
+                                {line}
                             </Text>
                         ))}
                     </View>
