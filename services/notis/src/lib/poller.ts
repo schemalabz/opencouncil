@@ -82,6 +82,8 @@ export interface PollerDeps {
   ) => Promise<{ brief: EditorialBrief; costUsd: number }>;
 }
 
+const defaultAlert = (message: string) => sendAlert("poller", message, "📡");
+
 export interface PollerResult {
   ran: boolean;
   reason?: string;
@@ -108,6 +110,9 @@ export interface PollerResult {
   /** Events whose meeting still held no subjects to rank once it had settled
    *  — consumed with an alarm, nobody woken. */
   emptyBriefConsumed: number;
+  /** Events whose fan-out transaction failed — alarmed, nothing recorded,
+   *  retried on a later tick. */
+  fanoutFailed: number;
   editorialCostUsd: number;
 }
 
@@ -156,24 +161,127 @@ const emptyResult = (ran: boolean, reason?: string): PollerResult => ({
   lateAgendaConsumed: 0,
   futureSummaryHeld: 0,
   emptyBriefConsumed: 0,
+  fanoutFailed: 0,
   editorialCostUsd: 0,
 });
 
+/**
+ * A tick this old is taken for dead, and the next one runs in its place. A
+ * tick awaits the network (the editorial pass, Bird, two databases), and one
+ * await that never settles would otherwise hold the lock until the process
+ * restarts: every later tick is skipped, nothing fails, and no reader hears
+ * about any meeting. A normal tick ends in seconds, or in a few minutes when
+ * it pays for editorial passes.
+ *
+ * A tick that is only slow can still be running when its replacement starts.
+ * That is safe: enrollment is fenced on the unique userId, scheduled fires on
+ * firedAt and the fan-out on the processed-event row, the same fences a
+ * second instance relies on. The cost is a second editorial pass for an
+ * event that both ticks reach.
+ */
+export const STUCK_TICK_MS = 30 * 60_000;
+
+/** An event that could fan out and has not, for this long, is an alarm. Every
+ *  cause the tick knows (a failed editorial pass, a failed fan-out) has its
+ *  own alarm; this one is for the cause nobody wrote a branch for. */
+export const WAITING_EVENT_ALARM_MS = 60 * 60_000;
+
+/** How often one standing problem repeats its alarm. The tick runs every two
+ *  minutes, and a failure that outlives one tick usually outlives thirty. */
+export const ALARM_REPEAT_MS = 60 * 60_000;
+
+/**
+ * How long an event stays out of the tick's MAX_EVENTS_PER_TICK slots after
+ * its second failure in a row (editorial pass or fan-out). Without it the
+ * oldest events that keep failing take the same slots on every tick, and four
+ * of them hold every later event of every city. It also stops a failing
+ * fan-out from paying for a new editorial pass every two minutes. The first
+ * failure is retried on the next tick: most failures are one bad response,
+ * and an agenda that waits ten minutes can miss the start of its meeting.
+ */
+export const FAILED_EVENT_RETRY_MS = 10 * 60_000;
+
 /** One poller run is in flight at a time per process; a tick that lands
- *  while another runs is skipped, not queued. */
-let ticking = false;
+ *  while another runs is skipped, not queued — until that other one is
+ *  older than STUCK_TICK_MS. The object is the claim: a tick that was
+ *  replaced must not release its successor's lock when it finally returns. */
+let running: { since: Date } | null = null;
+
+/** When each standing alarm last fired, by key. */
+const alarmedAt = new Map<string, number>();
+
+/** The events that are ready to fan out and have not, by identity: when the
+ *  poller first saw each one ready, the earliest time of its next attempt, and
+ *  how many attempts failed. In memory on purpose: a restart resets all three,
+ *  and a restart is also what clears most of the reasons an event would wait. */
+const waitingEvents = new Map<string, { since: number; retryAt: number; failures: number }>();
+
+/** True when `key` has not alarmed inside ALARM_REPEAT_MS, and marks it. */
+function alarmDue(key: string, at: Date): boolean {
+  for (const [k, last] of alarmedAt) {
+    if (at.getTime() - last >= ALARM_REPEAT_MS) alarmedAt.delete(k);
+  }
+  if (alarmedAt.has(key)) return false;
+  alarmedAt.set(key, at.getTime());
+  return true;
+}
+
+/** Forget the lock, the alarm clocks and the waiting events. For tests: the
+ *  three live in module scope, and one test must not mute the next. */
+export function resetPollerMemory(): void {
+  running = null;
+  alarmedAt.clear();
+  waitingEvents.clear();
+}
+
+/** Short enough for one webhook post: Discord refuses content over 2000
+ *  characters, and a Prisma error carries the whole failing call. */
+const errorText = (error: unknown) =>
+  (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
 export async function runPollerTick(
   overrides: PollerDeps = {},
   opts: { seedOnly?: boolean } = {},
 ): Promise<PollerResult> {
   if (!overrides.db && !hasNotisDb()) return emptyResult(false, "no notis database");
-  if (ticking) return emptyResult(false, "previous tick still running");
-  ticking = true;
+  const alert = overrides.alert ?? defaultAlert;
+  const at = (overrides.now ?? (() => new Date()))();
+  const previous = running;
+  const previousAgeMs = previous ? at.getTime() - previous.since.getTime() : 0;
+  if (previous && previousAgeMs < STUCK_TICK_MS) {
+    return emptyResult(false, "previous tick still running");
+  }
+  // Claimed before the first await, so two ticks cannot both pass the check.
+  const claim = { since: at };
+  running = claim;
   try {
+    if (previous && alarmDue("stuck-tick", at)) {
+      await alert(
+        `a tick that started at ${previous.since.toISOString()} has not returned after ${Math.round(
+          previousAgeMs / 60_000,
+        )} minutes, and every tick since was skipped behind it: no enrollment, no scheduled wake and no meeting event in that time. A new tick runs in its place now. The usual cause is a network call that never returns; a tick that is only very slow looks the same.`,
+      );
+    }
     return await tick(overrides, opts);
+  } catch (error) {
+    // A tick that throws stops every phase after the one that threw, and the
+    // next tick throws at the same place. The caller's console.error was the
+    // only trace of that.
+    const message = errorText(error);
+    // Keyed on the kind of error, not on its text: a Prisma timeout quotes
+    // the elapsed milliseconds, so its text is new on every tick.
+    const kind =
+      (error as { code?: string }).code ?? (error instanceof Error ? error.name : "unknown");
+    if (alarmDue(`tick:${kind}`, at)) {
+      await alert(
+        `tick failed, and the phases after the failure did not run: ${message}. The next tick retries; this alarm repeats at most once every ${
+          ALARM_REPEAT_MS / 60_000
+        } minutes while it keeps failing.`,
+      );
+    }
+    throw error;
   } finally {
-    ticking = false;
+    if (running === claim) running = null;
   }
 }
 
@@ -184,7 +292,7 @@ async function tick(
   const db = overrides.db ?? notisDb();
   const main = overrides.main ?? (hasMainDb() ? mainDb() : null);
   const bird = overrides.bird ?? realBird;
-  const alert = overrides.alert ?? ((m: string) => sendAlert("poller", m, "📡"));
+  const alert = overrides.alert ?? defaultAlert;
   const now = overrides.now ?? (() => new Date());
   const rng = overrides.rng ?? Math.random;
   const editorial =
@@ -561,7 +669,12 @@ async function processMeetingEvents(
     },
     orderBy: { completedAt: "asc" },
   });
-  if (candidates.length === 0) return;
+  if (candidates.length === 0) {
+    // Nothing is ready, so nothing waits. An entry left here would keep its
+    // old clock if the same meeting came back into the feed.
+    waitingEvents.clear();
+    return;
+  }
 
   // Dedup on the MEETING and its phase, never on the task. Re-processing a
   // meeting writes a new TaskStatus row, so a taskId key would read a re-run
@@ -636,14 +749,37 @@ async function processMeetingEvents(
   }
 
   const fresh = byDisposition.get("fanout") ?? [];
+  // The clock of an event starts when the poller first sees it ready, not at
+  // completedAt: a meeting is often released days after its task completed.
+  const freshIds = new Set(fresh.map(identity));
+  for (const id of waitingEvents.keys()) {
+    if (!freshIds.has(id)) waitingEvents.delete(id);
+  }
+  for (const id of freshIds) {
+    if (!waitingEvents.has(id)) {
+      waitingEvents.set(id, { since: at.getTime(), retryAt: 0, failures: 0 });
+    }
+  }
   if (fresh.length === 0) return;
+  /** The event has its processed row: it waits for nothing any more. */
+  const settle = (row: MeetingEventRow) => waitingEvents.delete(identity(row));
+  /** The attempt failed. The first failure is retried on the next tick; from
+   *  the second, the event stays out of the slots for FAILED_EVENT_RETRY_MS. */
+  const failed = (row: MeetingEventRow) => {
+    const entry = waitingEvents.get(identity(row));
+    if (!entry) return;
+    entry.failures++;
+    if (entry.failures > 1) entry.retryAt = at.getTime() + FAILED_EVENT_RETRY_MS;
+  };
 
   const subs = await db.notisSubscription.findMany({
     where: { status: "active" },
     select: { id: true, userId: true },
   });
 
-  const upcoming = fresh.slice(0, MAX_EVENTS_PER_TICK);
+  const upcoming = fresh
+    .filter((row) => (waitingEvents.get(identity(row))?.retryAt ?? 0) <= at.getTime())
+    .slice(0, MAX_EVENTS_PER_TICK);
   // The audience comes straight from the live view: dropping a city from
   // your preferences, or switching the WhatsApp channel off (one consent
   // per reader, on every row of theirs), takes effect this tick. A reader
@@ -685,6 +821,7 @@ async function processMeetingEvents(
     // editorial pass. A subscriber arriving later gets the NEXT event.
     if (audience.length === 0) {
       if (await consumeEvent(db, row)) result.eventsProcessed++;
+      settle(row);
       continue;
     }
 
@@ -693,13 +830,19 @@ async function processMeetingEvents(
     try {
       ({ brief, costUsd } = await editorial(row.cityId, row.meetingId, phase));
     } catch (error) {
-      // No processed row: the next tick retries. The loop continues so one
-      // poison meeting cannot starve the feed.
-      await alert(
-        `editorial pass failed for ${row.cityId}/${row.meetingId} (${row.taskId}): ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
+      // No processed row: a later tick retries. The loop continues, and an
+      // event that keeps failing backs off, so poison meetings cannot starve
+      // the feed.
+      failed(row);
+      if (alarmDue(`editorial:${identity(row)}`, at)) {
+        await alert(
+          `editorial pass failed for ${row.cityId}/${row.meetingId} (${row.taskId}): ${errorText(
+            error,
+          )}. This alarm repeats at most once every ${
+            ALARM_REPEAT_MS / 60_000
+          } minutes while it keeps failing.`,
+        );
+      }
       continue;
     }
 
@@ -730,6 +873,7 @@ async function processMeetingEvents(
           `That is normal for a session with no numbered agenda. If this meeting SHOULD have subjects, re-run the task — and delete its NotisProcessedEvent row for (${row.cityId}, ${row.meetingId}, ${row.type}) first, or the re-run is deduped away.`,
       );
       if (await consumeEvent(db, row)) result.emptyBriefConsumed++;
+      settle(row);
       continue;
     }
 
@@ -788,17 +932,59 @@ async function processMeetingEvents(
           });
           for (const sub of audience) {
             await enqueueBatchWake(tx, { subscriptionId: sub.id, event, runAfter });
-            result.wakesEnqueued++;
           }
         },
         { timeout: FANOUT_TIMEOUT_MS, maxWait: 10_000 },
       );
+      // Counted after the commit: a rolled-back transaction enqueued nothing.
+      result.wakesEnqueued += audience.length;
       result.eventsProcessed++;
       result.editorialCostUsd += costUsd;
+      settle(row);
     } catch (error) {
       const code = (error as { code?: string }).code;
-      if (code === "P2002") continue; // raced by a concurrent tick
-      throw error;
+      if (code === "P2002") {
+        settle(row); // raced by a concurrent tick, which recorded it
+        continue;
+      }
+      // No processed row: a later tick retries. A rethrow here ended the
+      // tick, and candidates arrive oldest first, so one event whose fan-out
+      // kept failing held every later event of every city behind it.
+      // The pass was paid although nothing was recorded.
+      result.fanoutFailed++;
+      result.editorialCostUsd += costUsd;
+      failed(row);
+      if (alarmDue(`fanout:${identity(row)}`, at)) {
+        await alert(
+          `fan-out failed for ${row.cityId}/${row.meetingId} (${row.taskId}, ${row.type}), audience ${
+            audience.length
+          }: ${errorText(error)}. Nothing was recorded and nobody was woken for it. The next tick retries one time; after a second failure the retries are ${
+            FAILED_EVENT_RETRY_MS / 60_000
+          } minutes apart. Each retry pays for the editorial pass again. This alarm repeats at most once every ${
+            ALARM_REPEAT_MS / 60_000
+          } minutes while it keeps failing.`,
+        );
+      }
     }
+  }
+
+  // Whatever the cause, and above all a cause with no alarm of its own. An
+  // event that this tick consumed or fanned out is settled, so it is not here.
+  const waiting = fresh.filter((row) => {
+    const entry = waitingEvents.get(identity(row));
+    return entry !== undefined && at.getTime() - entry.since >= WAITING_EVENT_ALARM_MS;
+  });
+  if (waiting.length > 0 && alarmDue("waiting-events", at)) {
+    const listed = waiting
+      .slice(0, 10)
+      .map((row) => `${row.cityId}/${row.meetingId} (${row.type})`)
+      .join(", ");
+    await alert(
+      `${waiting.length} meeting event(s) have been ready to fan out for over ${
+        WAITING_EVENT_ALARM_MS / 60_000
+      } minutes and are still not processed: ${listed}${
+        waiting.length > 10 ? ", …" : ""
+      }. Readers have not heard about these meetings. Check the alarms above this one for a failing editorial pass or fan-out; with none, the feed is slower than ${MAX_EVENTS_PER_TICK} events per tick can drain.`,
+    );
   }
 }
