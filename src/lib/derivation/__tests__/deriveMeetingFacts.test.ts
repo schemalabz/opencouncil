@@ -2,7 +2,7 @@ import { deriveMeetingFacts } from '../deriveMeetingFacts';
 import type { DerivationInput } from '../types';
 
 const base: DerivationInput = {
-    cityId: 'c', meetingId: 'm', mayorPersonId: 'mayor', presidentPersonId: null, secretaryPersonId: null, subjectIdsWithStoredVotes: [],
+    cityId: 'c', meetingId: 'm', mayorPersonId: 'mayor', presidentPersonId: null, secretaryPersonId: null, subjectIdsWithStoredVotes: [], entries: [],
     bodyType: null, cityMayorPersonId: null,
     subjects: [{ id: 's1', name: 'one', agendaItemIndex: 1, nonAgendaReason: null, decisionNumber: '10' }, { id: 's2', name: 'two', agendaItemIndex: 2, nonAgendaReason: null, decisionNumber: '11' }],
     rollCall: [{ personId: 'p1', status: 'PRESENT', source: 'decision' }, { personId: 'p2', status: 'PRESENT', source: 'decision' }, { personId: 'mayor', status: 'ABSENT', source: 'decision' }],
@@ -283,6 +283,61 @@ describe('deriveMeetingFacts', () => {
             expect(out.issues.filter(i => i.code === 'SOURCES_DISAGREE')).toEqual([]);
             // The output is the pages' own statement, not the ranked result.
             expect(out.rollCall.find(r => r.personId === 'p1')).toMatchObject({ status: 'PRESENT', source: 'decision' });
+        });
+    });
+
+    describe('the office entry (issue 1029)', () => {
+        const manualRollCall = [
+            { personId: 'p1', status: 'PRESENT' as const, source: 'manual' as const },
+            { personId: 'p2', status: 'PRESENT' as const, source: 'manual' as const },
+            { personId: 'p3', status: 'PRESENT' as const, source: 'manual' as const },
+        ];
+        // p3 left after item 1, as the office entered it.
+        const departure = {
+            id: 'e1', personId: 'p3', kind: 'DEPARTURE' as const, anchorKind: 'AGENDA_ITEM' as const, anchorAgendaItemIndex: 1,
+            anchorNonAgendaReason: null, anchorDecisionNumber: null, anchorSubjectId: null, anchorPhase: null, timing: 'AFTER' as const,
+            rawText: '', reportingDocuments: 1, totalDocuments: 1, source: 'manual' as const,
+        };
+        const entered = {
+            ...base, conventions: { ...base.conventions!, provenance: { source: 'manual' as const } },
+            rollCall: manualRollCall, events: [departure], documents: [],
+            entries: [
+                { subjectId: 's1', decisionId: 'd1', voteResultPhrase: 'Ομόφωνα', decisionNumber: '10', namedVotes: [{ personId: 'p2', vote: 'ABSTAIN' as const }] },
+                { subjectId: 's2', decisionId: 'd2', voteResultPhrase: 'Κατά πλειοψηφία', decisionNumber: '11', namedVotes: [{ personId: 'p2', vote: 'AGAINST' as const }] },
+            ],
+        };
+
+        it('takes the votes from the entry and infers FOR for the other members present at the item (G5)', () => {
+            const out = deriveMeetingFacts(entered);
+            expect(out.votes.filter(v => v.subjectId === 's2')).toEqual([
+                { subjectId: 's2', personId: 'p2', voteType: 'AGAINST', origin: 'stated' },
+                { subjectId: 's2', personId: 'p1', voteType: 'FOR', origin: 'inferred' },
+            ]);
+            // p3 left after item 1: present and voting at item 1, absent at item 2.
+            expect(out.votes.filter(v => v.subjectId === 's1').map(v => [v.personId, v.voteType])).toEqual([['p2', 'ABSTAIN'], ['p1', 'FOR'], ['p3', 'FOR']]);
+            expect(out.issues).toEqual([]);
+        });
+
+        it('keeps the entry when a later document states other votes and another number, and reports each difference (G11)', () => {
+            const page = { ...base.documents[1], subjectId: 's2', decisionId: 'd2', voteResultPhrase: 'Ομόφωνα', namedVotes: [], statedDecisionNumber: '12',
+                unmatchedNames: [], incomplete: false, presidedById: null, presidedByName: null, rollCallLayout: null };
+            const out = deriveMeetingFacts({ ...entered, documents: [page] });
+            expect(out.votes.filter(v => v.subjectId === 's2').map(v => [v.personId, v.voteType])).toEqual([['p2', 'AGAINST'], ['p1', 'FOR']]);
+            const differences = out.issues.filter(i => i.code === 'ENTRY_DISAGREES').map(i => ({ personId: i.personId, params: i.params, source: i.source }));
+            expect(differences).toEqual([
+                { personId: undefined, params: { kind: 'decisionNumber', entered: '11', document: '12' }, source: 'manual' },
+                { personId: undefined, params: { kind: 'result', entered: 'majority', document: 'unanimous' }, source: 'manual' },
+                { personId: 'p2', params: { kind: 'vote', entered: 'AGAINST', document: 'FOR' }, source: 'manual' },
+            ]);
+        });
+
+        it('reports a roll call the pages state differently from the entry, and keeps the entry', () => {
+            const page = { ...base.documents[0], rollCallPresentIds: ['p1', 'p2'], rollCallAbsentIds: ['p3'] };
+            const out = deriveMeetingFacts({ ...entered, documents: [page] });
+            expect(out.issues.filter(i => i.code === 'ENTRY_DISAGREES' && i.params.kind === 'rollCall')).toEqual([
+                expect.objectContaining({ personId: 'p3', params: { kind: 'rollCall', entered: 'PRESENT', document: 'ABSENT' } }),
+            ]);
+            expect(out.attendance.find(a => a.subjectId === 's1' && a.personId === 'p3')?.status).toBe('PRESENT');
         });
     });
 });

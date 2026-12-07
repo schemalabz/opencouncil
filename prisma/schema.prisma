@@ -464,6 +464,13 @@ model CouncilMeeting {
   // its meetings sets it (#829). It differs from closedToPublic: the public
   // was there, nobody filmed.
   noRecording          Boolean @default(false)
+  // The protocol number the office gives the Πίνακας αποφάσεων («Αριθ. Πρωτ.»).
+  // The office enters it with the Draft Minutes; the DOCX prints it in the header.
+  decisionsTableProtocolNumber String?
+  // The office states that the meeting took up no item out of the agenda. With
+  // the office's own out-of-agenda subjects (Subject.createdById), it closes the
+  // list: summarize then assigns to them and creates no other.
+  noOutOfAgendaItems   Boolean @default(false)
   place                String? // overrides administrativeBody.place
 
   // "A was postponed to B", "B was postponed from A". One new meeting for each
@@ -881,6 +888,18 @@ model Subject {
   agendaSectionTitle String?
   nonAgendaReason NonAgendaReason?
   withdrawn       Boolean          @default(false)
+  // The body discussed the item and took no decision on it (announcements, a
+  // briefing): the item has no decision document to wait for. The office sets
+  // it from its Draft Minutes.
+  noDecision      Boolean          @default(false)
+  // The person who added this subject by hand: an out-of-agenda item the office
+  // entered from its Draft Minutes. No reprocessing deletes such a subject.
+  createdById String?
+  createdBy   User?   @relation("SubjectCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  // The person who last edited agendaItemTitle or withdrawn by hand. processAgenda
+  // and summarize then keep both columns as the person left them.
+  editedById  String?
+  editedBy    User?   @relation("SubjectEditedBy", fields: [editedById], references: [id], onDelete: SetNull)
   topicId String?
   locationId String?
 
@@ -941,7 +960,8 @@ model Decision {
   decisionNumber String?             // The number the decision carries (Αρ. Απόφασης), read from the document. Distinct from protocolNumber, which mirrors Diavgeia's field and means different things per municipality.
   meetingDate    DateTime?           // The session the document says produced it. Lets a link be verified against the decision itself.
   title          String?             // Decision title from Diavgeia
-  pdfUrl         String
+  // Null on a decision the office entered and whose document is not published yet.
+  pdfUrl         String?
   publishDate    DateTime?           // Date published on Diavgeia
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -973,6 +993,13 @@ model Decision {
   taskId    String?
   createdBy User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
   createdById String?
+  // The person who entered this decision from the Draft Minutes: decisionNumber,
+  // summary and voteResultPhrase are theirs, and the named votes are the
+  // subject's manual SubjectVote rows. A document linked later keeps these
+  // columns and only adds its own reading (extraction). createdById is a
+  // different fact: who linked the document.
+  enteredBy   User?   @relation("DecisionEnteredBy", fields: [enteredById], references: [id], onDelete: SetNull)
+  enteredById String?
 
   candidate DecisionCandidate?      // The suggestion this decision came from; survives promotion for revert + analysis.
 }
@@ -1091,6 +1118,9 @@ model AttendanceEvent {
 
   task      TaskStatus? @relation(fields: [taskId], references: [id], onDelete: SetNull)
   taskId    String?
+  // The person who entered the change (source manual).
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
 
   @@index([councilMeetingId, cityId])
   @@index([personId])
@@ -1380,6 +1410,10 @@ model User {
   subjectAttendance SubjectAttendance[]
   subjectVotes SubjectVote[]
   meetingAttendance MeetingAttendance[]
+  attendanceEvents AttendanceEvent[]
+  subjectsCreated Subject[] @relation("SubjectCreatedBy")
+  subjectsEdited  Subject[] @relation("SubjectEditedBy")
+  decisionsEntered Decision[] @relation("DecisionEnteredBy")
   mcpTokens UserMcpToken[]
   searchQueries SearchQuery[]
   documentSends DocumentSend[]

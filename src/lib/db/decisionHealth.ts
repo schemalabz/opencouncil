@@ -83,7 +83,7 @@ const meetingFactsSelect = {
     administrativeBody: { select: { name: true, name_en: true, tier: true } },
     subjects: {
         where: DECISION_ELIGIBLE_SUBJECT_WHERE,
-        select: { id: true, name: true, decision: { select: { id: true } } },
+        select: { id: true, name: true, decision: { select: { id: true, pdfUrl: true } } },
     },
 } satisfies Prisma.CouncilMeetingSelect;
 type MeetingRow = Prisma.CouncilMeetingGetPayload<{ select: typeof meetingFactsSelect }>;
@@ -178,7 +178,7 @@ export async function fetchDecisionFacts(cityId?: string): Promise<DecisionFacts
             id: m.id, cityId: m.cityId, administrativeBodyId: m.administrativeBodyId,
             name: meetingLabel(m, 'el', tzByCity.get(m.cityId)!), kind: m.kind, continuationOf: m.continuationOf, scheduleStatus: m.scheduleStatus, dateTime: m.dateTime,
             localDate: localCalendarDate(m.dateTime, tzByCity.get(m.cityId)!),
-            subjects: m.subjects.map(s => ({ id: s.id, name: s.name, linked: s.decision !== null })),
+            subjects: m.subjects.map(s => ({ id: s.id, name: s.name, linked: s.decision?.pdfUrl != null })),
             administrativeBody: m.administrativeBody && { tier: m.administrativeBody.tier },
         }));
 

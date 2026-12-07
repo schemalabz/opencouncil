@@ -94,6 +94,18 @@ export interface LinkPanelProps {
     /** The step that adds a decision by hand, for one Diavgeia does not have.
      * `onBack` is `null` when there is neither a list nor an ΑΔΑ step to go back to. */
     renderManualStep: (args: { onBack: (() => void) | null; toAda: () => void; onClose: () => void }) => ReactNode;
+    /**
+     * The office's entry of the item from its Draft Minutes (issue 1029), for a
+     * decision that is not published yet. Null on a row the office cannot enter:
+     * one whose decision came from a document.
+     */
+    renderEntryStep: ((args: { number: string; toList: (() => void) | null; toAda: (() => void) | null; toManual: () => void; onClose: () => void }) => ReactNode) | null;
+    /**
+     * Opens on the entry step: the office changes what it entered, follows the
+     * guide, or fills a row for which Diavgeia has nothing while the days for the
+     * Πίνακας run. Otherwise the panel opens as it does for a document.
+     */
+    startWithEntry: boolean;
     onOpenDocument: (documentId: string) => void;
     onClose: () => void;
     saving: boolean;
@@ -131,6 +143,8 @@ export function LinkPanel({
     offerableCount,
     renderAdaStep,
     renderManualStep,
+    renderEntryStep,
+    startWithEntry,
     onOpenDocument,
     onClose,
     saving,
@@ -141,7 +155,9 @@ export function LinkPanel({
     const locale = useLocale();
     // The first step follows the data: with nothing to pick, a list would be
     // an empty box above a search field that filters nothing.
-    const [step, setStep] = useState<'list' | 'ada' | 'manual'>(offerableCount > 0 ? 'list' : renderAdaStep ? 'ada' : 'manual');
+    const [step, setStep] = useState<'list' | 'ada' | 'manual' | 'entry'>(
+        renderEntryStep && startWithEntry ? 'entry' : offerableCount > 0 ? 'list' : renderAdaStep ? 'ada' : 'manual',
+    );
     const [showAll, setShowAll] = useState(false);
     // Which row's button was pressed, so only that one shows the spinner —
     // `saving` alone can't tell rows apart, and disabling every row without
@@ -241,7 +257,17 @@ export function LinkPanel({
                     <Button variant="outline" size="sm" onClick={onRetry}>{t('panel.retry')}</Button>
                 </div>
             )}
-            {step === 'ada' && renderAdaStep ? (
+            {step === 'entry' && renderEntryStep ? (
+                <div className="mt-3 first:mt-0">
+                    {renderEntryStep({
+                        number: query,
+                        toList: offerableCount > 0 ? () => setStep('list') : null,
+                        toAda: renderAdaStep ? () => setStep('ada') : null,
+                        toManual: () => setStep('manual'),
+                        onClose,
+                    })}
+                </div>
+            ) : step === 'ada' && renderAdaStep ? (
                 <div className="mt-3 first:mt-0">
                     {renderAdaStep({
                         noCandidates: offerableCount === 0,
@@ -339,11 +365,20 @@ export function LinkPanel({
                     {noResults && (
                         <div className="space-y-2 text-sm text-muted-foreground">
                             <p>{t('panel.noResults', { query })}</p>
-                            {renderAdaStep && <Button variant="outline" size="sm" onClick={() => setStep('ada')}>{t('panel.addWithAda')}</Button>}
+                            <div className="flex flex-wrap gap-2">
+                                {renderEntryStep && <Button size="sm" onClick={() => setStep('entry')}>{t('panel.notPublishedYet')}</Button>}
+                                {renderAdaStep && <Button variant="outline" size="sm" onClick={() => setStep('ada')}>{t('panel.addWithAda')}</Button>}
+                            </div>
                         </div>
                     )}
                     <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                         <span>{t('panel.notHere')}</span>
+                        {!noResults && renderEntryStep && (
+                            <>
+                                <span aria-hidden>&middot;</span>
+                                <QuietButton onClick={() => setStep('entry')} disabled={saving}>{t('panel.notPublishedYet')}</QuietButton>
+                            </>
+                        )}
                         {/* The empty-result state above already offers this same action —
                             repeating it here would show two identically-labelled buttons. */}
                         {!noResults && renderAdaStep && (

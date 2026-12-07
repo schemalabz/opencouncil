@@ -100,7 +100,7 @@ export const readinessMeetingSelect = {
         select: { type: true, status: true, createdAt: true, updatedAt: true },
         orderBy: { createdAt: 'desc' as const },
     },
-    subjects: { where: DECISION_ELIGIBLE_SUBJECT_WHERE, select: { id: true, decision: { select: { id: true } } } },
+    subjects: { where: DECISION_ELIGIBLE_SUBJECT_WHERE, select: { id: true, decision: { select: { id: true, pdfUrl: true } } } },
     documentSends: { select: documentSendSummarySelect, orderBy: { createdAt: 'desc' as const } },
     _count: { select: { subjects: { where: RECORD_SUBJECT_WHERE } } },
 } satisfies Prisma.CouncilMeetingSelect;

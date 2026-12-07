@@ -38,7 +38,7 @@ import { documentSend, readinessFacts, reviewTask, setting } from './factsFixtur
 const meeting = { id: 'm1', cityId: 'c1', administrativeBodyId: 'b1', administrativeBody: { name: 'Body' }, city: { name_en: 'City', name_municipality: 'Δήμος' } };
 const payload: DocumentPayload = { filename: 'minutes.docx', buffer: Buffer.from('DOCX'), subject: 'Πρακτικά', html: '<p/>' };
 const recipients = ['to@x.org', 'cc1@x.org', 'cc2@x.org'];
-const decided = [{ id: 's1', decision: { id: 'd1' } }, { id: 's2', decision: { id: 'd2' } }];
+const decided = [{ id: 's1', decision: { id: 'd1', pdfUrl: 'https://example.org/d1.pdf' } }, { id: 's2', decision: { id: 'd2', pdfUrl: 'https://example.org/d2.pdf' } }];
 const automatic = { by: 'automatic' } as const;
 const person = { by: 'person', userId: 'u1' } as const;
 
@@ -138,7 +138,7 @@ describe('sendDocument', () => {
         });
 
         it('sends provisional minutes before the threshold, as manual, with the missing subjects and who asked', async () => {
-            mockGetFacts.mockResolvedValue(facts({ dateTime: recentMeeting(), subjects: [{ id: 's1', decision: { id: 'd1' } }, { id: 's2', decision: null }] }));
+            mockGetFacts.mockResolvedValue(facts({ dateTime: recentMeeting(), subjects: [{ id: 's1', decision: { id: 'd1', pdfUrl: 'https://example.org/d1.pdf' } }, { id: 's2', decision: null }] }));
             const result = await sendDocument('c1', 'm1', 'minutes', person);
             expect(result).toMatchObject({ success: true, readiness: { state: 'incomplete', missingSubjectIds: ['s2'] } });
             expect(mockClaim).toHaveBeenCalledWith({
@@ -173,7 +173,7 @@ describe('sendDocument', () => {
         });
 
         it('records the threshold trigger and passes the missing subjects to the claim', async () => {
-            mockGetFacts.mockResolvedValue(facts({ subjects: [{ id: 's1', decision: null }, { id: 's2', decision: { id: 'd2' } }, { id: 's3', decision: null }] }));
+            mockGetFacts.mockResolvedValue(facts({ subjects: [{ id: 's1', decision: null }, { id: 's2', decision: { id: 'd2', pdfUrl: 'https://example.org/d2.pdf' } }, { id: 's3', decision: null }] }));
             await sendDocument('c1', 'm1', 'minutes', automatic);
             expect(mockClaim).toHaveBeenCalledWith(expect.objectContaining({ trigger: 'threshold', missingSubjectIds: ['s1', 's3'], createdById: null }));
             expect(mockSentAlert).toHaveBeenCalledWith(expect.objectContaining({ missingSubjects: 2, trigger: 'threshold' }));

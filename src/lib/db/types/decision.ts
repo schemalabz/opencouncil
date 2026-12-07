@@ -30,6 +30,7 @@ export const subjectDecisionSelect = {
     extractorVersion: true,
     taskId: true,
     createdById: true,
+    enteredById: true,
 } satisfies Prisma.DecisionSelect;
 
 export type SubjectDecision = Prisma.DecisionGetPayload<{ select: typeof subjectDecisionSelect }>;

@@ -4,6 +4,7 @@ import { Loader2, RotateCcw, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { AdminOnly, AdminToolButton } from '@/components/admin/AdminStrip';
 import { Switch } from '@/components/ui/switch';
+import { RailCard } from '@/components/ui/rail-card';
 import { PresenceCard } from '@/components/meetings/decisions/rail/PresenceCard';
 import { AttendanceChangesCard } from '@/components/meetings/decisions/rail/AttendanceChangesCard';
 import { DiscussionOrderCard } from '@/components/meetings/decisions/rail/DiscussionOrderCard';
@@ -65,6 +66,7 @@ export function DecisionsRail({
     onExplainDerivation,
     minutesSend,
     authorityType,
+    entry,
 }: {
     /** Null while the minutes have not loaded (or failed to): the presence,
      * attendance-changes and discussion-order cards render nothing then. */
@@ -113,6 +115,12 @@ export function DecisionsRail({
     onExplainDerivation?: () => void;
     /** The minutes card's line about the send to the back office, when the body sends its minutes. */
     minutesSend?: React.ReactNode;
+    /**
+     * The office's entry of its Draft Minutes (issue 1029): a field on the Πίνακας
+     * card, and the control that opens the attendance entry. The control is null
+     * when the attendance came from a decision document.
+     */
+    entry?: { tableCard: React.ReactNode; attendanceAction: React.ReactNode | null } | null;
 }) {
     const tPage = useTranslations('admin.decisionsPage');
     const tCommon = useTranslations('Common');
@@ -131,8 +139,17 @@ export function DecisionsRail({
                 showRederive={isSuperAdmin && auditMode}
                 send={minutesSend}
             />
-            <DecisionsTableCard onExport={onExportDecisionsTable} authorityType={authorityType} />
-            {minutes && timeline && <PresenceCard rollCall={timeline.rollCall} authorityType={authorityType} />}
+            <DecisionsTableCard onExport={onExportDecisionsTable} authorityType={authorityType}>{entry?.tableCard}</DecisionsTableCard>
+            {minutes && timeline?.rollCall
+                ? <PresenceCard rollCall={timeline.rollCall} authorityType={authorityType} action={entry?.attendanceAction} />
+                : entry?.attendanceAction && (
+                    <RailCard title={tPage('attendance')}>
+                        <div className="space-y-1.5 text-xs">
+                            <p className="text-muted-foreground">{tPage('entry.attendanceEmpty')}</p>
+                            <div>{entry.attendanceAction}</div>
+                        </div>
+                    </RailCard>
+                )}
             {minutes && (
                 <AttendanceChangesCard changes={changes} subjects={minutes.subjects} attendanceChanges={minutes.attendanceChanges} />
             )}

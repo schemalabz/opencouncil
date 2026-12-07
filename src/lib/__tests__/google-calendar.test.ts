@@ -65,6 +65,8 @@ function makeMeeting(overrides: Partial<MeetingForCalendarSync> = {}): MeetingFo
         format: 'inPerson',
         closedToPublic: false,
         noRecording: false,
+        decisionsTableProtocolNumber: null,
+        noOutOfAgendaItems: false,
         place: null,
         postponedFromId: null,
         continuationOfId: null,

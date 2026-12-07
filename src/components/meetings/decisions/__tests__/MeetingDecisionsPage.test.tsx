@@ -102,11 +102,13 @@ const mockMeetingData = {
         cityId: CITY_ID,
         name: 'Τακτική συνεδρίαση',
         dateTime: '2026-07-23T17:00:00.000Z',
+        scheduleStatus: 'scheduled',
         administrativeBodyId: null,
         administrativeBody: null,
     },
     city: { id: CITY_ID, diavgeiaUid: '50026', timezone: 'Europe/Athens', authorityType: 'municipality' as AuthorityType },
     people: [],
+    parties: [],
     getPerson: (_id: string): { name: string } | undefined => undefined,
     subjects: [
         { id: 's1', name: 'Έγκριση απολογισμού', agendaItemIndex: 1, agendaItemTitle: null, nonAgendaReason: null, withdrawn: false, description: null },
@@ -124,6 +126,7 @@ jest.mock('react-markdown', () => ({
 // The page raises a toast for a failure with no place of its own, and no
 // Toaster is mounted here — the call itself is what the test can read.
 const mockToast = jest.fn();
+const mockGetMeetingEntry = jest.fn();
 jest.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mockToast }) }));
 
 jest.mock('@/components/meetings/CouncilMeetingDataContext', () => ({
@@ -148,6 +151,14 @@ jest.mock('@/lib/actions/decisions', () => ({
 }));
 
 jest.mock('@/lib/actions/adaLookups', () => ({ readAdaLookup: jest.fn() }));
+// The entry's Server Actions load next/cache, which jsdom cannot; the entry mode has its own tests.
+const mockSetNoOutOfAgendaItems = jest.fn();
+jest.mock('@/lib/actions/meetingEntry', () => ({
+    getMeetingEntry: (...a: unknown[]) => mockGetMeetingEntry(...a),
+    setNoOutOfAgendaItems: (...a: unknown[]) => mockSetNoOutOfAgendaItems(...a),
+    addOutOfAgendaItem: jest.fn(), saveItemEntry: jest.fn(), clearItemEntry: jest.fn(),
+    saveAttendance: jest.fn(), removeOutOfAgendaItem: jest.fn(), setDecisionsTableProtocolNumber: jest.fn(),
+}));
 // The send button of the minutes line refreshes the router after a send
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 // The minutes line's send button reaches the server action; the page tests never send
@@ -169,6 +180,10 @@ const fetchMock = jest.fn();
 const originalFetch = global.fetch;
 
 beforeEach(() => {
+    // The production state: the entry always loads, and here the office entered nothing.
+    mockGetMeetingEntry.mockReset();
+    mockGetMeetingEntry.mockResolvedValue({ protocolNumber: null, noOutOfAgendaItems: false, summarized: false, rollCall: [], changes: [], namedVotes: [] });
+    mockSetNoOutOfAgendaItems.mockReset();
     mockPendingTaskId = null;
     store = { decisions: [], extractedData: [], candidates: [], dismissed: new Set(), posts: [], failWrite: null, minutes: null };
     mockToast.mockClear();
@@ -267,7 +282,7 @@ describe('MeetingDecisionsPage — the missing filter when the last missing row 
         store.candidates = [candidate()];
         await renderPage();
 
-        await userEvent.click(await screen.findByRole('button', { name: /Χωρίς απόφαση/ }));
+        await userEvent.click(await screen.findByRole('button', { name: /Εκκρεμούν/ }));
         expect(screen.queryByText('Έγκριση απολογισμού')).not.toBeInTheDocument();
 
         await userEvent.click(await screen.findByRole('button', { name: 'Ναι, είναι αυτή' }));
@@ -294,7 +309,7 @@ describe('MeetingDecisionsPage — a write the server refuses', () => {
         };
         await renderPage();
 
-        await userEvent.click((await screen.findAllByRole('button', { name: 'Συμπλήρωση αριθμού' }))[0]);
+        await userEvent.click((await screen.findAllByRole('button', { name: 'Συμπλήρωση' }))[0]);
         await userEvent.click(await screen.findByRole('button', { name: /^Σύνδεση της απόφασης 637\/2026 με το θέμα 1$/ }));
 
         // Without the cause the clerk retries forever: the panel's own sentence
@@ -488,7 +503,7 @@ const withSubject = (data: MinutesData, extracted: StoreExtracted): MinutesData 
     return {
         ...data,
         subjects: [{
-            subjectId: extracted.subjectId, agendaItemIndex: 1, agendaSectionIndex: null, nonAgendaReason: null, withdrawn: false, name: 'Έγκριση απολογισμού',
+            subjectId: extracted.subjectId, agendaItemIndex: 1, agendaSectionIndex: null, nonAgendaReason: null, withdrawn: false, noDecision: false, name: 'Έγκριση απολογισμού',
             discussedWith: null, discussedElsewhere: null, decision: null, presidedBy: data.councilComposition?.presidedBy ?? null,
             attendance: {
                 present: extracted.attendance.filter(a => a.status === 'PRESENT').map(member),
@@ -748,7 +763,7 @@ describe('MeetingDecisionsPage — looking up a typed ΑΔΑ', () => {
     /** No candidate exists, so the panel opens straight on the ΑΔΑ step. */
     const searchFromTheFirstRow = async (user: User = userEvent) => {
         await renderPage();
-        await user.click((await screen.findAllByRole('button', { name: 'Συμπλήρωση αριθμού' }))[0]);
+        await user.click((await screen.findAllByRole('button', { name: 'Συμπλήρωση' }))[0]);
         await user.type(screen.getByLabelText('ΑΔΑ'), ADA);
         await user.click(screen.getByRole('button', { name: 'Αναζήτηση στη Διαύγεια' }));
     };
@@ -878,7 +893,7 @@ describe('MeetingDecisionsPage — looking up a typed ΑΔΑ', () => {
         await userEvent.keyboard('{Escape}');
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         await userEvent.click(screen.getByRole('button', { name: 'Κλείσιμο' }));
-        await userEvent.click((await screen.findAllByRole('button', { name: 'Συμπλήρωση αριθμού' }))[0]);
+        await userEvent.click((await screen.findAllByRole('button', { name: 'Συμπλήρωση' }))[0]);
         await userEvent.click(screen.getByRole('button', { name: 'Άνοιγμα εγγράφου της απόφασης 66/2026' }));
         expect(within(await screen.findByRole('dialog')).getByText(/ΔΕΥΑ Χανίων/)).toBeInTheDocument();
     });
@@ -991,7 +1006,7 @@ describe('MeetingDecisionsPage — a decision that is not on Diavgeia', () => {
 
     const fillManualEntry = async () => {
         await renderPage();
-        await userEvent.click((await screen.findAllByRole('button', { name: 'Συμπλήρωση αριθμού' }))[0]);
+        await userEvent.click((await screen.findAllByRole('button', { name: 'Συμπλήρωση' }))[0]);
         await userEvent.click(screen.getByRole('button', { name: 'Χειροκίνητη προσθήκη' }));
         await userEvent.type(screen.getByLabelText('PDF απόφασης'), 'https://files.example/a.pdf');
         await userEvent.type(screen.getByLabelText('Αριθμός απόφασης'), '12/2025');
@@ -1109,7 +1124,7 @@ describe('MeetingDecisionsPage — matching a candidate from its document sheet'
     const openFreeCandidateFromThePanel = async () => {
         store.candidates = [candidate({ subjectId: null, confidence: null })];
         await renderPage();
-        await userEvent.click((await screen.findAllByRole('button', { name: 'Συμπλήρωση αριθμού' }))[0]);
+        await userEvent.click((await screen.findAllByRole('button', { name: 'Συμπλήρωση' }))[0]);
         await userEvent.click(screen.getByRole('button', { name: 'Άνοιγμα εγγράφου της απόφασης 637/2026' }));
         return screen.findByRole('dialog');
     };
@@ -1141,5 +1156,71 @@ describe('MeetingDecisionsPage — matching a candidate from its document sheet'
         await waitFor(() => expect(postsOf('assignCandidate')).toEqual([
             { action: 'assignCandidate', candidateId: 'cand-1', subjectId: 's2' },
         ]));
+    });
+});
+
+describe('MeetingDecisionsPage — the entry of the Draft Minutes (issue 1029)', () => {
+    const EMPTY_ENTRY = { protocolNumber: null, noOutOfAgendaItems: false, summarized: false, rollCall: [], changes: [], namedVotes: [] };
+    const meetingDate = mockMeetingData.meeting.dateTime;
+    afterEach(() => { mockMeetingData.meeting.dateTime = meetingDate; });
+
+    it('asks the three questions in the first days after the meeting, and opens the entry of the first empty item', async () => {
+        mockMeetingData.meeting.dateTime = new Date(Date.now() - 2 * 86_400_000).toISOString();
+        mockGetMeetingEntry.mockResolvedValue(EMPTY_ENTRY);
+        await renderPage();
+
+        expect(await screen.findByText('Ποιοι ήταν παρόντες;')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Συμπλήρωση παρουσιών' })).toBeInTheDocument();
+        expect(screen.getByText('2 θέματα χωρίς αποτέλεσμα.')).toBeInTheDocument();
+        // The guide's third question stands in for the card's line about the empty items.
+        expect(screen.queryByText('2 θέματα δεν έχουν ακόμη απόφαση')).not.toBeInTheDocument();
+        expect(screen.getByRole('table', { name: 'Πίνακας αποφάσεων' })).toBeInTheDocument();
+        expect(mockGetMeetingEntry).toHaveBeenCalledWith(CITY_ID, MEETING_ID);
+
+        mockSetNoOutOfAgendaItems.mockResolvedValue({ ok: true, entry: { ...EMPTY_ENTRY, noOutOfAgendaItems: true } });
+        await userEvent.click(screen.getByRole('button', { name: 'Όχι, κανένα' }));
+        expect(await screen.findByText('Κανένα έκτακτο θέμα.')).toBeInTheDocument();
+        expect(mockSetNoOutOfAgendaItems).toHaveBeenCalledWith(CITY_ID, MEETING_ID, true);
+
+        await userEvent.click(screen.getByRole('button', { name: /^Συνέχεια:/ }));
+        const outcomes = await screen.findByRole('group', { name: 'Τι αποφασίστηκε' });
+        expect(within(outcomes).getAllByRole('button').map(b => b.textContent?.replace(/(Κανείς|Κάποιοι|π\.χ\.|Δεν).*/, ''))).toEqual([
+            'Ομόφωνα', 'Κατά πλειοψηφία', 'Χωρίς απόφαση', 'Αποσύρθηκε',
+        ]);
+        // «Χωρίς απόφαση» needs no number.
+        await userEvent.click(within(outcomes).getByRole('button', { name: /Χωρίς απόφαση/ }));
+        expect(screen.getByRole('textbox', { name: /Αριθμός απόφασης/ })).toBeDisabled();
+        expect(screen.getByText('Χωρίς αριθμό απόφασης')).toBeInTheDocument();
+    });
+
+    it('does not ask after the five days when the office entered nothing: the row opens as it does for a document', async () => {
+        mockGetMeetingEntry.mockResolvedValue(EMPTY_ENTRY);
+        await renderPage();
+        await waitFor(() => expect(screen.getByRole('textbox', { name: 'Αριθ. Πρωτ. του πίνακα' })).toBeInTheDocument());
+
+        expect(screen.queryByText('Ποιοι ήταν παρόντες;')).not.toBeInTheDocument();
+        expect(screen.getByText('2 θέματα δεν έχουν ακόμη απόφαση')).toBeInTheDocument();
+
+        await userEvent.click(screen.getAllByRole('button', { name: 'Συμπλήρωση' })[0]);
+        expect(screen.queryByRole('group', { name: 'Τι αποφασίστηκε' })).not.toBeInTheDocument();
+    });
+
+    it('asks nothing for a meeting that has not begun', async () => {
+        mockMeetingData.meeting.dateTime = new Date(Date.now() + 3 * 86_400_000).toISOString();
+        mockGetMeetingEntry.mockResolvedValue(EMPTY_ENTRY);
+        await renderPage();
+        await waitFor(() => expect(mockGetMeetingEntry).toHaveBeenCalled());
+
+        expect(screen.queryByText('Ποιοι ήταν παρόντες;')).not.toBeInTheDocument();
+        expect(screen.queryByRole('textbox', { name: 'Αριθ. Πρωτ. του πίνακα' })).not.toBeInTheDocument();
+    });
+
+    it('says so when the entry does not load, and loads it again on request', async () => {
+        mockGetMeetingEntry.mockRejectedValueOnce(new Error('lost'));
+        await renderPage();
+        expect(await screen.findByText(/Η καταχώριση του γραφείου δεν φορτώθηκε\./)).toBeInTheDocument();
+        mockGetMeetingEntry.mockResolvedValue(EMPTY_ENTRY);
+        await userEvent.click(screen.getByRole('button', { name: 'Δοκιμή ξανά' }));
+        expect(await screen.findByRole('textbox', { name: 'Αριθ. Πρωτ. του πίνακα' })).toBeInTheDocument();
     });
 });

@@ -2,10 +2,12 @@ import type { VoteType } from '@prisma/client';
 import { calculateVoteResult } from '@/lib/utils/votes';
 
 /** What the Αποτέλεσμα column says about one row. */
-export type ResultKey = 'withdrawn' | 'unanimous' | 'majority' | 'rejected' | 'none' | 'noVote';
+export type ResultKey = 'withdrawn' | 'noDecision' | 'unanimous' | 'majority' | 'rejected' | 'none' | 'noVote';
 
 export interface ResultInput {
     withdrawn: boolean;
+    /** The office marked that the body took no decision on the item. */
+    noDecision?: boolean;
     hasDecision: boolean;
     votes: ReadonlyArray<{ voteType: VoteType }>;
 }
@@ -21,6 +23,7 @@ export interface ResultInput {
  */
 export function resultKey(input: ResultInput): ResultKey {
     if (input.withdrawn) return 'withdrawn';
+    if (input.noDecision) return 'noDecision';
     if (!input.hasDecision) return 'none';
     const result = calculateVoteResult(input.votes.map(v => ({ voteType: v.voteType })));
     if (result.totalVotes === 0) return 'noVote';

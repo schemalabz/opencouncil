@@ -34,9 +34,8 @@ export interface ReplayResult {
  * source, so two sources can disagree about one person; SOURCE_PRECEDENCE decides.
  * A person keeps the position of their first row.
  *
- * The disagreement is not reported: the pages resolve to one row per person
- * (resolveSession) and no other source writes a roll call yet, so two rows of
- * one person never reach this. A report belongs here when manual entry ships.
+ * The office's entry writes a manual roll call; where it and the pages state
+ * another status for one person, `deriveMeetingFacts` reports ENTRY_DISAGREES.
  */
 function rankRollCall(rollCall: RollCallRow[]): Map<string, RollCallRow> {
     const rows = new Map<string, RollCallRow>();

@@ -56,7 +56,7 @@ export function readinessFacts(overrides: Partial<ReadinessFacts> = {}): Readine
         administrativeBodyId: 'b1',
         administrativeBody: { tier: 'primary' as const, documentSendSettings: [setting('transcript'), setting('minutes')] },
         taskStatuses: [summarizeTask, reviewTask],
-        subjects: [{ id: 's1', decision: { id: 'd1' } }, { id: 's2', decision: null }],
+        subjects: [{ id: 's1', decision: { id: 'd1', pdfUrl: 'https://example.org/d1.pdf' } }, { id: 's2', decision: null }],
         _count: { subjects: 2 },
         documentSends: [],
         ...overrides,

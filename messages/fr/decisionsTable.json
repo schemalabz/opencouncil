@@ -3,7 +3,6 @@
   "colIndex": "N°",
   "colSubject": "Sujet",
   "colNumber": "N° de décision",
-  "colSummary": "Résumé",
   "colResult": "Résultat",
   "sectionAgenda": "À l'ordre du jour",
   "sectionOutOfAgenda": "Hors de l'ordre du jour",
@@ -15,7 +14,8 @@
     "majority": "À la majorité",
     "rejected": "Rejetée",
     "none": "—",
-    "noVote": "—"
+    "noVote": "—",
+    "noDecision": "Sans décision"
   },
   "noVoteHint": "Le document ne mentionne aucun vote",
   "fromDiscussion": "D'après la discussion",
@@ -32,5 +32,29 @@
   "exportHint": {
     "municipality": "Le tableau que la municipalité publie après la séance : les sujets, le numéro de chaque décision, son résumé et le résultat du vote.",
     "region": "Le tableau que la municipalité publie après la séance : les sujets, le numéro de chaque décision, son résumé et le résultat du vote."
+  },
+  "docx": {
+    "colIndex": "N°",
+    "colNumber": "N° de décision",
+    "colSubject": "Point",
+    "colCell": "Résumé - Vote",
+    "protocolNumber": "N° de prot. {number}",
+    "headingOutOfAgenda": "POINTS HORS ORDRE DU JOUR",
+    "headingAgenda": "POINTS DE L’ORDRE DU JOUR",
+    "result": {
+      "unanimous": "Adopté à l’unanimité",
+      "majority": "Adopté à la majorité",
+      "rejected": "Non adopté",
+      "none": "—",
+      "noVote": "—",
+      "noDecision": "Sans numéro de décision"
+    },
+    "named": {
+      "AGAINST": "Ont voté CONTRE",
+      "ABSTAIN": "Ont voté BLANC",
+      "PRESENT": "Se sont déclarés PRÉSENTS",
+      "DID_NOT_VOTE": "N’ont pas voté"
+    },
+    "party": "{party} ({surnames})"
   }
 }

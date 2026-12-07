@@ -3,7 +3,6 @@
   "colIndex": "Бр.",
   "colSubject": "Тачка",
   "colNumber": "Бр. одлуке",
-  "colSummary": "Сажетак",
   "colResult": "Резултат",
   "sectionAgenda": "На дневном реду",
   "sectionOutOfAgenda": "Ван дневног реда",
@@ -15,7 +14,8 @@
     "majority": "Већином гласова",
     "rejected": "Одбијено",
     "none": "—",
-    "noVote": "—"
+    "noVote": "—",
+    "noDecision": "Без одлуке"
   },
   "noVoteHint": "Документ не бележи гласање",
   "fromDiscussion": "Из расправе",
@@ -32,5 +32,29 @@
   "exportHint": {
       "municipality": "Табела коју општина објављује после седнице: тачке, број сваке одлуке, њен сажетак и резултат гласања.",
       "region": "Табела коју општина објављује после седнице: тачке, број сваке одлуке, њен сажетак и резултат гласања."
+  },
+  "docx": {
+    "colIndex": "Бр.",
+    "colNumber": "Бр. одлуке",
+    "colSubject": "Тачка",
+    "colCell": "Резиме - Гласање",
+    "protocolNumber": "Бр. прот. {number}",
+    "headingOutOfAgenda": "ТАЧКЕ ВАН ДНЕВНОГ РЕДА",
+    "headingAgenda": "ТАЧКЕ ДНЕВНОГ РЕДА",
+    "result": {
+      "unanimous": "Усвојено једногласно",
+      "majority": "Усвојено већином",
+      "rejected": "Није усвојено",
+      "none": "—",
+      "noVote": "—",
+      "noDecision": "Без броја одлуке"
+    },
+    "named": {
+      "AGAINST": "Гласали ПРОТИВ",
+      "ABSTAIN": "Гласали БЛАНКО",
+      "PRESENT": "Изјаснили се ПРИСУТНИ",
+      "DID_NOT_VOTE": "Нису гласали"
+    },
+    "party": "{party} ({surnames})"
   }
 }

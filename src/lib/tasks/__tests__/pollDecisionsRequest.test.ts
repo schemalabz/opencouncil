@@ -101,6 +101,24 @@ describe('pollDecisionsForMeeting — subject text sent to the matcher', () => {
         expect(sent[0].name).toBe('ΕΓΚΡΙΣΗ ΕΝΑΡΞΗΣ ΔΙΑΔΙΚΑΣΙΩΝ ΠΛΗΡΩΜΗΣ ΑΠΟΖΗΜΙΩΣΗΣ ΑΚΙΝΗΤΟΥ');
     });
 
+    it('sends the number the office entered for a subject that has no document yet, and not for a linked one', async () => {
+        const item = (id: string, agendaItemIndex: number) => ({ id, name: id, agendaItemTitle: null, agendaItemIndex, nonAgendaReason: null, discussedIn: null });
+        const meeting = meetingWith([]);
+        mockCouncilMeetingFindUnique.mockResolvedValue({
+            ...meeting,
+            subjects: [
+                { ...item('entered', 1), decision: { ada: null, title: null, pdfUrl: null, extraction: null, extractorVersion: null, decisionNumber: '241/2026', enteredById: 'u1' } },
+                { ...item('linked', 2), decision: { ada: 'ΑΔΑ-2', title: 'Τίτλος', pdfUrl: 'https://example.test/2.pdf', extraction: null, extractorVersion: null, decisionNumber: '242/2026', enteredById: 'u1' } },
+                { ...item('empty', 3), decision: null },
+            ],
+        });
+        await pollDecisionsForMeeting(CITY_ID, MEETING_ID);
+        const sent = (mockStartTask.mock.calls[0][1] as Omit<PollDecisionsRequest, 'callbackUrl'>).subjects;
+        expect(sent.map(s => [s.subjectId, s.enteredDecisionNumber ?? null, !!s.existingDecision])).toEqual([
+            ['entered', '241/2026', false], ['linked', null, true], ['empty', null, false],
+        ]);
+    });
+
     it('falls back to the summary name for a subject with no title', async () => {
         const sent = await requestSubjects([{
             id: 's1',
@@ -253,6 +271,11 @@ describe('pollDecisionsForMeeting — stored candidates sent to the task', () =>
             gte: new Date('2026-03-03T22:00:00.000Z'),
             lte: dayBounds(window.toDate, 'Europe/Athens').end,
         });
+    });
+
+    it('sends the decision number that a known document states', async () => {
+        mockDecisionCandidateFindMany.mockResolvedValue([row('ΑΔΑ-OPEN', { councilMeetingId: MEETING_ID, decisionNumber: '241/2026' })]);
+        expect(await knownDecisions()).toEqual([{ ada: 'ΑΔΑ-OPEN', meetingDate: '2026-03-04', readStatus: 'ok', own: true, decisionNumber: '241/2026' }]);
     });
 
     it('marks only an open candidate of this meeting as own', async () => {

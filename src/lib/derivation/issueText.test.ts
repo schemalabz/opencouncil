@@ -41,6 +41,7 @@ const CASES: { [C in IssueCode]: { params: IssueParams[C]; contains?: string[] }
     OUT_OF_AGENDA_PLACED_FIRST: { params: { kind: 'ARRIVAL' } },
     VOTE_BY_ABSENT_MEMBER: { params: { vote: 'DID_NOT_VOTE' }, contains: ['DID NOT VOTE'] },
     NO_VOTE_RESULT: { params: {} },
+    ENTRY_DISAGREES: { params: { kind: 'decisionNumber', entered: '286/2026', document: '287/2026' }, contains: ['286/2026', '287/2026'] },
 };
 
 describe('issueMessageEn', () => {

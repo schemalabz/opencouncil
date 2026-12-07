@@ -47,6 +47,7 @@ describe('MinutesPreviewContent vote result from the phrase', () => {
             agendaSectionIndex: null,
             nonAgendaReason: null,
             withdrawn: false,
+            noDecision: false,
             name: 'Έγκριση προϋπολογισμού',
             discussedWith: null,
             discussedElsewhere: null,

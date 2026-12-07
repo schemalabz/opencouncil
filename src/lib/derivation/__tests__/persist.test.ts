@@ -26,12 +26,21 @@ const input = (overrides: Partial<DerivationInput> = {}): DerivationInput => ({
     rollCall: [],
     events: [],
     documents: [doc('s1', true), doc('s2', true)],
-    subjectIdsWithStoredVotes: [],
+    subjectIdsWithStoredVotes: [], entries: [],
     conventions: null,
     ...overrides,
 });
 
 describe('derivationSkipIssue', () => {
+    it('derives a meeting the office entered, with no document and an unread one', () => {
+        const entry = (subjectId: string) => ({ subjectId, decisionId: `d-${subjectId}`, voteResultPhrase: 'Ομόφωνα', decisionNumber: '10', namedVotes: [] });
+        const entered = input({
+            documents: [doc('s1', false)], entries: [entry('s1'), entry('s2')], subjectIdsWithStoredVotes: ['s1'],
+            rollCall: [{ personId: 'p1', status: 'PRESENT', source: 'manual' }],
+        });
+        expect(derivationSkipIssue(entered)).toBeNull();
+    });
+
     it('derives when every document carries stored facts and a roll call exists', () => {
         expect(derivationSkipIssue(input())).toBeNull();
         expect(hasNothingToDeriveFrom(input())).toBe(false);
@@ -113,6 +122,7 @@ describe('deriveAndPersist', () => {
             events: i.events,
             people: [{ id: 'p1', roles: [] }],
             subjectIdsWithStoredVotes: i.subjectIdsWithStoredVotes,
+            manualVotes: [],
         });
     };
 

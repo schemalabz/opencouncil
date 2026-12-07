@@ -20,9 +20,17 @@
  * Idempotent: rows use deterministic ids, so a re-run updates them in place
  * instead of duplicating them.
  *
+ * `--just-happened <days>` makes the meeting look like one that ended that many
+ * days ago and that nobody touched since: no decision, no vote, no attendance,
+ * no entry of the office, no candidate of this script. The decisions page then
+ * shows what the council office sees in the first days after a meeting (issue
+ * 1029): the three questions of the entry appear for 5 days. The running app
+ * caches the meeting, so restart the dev server after the reset.
+ *
  * Usage:
  *   npx tsx scripts/seed-decision-candidates.ts --city athens --meeting feb11_2026
  *   npx tsx scripts/seed-decision-candidates.ts --city athens --meeting feb11_2026 --clear
+ *   npx tsx scripts/seed-decision-candidates.ts --city zografou --meeting nov10_2026 --just-happened 2
  */
 import { PrismaClient } from "@prisma/client";
 import yargs from "yargs";
@@ -43,13 +51,14 @@ function idFor(cityId: string, meetingId: string, slug: string): string {
 
 function parseArgs() {
     return yargs(hideBin(process.argv))
-        .usage("Usage: $0 --city <cityId> --meeting <meetingId> [--clear]")
+        .usage("Usage: $0 --city <cityId> --meeting <meetingId> [--clear | --just-happened <days>]")
         .option("city", { type: "string", demandOption: true, describe: "cityId, e.g. athens" })
         .option("meeting", { type: "string", demandOption: true, describe: "CouncilMeeting id, e.g. feb11_2026" })
         .option("clear", { type: "boolean", default: false, describe: "Remove the fixture rows instead of creating them" })
+        .option("just-happened", { type: "number", describe: "Reset the meeting to one that ended this many days ago, with nothing entered or linked" })
         .strict()
         .help()
-        .argv as unknown as { city: string; meeting: string; clear: boolean };
+        .argv as unknown as { city: string; meeting: string; clear: boolean; justHappened?: number };
 }
 
 async function clearFixtures(cityId: string, meetingId: string): Promise<void> {
@@ -57,6 +66,34 @@ async function clearFixtures(cityId: string, meetingId: string): Promise<void> {
         where: { id: { startsWith: `seed-decision-candidate-${cityId}-${meetingId}-` } },
     });
     console.log(`Removed ${count} fixture DecisionCandidate row(s) for ${cityId}/${meetingId}.`);
+}
+
+/**
+ * The meeting as it is right after it ends: its subjects, and nothing else that
+ * the decisions page reads. The out-of-agenda subjects that a summarize created
+ * stay, and the summarize is marked failed, so the office can still enter its own.
+ */
+async function resetToJustHappened(cityId: string, meetingId: string, daysAgo: number): Promise<void> {
+    const meeting = await prisma.councilMeeting.findUnique({ where: { cityId_id: { cityId, id: meetingId } }, select: { id: true } });
+    if (!meeting) throw new Error(`No CouncilMeeting ${meetingId} in city ${cityId}.`);
+    const ofMeeting = { cityId, councilMeetingId: meetingId };
+    await prisma.$transaction([
+        prisma.decisionCandidate.deleteMany({ where: { id: { startsWith: `seed-decision-candidate-${cityId}-${meetingId}-` } } }),
+        prisma.decisionCandidate.updateMany({ where: { decision: { subject: ofMeeting } }, data: { decisionId: null } }),
+        prisma.subjectVote.deleteMany({ where: { subject: ofMeeting } }),
+        prisma.subjectAttendance.deleteMany({ where: { subject: ofMeeting } }),
+        prisma.decision.deleteMany({ where: { subject: ofMeeting } }),
+        prisma.attendanceEvent.deleteMany({ where: ofMeeting }),
+        prisma.meetingAttendance.deleteMany({ where: ofMeeting }),
+        prisma.subject.deleteMany({ where: { ...ofMeeting, createdById: { not: null } } }),
+        prisma.subject.updateMany({ where: ofMeeting, data: { withdrawn: false, noDecision: false, editedById: null } }),
+        prisma.taskStatus.updateMany({ where: { ...ofMeeting, type: "summarize" }, data: { status: "failed" } }),
+        prisma.councilMeeting.update({
+            where: { cityId_id: { cityId, id: meetingId } },
+            data: { dateTime: new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000), noOutOfAgendaItems: false, decisionsTableProtocolNumber: null },
+        }),
+    ]);
+    console.log(`${cityId}/${meetingId} now ended ${daysAgo} day(s) ago, with nothing entered or linked. Restart the dev server: the app caches the meeting.`);
 }
 
 async function seedFixtures(cityId: string, meetingId: string): Promise<void> {
@@ -221,7 +258,9 @@ async function main() {
     const args = parseArgs();
     await assertLocalDatabase(prisma, ["opencouncil"]);
 
-    if (args.clear) {
+    if (args.justHappened !== undefined) {
+        await resetToJustHappened(args.city, args.meeting, args.justHappened);
+    } else if (args.clear) {
         await clearFixtures(args.city, args.meeting);
     } else {
         await seedFixtures(args.city, args.meeting);

@@ -66,9 +66,9 @@ describe('calculateVoteResult', () => {
         expect(result.passed).toBe(true);
     });
 
-    it('is not unanimous when abstains are present', () => {
+    it('is unanimous when members voted λευκό and nobody voted κατά (G15)', () => {
         const result = calculateVoteResult(makeVotes('FOR', 'FOR', 'ABSTAIN'));
-        expect(result.isUnanimous).toBe(false);
+        expect(result.isUnanimous).toBe(true);
         expect(result.passed).toBe(true);
     });
 
@@ -130,8 +130,8 @@ describe('voteResultSentence', () => {
             .toBe('majorityVote{"for":2,"against":0}, 2 voteAbstain');
     });
 
-    it('omits the abstain tail when the vote was unanimous', () => {
-        expect(voteResultSentence(t, { ...neutral, forCount: 5, abstainCount: 3 })).toBe('unanimous{"count":5}');
+    it('keeps the λευκό count on a unanimous result, which can now carry one', () => {
+        expect(voteResultSentence(t, { ...neutral, forCount: 5, abstainCount: 3 })).toBe('unanimous{"count":5}, 3 voteAbstain');
     });
 });
 
