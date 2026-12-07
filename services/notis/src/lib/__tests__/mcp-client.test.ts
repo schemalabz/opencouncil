@@ -139,3 +139,14 @@ describe("McpClient session recovery", () => {
     expect(inits).toHaveLength(2); // initial + ONE shared recovery, not two
   });
 });
+
+describe("McpClient request timeout", () => {
+  it("bounds every request, so a silent connection cannot hold a caller for ever", async () => {
+    mockFetch(respondByMethod(() => jsonResponse(toolResult([{ type: "text", text: "{}" }]))));
+    await new McpClient("http://mcp.test").call("get_city", {});
+
+    const inits = jest.mocked(global.fetch).mock.calls.map(([, init]) => init);
+    expect(inits).toHaveLength(3); // initialize, initialized, tools/call
+    for (const init of inits) expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+});
