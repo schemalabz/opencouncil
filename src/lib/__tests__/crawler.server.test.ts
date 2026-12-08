@@ -1,12 +1,8 @@
-jest.mock('next/headers', () => ({ headers: jest.fn() }));
+import { isAutomatedClient } from '../crawler.server';
 
-import { headers } from 'next/headers';
-import { isAutomatedClient, isCrawlerRequest } from '../crawler.server';
+const from = (userAgent: string | null) => new Headers(userAgent === null ? {} : { 'user-agent': userAgent });
 
-const withUserAgent = (value: string | null) =>
-    (headers as jest.Mock).mockResolvedValue(new Headers(value === null ? {} : { 'user-agent': value }));
-
-describe('isCrawlerRequest', () => {
+describe('isAutomatedClient', () => {
     // The search engines, the AI crawlers and the SEO crawlers. Next's own
     // list stops after the first three; the rest are why `isbot` is used.
     it.each([
@@ -22,9 +18,8 @@ describe('isCrawlerRequest', () => {
         'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot',
         'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)',
         'Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)',
-    ])('recognises a crawler: %s', async (ua) => {
-        withUserAgent(ua);
-        expect(await isCrawlerRequest()).toBe(true);
+    ])('recognises a crawler: %s', (ua) => {
+        expect(isAutomatedClient(from(ua))).toBe(true);
     });
 
     it.each([
@@ -32,22 +27,11 @@ describe('isCrawlerRequest', () => {
         'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0',
         'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
-    ])('lets a browser through: %s', async (ua) => {
-        withUserAgent(ua);
-        expect(await isCrawlerRequest()).toBe(false);
+    ])('lets a browser through: %s', (ua) => {
+        expect(isAutomatedClient(from(ua))).toBe(false);
     });
-
-    it('treats a request without a User-Agent as a reader', async () => {
-        withUserAgent(null);
-        expect(await isCrawlerRequest()).toBe(false);
-    });
-});
-
-describe('isAutomatedClient', () => {
-    const from = (userAgent: string | null) => new Headers(userAgent === null ? {} : { 'user-agent': userAgent });
 
     it.each([
-        'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
         'python-requests/2.32',
         'curl/8.5.0',
         'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/120.0 Safari/537.36',
@@ -57,9 +41,5 @@ describe('isAutomatedClient', () => {
 
     it('counts a request with no user agent as a program', () => {
         expect(isAutomatedClient(from(null))).toBe(true);
-    });
-
-    it('lets a browser through', () => {
-        expect(isAutomatedClient(from('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'))).toBe(false);
     });
 });

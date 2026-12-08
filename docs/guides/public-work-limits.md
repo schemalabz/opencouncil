@@ -14,7 +14,7 @@ When an entry point needs no session and reaches a paid service, answer each of 
 
 | Question | What the code offers |
 |---|---|
-| **Reach.** Can a program get to it? | `isAutomatedClient` and `isCrawlerRequest` in `src/lib/crawler.server.ts`. `admitPerson` in `src/lib/rate-limit/request.ts` for an entry point that only a person's browser uses, where a wrong refusal costs the reader little. `admitClient` counts the client and refuses no user agent: use it in the middle of a form. `robots.txt` (`src/app/robots.ts`) and `rel="nofollow"` for a link that starts work. |
+| **Reach.** Can a program get to it? | `isAutomatedClient` in `src/lib/crawler.server.ts`: a crawler, an HTTP library, a headless browser, or a request with no user agent. `admitPerson` in `src/lib/rate-limit/request.ts` for an entry point that only a person's browser uses, where a wrong refusal costs the reader little. `admitClient` counts the client and refuses no user agent: use it in the middle of a form. `robots.txt` (`src/app/robots.ts`) and `rel="nofollow"` for a link that starts work. |
 | **Work per request.** Does this request need the paid work? | Do the work only for the caller that needs it. The search reads its query for filters only for a person's question; see `admitPublicSearch`. |
 | **Repetition.** Does the same request pay twice? | `createCache` in `src/lib/cache/index.ts`. Throw on a failure, so that the cache keeps answers only. |
 | **Ceiling.** What is the most a day can cost? | A cap per client and a shared budget, both in `src/lib/rate-limit/publicWork.ts`. |

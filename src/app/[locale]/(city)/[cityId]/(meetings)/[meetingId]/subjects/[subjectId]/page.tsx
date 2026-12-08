@@ -7,7 +7,8 @@ import { OptionalSectionBoundary } from "@/components/ui/OptionalSectionBoundary
 import SubjectReadTracker from "@/components/analytics/SubjectReadTracker";
 import { getMeetingDataCached, getSubjectFromMeetingCached } from "@/lib/getMeetingData";
 import { notFound } from "next/navigation";
-import { isCrawlerRequest } from "@/lib/crawler.server";
+import { headers } from "next/headers";
+import { isAutomatedClient } from "@/lib/crawler.server";
 import { withCanonicalUrl } from "@/lib/utils/hreflang";
 import { getLocalizedName } from "@/lib/formatters/name";
 import { localizeText } from "@/lib/serbian";
@@ -121,10 +122,10 @@ export default async function SubjectPage(
     }
 
     // Crawlers walk thousands of distinct subject pages, and every page
-    // that misses the related cache costs two index queries. They get the
-    // subject without the related sections: nothing there is content the
+    // that misses the related cache costs two index queries. A program gets
+    // the subject without the related sections: nothing there is content the
     // page needs indexed.
-    const isBot = await isCrawlerRequest();
+    const isBot = isAutomatedClient(await headers());
 
     const structuredData = buildSubjectStructuredData({
         canonicalUrl: `${baseUrl}/${params.cityId}/${params.meetingId}/subjects/${params.subjectId}`,
