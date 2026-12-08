@@ -9,11 +9,25 @@ import type { Location } from '@/lib/types/onboarding';
  * Google answers 200 with the outcome in `status`, so every body carries one.
  */
 
+// Google's own word for a spent quota, so that Google's refusal and ours read the same.
+const LOOKUP_LIMIT_STATUS = 'OVER_QUERY_LIMIT';
+
 /**
- * The status of a lookup that a limit refused: Google's own quota, or one of
- * ours, so that the lookup did not leave. Google's own word for a spent quota.
+ * The answer of a lookup that one of our limits refused, so that the lookup
+ * did not leave: a spent daily budget, or a client past its cap.
  */
-export const LOOKUP_LIMIT_STATUS = 'OVER_QUERY_LIMIT';
+export function refusedLookup(): { status: typeof LOOKUP_LIMIT_STATUS } {
+    return { status: LOOKUP_LIMIT_STATUS };
+}
+
+/**
+ * Whether a limit refused the lookup: one of ours, or Google's own quota.
+ * The limiter or the outage alert reported the refusal once already, so a
+ * reader does not report it again.
+ */
+export function isRefusedLookup(answer: { status?: string } | undefined): boolean {
+    return answer?.status === LOOKUP_LIMIT_STATUS;
+}
 
 export interface PlaceAutocompleteBody {
     status: string;

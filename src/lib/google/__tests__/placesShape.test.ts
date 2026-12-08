@@ -1,4 +1,25 @@
-import { placeFrom, suggestionsFrom } from '../placesShape';
+import { isRefusedLookup, placeFrom, refusedLookup, suggestionsFrom, type GeocodeBody } from '../placesShape';
+
+describe('a refused lookup', () => {
+    // Google's own word for a spent quota, so Google's refusal and ours read the same.
+    it('carries the status of a spent quota', () => {
+        expect(refusedLookup()).toEqual({ status: 'OVER_QUERY_LIMIT' });
+    });
+
+    it('is told apart from every other answer', () => {
+        const googleQuota: GeocodeBody = { status: 'OVER_QUERY_LIMIT', error_message: 'You have exceeded your daily request quota' };
+        expect(isRefusedLookup(refusedLookup())).toBe(true);
+        expect(isRefusedLookup(googleQuota)).toBe(true);
+        expect(isRefusedLookup({ status: 'REQUEST_DENIED' })).toBe(false);
+        expect(isRefusedLookup({ status: 'OK' })).toBe(false);
+        expect(isRefusedLookup({})).toBe(false);
+        expect(isRefusedLookup(undefined)).toBe(false);
+    });
+
+    it('stays a refusal in the suggestions that the address field reads', () => {
+        expect(isRefusedLookup(suggestionsFrom(refusedLookup()).error)).toBe(true);
+    });
+});
 
 describe('suggestionsFrom', () => {
     it('lists the predictions of an OK answer', () => {

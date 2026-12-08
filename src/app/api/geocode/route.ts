@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { geocode } from '@/lib/google/geo';
+import { isRefusedLookup } from '@/lib/google/placesShape';
 import { admitPerson } from '@/lib/rate-limit/request';
 import { retryAfterHeader } from '@/lib/api/errors';
 import { getRealm } from '@/lib/realm.server';
@@ -32,9 +33,11 @@ export async function GET(req: NextRequest) {
         const data = await geocode({ address: q, region: country, language });
         const result = data.results?.[0];
         if (data.status !== 'OK' || !result) {
-            // ZERO_RESULTS = address not found; anything else (REQUEST_DENIED — Geocoding API
-            // not enabled on the key — OVER_QUERY_LIMIT, …) is a key/config problem.
-            if (data.status !== 'ZERO_RESULTS') {
+            // ZERO_RESULTS = address not found. OVER_QUERY_LIMIT = a limit refused the lookup:
+            // our daily budget or Google's quota. The limiter or the outage alert already
+            // reported it once. Anything else (REQUEST_DENIED — Geocoding API not enabled on
+            // the key, …) is a key/config problem.
+            if (data.status !== 'ZERO_RESULTS' && !isRefusedLookup(data)) {
                 console.error('Geocode error:', data.status, data.error_message);
             }
             return NextResponse.json({ status: data.status ?? 'NO_RESULTS' });

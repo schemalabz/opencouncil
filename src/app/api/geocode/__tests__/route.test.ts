@@ -65,4 +65,27 @@ describe('GET /api/geocode', () => {
 
         expect(await response.json()).toEqual({ status: 'OVER_QUERY_LIMIT' });
     });
+
+    // The limiter, or the outage alert for Google's own quota, reported the
+    // refusal once already: a line for each request adds nothing.
+    it('writes no error line for a refused lookup', async () => {
+        mockGeocode.mockResolvedValue({ status: 'OVER_QUERY_LIMIT' });
+
+        const response = await ask('Πατησίων 100');
+
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ status: 'OVER_QUERY_LIMIT' });
+        expect(console.error).not.toHaveBeenCalled();
+    });
+
+    it('still writes an error line when Google denies the request', async () => {
+        mockGeocode.mockResolvedValue({ status: 'REQUEST_DENIED', error_message: 'expired', results: [] });
+
+        const response = await ask('Πατησίων 100');
+
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ status: 'REQUEST_DENIED' });
+        expect(console.error).toHaveBeenCalledTimes(1);
+        expect(console.error).toHaveBeenCalledWith('Geocode error:', 'REQUEST_DENIED', 'expired');
+    });
 });

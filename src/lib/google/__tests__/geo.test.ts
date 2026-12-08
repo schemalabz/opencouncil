@@ -42,9 +42,9 @@ describe('the budget of each Google request', () => {
         const details = await placeDetails({ placeId: 'abc', language: 'el' });
         const point = await geocode({ address: 'Πατησίων 100' });
 
-        expect(suggestions).toMatchObject({ status: 'OVER_QUERY_LIMIT', predictions: [] });
-        expect(details.status).toBe('OVER_QUERY_LIMIT');
-        expect(point).toMatchObject({ status: 'OVER_QUERY_LIMIT', results: [] });
+        expect(suggestions).toEqual({ status: 'OVER_QUERY_LIMIT' });
+        expect(details).toEqual({ status: 'OVER_QUERY_LIMIT' });
+        expect(point).toEqual({ status: 'OVER_QUERY_LIMIT' });
         expect(fetchMock).not.toHaveBeenCalled();
     });
 

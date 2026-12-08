@@ -5,7 +5,7 @@ import { aiChat } from '@/lib/ai';
 import { getCities, filterCityIdsByRealm } from '@/lib/db/cities';
 import { getCity } from '@/lib/db/cities';
 import { placeAutocomplete, placeDetails } from '@/lib/google/geo';
-import { LOOKUP_LIMIT_STATUS, placeFrom, suggestionsFrom } from '@/lib/google/placesShape';
+import { isRefusedLookup, placeFrom, suggestionsFrom } from '@/lib/google/placesShape';
 import { calculateGeometryBounds } from '@/lib/geo';
 import { createCache } from '@/lib/cache/index';
 import { getRealmGeocoding } from '@/lib/realm';
@@ -315,14 +315,14 @@ async function lookUpPlaceNearCity(
     });
     // The lookup did not leave, or Google has no quota left: a spent budget
     // like the ones of this module, not a failure to report for each city.
-    if (found.status === LOOKUP_LIMIT_STATUS) throw new SearchBudgetSpentError('google-places-autocomplete');
+    if (isRefusedLookup(found)) throw new SearchBudgetSpentError('google-places-autocomplete');
     const suggestions = suggestionsFrom(found);
     if (suggestions.error) throw new Error(suggestions.error.message);
     if (suggestions.data.length === 0) return null;
 
     // The point of the first suggestion
     const details = await placeDetails({ placeId: suggestions.data[0].placeId, language });
-    if (details.status === LOOKUP_LIMIT_STATUS) throw new SearchBudgetSpentError('google-places-details');
+    if (isRefusedLookup(details)) throw new SearchBudgetSpentError('google-places-details');
     if (details.status !== 'OK') throw new Error(`Google API error: ${details.status}`);
     const place = placeFrom(details);
     return place ? { lat: place.coordinates[1], lng: place.coordinates[0] } : null;

@@ -6,6 +6,7 @@ import { env } from "@/env.mjs";
 import { createCache, getAllCitiesMinimalCached, getCityWithGeometryCached } from "@/lib/cache";
 import { isPointInGeometry } from "@/lib/geo";
 import { geocode } from "@/lib/google/geo";
+import { isRefusedLookup } from "@/lib/google/placesShape";
 import { admitClient } from "@/lib/rate-limit/request";
 import { getHotSubjectsNearPoint, withDistances } from "@/lib/hotSubjects";
 import { subjectPath } from "@/lib/landing/landingData";
@@ -121,10 +122,22 @@ export type ReverseGeocodeResult =
     | { ok: false; reason: "outside" | "not_found" | "unavailable" };
 
 /**
+ * A limit refused the lookup of a cell: our daily budget or Google's quota.
+ * The limiter or the outage alert reported it once already, so the cache and
+ * the action pass it on without an error line.
+ */
+class RefusedCellLookup extends Error {
+    constructor() {
+        super("Reverse geocode refused by a lookup limit");
+        this.name = "RefusedCellLookup";
+    }
+}
+
+/**
  * Google's street or area at a grid cell, as a place inside the municipality.
  * Google's own coordinate for a street or an area near the boundary can fall
- * outside it, so the first result inside wins. A key or quota failure throws,
- * which keeps it out of the cache.
+ * outside it, so the first result inside wins. A key failure or a refused
+ * lookup throws, which keeps it out of the cache.
  */
 async function geocodeCell(
     lat: number,
@@ -139,8 +152,9 @@ async function geocodeCell(
     });
 
     if (data.status === "ZERO_RESULTS") return null;
+    if (isRefusedLookup(data)) throw new RefusedCellLookup();
     if (data.status !== "OK") {
-        // REQUEST_DENIED (Geocoding API not enabled on the key), OVER_QUERY_LIMIT, …
+        // REQUEST_DENIED (Geocoding API not enabled on the key), …
         throw new Error(`Reverse geocode failed: ${data.status} ${data.error_message ?? ""}`.trim());
     }
     for (const result of data.results ?? []) {
@@ -184,11 +198,16 @@ export async function reverseGeocodePlace(input: PointInput): Promise<ReverseGeo
         const location = await createCache(
             () => geocodeCell(lat, lng, language, geometry),
             ["signup", "reverseGeocode", parsed.cityId, language, `${lat},${lng}`],
-            { tags: [`city:${parsed.cityId}:geometry`], revalidate: GEOCODE_CACHE_SECONDS, logKey: `signup:reverseGeocode:${parsed.cityId}` },
+            {
+                tags: [`city:${parsed.cityId}:geometry`],
+                revalidate: GEOCODE_CACHE_SECONDS,
+                logKey: `signup:reverseGeocode:${parsed.cityId}`,
+                expected: (error) => error instanceof RefusedCellLookup,
+            },
         )();
         return location ? { ok: true, location } : { ok: false, reason: "not_found" };
     } catch (error) {
-        console.error("Reverse geocode error:", error);
+        if (!(error instanceof RefusedCellLookup)) console.error("Reverse geocode error:", error);
         return { ok: false, reason: "unavailable" };
     }
 }

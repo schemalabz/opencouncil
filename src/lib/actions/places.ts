@@ -4,7 +4,7 @@ import * as z from 'zod';
 import { env } from '@/env.mjs';
 import { placeAutocomplete, placeDetails } from '@/lib/google/geo';
 import { admitClient } from '@/lib/rate-limit/request';
-import { LOOKUP_LIMIT_STATUS, type PlaceAutocompleteBody, type PlaceDetailsBody } from '@/lib/google/placesShape';
+import { refusedLookup, type PlaceAutocompleteBody, type PlaceDetailsBody } from '@/lib/google/placesShape';
 import { Result, createSuccess, createError } from '@/lib/result';
 
 /**
@@ -20,8 +20,8 @@ import { Result, createSuccess, createError } from '@/lib/result';
  *
  * A Server Action is a public endpoint, and each call here is a billed
  * request to Google. So both check their arguments and count the calls of
- * one client (admitClient). A client past its cap gets the status of a
- * spent quota, which the address fields already word. The user agent
+ * one client (admitClient). A client past its cap gets the refused lookup
+ * of placesShape.ts, which the address fields already word. The user agent
  * decides nothing here: these fields are in the middle of the signup, and
  * a browser that looks like a program must still get its suggestions.
  */
@@ -58,7 +58,7 @@ export async function getPlaceSuggestions(data: {
 
     try {
         if (!(await admitClient('places-autocomplete'))) {
-            return createSuccess({ status: LOOKUP_LIMIT_STATUS, predictions: [] });
+            return createSuccess(refusedLookup());
         }
 
         // Make sure we have a Google API key
@@ -95,7 +95,7 @@ export async function getPlaceDetails(data: { placeId: string; language?: string
 
     try {
         if (!(await admitClient('places-details'))) {
-            return createSuccess({ status: LOOKUP_LIMIT_STATUS });
+            return createSuccess(refusedLookup());
         }
 
         // Make sure we have a Google API key

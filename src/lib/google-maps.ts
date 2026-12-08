@@ -1,5 +1,5 @@
-import { getPlaceSuggestions as fetchPlaceSuggestions, getPlaceDetails as fetchPlaceDetails } from './actions/places';
-import { LOOKUP_LIMIT_STATUS, placeFrom, suggestionsFrom, type PlacePoint, type PlaceSuggestionsResult } from '@/lib/google/placesShape';
+import { getPlaceSuggestions as fetchPlaceSuggestions, getPlaceDetails as fetchPlaceDetails } from '@/lib/actions/places';
+import { isRefusedLookup, placeFrom, suggestionsFrom, type PlacePoint, type PlaceSuggestionsResult } from '@/lib/google/placesShape';
 
 export type { PlaceSuggestion, PlaceSuggestionsResult } from '@/lib/google/placesShape';
 
@@ -88,7 +88,7 @@ export async function getPlaceDetails(placeId: string, language?: string): Promi
             console.error('Error getting place details:', result.error);
             return UNAVAILABLE;
         }
-        if (result.data.status === LOOKUP_LIMIT_STATUS) return { ok: false, reason: 'limitExceeded' };
+        if (isRefusedLookup(result.data)) return { ok: false, reason: 'limitExceeded' };
 
         const place = placeFrom(result.data);
         if (!place) {
