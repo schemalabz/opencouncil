@@ -14,6 +14,12 @@ export interface Cap {
     key: string;
     max: number;
     windowMs: number;
+    /**
+     * Alert once in a window when the count passes half of max. For a budget
+     * that every client shares, whose refusal turns the work off for every
+     * reader. A cap per client or per address passes half all the time.
+     */
+    alertAtHalf?: boolean;
 }
 
 /** A cap with the hits its counter took in the current window, this one included. */
@@ -42,6 +48,15 @@ export function allowance(samples: WindowSample[]): Allowance {
         }
     }
     return refused ?? { ok: true };
+}
+
+/**
+ * Is this the hit that took the count past half of a cap that alerts there?
+ * A count goes up by one, atomically in Valkey, so exactly one hit in a
+ * window sees it: the alert needs no alert window of its own.
+ */
+export function passesHalf(sample: WindowSample): boolean {
+    return sample.cap.alertAtHalf === true && sample.count === Math.floor(sample.cap.max / 2) + 1;
 }
 
 /**

@@ -5,8 +5,10 @@ jest.mock("@/lib/cache/valkey", () => ({
     cacheIncrWindow: (...args: unknown[]) => mockIncr(...args),
     isCacheConfigured: () => true,
 }));
-jest.mock("@/lib/cache/alertWindow", () => ({ claimAlertWindow: async () => false }));
-jest.mock("@/lib/discord-core", () => ({ sendAdminAlert: jest.fn() }));
+const mockClaimAlertWindow = jest.fn();
+jest.mock("@/lib/cache/alertWindow", () => ({ claimAlertWindow: (...args: unknown[]) => mockClaimAlertWindow(...args) }));
+const mockAlert = jest.fn();
+jest.mock("@/lib/discord-core", () => ({ sendAdminAlert: (...args: unknown[]) => mockAlert(...args) }));
 
 import { mintHmacToken } from "@/lib/hmacToken";
 import { addressGroup } from "@/lib/utils/clientAddress.cjs";
@@ -26,8 +28,24 @@ const full = (...parts: string[]) =>
         resetInMs: 5000,
     }));
 
+/** One Valkey: a count per key, and an alert window per key that the first claim closes. */
+const oneValkey = () => {
+    const counts = new Map<string, number>();
+    mockIncr.mockImplementation(async (key: string) => {
+        const count = (counts.get(key) ?? 0) + 1;
+        counts.set(key, count);
+        return { count, resetInMs: 5000 };
+    });
+    const claimed = new Set<string>();
+    mockClaimAlertWindow.mockImplementation(async (key: string) => !claimed.has(key) && Boolean(claimed.add(key)));
+};
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
 beforeEach(() => {
     mockIncr.mockReset();
+    mockAlert.mockReset();
+    mockClaimAlertWindow.mockReset();
+    mockClaimAlertWindow.mockResolvedValue(false);
     full();
 });
 
@@ -154,6 +172,44 @@ describe("claimSharedBudget", () => {
         full(":all");
 
         expect(await claimSharedBudget("search-geocode")).toMatchObject({ ok: false });
+    });
+
+    // At the first refusal the work is already off for every reader. The
+    // alert at half leaves the team the rest of the window to act.
+    it.each(Object.keys(SHARED_BUDGETS) as (keyof typeof SHARED_BUDGETS)[])(
+        "alerts %s once past half, and again at its first refusal",
+        async (budget) => {
+            oneValkey();
+            const { max } = SHARED_BUDGETS[budget];
+            const alertsAt: number[] = [];
+            for (let count = 1; count <= max + 3; count++) {
+                expect((await claimSharedBudget(budget)).ok).toBe(count <= max);
+                await flush();
+                while (alertsAt.length < mockAlert.mock.calls.length) alertsAt.push(count);
+            }
+
+            expect(alertsAt).toEqual([Math.floor(max / 2) + 1, max + 1]);
+            expect(mockAlert.mock.calls[0][0].title).toContain(budget);
+            expect(mockAlert.mock.calls[1][0].title).toBe(`🚦 Rate limit reached: ${budget}`);
+        },
+    );
+});
+
+describe("the caps per client and per address", () => {
+    it.each(Object.keys(CLIENT_CAPS) as (keyof typeof CLIENT_CAPS)[])("send no alert at half for the client cap of %s", async (surface) => {
+        oneValkey();
+        for (let i = 0; i < CLIENT_CAPS[surface].max; i++) expect(await claimClientWork(surface, from("203.0.113.9"))).toEqual({ ok: true });
+        await flush();
+
+        expect(mockAlert).not.toHaveBeenCalled();
+    });
+
+    it.each(Object.keys(ADDRESS_CAPS) as (keyof typeof ADDRESS_CAPS)[])("send no alert at half for the address cap of %s", async (surface) => {
+        oneValkey();
+        for (let i = 0; i < ADDRESS_CAPS[surface].max; i++) expect(await claimAddressWork(surface, "maria@example.org")).toEqual({ ok: true });
+        await flush();
+
+        expect(mockAlert).not.toHaveBeenCalled();
     });
 });
 

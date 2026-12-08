@@ -23,10 +23,11 @@ import { clientIp, type Allowance, type Cap } from "./rules";
  *
  * A shared budget counts the billed calls themselves, where the call is
  * made, whoever asked for it. It is the real ceiling: when it is spent, the
- * work stops for everyone until the window ends, and the limiter tells the
- * team. Size a budget well above a normal day, and decide at the call site
- * what a refusal means: search goes on without the extra work, a lookup
- * answers that it is unavailable.
+ * work stops for everyone until the window ends. The limiter tells the team
+ * when the count passes half, and again at the refusal. Size a budget well
+ * above a normal day, and decide at the call site what a refusal means:
+ * search goes on without the extra work, a lookup answers that it is
+ * unavailable.
  *
  * An address cap counts the emails to one email address, from every client
  * together.
@@ -169,6 +170,6 @@ export async function claimAddressWork(surface: AddressSurface, email: string): 
 /** Count one billed call against a budget that every client shares. */
 export async function claimSharedBudget(budget: SharedBudget): Promise<Allowance> {
     return claimAllowance(budget, [
-        { name: "all", key: `${KEY_PREFIX}:${budget}:all`, ...SHARED_BUDGETS[budget] },
+        { name: "all", key: `${KEY_PREFIX}:${budget}:all`, ...SHARED_BUDGETS[budget], alertAtHalf: true },
     ]);
 }

@@ -18,7 +18,7 @@ When an entry point needs no session and reaches a paid service, answer each of 
 | **Work per request.** Does this request need the paid work? | Do the work only for the caller that needs it. The search reads its query for filters only for a person's question; see `admitPublicSearch`. |
 | **Repetition.** Does the same request pay twice? | `createCache` in `src/lib/cache/index.ts`. Throw on a failure, so that the cache keeps answers only. |
 | **Ceiling.** What is the most a day can cost? | A cap per client and a shared budget, both in `src/lib/rate-limit/publicWork.ts`. |
-| **Visibility.** Who called, and how much? | The limiter alerts Discord on the first refusal of a cap in an hour. Every search logs its entry point and whether a program sent it, next to the id of the search. The request record of the same trace holds the path, the user agent and the client address (`docs/infrastructure.md`, Logs). |
+| **Visibility.** Who called, and how much? | The limiter alerts Discord on the first refusal of a cap in an hour, and once in a window when a shared budget passes half. Every search logs its entry point and whether a program sent it, next to the id of the search. The request record of the same trace holds the path, the user agent and the client address (`docs/infrastructure.md`, Logs). |
 
 ## The three kinds of ceiling
 
@@ -73,7 +73,7 @@ One window of a Google budget can hold two windows of `search-geocode`, because 
 
 ### What the numbers mean
 
-The numbers are a first estimate. A normal day in September 2026 was about 180 Places requests. The Google budgets together allow 7,500 requests in a day. That is about 40 times a normal day, and a month at that ceiling is more than the month of the incident. The ceiling does not make such a month cheap. It makes it visible on its first day: the limiter alerts when a budget is spent. Lower a number when a few weeks of alerts show the room that real use needs.
+The numbers are a first estimate. A normal day in September 2026 was about 180 Places requests. The Google budgets together allow 7,500 requests in a day. That is about 40 times a normal day, and a month at that ceiling is more than the month of the incident. The ceiling does not make such a month cheap. It makes it visible on its first day: the limiter alerts when a budget passes half, and again when it is spent. Lower a number when a few weeks of alerts show the room that real use needs.
 
 Inside one day window of a client, its part per day is at most a quarter of the budget that its surface draws on. The two windows do not start at the same time, so one window of a budget can hold two day windows of one client. In that window one client can take up to half of the budget. Each of the two geocoding surfaces takes at most 300 of the 2,000 requests of `google-geocoding` in one of its own day windows. The windows of the two surfaces and the window of the budget do not start together. So in one window of the budget, the two surfaces together can take up to three fifths of `google-geocoding`.
 
@@ -102,6 +102,8 @@ Not counted here: the hosted embedding of a search on the page, the map and the 
 - Cap `client` or `client-day`: one address sends many requests. The alert does not name the address, and neither does a log line. The request records in PostHog do: filter on the route of the surface and group by client address. For a search, the log line `Search Session Started` carries `origin`: the entry point, and whether a program sent it.
 - Cap `address`: many emails to one email address, from any client.
 - Cap `all`: the budget of the window is spent. The work is off until the window ends. Check whether the traffic is real use (raise the number) or a crawler (close its way in).
+
+`🚦 Half of a budget used: <budget>` comes before that refusal. It names the budget, its number and its window. A shared budget sends it once in each window, at the first count above half of its number: count 2,501 of `mcp-anonymous-semantic`, count 31 of `contact-form`. The refusal alert comes later, when the count goes past the full number. The work is still on, so there is time for the same check. When this alert comes in every window, normal use is above half, and the number is too low. A cap per client or per address sends no such alert. A count that Valkey does not answer sends none either.
 
 ## The ceiling outside the code
 
