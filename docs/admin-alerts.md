@@ -211,6 +211,14 @@ Further refusals on this cap are not reported for an hour.
 Surface: magic-link | Cap: address: 5 in an hour
 ```
 
+A shared budget (`claimSharedBudget`) also sends one alert in each window when its count passes half of its number. For a daily budget that is at most one alert a day. For the two hourly budgets it is at most one an hour. The alert carries no address and no client. A cap per client or per address does not send it:
+
+```
+🚦 Half of a budget used: contact-form
+The "all" cap of contact-form has counted more than 30 of 60 in an hour. When the count goes past 60, the cap refuses every request until the window ends, and the refusal alert comes. Not reported again in this window.
+Surface: contact-form | Cap: all: 60 in an hour
+```
+
 The limiter counts in Valkey. When `CACHE_URL` is set and Valkey does not answer, the request goes through uncounted. The limiter then sends one alert, and not another for ten minutes:
 
 ```

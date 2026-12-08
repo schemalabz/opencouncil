@@ -4,7 +4,7 @@ import { claimAlertWindow } from "@/lib/cache/alertWindow";
 import { cacheIncrWindow, isCacheConfigured } from "@/lib/cache/valkey";
 import { sendAdminAlert } from "@/lib/discord-core";
 import { defaultDeploymentEnv } from "@/lib/utils/deploymentEnv.cjs";
-import { allowance, MemoryWindows, type Allowance, type Cap, type WindowSample } from "./rules";
+import { allowance, MemoryWindows, passesHalf, type Allowance, type Cap, type WindowSample } from "./rules";
 
 /**
  * The shared rate limiter. A surface names its caps, one per identity it
@@ -26,6 +26,10 @@ import { allowance, MemoryWindows, type Allowance, type Cap, type WindowSample }
  * never uses up the caps after it. Give the narrowest cap first (the
  * client before the whole form), so a client past its own cap cannot fill
  * the cap that everyone shares.
+ *
+ * A refusal sends one alert per cap per hour. A cap with alertAtHalf, a
+ * budget that every client shares, also sends one alert in each window when
+ * its count passes half: at its refusal the work is already off for everyone.
  */
 
 // One counter per process, not per module graph: Next.js compiles a Server
@@ -58,6 +62,7 @@ export async function claimAllowance(surface: string, caps: Cap[]): Promise<Allo
             continue;
         }
         const sample: WindowSample = { cap, ...window };
+        if (passesHalf(sample)) void reportHalf(surface, cap);
         result = allowance([sample]);
         if (!result.ok) break;
     }
@@ -84,6 +89,27 @@ async function reportRefusal(surface: string, cap: Cap): Promise<void> {
             fields: [
                 { name: "Surface", value: surface, inline: true },
                 { name: "Cap", value: `${cap.name}: ${cap.max} in ${describeWindow(cap.windowMs)}`, inline: true },
+            ],
+        });
+    } catch (error) {
+        console.error("Rate limit alert failed:", error);
+    }
+}
+
+/** Never throws, as reportRefusal. */
+async function reportHalf(surface: string, cap: Cap): Promise<void> {
+    try {
+        const window = describeWindow(cap.windowMs);
+        await sendAdminAlert({
+            title: `🚦 Half of a budget used: ${surface}`,
+            description:
+                `The "${cap.name}" cap of ${surface} has counted more than ${Math.floor(cap.max / 2)} of ${cap.max} in ${window}. ` +
+                `When the count goes past ${cap.max}, the cap refuses every request until the window ends, and the refusal alert comes. ` +
+                `Not reported again in this window.`,
+            color: 0xffd700,
+            fields: [
+                { name: "Surface", value: surface, inline: true },
+                { name: "Cap", value: `${cap.name}: ${cap.max} in ${window}`, inline: true },
             ],
         });
     } catch (error) {
