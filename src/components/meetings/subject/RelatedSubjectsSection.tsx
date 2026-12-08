@@ -32,7 +32,7 @@ const byMeetingDate = (a: SearchResultLight, b: SearchResultLight) =>
 /**
  * The related-subjects section, loaded on the server so the rows and their
  * links are in the page's HTML for readers without JavaScript. The subject
- * page leaves it out for the crawlers that isCrawlerRequest recognises,
+ * page leaves it out for the programs that isAutomatedClient recognises,
  * since every miss of its cache costs two index queries. Both levels come
  * from loadRelatedNeighbours, shared with the header's recurrence strip,
  * which treats a level that failed to load as empty. Renders nothing at all
