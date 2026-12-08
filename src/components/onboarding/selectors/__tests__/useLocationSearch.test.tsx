@@ -7,6 +7,7 @@ jest.mock("@/lib/realm", () => ({ getRealmGeocoding: () => ({ country: "GR", lan
 jest.mock("@/lib/google-maps", () => ({ getPlaceSuggestions: jest.fn(), getPlaceDetails: jest.fn() }));
 
 import { getPlaceDetails, getPlaceSuggestions } from "@/lib/google-maps";
+import { refusedLookup, suggestionsFrom } from "@/lib/google/placesShape";
 import { useLocationSearch } from "../useLocationSearch";
 
 const suggestions = getPlaceSuggestions as jest.Mock;
@@ -36,6 +37,14 @@ describe("useLocationSearch", () => {
 
         act(() => result.current.changeInput("Βουτσινά"));
         await waitFor(() => expect(result.current.error).toEqual({ kind: "unavailable" }));
+    });
+
+    it("says that the limit is reached when a limit refuses the suggestions", async () => {
+        suggestions.mockResolvedValue(suggestionsFrom(refusedLookup()));
+        const { result } = renderHook(() => useLocationSearch(city));
+
+        act(() => result.current.changeInput("Βουτσινά"));
+        await waitFor(() => expect(result.current.error).toEqual({ kind: "limitExceeded" }));
     });
 
     it("drops a reply that arrives after the reader cleared the box", async () => {

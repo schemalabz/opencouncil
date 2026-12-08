@@ -4,11 +4,24 @@ jest.mock('@/lib/realm.server', () => ({ getRealm: async () => 'greece' }));
 const mockCities = jest.fn();
 const mockCityGeometry = jest.fn();
 const mockCacheKeys: unknown[][] = [];
+// Whether each cached call kept a value or threw: a throw is never kept.
+const mockCacheOutcomes: ('kept' | 'threw')[] = [];
 jest.mock('@/lib/cache', () => ({
-    // A pass-through cache that records its keys: a thrown failure must reach the caller uncached.
-    createCache: (fn: () => unknown, keys: unknown[]) => {
+    // A pass-through cache that records its keys: a thrown failure must reach
+    // the caller uncached. Like the real one, it logs a throw that is not expected.
+    createCache: (fn: () => Promise<unknown>, keys: unknown[], options?: { logKey?: string; expected?: (error: unknown) => boolean }) => {
         mockCacheKeys.push(keys);
-        return fn;
+        return async () => {
+            try {
+                const value = await fn();
+                mockCacheOutcomes.push('kept');
+                return value;
+            } catch (error) {
+                mockCacheOutcomes.push('threw');
+                if (!options?.expected?.(error)) console.error(`  ERR  [${options?.logKey ?? keys.join(':')}]`, error);
+                throw error;
+            }
+        };
     },
     getAllCitiesMinimalCached: (...args: unknown[]) => mockCities(...args),
     getCityWithGeometryCached: (...args: unknown[]) => mockCityGeometry(...args),
@@ -46,6 +59,7 @@ const fetchMock = jest.fn();
 beforeEach(() => {
     for (const m of [mockCities, mockCityGeometry, mockNearPoint, mockWithDistances, fetchMock]) m.mockReset();
     mockCacheKeys.length = 0;
+    mockCacheOutcomes.length = 0;
     mockCities.mockResolvedValue([
         { id: 'thira', supportsNotifications: true },
         { id: 'quiet', supportsNotifications: false },
@@ -55,6 +69,7 @@ beforeEach(() => {
     global.fetch = fetchMock;
     jest.spyOn(console, 'error').mockImplementation(() => {});
 });
+afterEach(() => jest.restoreAllMocks());
 
 describe('getNearbySubjects', () => {
     it('keeps only pinned subjects, three at most, and says since when it looked', async () => {
@@ -180,5 +195,23 @@ describe('reverseGeocodePlace', () => {
 
         fetchMock.mockResolvedValueOnce(geocodeReply({ status: 'REQUEST_DENIED', error_message: 'expired' }));
         expect(await reverseGeocodePlace({ cityId: 'thira', lng: 25.43, lat: 36.41 })).toEqual({ ok: false, reason: 'unavailable' });
+    });
+
+    // Our daily budget and Google's own quota answer the same way. The limiter
+    // or the outage alert reported it once already.
+    it('writes no error line for a refused lookup, and keeps the refusal out of the cache', async () => {
+        fetchMock.mockResolvedValueOnce(geocodeReply({ status: 'OVER_QUERY_LIMIT', results: [] }));
+
+        expect(await reverseGeocodePlace({ cityId: 'thira', lng: 25.43, lat: 36.41 })).toEqual({ ok: false, reason: 'unavailable' });
+        expect(mockCacheOutcomes).toEqual(['threw']);
+        expect(console.error).not.toHaveBeenCalled();
+    });
+
+    it('still writes the error lines when Google denies the request', async () => {
+        fetchMock.mockResolvedValueOnce(geocodeReply({ status: 'REQUEST_DENIED', error_message: 'expired' }));
+
+        expect(await reverseGeocodePlace({ cityId: 'thira', lng: 25.43, lat: 36.41 })).toEqual({ ok: false, reason: 'unavailable' });
+        const logged = (console.error as jest.Mock).mock.calls.map((args: unknown[]) => String(args[0]));
+        expect(logged).toEqual(['  ERR  [signup:reverseGeocode:thira]', 'Reverse geocode error:']);
     });
 });
