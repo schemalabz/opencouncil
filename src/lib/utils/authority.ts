@@ -60,6 +60,19 @@ export function bodyTypeRefusal(city: { authorityType: AuthorityType }, type: Ad
 }
 
 /**
+ * Whether each meeting of an authority of this kind must name its body.
+ *
+ * A meeting with no body reads as a meeting of the council everywhere: on the
+ * pages, and in the task backend, which names the council in its prompts. A
+ * municipality has such meetings from the time before the bodies. A region
+ * has several committees, and a committee meeting with no body would read as a
+ * meeting of the regional council, so a region has no such meeting.
+ */
+export function authorityRequiresMeetingBody(city: { authorityType: AuthorityType }): boolean {
+    return isRegion(city);
+}
+
+/**
  * Whether the platform builds this document for an authority of this kind.
  *
  * The minutes hold municipal law: the mayor attends the council and has no
@@ -69,6 +82,20 @@ export function bodyTypeRefusal(city: { authorityType: AuthorityType }, type: Ad
  */
 export function authorityHasDocument(city: { authorityType: AuthorityType }, kind: DocumentKind): boolean {
     return kind !== 'minutes' || !isRegion(city);
+}
+
+/**
+ * Whether a person must review the kind that the invitation of a meeting of
+ * an authority of this kind gives.
+ *
+ * The task backend reads the kind with the rules of the municipal law for a
+ * municipality. Nobody checked the equivalent rules for a regional council
+ * yet (opencouncil-tasks#124, task 5), so its rules for a region give each kind
+ * by its purpose only. The kind of a region meeting is still written, because
+ * the name of the meeting comes from it, and the admins get a note to review it.
+ */
+export function authorityMeetingKindNeedsReview(city: { authorityType: AuthorityType }): boolean {
+    return isRegion(city);
 }
 
 /** The word that opens the official name of each kind of authority. */
