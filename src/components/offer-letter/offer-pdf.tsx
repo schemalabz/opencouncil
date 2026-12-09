@@ -385,7 +385,7 @@ export function OfferPdfDocument({
                         <Bullet>Αναγνώριση θεμάτων και σύνδεση με την ημερήσια διάταξη</Bullet>
                         <Bullet>Μετατροπή σε MP4, MP3 και adaptive bitrate streaming</Bullet>
                         {offer.correctnessGuarantee ? (
-                            <Bullet>Ανθρώπινος έλεγχος της απομαγνητοφώνησης εντός 36 ωρών</Bullet>
+                            <Bullet>Ανθρώπινος έλεγχος της απομαγνητοφώνησης εντός 48 ωρών</Bullet>
                         ) : (
                             <Bullet>Αυτόματη διαδικασία · διορθώσεις κατόπιν αιτήματος</Bullet>
                         )}
