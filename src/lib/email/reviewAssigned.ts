@@ -3,7 +3,7 @@ import { env } from '@/env.mjs';
 import { getMeetingForReviewEmail, type ReviewerUser } from '@/lib/db/meetingReviewers';
 import { getLocalizedName } from '@/lib/formatters/name';
 import { meetingDatedLabel } from '@/lib/meetingName';
-import { realmBaseUrl } from '@/lib/utils/realmBaseUrl';
+import { realmContentUrl } from '@/lib/utils/realmBaseUrl';
 import { sendEmail } from '@/lib/email/resend';
 import { renderReactEmailToHtml } from '@/lib/email/render';
 import { ReviewAssignedEmail, reviewAssignedSubject } from '@/lib/email/templates/ReviewAssignedEmail';
@@ -35,7 +35,7 @@ export async function sendReviewAssignedEmail({ cityId, meetingId, reviewer, ass
             assignedBy,
             meetingLabel,
             authorityName: meeting.city.name_municipality,
-            transcriptUrl: `${realmBaseUrl(meeting.city.realm)}/${cityId}/${meetingId}/transcript`,
+            transcriptUrl: realmContentUrl(meeting.city.realm, `/${cityId}/${meetingId}/transcript`),
             reviewsUrl: `${env.NEXTAUTH_URL}/admin/reviews`,
         }));
 

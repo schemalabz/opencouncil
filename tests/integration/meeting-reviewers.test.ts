@@ -195,7 +195,7 @@ describe('sendReviewAssignedEmail', () => {
     it('links to the transcript on the realm domain of the city, and to all reviews on the deployment', async () => {
         await sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'm1', reviewer, assignedBy: null })
         const greek = mockSendEmail.mock.calls[0][0].html
-        expect(greek).toContain('href="https://example.com/city1/m1/transcript"')
+        expect(greek).toContain('href="https://example.com/city1/m1/transcript?realm=greece"')
         expect(greek).toContain('href="https://example.com/admin/reviews"')
 
         const deployment = process.env.NEXTAUTH_URL
