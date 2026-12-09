@@ -1,7 +1,9 @@
-import { renderDocx } from '../CouncilMeetingDocx';
 import { MeetingDataForExport } from '@/lib/export/meetings';
-import { roleTitlesFor } from '../../../../../tests/helpers/catalog';
-import { docxPart } from '../../../../../tests/helpers/docx';
+import { roleTitlesFor } from '../../../../tests/helpers/catalog';
+import { docxPart } from '../../../../tests/helpers/docx';
+import { documentContext } from '../block';
+import { renderDocument } from '../render';
+import { TRANSCRIPT_TEMPLATE } from '../templates';
 
 const roleText = roleTitlesFor('el');
 
@@ -55,11 +57,10 @@ function makeData(roles: Record<string, unknown>[]): MeetingDataForExport {
 }
 
 async function documentXml(data: MeetingDataForExport): Promise<string> {
-    const blob = await (await renderDocx(data, roleText)).save();
-    return docxPart(blob);
+    return docxPart(await renderDocument(TRANSCRIPT_TEMPLATE, documentContext({ transcript: { ...data, roleTitles: roleText } })));
 }
 
-describe('renderDocx speaker line', () => {
+describe('transcript speaker line', () => {
     it('labels an independent councillor whose membership role has no name', async () => {
         const xml = await documentXml(makeData([councilRole({})]));
 

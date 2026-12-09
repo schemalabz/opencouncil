@@ -178,6 +178,19 @@ The mayor: never a member of a council or a community; a member of a committee o
 
 The quality tooling (the meeting checker with its claims fixture, the measure over every meeting with readings, and the per-meeting traces) comes in a follow-up pull request.
 
+## How the DOCX is built
+
+The minutes and the transcript are documents of blocks (#1036). A block prints one part of a document: the title page, the roll call, the table of subjects, the subjects. A template is an ordered list of blocks with a page layout. `renderDocument` (`src/lib/documents/render.ts`) prints the blocks of a template in order and packs one DOCX.
+
+- **The blocks**: `src/lib/documents/blocks/`, one file for each block. `src/lib/documents/blocks/index.ts` lists them.
+- **The contract**: `src/lib/documents/block.ts`. A block has a `type`, a label, its settings and one `render` function. A setting is a choice from a fixed list. No setting takes text that a person types.
+- **The data**: a block reads the context (`DocumentContext`). The context loads the minutes or the transcript on the first read, one time for the whole document. `meetingContext` (`src/lib/documents/meetingContext.ts`) is the context of one meeting.
+- **The templates**: `MINUTES_TEMPLATE` and `TRANSCRIPT_TEMPLATE` in `src/lib/documents/templates.ts`. Every body gets these two today.
+
+To add a block, add its file and add one line to the list. A block prints only after a template names it. A block that reads a new kind of data also needs a new part: add the part to `DocumentData` in `block.ts` and its loader to `meetingContext`.
+
+`src/lib/documents/__tests__/sameDocument.test.ts` compares each XML part of both documents with a snapshot. The parts include `docProps/core.xml`, which holds the properties of the file. The test replaces the two times of the render in that part with a fixed word. A change to that snapshot is a change to what a municipality receives. Read the difference before you record it again.
+
 ## Sending the minutes to the back office
 
 The platform emails the minutes to the secretariat of the body (#874). A city admin switches the minutes on for each administrative body. The switch is in the "Αποστολή Εγγράφων" section of the body form, with the To and CC addresses. The transcript is in the same section. Switching the minutes on covers only the meetings held from that moment on. The transcript goes out when a reviewer ticks it, for any meeting.

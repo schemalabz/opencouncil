@@ -8,7 +8,9 @@
  *
  * `docProps/core.xml` holds the properties of the file (title, description,
  * creator, last author). No page of the document prints them. It also holds
- * the two times of the render, which `partsOf` masks.
+ * the two times of the render, which `partsOf` masks. The document builder
+ * changed that one part: the description is the name of the template, the last
+ * author is OpenCouncil in both files, and the subject and the keywords are gone.
  */
 const mockGetCouncilMeeting = jest.fn();
 const mockGetTranscript = jest.fn();
