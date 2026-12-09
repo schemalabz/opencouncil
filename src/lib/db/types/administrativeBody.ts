@@ -59,6 +59,41 @@ export type AdministrativeBodySettings = Omit<
 };
 
 /**
+ * The fields of a body that an editor may change, in one list: the edit type,
+ * the stored select and the update row read it, so a new field reaches all
+ * three. The city and the decision conventions are not in it: a body never
+ * moves to another city, and the conventions have their own writer.
+ */
+export const ADMINISTRATIVE_BODY_EDIT_KEYS = [
+    'name', 'name_en', 'type', 'tier', 'notificationBehavior', 'showUnreviewedTranscript', 'youtubeChannelUrl', 'diavgeiaUnitIds', 'place',
+] as const satisfies ReadonlyArray<keyof AdministrativeBody>;
+
+export type AdministrativeBodyEditKey = (typeof ADMINISTRATIVE_BODY_EDIT_KEYS)[number];
+
+/** The fields of a body that an editor may change. */
+export type AdministrativeBodyEdit = Partial<Pick<AdministrativeBody, AdministrativeBodyEditKey>>;
+
+/**
+ * The fields of a body that an admin of the body may change (#828, #829), in
+ * one list: the contacts type and the update row read it.
+ */
+export const ADMINISTRATIVE_BODY_CONTACT_KEYS = [
+    'youtubeChannelUrl', 'notificationBehavior',
+] as const satisfies ReadonlyArray<AdministrativeBodyEditKey>;
+
+export type AdministrativeBodyContactsEdit = Partial<Pick<AdministrativeBody, (typeof ADMINISTRATIVE_BODY_CONTACT_KEYS)[number]>>;
+
+/** The city of a body and the fields that an editor may change, as stored before a write. */
+export const storedAdministrativeBodySelect = {
+    cityId: true,
+    ...Object.fromEntries(ADMINISTRATIVE_BODY_EDIT_KEYS.map((key) => [key, true])) as Record<AdministrativeBodyEditKey, true>,
+} satisfies Prisma.AdministrativeBodySelect;
+
+export type StoredAdministrativeBody = Prisma.AdministrativeBodyGetPayload<{
+    select: typeof storedAdministrativeBodySelect;
+}>;
+
+/**
  * A whole AdministrativeBody row as the editor reads and writes answer it. The
  * conventions are the parsed record, with the current anchor names, or null.
  */

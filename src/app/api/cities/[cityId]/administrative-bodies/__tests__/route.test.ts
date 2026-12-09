@@ -1,6 +1,9 @@
 /** @jest-environment node */
 import type { NextRequest } from 'next/server';
 
+// after() runs its callback at once: the cache refresh of a body write goes through it.
+jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: jest.fn((callback: () => unknown) => { callback(); }) }));
+
 jest.mock('next/cache', () => ({
     revalidatePath: jest.fn(),
     revalidateTag: jest.fn(),
@@ -15,11 +18,14 @@ jest.mock('@/lib/db/administrativeBodies', () => ({
     createAdministrativeBody: jest.fn(),
 }));
 jest.mock('@/lib/db/cityRealm', () => ({ getCityRealm: jest.fn().mockResolvedValue('greece') }));
+jest.mock('@/lib/db/meetings', () => ({ upcomingMeetingsTag: (realm: string) => `realm:${realm}:upcoming-meetings` }));
+jest.mock('@/lib/db/subject', () => ({ landingSubjectsTag: (realm: string) => `realm:${realm}:landing-subjects` }));
 
 import { GET, POST } from '../route';
 import { revalidateTag } from 'next/cache';
 import { isUserAuthorizedToEdit, withUserAuthorizedToEdit } from '@/lib/auth';
 import { createAdministrativeBody, getAdministrativeBodiesForCity, getPublicAdministrativeBodiesForCity } from '@/lib/db/administrativeBodies';
+import { newAdministrativeBodyData } from '@/lib/utils/bodyTier';
 
 const mockIsUserAuthorizedToEdit = isUserAuthorizedToEdit as jest.MockedFunction<typeof isUserAuthorizedToEdit>;
 const mockGetFull = getAdministrativeBodiesForCity as jest.MockedFunction<typeof getAdministrativeBodiesForCity>;
@@ -101,6 +107,17 @@ describe('POST /api/cities/[cityId]/administrative-bodies', () => {
         expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ cityId: 'zografou', type: 'committee' }), settings);
     });
 
+    // The defaults of the type are the write's (createAdministrativeBodyDirect): the route passes what the request holds.
+    it('passes the body as the request holds it, with the city of the URL and no defaults', async () => {
+        await post('zografou', { name: 'Δημοτικό Συμβούλιο Νέων', name_en: 'Youth Council', type: 'youthCouncil' });
+
+        // toHaveBeenCalledWith reads a key that holds undefined as absent.
+        expect(mockCreate).toHaveBeenCalledWith(
+            { name: 'Δημοτικό Συμβούλιο Νέων', name_en: 'Youth Council', type: 'youthCouncil', cityId: 'zografou' },
+            undefined,
+        );
+    });
+
     it('leaves the settings alone when the request carries none', async () => {
         await post('zografou', newBody);
 
@@ -132,14 +149,15 @@ describe('POST of a body: its tier (#829)', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         (withUserAuthorizedToEdit as jest.Mock).mockReset();
-        mockCreate.mockResolvedValue({ ...FULL_BODY, id: 'b2' });
+        // The write saves the row that newAdministrativeBodyData builds.
+        mockCreate.mockImplementation(async body => ({ ...FULL_BODY, ...newAdministrativeBodyData(body), id: 'b2' }) as never);
     });
 
     it('gives a body with no tier the default of its type, and the notification default of that tier', async () => {
-        await post('zografou', { name: 'Δημοτικό Συμβούλιο Νέων', name_en: 'Youth Council', type: 'youthCouncil' });
-        expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ tier: 'secondary', notificationBehavior: 'NOTIFICATIONS_DISABLED' }), undefined);
-        await post('zografou', { name: 'Δημοτικό Συμβούλιο', name_en: 'City Council', type: 'council' });
-        expect(mockCreate).toHaveBeenLastCalledWith(expect.objectContaining({ tier: 'primary', notificationBehavior: 'NOTIFICATIONS_APPROVAL' }), undefined);
+        const youth = await post('zografou', { name: 'Δημοτικό Συμβούλιο Νέων', name_en: 'Youth Council', type: 'youthCouncil' });
+        expect(await youth.json()).toMatchObject({ tier: 'secondary', notificationBehavior: 'NOTIFICATIONS_DISABLED' });
+        const council = await post('zografou', { name: 'Δημοτικό Συμβούλιο', name_en: 'City Council', type: 'council' });
+        expect(await council.json()).toMatchObject({ tier: 'primary', notificationBehavior: 'NOTIFICATIONS_APPROVAL' });
     });
 
     it('refreshes the list of secondary bodies that search reads for a secondary body, and not for a primary one', async () => {
@@ -151,7 +169,7 @@ describe('POST of a body: its tier (#829)', () => {
     });
 
     it('keeps the tier that a superadmin sends, and starts a secondary council with its notifications off', async () => {
-        await post('zografou', { name: 'Ζήρεια Α.Ε.', name_en: 'Ziria SA', type: 'council', tier: 'secondary' });
-        expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ type: 'council', tier: 'secondary', notificationBehavior: 'NOTIFICATIONS_DISABLED' }), undefined);
+        const response = await post('zografou', { name: 'Ζήρεια Α.Ε.', name_en: 'Ziria SA', type: 'council', tier: 'secondary' });
+        expect(await response.json()).toMatchObject({ type: 'council', tier: 'secondary', notificationBehavior: 'NOTIFICATIONS_DISABLED' });
     });
 });

@@ -3,6 +3,7 @@ import {
     bodyOffersFollow,
     bodyOffersUpdates,
     bodyScopeWhere,
+    newAdministrativeBodyData,
     bodySendsUpdates,
     defaultTierOf,
     defaultNotificationBehavior,
@@ -224,5 +225,26 @@ describe('bodySendsUpdates with an approval step', () => {
         expect(bodySendsUpdates('NOTIFICATIONS_APPROVAL')).not.toBe(bodySendsUpdates('NOTIFICATIONS_DISABLED'));
         const unsupported = { supportsNotifications: false };
         expect(bodyOffersUpdates(unsupported, { tier: 'secondary', sendsUpdates: bodySendsUpdates('NOTIFICATIONS_APPROVAL') })).toBe(true);
+    });
+});
+
+describe('newAdministrativeBodyData', () => {
+    const body = { cityId: 'glyfada', name: 'Δημοτική Επιτροπή', name_en: 'Municipal Committee' };
+
+    it('gives each setting that the caller leaves out the default of the type', () => {
+        expect(newAdministrativeBodyData({ ...body, type: 'committee', diavgeiaUnitIds: null })).toEqual({
+            ...body,
+            type: 'committee',
+            tier: 'primary',
+            notificationBehavior: 'NOTIFICATIONS_APPROVAL',
+            showUnreviewedTranscript: true,
+            youtubeChannelUrl: null,
+            diavgeiaUnitIds: [],
+            place: null,
+        });
+    });
+
+    it('reads the notification default from the tier that the caller sends', () => {
+        expect(newAdministrativeBodyData({ ...body, type: 'committee', tier: 'secondary' }).notificationBehavior).toBe('NOTIFICATIONS_DISABLED');
     });
 });

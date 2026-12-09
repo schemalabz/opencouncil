@@ -28,7 +28,12 @@ jest.mock('@/lib/auth', () => ({
 }));
 
 import { BadRequestError, ForbiddenError, NotFoundError } from '@/lib/api/errors';
-import { createAdministrativeBody, editAdministrativeBody } from '@/lib/db/administrativeBodies';
+import {
+    createAdministrativeBody,
+    createAdministrativeBodyDirect,
+    editAdministrativeBody,
+    editAdministrativeBodyDirect,
+} from '@/lib/db/administrativeBodies';
 
 const YOUTH = { name: 'Συμβούλιο Νέων', name_en: 'Youth Council', type: 'youthCouncil' as const };
 const NEW_BODY = {
@@ -169,5 +174,75 @@ describe('the body types of a region (#993)', () => {
         mockCityFindUnique.mockResolvedValue(null);
         await expect(createAdministrativeBody(COMMITTEE)).rejects.toThrow(NotFoundError);
         expect(mockCreate).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * The MCP tools write through the Direct forms, with no session gate. The
+ * rule of a region, and the defaults of a new body, must therefore hold at
+ * the Direct writes, and not only behind the session gates.
+ */
+describe('the Direct writes: the body types of a region (#993)', () => {
+    const REGION_BODY = { cityId: 'thessaly', name: 'Κοινότητα', name_en: 'Community' };
+    const stored = (type: string) => ({ cityId: 'thessaly', type, tier: 'primary' }) as never;
+
+    beforeEach(() => {
+        mockCityFindUnique.mockResolvedValue({ authorityType: 'region' });
+    });
+
+    it.each(['community', 'youthCouncil'] as const)('createAdministrativeBodyDirect answers 400 to a new %s in a region, and creates nothing', async type => {
+        await expect(createAdministrativeBodyDirect({ ...REGION_BODY, type })).rejects.toThrow(BadRequestError);
+        expect(mockCityFindUnique).toHaveBeenCalledWith({ where: { id: 'thessaly' }, select: { authorityType: true } });
+        expect(mockCreate).not.toHaveBeenCalled();
+        expect(mockWithUserAuthorizedToEdit).not.toHaveBeenCalled();
+    });
+
+    it('editAdministrativeBodyDirect answers 400 to an edit that makes a committee of a region a community, and writes nothing', async () => {
+        mockFindUnique.mockResolvedValue(stored('committee'));
+        await expect(editAdministrativeBodyDirect('b1', { type: 'community' })).rejects.toThrow(BadRequestError);
+        await expect(editAdministrativeBodyDirect('b1', { type: 'community' }, undefined, stored('committee'))).rejects.toThrow(BadRequestError);
+        expect(mockCityFindUnique).toHaveBeenCalledWith({ where: { id: 'thessaly' }, select: { authorityType: true } });
+        expect(mockUpdate).not.toHaveBeenCalled();
+        expect(mockWithUserAuthorizedToEdit).not.toHaveBeenCalled();
+    });
+});
+
+describe('editAdministrativeBody reads the body once', () => {
+    it.each([
+        ['an edit of the name', { name: 'Επιτροπή' }],
+        ['a change of type', { type: 'council' as const }],
+    ])('reads the stored body once for %s', async (_label, edit) => {
+        mockFindUnique.mockResolvedValue({ cityId: 'zografou', type: 'committee', tier: 'primary' });
+        await editAdministrativeBody('b1', edit);
+        expect(mockFindUnique).toHaveBeenCalledTimes(1);
+        expect(mockUpdate).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('the defaults of a new body, through the real write (#829)', () => {
+    const YOUTH_NO_SETTINGS = { cityId: 'zografou', name: 'Συμβούλιο Νέων', name_en: 'Youth Council', type: 'youthCouncil' as const };
+    const COUNCIL_NO_SETTINGS = { cityId: 'zografou', name: 'Δημοτικό Συμβούλιο', name_en: 'City Council', type: 'council' as const };
+    const written = () => mockCreate.mock.calls[0][0].data;
+
+    it('creates a youth council with no tier as secondary, with its notifications off', async () => {
+        const created = await createAdministrativeBodyDirect(YOUTH_NO_SETTINGS);
+        expect(written()).toMatchObject({ type: 'youthCouncil', tier: 'secondary', notificationBehavior: 'NOTIFICATIONS_DISABLED' });
+        expect(created).toMatchObject({ tier: 'secondary', notificationBehavior: 'NOTIFICATIONS_DISABLED' });
+    });
+
+    it('creates a youth council with no tier as secondary, with its notifications off, behind the session gate', async () => {
+        await createAdministrativeBody(YOUTH_NO_SETTINGS);
+        expect(written()).toMatchObject({ type: 'youthCouncil', tier: 'secondary', notificationBehavior: 'NOTIFICATIONS_DISABLED' });
+    });
+
+    it('creates a council with no tier as primary, with its notifications on approval', async () => {
+        await createAdministrativeBodyDirect(COUNCIL_NO_SETTINGS);
+        expect(written()).toMatchObject({ type: 'council', tier: 'primary', notificationBehavior: 'NOTIFICATIONS_APPROVAL' });
+    });
+
+    // The notification default follows the tier of the body, not the default tier of its type.
+    it('starts a council in the secondary tier with its notifications off', async () => {
+        await createAdministrativeBodyDirect({ ...COUNCIL_NO_SETTINGS, tier: 'secondary' });
+        expect(written()).toMatchObject({ type: 'council', tier: 'secondary', notificationBehavior: 'NOTIFICATIONS_DISABLED' });
     });
 });
