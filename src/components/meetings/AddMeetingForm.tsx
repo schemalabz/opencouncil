@@ -186,7 +186,8 @@ export default function AddMeetingForm({ cityId, realm, authorityType, timezone,
 
     async function onSubmit(values: z.output<typeof meetingFormSchema>) {
         if (requiresBody && !uploadBodyId(values.administrativeBodyId)) {
-            form.setError('administrativeBodyId', { message: t('selectAdministrativeBody') })
+            // The focus moves the page to the field: the button is at the end of a long form.
+            form.setError('administrativeBodyId', { message: t('selectAdministrativeBody') }, { shouldFocus: true })
             return
         }
         setIsSubmitting(true)

@@ -81,6 +81,16 @@ describe('AddMeetingForm: the body of a meeting of a region (#993)', () => {
         expect(fetchMock.mock.calls.some(([, init]) => init?.method)).toBe(false);
     });
 
+    it('moves the focus to the body select, because the button is far below it', async () => {
+        const { container } = renderRegionForm();
+        await waitFor(() => expect(container.querySelector('option[value="council"]')).not.toBeNull());
+
+        fireEvent.click(screen.getByRole('button', { name: meetingSubmitLabel() }));
+        await waitFor(() => expect(screen.getAllByText('selectAdministrativeBody').length).toBeGreaterThan(1));
+        expect(document.activeElement).toHaveAccessibleName(/administrativeBody/);
+        expect(document.activeElement).toHaveRole('combobox');
+    });
+
     it('sends a meeting of a region that names its body', async () => {
         const { container } = renderRegionForm(existingMeeting({ cityId: 'thessalia', administrativeBodyId: 'council' }));
         await waitFor(() => expect(container.querySelector('option[value="council"]')).not.toBeNull());

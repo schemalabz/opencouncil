@@ -40,6 +40,7 @@ import { CityFormSection } from './CityFormSection'
 import { useRealm } from '@/hooks/useRealm'
 import { getRealmBaseUrl } from '@/lib/realm'
 import { authorityKey, proposedOfficialName, proposedOfficialNameEn } from '@/lib/utils/authority'
+import { cityIdFromText, cityIdWhileTyping } from '@/lib/utils/cityId'
 
 // The official names that the form proposes from the short name.
 const proposedNames = (authorityType: AuthorityType, name: string) => ({
@@ -102,16 +103,6 @@ export default function CityForm({ city, cityMessage, onSuccess }: CityFormProps
         }
     }, [city])
 
-    const idifyName = (name: string) => {
-        return name
-            .toLowerCase()
-            .trim()
-            .replace(/\s+/g, '-')  // Convert spaces to dashes
-            .replace(/[^a-z-]/g, '')  // Remove anything that's not lowercase letter or dash
-            .replace(/-+/g, '-')  // Replace multiple consecutive dashes with single dash
-            .replace(/^-|-$/g, '')  // Remove leading/trailing dashes
-    }
-
     const form = useForm({
         resolver: useZodResolver(formSchema),
         defaultValues: {
@@ -136,7 +127,7 @@ export default function CityForm({ city, cityMessage, onSuccess }: CityFormProps
         const subscription = form.watch((value, { name }) => {
             // Only auto-derive ID for new cities (not when editing existing cities)
             if (name === 'name' && !city?.id) {
-                form.setValue('id', idifyName(value.name || ''))
+                form.setValue('id', cityIdFromText(value.name || ''))
             }
         })
         return () => subscription.unsubscribe()
@@ -183,7 +174,8 @@ export default function CityForm({ city, cityMessage, onSuccess }: CityFormProps
             name_municipality: values.name_municipality,
             name_municipality_en: values.name_municipality_en,
             timezone: values.timezone,
-            id: values.id,
+            // Enter in the id field sends the form before the field loses focus.
+            id: cityIdFromText(values.id),
             authorityType: values.authorityType,
             status: values.status,
             supportsNotifications: values.supportsNotifications.toString(),
@@ -361,9 +353,10 @@ export default function CityForm({ city, cityMessage, onSuccess }: CityFormProps
                                         <span className="shrink-0 text-sm text-muted-foreground">{urlPrefix}</span>
                                         <Input
                                             {...field}
-                                            onChange={(e) => {
-                                                // Use the same transformation function as auto-derivation
-                                                field.onChange(idifyName(e.target.value))
+                                            onChange={(e) => field.onChange(cityIdWhileTyping(e.target.value))}
+                                            onBlur={() => {
+                                                field.onChange(cityIdFromText(field.value))
+                                                field.onBlur()
                                             }}
                                         />
                                     </div>
