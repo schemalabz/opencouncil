@@ -5,6 +5,9 @@ import prisma from '@/lib/db/prisma';
 import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors';
 import { createCityDirect, applyCityUpdateDirect } from '@/lib/db/citiesAdmin';
 import { populateCity } from '@/lib/db/cityPopulate';
+import { createAdministrativeBodyDirect, editAdministrativeBodyDirect } from '@/lib/db/administrativeBodies';
+import { revalidateAfterBodyWrite } from '@/lib/administrativeBodyWrites';
+import type { AdministrativeBodyWithSettings, StoredAdministrativeBody } from '@/lib/db/types';
 import type { CityPopulationData } from '@/lib/zod-schemas/cityPopulation';
 import { createMeetingWithEffects, updateMeetingWithEffects, type MeetingDetailsEdit } from '@/lib/meetingWrites';
 import { pickRecordInput } from '@/lib/meetingLifecycleRules';
@@ -26,6 +29,8 @@ import type {
     StartTaskToolArgs,
     UpdateMeetingToolArgs,
     UpdateCityToolArgs,
+    CreateAdministrativeBodyToolArgs,
+    UpdateAdministrativeBodyToolArgs,
 } from './adminToolSchemas';
 import { requireAdminAccess, requireBodyAdmin, requireCityAdmin, requireMeetingAdmin, requireSuperadmin } from './adminAccess';
 import { requireVisibleMeeting } from './gate';
@@ -336,6 +341,62 @@ export async function mcpCreateCity(identity: McpIdentity, args: CreateCityToolA
         url: `${cityBaseUrl(city.id)}/${city.id}`,
         next: 'The city is saved as pending, so it is not public. Fill it with populate_city and save its verified boundary with update_city using geojson. '
             + `Add the logo on the site: ${currentBaseUrl()}/admin/cities.`,
+    };
+}
+
+// --- Administrative bodies -----------------------------------------------
+
+/** The settings of a body that the body tools write, and the page of the body. */
+function projectAdministrativeBody(body: AdministrativeBodyWithSettings) {
+    return {
+        id: body.id,
+        cityId: body.cityId,
+        name: body.name,
+        name_en: body.name_en,
+        type: body.type,
+        tier: body.tier,
+        notificationBehavior: body.notificationBehavior,
+        youtubeChannelUrl: body.youtubeChannelUrl,
+        diavgeiaUnitIds: body.diavgeiaUnitIds,
+        place: body.place,
+        url: `${cityBaseUrl(body.cityId)}/${body.cityId}/bodies/${body.id}`,
+    };
+}
+
+const BODY_SETTINGS_ON_SITE = 'The document send settings, the decision conventions and the transcript review setting are on the admin page of the city.';
+
+export async function mcpCreateAdministrativeBody(identity: McpIdentity, { cityId, ...body }: CreateAdministrativeBodyToolArgs) {
+    await requireSuperadmin(identity);
+    await requireRealmCity(cityId);
+    const created = await createAdministrativeBodyDirect({ ...body, cityId });
+    await revalidateAfterBodyWrite(null, created);
+    return {
+        administrativeBody: projectAdministrativeBody(created),
+        next: 'Pass its id as administrativeBodyId to create_meeting. ' + BODY_SETTINGS_ON_SITE,
+    };
+}
+
+/**
+ * The fields that a body update changed, with the stored value before it. get_city does not show the
+ * settings of a body, so the previous value is the one place an assistant can read it, to report or restore it.
+ */
+function bodyChanges(edit: Omit<UpdateAdministrativeBodyToolArgs, 'cityId' | 'bodyId'>, before: StoredAdministrativeBody, after: AdministrativeBodyWithSettings) {
+    const keys = Object.keys(edit) as (keyof typeof edit)[];
+    return Object.fromEntries(keys
+        .filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+        .map(key => [key, { before: before[key], after: after[key] }]));
+}
+
+export async function mcpUpdateAdministrativeBody(identity: McpIdentity, { cityId, bodyId, ...edit }: UpdateAdministrativeBodyToolArgs) {
+    await requireSuperadmin(identity);
+    await requireRealmCity(cityId);
+    await requireCityBodies(cityId, [bodyId]);
+    const { before, body } = await editAdministrativeBodyDirect(bodyId, edit);
+    await revalidateAfterBodyWrite(before, body);
+    return {
+        administrativeBody: projectAdministrativeBody(body),
+        changes: bodyChanges(edit, before, body),
+        next: BODY_SETTINGS_ON_SITE,
     };
 }
 

@@ -41,7 +41,7 @@ const USER: McpIdentity = { userId: 'u1' };
 const CATEGORIES = ['discovery', 'directory', 'meetings', 'highlights', 'admin'];
 
 const MEETING_ADMIN_TOOLS = ['create_meeting', 'update_meeting', 'create_upload_url', 'complete_upload', 'inspect_media', 'start_task'];
-const SUPERADMIN_TOOLS = ['update_city', 'list_realms', 'create_topics', 'create_city', 'populate_city'];
+const SUPERADMIN_TOOLS = ['update_city', 'list_realms', 'create_topics', 'create_city', 'populate_city', 'create_administrative_body', 'update_administrative_body'];
 const CITY_ADMIN: McpAdminAccess = { superadmin: false, cityIds: new Set(['athens']), bodyIds: new Set() };
 const SUPERADMIN: McpAdminAccess = { superadmin: true, cityIds: new Set(), bodyIds: new Set() };
 
@@ -138,8 +138,8 @@ describe('admin tools are advertised by admin access', () => {
     it('marks the writes that lose data as destructive', () => {
         const { meta } = advertised(USER, { adminAccess: SUPERADMIN });
         const destructive = Object.keys(meta).filter(name => meta[name].annotations?.destructiveHint === true);
-        // force can delete a transcript; a city update can replace a boundary.
-        expect(destructive).toEqual(['start_task', 'update_city']);
+        // force can delete a transcript; a city update can replace a boundary; a body update replaces the unit list.
+        expect(destructive).toEqual(['start_task', 'update_city', 'update_administrative_body']);
     });
 
     it('forwards the caller identity to the data layer', async () => {
