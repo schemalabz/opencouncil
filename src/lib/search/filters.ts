@@ -251,10 +251,7 @@ async function readFiltersFromQuery(
         query,
         undefined,
         undefined,
-        // No continuation: the answer is a few tokens, and an answer that
-        // fills the cap is not one. Each continuation is one more model call
-        // that the budget above did not count.
-        { maxTokens: EXTRACTION_MAX_TOKENS, model: EXTRACTION_MODEL, maxContinuationAttempts: 0 },
+        { maxTokens: EXTRACTION_MAX_TOKENS, model: EXTRACTION_MODEL },
     );
     const wellFormed = wellFormedFiltersSchema.safeParse(result);
     if (wellFormed.success) return wellFormed.data;

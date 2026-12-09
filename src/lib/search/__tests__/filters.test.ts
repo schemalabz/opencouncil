@@ -151,15 +151,6 @@ describe('extractFilters', () => {
         expect((refusal as Error).message).not.toMatch(/budget is spent/);
     });
 
-    // A continuation is one more model call, which the budget did not count.
-    it('asks the model once, with no continuation', async () => {
-        modelReturns(NO_EXTRACTED_FILTERS);
-
-        await extractFilters('σχολεία Άργους', 'greece');
-
-        expect(aiChatMock.mock.calls[0][4]).toMatchObject({ maxContinuationAttempts: 0 });
-    });
-
     it('passes a well-formed extraction through unchanged', async () => {
         modelReturns({
             cityIds: ['athens'],
