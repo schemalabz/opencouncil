@@ -11,12 +11,15 @@
   "exitFullscreen": "Exit fullscreen",
   "exit": "Exit",
   "exitPresentation": "Exit the presentation",
+  "clockOnly": "Clock only",
+  "showSlides": "Back to the presentation",
   "timer": {
     "label": "Speaker time",
     "start": "Start",
     "resume": "Resume",
     "pause": "Pause",
     "reset": "Reset",
-    "countdown": "{minutes, plural, one {1-minute countdown} other {#-minute countdown}}"
+    "countdown": "{minutes, plural, one {1-minute countdown} other {#-minute countdown}}",
+    "countUp": "No time limit"
   }
 }

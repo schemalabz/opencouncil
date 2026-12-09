@@ -1,4 +1,12 @@
-import { formatWeekdayDateTime, formatCalendarDate, formatNumericDate, localCalendarDate, localClockTime } from '../time';
+import { formatWeekdayDateTime, formatCalendarDate, formatNumericDate, formatMinutesSeconds, localCalendarDate, localClockTime } from '../time';
+
+describe('formatMinutesSeconds', () => {
+    it('pads minutes and seconds, and keeps minutes past an hour', () => {
+        expect(formatMinutesSeconds(0)).toBe('00:00');
+        expect(formatMinutesSeconds(185)).toBe('03:05');
+        expect(formatMinutesSeconds(4500)).toBe('75:00');
+    });
+});
 
 describe('formatWeekdayDateTime', () => {
     const tz = 'Europe/Athens';

@@ -5,14 +5,28 @@ import { filterActiveRoles, getPartyFromRoles } from "@/lib/utils";
 import { getRoleTitle, type RoleTitleCity } from "@/lib/utils/roles";
 import { useRoleTitles } from '@/hooks/useRoleTitles';
 import { getLocalizedName } from "@/lib/formatters/name";
+import type { SpeakerTimerState } from "@/hooks/useSpeakerTimer";
 import SpeakerTimer from "./SpeakerTimer";
 
 interface SubjectSlideProps {
     subject: SubjectWithRelations;
     roleCity: RoleTitleCity;
+    timer: SpeakerTimerState;
 }
 
-export default function SubjectSlide({ subject, roleCity }: SubjectSlideProps) {
+/**
+ * The title shares the slide with the introducer and a large timer, so a long
+ * title gets a smaller size; the line clamp only stops a title that is long
+ * even at the smallest size. Each size is capped by the height too, for
+ * screens that are not wide.
+ */
+function titleSizeClass(title: string): string {
+    if (title.length <= 80) return "text-[min(6vw,8vh)]";
+    if (title.length <= 140) return "text-[min(4.5vw,6vh)]";
+    return "text-[min(3.6vw,4.8vh)]";
+}
+
+export default function SubjectSlide({ subject, roleCity, timer }: SubjectSlideProps) {
     const t = useTranslations("presentation");
     const roleTitles = useRoleTitles(roleCity);
     const locale = useLocale();
@@ -21,6 +35,7 @@ export default function SubjectSlide({ subject, roleCity }: SubjectSlideProps) {
     const roleName = introducer
         ? filterActiveRoles(introducer.roles).map((r) => getRoleTitle(r, roleTitles)).find(Boolean) ?? null
         : null;
+    const title = getLocalizedName(subject, locale);
     const introducerSubtitle = [roleName, introducerParty && getLocalizedName(introducerParty, locale)]
         .filter(Boolean)
         .join(" · ");
@@ -28,7 +43,7 @@ export default function SubjectSlide({ subject, roleCity }: SubjectSlideProps) {
     return (
         <div className="relative h-full w-full flex flex-col">
             <div className="flex-1 flex flex-col items-center justify-center px-[4vw] gap-[3vh] min-h-0">
-                <div className="text-[6vw] font-bold leading-[1] text-left max-w-[92%] flex items-center gap-[0.3em]">
+                <div className={`${titleSizeClass(title)} font-bold leading-[1] text-left max-w-[92%] flex items-center gap-[0.3em]`}>
                     {subject.agendaItemIndex !== null && (
                         <span
                             className="inline-flex items-center justify-center rounded-full bg-foreground text-background tabular-nums shrink-0"
@@ -42,7 +57,7 @@ export default function SubjectSlide({ subject, roleCity }: SubjectSlideProps) {
                             {subject.agendaItemIndex}
                         </span>
                     )}
-                    <span>{getLocalizedName(subject, locale)}</span>
+                    <span className="line-clamp-5">{title}</span>
                 </div>
 
                 {introducer && (
@@ -71,8 +86,8 @@ export default function SubjectSlide({ subject, roleCity }: SubjectSlideProps) {
                 )}
             </div>
 
-            <div className="flex items-center justify-center h-[28vh] border-t border-border/40 flex-shrink-0">
-                <SpeakerTimer />
+            <div className="flex items-center justify-center h-[32vh] border-t border-border/40 flex-shrink-0">
+                <SpeakerTimer timer={timer} />
             </div>
         </div>
     );
