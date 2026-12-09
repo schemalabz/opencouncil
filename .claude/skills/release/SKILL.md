@@ -250,14 +250,12 @@ If this returns any commits, **source branch must be rebased on top of productio
 - Explain that source branch needs to be rebased onto production to maintain linear history
 - **Do not proceed with the release until this is resolved**
 
-The rebase should happen on the source branch before the release continues:
+The rebase should happen on the source branch before the release continues. Do it in a worktree, not by switching the branch of the main checkout:
 ```bash
-git checkout $SOURCE_BRANCH
-git rebase $REMOTE/production
-git push $REMOTE $SOURCE_BRANCH --force-with-lease
+git rebase --rebase-merges $REMOTE/production
+git push $REMOTE <rebased-tip>:refs/heads/$SOURCE_BRANCH --force-with-lease=$SOURCE_BRANCH:<old-tip>
 ```
-
-**Always confirm with the user before force-pushing.** After the rebase, re-run the pre-flight checks.
+**Always confirm with the user before force-pushing.** After the rebase, re-run the pre-flight checks. No build has checked the rebased tip, so Step 6 waits for staging before production gets it.
 
 ## Step 2: Gather Context
 
@@ -395,19 +393,15 @@ Present both outputs to the user for review before proceeding.
 
 **Skip this step if `$ARGUMENTS` contains `dry-run`.**
 
-After the user approves the outputs:
+After the user approves the outputs, set `RELEASE_SHA=$(git rev-parse $REMOTE/$SOURCE_BRANCH)`. Every step below uses this commit, because the source branch can move while a step waits.
 
-1. **Tag the release** at the source branch's tip — the exact commit production is about to serve:
-   ```bash
-   git tag -a $NEXT_VERSION $REMOTE/$SOURCE_BRANCH -m "Release $NEXT_VERSION"
-   ```
-   Name `$REMOTE/$SOURCE_BRANCH` rather than tagging `HEAD` — for the reason given in Setup, `HEAD` is not reliably the commit being released.
+1. **Wait for staging.** Staging deploys `main`. Continue when `https://staging.opencouncil.gr/api/health` and `https://notis.staging.opencouncil.gr/api/health` both report `$RELEASE_SHA` in `commit`. A commit that is already live there passes at once. If staging does not reach it, stop and find out why: production gets only a commit that built on staging.
 
 2. **Fast-forward production**, without switching branches:
    ```bash
-   git push $REMOTE $REMOTE/$SOURCE_BRANCH:production
+   git push $REMOTE $RELEASE_SHA:refs/heads/production
    ```
-   This makes the remote's `production` point at the same commit as the source branch. The server rejects any non-fast-forward push, so this cannot create a merge commit or clobber production — a divergence aborts it, exactly as `--ff-only` would.
+   This makes the remote's `production` point at the commit that staging runs. The server rejects any non-fast-forward push, so this cannot create a merge commit or clobber production — a divergence aborts it, exactly as `--ff-only` would.
 
    If it is rejected as non-fast-forward, **stop**. Production has diverged from the source branch — the hotfix rebase in Step 1 was not completed. Do not add `--force`.
 
@@ -416,21 +410,22 @@ After the user approves the outputs:
    git fetch $REMOTE && git branch -f production $REMOTE/production
    ```
 
-   *Alternative, if the user wants local branches to move along with the release:* `git checkout production && git merge $REMOTE/$SOURCE_BRANCH --ff-only && git push $REMOTE production`. Identical result on the remote, but it rewrites the working tree twice and leaves HEAD on `production`.
+3. **Wait for production.** Continue when `https://opencouncil.gr/api/health` and `https://notis.opencouncil.gr/api/health` both report `$RELEASE_SHA`. If they do not, stop: no tag and no release. Migrations run during the build, so a build that failed has already changed the production database.
 
-3. **Push the tag**:
+4. **Tag the release** at that commit and push the tag:
    ```bash
+   git tag -a $NEXT_VERSION $RELEASE_SHA -m "Release $NEXT_VERSION"
    git push $REMOTE $NEXT_VERSION
    ```
 
-4. **Create the GitHub release** using the approved release notes:
+5. **Create the GitHub release** using the approved release notes:
    ```bash
    gh release create $NEXT_VERSION --repo $REPO --target production \
      --title "$NEXT_VERSION" --notes-file <release-notes-file>
    ```
    `$REPO` comes from Setup. Pass `--repo` explicitly: without it `gh` fails with `No default remote repository has been set`.
 
-5. Print the Discord announcement markdown for the user to copy.
+6. Print the Discord announcement markdown for the user to copy.
 
 **Always confirm with the user before pushing and creating the GitHub release.** These are public-facing, non-reversible actions.
 
