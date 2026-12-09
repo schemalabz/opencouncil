@@ -2,6 +2,7 @@
 import prisma from '@/lib/db/prisma'
 import { getReviewStats, getMeetingsNeedingReview, getReviewers, getReviewProgressForMeeting } from '@/lib/db/reviews'
 import { getMeetingUploadLists } from '@/lib/db/meetings'
+import { deadlineState, sortReviews } from '@/lib/reviews/sortReviews'
 import { setMeetingReviewer } from '@/lib/db/meetingReviewers'
 import { ensureTestDb, resetDatabase } from '../helpers/test-db'
 import {
@@ -309,6 +310,64 @@ describe('review queries', () => {
                 expect(item.reviewedAt).toBeNull()
                 expect(item.reviewWaitMs).toBeGreaterThanOrEqual(24 * HOUR)
                 expect(item.reviewWaitMs).toBeLessThan(25 * HOUR)
+            })
+        })
+
+        describe('review deadline', () => {
+            const HOUR = 60 * 60 * 1000
+
+            /** A meeting whose latest transcribe finished `hoursAgo` hours ago. */
+            async function transcribed(cityId: string, meetingId: string, hoursAgo: number, reviewedHoursAgo?: number) {
+                const now = Date.now()
+                await seedMeeting({ cityId, meetingId, transcribe: false })
+                await createTaskStatus(meetingId, cityId, {
+                    type: 'transcribe', status: 'succeeded', updatedAt: new Date(now - hoursAgo * HOUR),
+                })
+                if (reviewedHoursAgo !== undefined) {
+                    await createTaskStatus(meetingId, cityId, {
+                        type: 'humanReview', status: 'succeeded', updatedAt: new Date(now - reviewedHoursAgo * HOUR),
+                    })
+                }
+            }
+
+            function byId(items: Awaited<ReturnType<typeof getMeetingsNeedingReview>>, meetingId: string) {
+                const item = items.find(i => i.meetingId === meetingId)
+                if (!item) throw new Error(`no ${meetingId}`)
+                return item
+            }
+
+            it('counts the time left from 48 hours after the latest transcription', async () => {
+                await createCity({ id: 'c1', status: 'supported' })
+                await transcribed('c1', 'm-due-soon', 40)
+                await transcribed('c1', 'm-overdue', 60)
+                await transcribed('c1', 'm-fresh', 1)
+
+                const items = await getMeetingsNeedingReview({ show: 'all' })
+                const expectLeft = (meetingId: string, leftHours: number) => {
+                    const left = byId(items, meetingId).deadlineLeftMs
+                    // The clock moves between the seed and the read.
+                    expect(left).toBeLessThanOrEqual(leftHours * HOUR)
+                    expect(left).toBeGreaterThan(leftHours * HOUR - 5 * 60 * 1000)
+                }
+                expectLeft('m-due-soon', 8)
+                expectLeft('m-overdue', -12)
+                expectLeft('m-fresh', 47)
+
+                const states = Object.fromEntries(items.map(i => [i.meetingId, deadlineState(i)]))
+                expect(states).toEqual({ 'm-due-soon': 'dueSoon', 'm-overdue': 'overdue', 'm-fresh': null })
+                expect(sortReviews(items, 'longestWait').map(i => i.meetingId))
+                    .toEqual(['m-overdue', 'm-due-soon', 'm-fresh'])
+            })
+
+            it('gives the margin at the moment of the review for a completed review', async () => {
+                await createCity({ id: 'c1', status: 'supported' })
+                await transcribed('c1', 'm-late', 80, 20)
+                await transcribed('c1', 'm-on-time', 50, 20)
+
+                const items = await getMeetingsNeedingReview({ show: 'all' })
+                expect(byId(items, 'm-late').deadlineLeftMs).toBe(-12 * HOUR)
+                expect(byId(items, 'm-on-time').deadlineLeftMs).toBe(18 * HOUR)
+                expect(items.map(deadlineState)).toEqual([null, null])
             })
         })
 

@@ -8,6 +8,7 @@ import { withUserAuthorizedToEdit } from '@/lib/auth';
 import { meetingDisplayName, meetingLabel } from '@/lib/meetingName';
 import { reviewerUserSelect, type ReviewerUser } from './meetingReviewers';
 import { peopleOnly } from './types/user';
+import { REVIEW_DEADLINE_MS } from '@/lib/reviews/sortReviews';
 
 // ============================================================================
 // SHARED PRISMA PATTERNS
@@ -195,6 +196,12 @@ export interface ReviewListItem {
    * completed, but its new transcript waits.
    */
   reviewedAt: Date | null;
+  /**
+   * The time from the end of the wait until the review deadline, which is
+   * REVIEW_DEADLINE_MS after transcribedAt. It is negative after the deadline.
+   * For a completed review it is the margin at the moment of the review.
+   */
+  deadlineLeftMs: number | null;
   transcriptSent: boolean;
 }
 
@@ -202,7 +209,7 @@ export interface ReviewListItem {
  * Full review data with session calculations (for detail view)
  */
 /** The detail of one meeting. City admins can read it, so it leaves out the team-internal assignment. */
-export interface ReviewDetail extends Omit<ReviewListItem, 'assignedReviewer'> {
+export interface ReviewDetail extends Omit<ReviewListItem, 'assignedReviewer' | 'deadlineLeftMs'> {
   estimatedReviewTimeMs: number;
   reviewSessions: number;
   unifiedReviewSessions: UnifiedReviewSession[];
@@ -793,7 +800,7 @@ async function getAggregatedMeetingStats(
 type AggregatedMeetingStats = Omit<
   ReviewListItem,
   | 'meetingId' | 'cityId' | 'cityName' | 'administrativeBodyName' | 'meetingName' | 'meetingDate' | 'status'
-  | 'assignedReviewer' | 'transcribedAt' | 'reviewWaitMs' | 'reviewedAt'
+  | 'assignedReviewer' | 'transcribedAt' | 'reviewWaitMs' | 'reviewedAt' | 'deadlineLeftMs'
 >;
 
 function getMeetingMapKey(meeting: MeetingId): string {
@@ -1058,6 +1065,7 @@ export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}
     const hasHumanReview = hasSucceededTask(m.taskStatuses, 'humanReview');
     const hasTranscriptSent = m.documentSends.length > 0;
     const status = determineReviewStatus(hasTranscribe, hasHumanReview, stats.reviewedUtterances);
+    const wait = getReviewWait(m.taskStatuses, now);
 
     items.push({
       meetingId: m.id,
@@ -1070,7 +1078,8 @@ export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}
       status,
       ...stats,
       assignedReviewer,
-      ...getReviewWait(m.taskStatuses, now),
+      ...wait,
+      deadlineLeftMs: wait.reviewWaitMs === null ? null : REVIEW_DEADLINE_MS - wait.reviewWaitMs,
       transcriptSent: hasTranscriptSent,
     });
   }

@@ -3,7 +3,8 @@ import { getMeetingUploadLists } from '@/lib/db/meetings';
 import { getSuperAdmins } from '@/lib/db/meetingReviewers';
 import { ExpandableMetricCard } from '@/components/admin/reviews/ExpandableMetricCard';
 import { ReviewsTable } from '@/components/admin/reviews/ReviewsTable';
-import { ReviewFilters, type ReviewSort } from '@/components/admin/reviews/ReviewFilters';
+import { ReviewFilters } from '@/components/admin/reviews/ReviewFilters';
+import { parseReviewSort, sortReviews } from '@/lib/reviews/sortReviews';
 import { ReviewVolumeChart } from '@/components/admin/reviews/ReviewVolumeChart';
 import { Last30DaysFilter } from '@/components/admin/reviews/Last30DaysFilter';
 import { formatDistanceToNow } from 'date-fns';
@@ -16,23 +17,8 @@ interface PageProps {
     show?: 'needsAttention' | 'all' | 'completed';
     reviewerId?: string;
     last30Days?: string;
-    sort?: ReviewSort;
+    sort?: string;
   }>;
-}
-
-/**
- * Longest wait first puts the transcripts that still wait above the ones whose
- * wait a review stopped, and orders each group by wait. The default order is
- * the meeting date, newest first, from the query.
- */
-function sortReviews(reviews: ReviewListItem[], sort: ReviewSort): ReviewListItem[] {
-  if (sort !== 'longestWait') return reviews;
-  return [...reviews].sort((a, b) => {
-    const aDone = a.reviewedAt !== null;
-    const bDone = b.reviewedAt !== null;
-    if (aDone !== bDone) return aDone ? 1 : -1;
-    return (b.reviewWaitMs ?? 0) - (a.reviewWaitMs ?? 0);
-  });
 }
 
 function filterReviewsByShow(reviews: ReviewListItem[], show: 'needsAttention' | 'all' | 'completed'): ReviewListItem[] {
@@ -73,7 +59,8 @@ export default async function ReviewsPage(props: PageProps) {
   // layout guard does not re-run on RSC navigation, so gate here too.
   await withUserAuthorizedToEdit({});
   const searchParams = await props.searchParams;
-  const { show = 'needsAttention', reviewerId, last30Days, sort = 'date' } = searchParams;
+  const { show = 'needsAttention', reviewerId, last30Days } = searchParams;
+  const sort = parseReviewSort(searchParams.sort);
   const last30DaysBool = last30Days !== 'false';
 
   // Fetch all meetings once (with reviewerId filter if specified), then filter client-side
@@ -83,6 +70,7 @@ export default async function ReviewsPage(props: PageProps) {
     getSuperAdmins(),
     getMeetingUploadLists(last30DaysBool)
   ]);
+  const readAt = Date.now();
 
   // Filter for table display
   const reviews = sortReviews(filterReviewsByShow(allReviews, show), sort);
@@ -154,7 +142,7 @@ export default async function ReviewsPage(props: PageProps) {
         />
       </div>
 
-      <ReviewsTable reviews={reviews} superAdmins={superAdmins} />
+      <ReviewsTable reviews={reviews} readAt={readAt} superAdmins={superAdmins} />
     </div>
   );
 }
