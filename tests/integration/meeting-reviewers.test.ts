@@ -17,7 +17,7 @@ jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: (
 
 import prisma from '@/lib/db/prisma'
 import { setMeetingReviewer } from '@/lib/actions/reviews'
-import { InvalidReviewerError, getSuperAdmins, setMeetingReviewer as storeMeetingReviewer } from '@/lib/db/meetingReviewers'
+import { InvalidReviewerError, getSuperAdmins } from '@/lib/db/meetingReviewers'
 import { __setSessionEmail } from '../mocks/auth'
 import { ensureTestDb, resetDatabase } from '../helpers/test-db'
 import { createCity, createMeeting, createUser, signInAsSuperAdmin } from '../helpers/factories'
@@ -96,7 +96,7 @@ describe('setMeetingReviewer', () => {
         expect(await storedReviewerId()).toBeNull()
     })
 
-    it('emails the new reviewer, and not on a repeat, a self-assignment or a clear', async () => {
+    it('emails the new reviewer, and not on a self-assignment or a clear', async () => {
         const admin = await signInAsSuperAdmin()
         const reviewer = await createUser('reviewer@example.com', { isSuperAdmin: true })
 
@@ -108,7 +108,6 @@ describe('setMeetingReviewer', () => {
             reviewer: { id: reviewer.id, name: reviewer.name, email: reviewer.email },
         })
 
-        await setMeetingReviewer('city1', 'm1', reviewer.id)
         await setMeetingReviewer('city1', 'm1', admin.id)
         await setMeetingReviewer('city1', 'm1', null)
         expect(mockSendReviewAssignedEmail).toHaveBeenCalledTimes(1)
@@ -129,16 +128,6 @@ describe('setMeetingReviewer', () => {
 
         await deferred[0]()
         expect(mockSendReviewAssignedEmail).toHaveBeenCalledTimes(1)
-    })
-
-    it('reports who held the review before each change', async () => {
-        const first = await createUser('first@example.com', { isSuperAdmin: true })
-        const second = await createUser('second@example.com', { isSuperAdmin: true })
-        const meeting = { cityId: 'city1', meetingId: 'm1' }
-
-        expect((await storeMeetingReviewer(meeting, first.id)).previousReviewerId).toBeNull()
-        expect((await storeMeetingReviewer(meeting, second.id)).previousReviewerId).toBe(first.id)
-        expect(await storeMeetingReviewer(meeting, null)).toEqual({ reviewer: null, previousReviewerId: second.id })
     })
 
     it('sends no email when the assignment fails', async () => {

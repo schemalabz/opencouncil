@@ -21,10 +21,10 @@ export async function setMeetingReviewer(
     userId: string | null
 ): Promise<ReviewerUser | null> {
     await withUserAuthorizedToEdit({});
-    const { reviewer, previousReviewerId } = await storeMeetingReviewer({ cityId, meetingId }, userId);
+    const reviewer = await storeMeetingReviewer({ cityId, meetingId }, userId);
 
     const assigner = await getCurrentUser();
-    if (reviewer && reviewer.id !== previousReviewerId && reviewer.id !== assigner?.id) {
+    if (reviewer && reviewer.id !== assigner?.id) {
         // After the response, so the dropdown does not wait for the email.
         after(() => sendReviewAssignedEmail({ cityId, meetingId, reviewer }));
     }

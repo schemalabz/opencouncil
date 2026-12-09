@@ -33,12 +33,6 @@ export async function getSuperAdmins(): Promise<ReviewerUser[]> {
   });
 }
 
-export type ReviewerChange = {
-  reviewer: ReviewerUser | null;
-  /** Who held the review before this call, so a caller can tell a change from a repeat. */
-  previousReviewerId: string | null;
-};
-
 const reviewEmailMeetingSelect = {
   ...meetingNameSelect,
   city: { select: { name: true, name_en: true, name_municipality: true, realm: true, timezone: true } },
@@ -62,18 +56,12 @@ export async function getMeetingForReviewEmail({ cityId, meetingId }: MeetingId)
 export async function setMeetingReviewer(
   { cityId, meetingId }: MeetingId,
   userId: string | null
-): Promise<ReviewerChange> {
-  const previous = await prisma.meetingReviewer.findUnique({
-    where: { meetingCityId_meetingId: { meetingCityId: cityId, meetingId } },
-    select: { userId: true },
-  });
-  const previousReviewerId = previous?.userId ?? null;
-
+): Promise<ReviewerUser | null> {
   if (userId === null) {
     await prisma.meetingReviewer.deleteMany({
       where: { meetingCityId: cityId, meetingId },
     });
-    return { reviewer: null, previousReviewerId };
+    return null;
   }
 
   const target = await prisma.user.findUnique({
@@ -91,5 +79,5 @@ export async function setMeetingReviewer(
   });
 
   const { isSuperAdmin: _, isMachine: __, ...reviewer } = target;
-  return { reviewer, previousReviewerId };
+  return reviewer;
 }
