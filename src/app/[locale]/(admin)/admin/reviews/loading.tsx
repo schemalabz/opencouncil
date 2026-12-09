@@ -42,7 +42,7 @@ export default function ReviewsLoading() {
       <Card className="border rounded-lg">
         <div className="p-4">
           {/* Table Header */}
-          <div className="grid grid-cols-9 gap-4 mb-4 pb-4 border-b">
+          <div className="grid grid-cols-10 gap-4 mb-4 pb-4 border-b">
             <Skeleton className="h-4 w-12" />
             <Skeleton className="h-4 w-20" />
             <Skeleton className="h-4 w-16" />
@@ -51,12 +51,13 @@ export default function ReviewsLoading() {
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-4 w-20" />
             <Skeleton className="h-4 w-16" />
           </div>
 
           {/* Table Rows */}
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="grid grid-cols-9 gap-4 py-4 border-b last:border-b-0">
+            <div key={i} className="grid grid-cols-10 gap-4 py-4 border-b last:border-b-0">
               <Skeleton className="h-5 w-20" />
               <div className="space-y-1">
                 <Skeleton className="h-4 w-32" />
@@ -80,6 +81,7 @@ export default function ReviewsLoading() {
                 <Skeleton className="h-3 w-20" />
               </div>
               <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-4 w-20" />
               <Skeleton className="h-8 w-20" />
             </div>
           ))}

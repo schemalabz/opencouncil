@@ -4,8 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
 import { useUrlParams } from "@/hooks/useUrlParams";
-
-export type ReviewSort = 'date' | 'longestWait';
+import type { ReviewSort } from "@/lib/reviews/sortReviews";
 
 interface ReviewFiltersProps {
   show: 'needsAttention' | 'all' | 'completed';

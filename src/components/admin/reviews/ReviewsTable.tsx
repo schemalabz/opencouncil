@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ReviewListItem, ReviewDetail, getReviewProgressForMeeting } from '@/lib/db/reviews';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -33,13 +33,27 @@ import { MarkReviewCompleteButton } from './MarkReviewCompleteButton';
 import { SendDocumentButton } from '@/components/admin/documents/SendDocumentButton';
 import { ReviewerSelect } from './ReviewerSelect';
 import type { ReviewerUser } from '@/lib/db/meetingReviewers';
+import { useElapsedSince } from '@/hooks/useElapsedSince';
+import { deadlineState, withElapsed } from '@/lib/reviews/sortReviews';
+import { cn } from '@/lib/utils';
 
 interface ReviewsTableProps {
   reviews: ReviewListItem[];
+  /** When the server read the reviews, in epoch milliseconds. */
+  readAt: number;
   superAdmins: ReviewerUser[];
 }
 
-export function ReviewsTable({ reviews, superAdmins }: ReviewsTableProps) {
+const CLOCK_TICK_MS = 60 * 1000;
+
+export function ReviewsTable({ reviews, readAt, superAdmins }: ReviewsTableProps) {
+  // The page can stay open across a deadline, and Back restores an old list,
+  // so the waits follow a client clock from the time of the read.
+  const elapsedMs = useElapsedSince(readAt, CLOCK_TICK_MS);
+  const liveReviews = useMemo(
+    () => reviews.map((review) => withElapsed(review, elapsedMs)),
+    [reviews, elapsedMs],
+  );
   const [selectedReviewId, setSelectedReviewId] = useState<{cityId: string, meetingId: string} | null>(null);
   const [selectedReviewDetail, setSelectedReviewDetail] = useState<ReviewDetail | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
@@ -78,13 +92,16 @@ export function ReviewsTable({ reviews, superAdmins }: ReviewsTableProps) {
     <>
     <Sheet open={!!selectedReviewId} onOpenChange={(open) => !open && handleCloseDetail()}>
     <div className="border rounded-lg">
-      <Table>
+      {/* Ten columns do not fit a 1280 px screen with the default cell padding.
+          The columns whose content does not wrap get a width; the others share the rest.
+          A narrower screen scrolls the table, so the shared columns keep a usable width. */}
+      <Table className="min-w-[960px] [&_th]:px-2 [&_td]:px-2">
         <TableHeader>
           <TableRow>
             <TableHead>Admin Body</TableHead>
             <TableHead>Meeting</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="w-16 text-center">
+            <TableHead className="w-[132px]">Status</TableHead>
+            <TableHead className="w-12 text-center">
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -117,7 +134,7 @@ export function ReviewsTable({ reviews, superAdmins }: ReviewsTableProps) {
               </div>
             </TableHead>
             <TableHead>Edits</TableHead>
-            <TableHead className="w-48">Reviewer</TableHead>
+            <TableHead className="w-44">Reviewer</TableHead>
             <TableHead>
               <div className="flex items-center gap-1">
                 Waiting
@@ -136,13 +153,37 @@ export function ReviewsTable({ reviews, superAdmins }: ReviewsTableProps) {
                 </TooltipProvider>
               </div>
             </TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead className="w-36">
+              <div className="flex items-center gap-1">
+                Deadline
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                      <Info className="h-3 w-3 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p className="max-w-xs text-xs">
+                        Time left until the review deadline: 48 hours after the transcription.
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+            </TableHead>
+            <TableHead className="w-28 text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {reviews.map((review) => {
+          {liveReviews.map((review) => {
+            const deadline = deadlineState(review);
             return (
-            <TableRow key={`${review.cityId}-${review.meetingId}`}>
+            <TableRow
+              key={`${review.cityId}-${review.meetingId}`}
+              className={cn(
+                deadline === 'overdue' && 'bg-red-50 hover:bg-red-100',
+                deadline === 'dueSoon' && 'bg-amber-50 hover:bg-amber-100',
+              )}
+            >
               <TableCell className="font-medium">
                 <div>
                   <div>{review.administrativeBodyName ?? "Χωρίς διοικητικό όργανο"}</div>
@@ -178,7 +219,7 @@ export function ReviewsTable({ reviews, superAdmins }: ReviewsTableProps) {
                 )}
               </TableCell>
 
-              <TableCell className="w-16 text-center">
+              <TableCell className="text-center">
                 {review.transcriptSent && (
                   <CheckCircle className="h-3 w-3 text-green-600 inline-block" />
                 )}
@@ -240,6 +281,10 @@ export function ReviewsTable({ reviews, superAdmins }: ReviewsTableProps) {
                     <div className="text-xs text-muted-foreground">until review</div>
                   )}
                 </div>
+              </TableCell>
+
+              <TableCell>
+                <DeadlineCell review={review} state={deadline} />
               </TableCell>
               
               <TableCell className="text-right">
@@ -393,3 +438,22 @@ export function ReviewsTable({ reviews, superAdmins }: ReviewsTableProps) {
 }
 
 
+
+function DeadlineCell({ review, state }: { review: ReviewListItem; state: ReturnType<typeof deadlineState> }) {
+  const left = review.deadlineLeftMs;
+  if (left === null) return <span className="text-sm">-</span>;
+  if (review.reviewedAt) {
+    return (
+      <div className="text-sm text-muted-foreground">
+        {left >= 0 ? 'On time' : `${formatDurationMs(-left)} late`}
+      </div>
+    );
+  }
+  if (state === 'overdue') {
+    return <Badge variant="destructive" className="w-fit rounded-md">{formatDurationMs(-left)} overdue</Badge>;
+  }
+  if (state === 'dueSoon') {
+    return <Badge className="w-fit rounded-md bg-amber-500 hover:bg-amber-600">{formatDurationMs(left)} left</Badge>;
+  }
+  return <div className="text-sm">{formatDurationMs(left)} left</div>;
+}

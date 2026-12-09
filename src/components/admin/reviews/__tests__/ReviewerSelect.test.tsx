@@ -37,6 +37,7 @@ function renderRow(assignedReviewer: ReviewListItem['assignedReviewer'], reviewe
         transcribedAt: null,
         reviewWaitMs: null,
         reviewedAt: null,
+        deadlineLeftMs: null,
         transcriptSent: false,
     };
     render(<ReviewerSelect review={review} superAdmins={superAdmins} />);
