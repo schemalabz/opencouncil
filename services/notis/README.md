@@ -118,7 +118,7 @@ The app spec lives in the DO dashboard, not the repo. The Notis component:
 | Type | Web service, Node buildpack |
 | Source dir | `/` (repo root — the workspace install needs the root lockfile) |
 | Build command | `npm ci && SKIP_ENV_VALIDATION=1 npm run build -w notis` |
-| Run command | `npm start -w notis` (Next.js honors DO's injected `PORT`) — a `prestart` runs `prisma migrate deploy` first when `NOTIS_DATABASE_URL` is set, so the buildpack deploy migrates its own database on boot; the Nix preview path runs migrations in its createHook instead |
+| Run command | `npm start -w notis` (Next.js honors DO's injected `PORT`; the script loads the root `telemetry.cjs`, which sends the logs to PostHog as `service.name` `notis`, see `docs/infrastructure.md`, "Logs". It runs the root `node_modules/.bin/next`, so keep the `next` range of Notis the same as the root's) — a `prestart` runs `prisma migrate deploy` first when `NOTIS_DATABASE_URL` is set, so the buildpack deploy migrates its own database on boot; the Nix preview path runs migrations in its createHook instead |
 | Health check | `GET /api/health` (also names the commit: the app-level `NEXT_PUBLIC_BUILD_COMMIT_SHA` reaches this component too) |
 | Domain | `notis.opencouncil.gr` |
 | Instance | smallest available (stateless, I/O-bound) |
@@ -126,14 +126,16 @@ The app spec lives in the DO dashboard, not the repo. The Notis component:
 | Env (build-time, plain) | `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` (public token; baked at build — without it the wizard's map/address search degrades to text chips) |
 | Env (optional) | `NOTIS_MCP_URL` (defaults to `https://opencouncil.gr/mcp`), `OPENCOUNCIL_BASE_URL`, `NOTIS_PUBLIC_URL` (defaults to `https://notis.opencouncil.gr`), `MAIN_SESSION_COOKIE_NAME`, `BIRD_API_KEY`, `BIRD_WORKSPACE_ID`, `BIRD_WHATSAPP_CHANNEL_ID`, `BIRD_SMS_CHANNEL_ID`, `BIRD_WEBHOOK_SECRET`, the `BIRD_WHATSAPP_TEMPLATE_*` project ids (see [Bird](#bird-whatsapp)) |
 | Env (operational, set it) | `NOTIS_ALERT_WEBHOOK_URL` — Discord webhook for janitor refusals, queue give-ups, poller failures and support requests; without it those lines only reach the logs |
+| Env (logs, set it) | `DEPLOYMENT_ENV` — `production` or `staging`. `telemetry.cjs` writes it on every log record as `deployment.environment.name`. Without it the value comes from `NODE_ENV`, which is `production` on both components, so the staging records say `production`. Notis reads it for the logs only |
 
 Same branch wiring as the main component: `production` branch → production,
 `main` → staging. The staging component gets its own domain
 (`notis.staging.opencouncil.gr`) and its own database URLs; nothing is shared
-with production. Staging must also set four vars whose defaults point at
-production: `MAIN_SESSION_COOKIE_NAME=__Secure-oc-session-staging` (the main
-app derives that suffix per environment and Notis has no `DEPLOYMENT_ENV` of
-its own — see below), `OPENCOUNCIL_BASE_URL=https://staging.opencouncil.gr`
+with production. Staging sets `DEPLOYMENT_ENV=staging` (see the table). Staging
+must also set four vars whose defaults point at production:
+`MAIN_SESSION_COOKIE_NAME=__Secure-oc-session-staging` (the main app derives
+that suffix from its own `DEPLOYMENT_ENV`; Notis does not derive the cookie
+name from `DEPLOYMENT_ENV` — see below), `OPENCOUNCIL_BASE_URL=https://staging.opencouncil.gr`
 (the login page links there; with the default, a staging admin is sent to the
 PRODUCTION sign-in, which mirrors under the unsuffixed cookie name, and login
 bounces forever), `NOTIS_MCP_URL=https://staging.opencouncil.gr/mcp` (so

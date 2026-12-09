@@ -1,3 +1,4 @@
+import { firstText, redactPhones } from "@opencouncil/ui/lib/bird-sms";
 import type { MessageDirection, MessageStatus } from "../../generated/client";
 
 /**
@@ -255,13 +256,19 @@ export function failureReasonOf(
   message: BirdMessageLike | undefined,
   payload?: BirdWebhookPayload,
 ): string | undefined {
+  const reason = rawFailureReason(message, payload);
+  // Stored, logged and alerted on: a carrier description can quote the number.
+  return reason === undefined ? undefined : redactPhones(reason);
+}
+
+function rawFailureReason(message: BirdMessageLike | undefined, payload?: BirdWebhookPayload): string | undefined {
   const error = message?.error ?? payload?.error;
   if (error) {
-    const code = error.meta_error_code ?? error.carrier_error_code ?? error.code;
-    const parts = [code, error.description].filter((part) => part !== undefined && part !== "");
+    const code = firstText(error.meta_error_code, error.carrier_error_code, error.code);
+    const parts = [code, firstText(error.description)].filter((part) => part !== undefined);
     if (parts.length > 0) return parts.join(": ");
   }
-  return message?.reason ?? message?.failure?.description ?? undefined;
+  return firstText(message?.reason, message?.failure?.description);
 }
 
 export function extractMessageFields(event: unknown, channelIds: ChannelIds): ExtractedMessageFields {

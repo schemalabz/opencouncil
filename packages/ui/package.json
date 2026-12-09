@@ -13,6 +13,7 @@
     "./lib/utils": "./src/lib/utils.ts",
     "./lib/phone": "./src/lib/phone.ts",
     "./lib/bird-sms": "./src/lib/bird-sms.ts",
+    "./lib/prisma-errors": "./src/lib/prisma-errors.ts",
     "./lib/pagination": "./src/lib/pagination.ts",
     "./lib/meeting-title": "./src/lib/meeting-title.ts",
     "./lib/meeting-news": "./src/lib/meeting-news.ts",

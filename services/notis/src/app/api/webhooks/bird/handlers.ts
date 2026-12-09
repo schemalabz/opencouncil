@@ -87,12 +87,13 @@ export function isForwardProgression(current: MessageStatus, next: MessageStatus
 export async function resolveInboundBody(
   fields: ExtractedMessageFields,
   deps: HandlerDeps,
+  subscriptionId: string,
 ): Promise<ExtractedMessageFields> {
   if (!fields.bodyFromPreview) return fields;
   const alert = webhookAlert(deps.alert);
   if (!fields.conversationId || !fields.birdMessageId) {
     await alert(
-      `Inbound event carried only Bird's truncated preview and no ids to read the message back — storing the snippet (phone ${fields.phone ?? "unknown"})`,
+      `Inbound event carried only Bird's truncated preview and no ids to read the message back — storing the snippet (subscription ${subscriptionId})`,
     );
     return fields;
   }
@@ -237,7 +238,7 @@ export async function handleSmsInbound(
   // preview holds a message cut at ~140 characters, and every read below
   // needs the whole thing. After the gate, so an event for a phone notis
   // does not serve never spends a Bird round trip inside the webhook.
-  const message = await resolveInboundBody(fields, deps);
+  const message = await resolveInboundBody(fields, deps, sub.id);
 
   if (isBareStop(message.body)) {
     return handleBareStop(sub, message, deps);
@@ -506,7 +507,7 @@ export async function handleInbound(
   // preview holds a message cut at ~140 characters, and every read below
   // needs the whole thing. After the gate, so an event for a phone notis
   // does not serve never spends a Bird round trip inside the webhook.
-  const message = await resolveInboundBody(fields, deps);
+  const message = await resolveInboundBody(fields, deps, sub.id);
 
   if (isBareStop(message.body)) {
     return handleBareStop(sub, message, deps);

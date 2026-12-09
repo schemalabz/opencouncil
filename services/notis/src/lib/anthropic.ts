@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import Anthropic, { AnthropicError, type ClientOptions } from "@anthropic-ai/sdk";
 import { AnthropicLike, ModelRequest, ModelResponse } from "@/agent/types";
 import { env } from "@/env.mjs";
 
@@ -7,6 +7,36 @@ const MCP_BETA = "mcp-client-2025-11-20";
 const CACHE_TTL_BETA = "extended-cache-ttl-2025-04-11";
 
 let client: Anthropic | null = null;
+
+/**
+ * The SDK passes the request, the response or a stream chunk as the extra
+ * arguments of a log call, and they can hold a reader's conversation. The
+ * console gets the message only, at every level, so ANTHROPIC_LOG=debug is
+ * safe too.
+ */
+export const messageOnlyLogger: NonNullable<ClientOptions["logger"]> = {
+  error: (message: string) => console.error(`[anthropic] ${message}`),
+  warn: (message: string) => console.warn(`[anthropic] ${message}`),
+  info: (message: string) => console.info(`[anthropic] ${message}`),
+  debug: (message: string) => console.debug(`[anthropic] ${message}`),
+};
+
+const TOOL_INPUT_PARSE_ERROR = "Unable to parse tool parameter JSON from model";
+
+/**
+ * The SDK's error for a tool input that is not valid JSON quotes the whole
+ * input, and the JSON error inside it quotes a piece: the text of a message to
+ * a reader, or an update of the reader's profile. Callers log the error and
+ * alert with it, so the message and the stack drop the quotes, in place. The
+ * class stays.
+ */
+export function withoutToolInput(error: unknown): unknown {
+  if (!(error instanceof AnthropicError) || !error.message.startsWith(TOOL_INPUT_PARSE_ERROR)) return error;
+  const frames = (error.stack ?? "").split("\n").filter((line) => /^\s+at /.test(line));
+  error.message = `${TOOL_INPUT_PARSE_ERROR}.`;
+  error.stack = [`${error.name}: ${error.message}`, ...frames].join("\n");
+  return error;
+}
 
 function getClient(): Anthropic {
   // Explicit per-call bounds: without them the SDK allows ~10 minutes per
@@ -18,6 +48,7 @@ function getClient(): Anthropic {
       apiKey: env.ANTHROPIC_API_KEY,
       timeout: 3 * 60_000,
       maxRetries: 1,
+      logger: messageOnlyLogger,
     });
   }
   return client;
@@ -43,7 +74,10 @@ export const realAnthropic: AnthropicLike = {
         // without it the inspector's thinking pane is always empty.
         thinking: { type: "adaptive", display: "summarized" } as never,
       })
-      .finalMessage();
+      .finalMessage()
+      .catch((error: unknown) => {
+        throw withoutToolInput(error);
+      });
     return {
       content: response.content as unknown[],
       stop_reason: response.stop_reason,

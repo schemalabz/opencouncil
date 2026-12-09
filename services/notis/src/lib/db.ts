@@ -1,9 +1,10 @@
+import { withErrorsWithoutArguments } from "@opencouncil/ui/lib/prisma-errors";
 import { PrismaClient } from "../../generated/client";
+import { env } from "@/env.mjs";
 
 // Re-exported so callers can compose raw SQL fragments without reaching past
 // this module for the generated client's path.
 export { Prisma } from "../../generated/client";
-import { env } from "@/env.mjs";
 
 /**
  * Notis's own database. Optional by design: without NOTIS_DATABASE_URL the
@@ -22,6 +23,13 @@ export function notisDb(): PrismaClient {
     throw new Error("NOTIS_DATABASE_URL is not set — guard callers with hasNotisDb()");
   }
   // Reuse across dev hot reloads, same pattern as the main app's prisma singleton.
-  globalForDb.notisDb ??= new PrismaClient({ datasourceUrl: env.NOTIS_DATABASE_URL });
+  // Its errors hold no arguments of the call, such as a phone number or the
+  // text of a message: see withErrorsWithoutArguments.
+  globalForDb.notisDb ??= withErrorsWithoutArguments(
+    new PrismaClient({
+      datasourceUrl: env.NOTIS_DATABASE_URL,
+      log: [{ emit: "event", level: "error" }, { emit: "stdout", level: "warn" }],
+    }),
+  );
   return globalForDb.notisDb;
 }

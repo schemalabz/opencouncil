@@ -229,22 +229,89 @@ describe("fetchMessageBody", () => {
   });
 });
 
+describe("a Bird error body", () => {
+  // Bird can repeat the request in an error body. The reason reaches the
+  // console, the operator alerts and the message's failureReason, so it is
+  // Bird's code and message only, with a number hidden: the rule of the SMS
+  // receipt in @opencouncil/ui/lib/bird-sms.
+  const ECHO = {
+    code: "InvalidParameter",
+    message: "invalid receiver +30 690 000 0001",
+    request: { name: "Μαρία Παπαδοπούλου", text: "Τι ψηφίστηκε χθες;" },
+  };
+  const leaks = (value: unknown) => {
+    const text = JSON.stringify(value);
+    return text.replace(/\D/g, "").includes("6900000001") || text.includes("Μαρία") || text.includes("ψηφίστηκε");
+  };
+
+  it("keeps the code and the message and nothing else, in the send result and the console", async () => {
+    mockFetch(400, ECHO);
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await realBird.sendText({ conversationId: "conv-1", text: "x", idempotencyKey: "k1" });
+
+    expect(result).toMatchObject({
+      success: false,
+      status: 400,
+      retryable: false,
+      error: "HTTP 400: InvalidParameter — invalid receiver [number]",
+    });
+    expect(leaks(logged.mock.calls)).toBe(false);
+  });
+
+  it("hides a number in the detail of a 2xx rejection", async () => {
+    mockFetch(200, { status: "rejected", detail: "blocked +306900000001" });
+
+    const result = await realBird.sendText({ conversationId: "conv-1", text: "x", idempotencyKey: "k3" });
+
+    expect(result).toEqual({ success: false, retryable: false, error: "blocked [number]" });
+  });
+
+  it("passes over an empty detail of a 2xx rejection to the title", async () => {
+    mockFetch(200, { status: "failed", detail: "", title: "Template paused" });
+
+    const result = await realBird.sendText({ conversationId: "conv-1", text: "x", idempotencyKey: "k4" });
+
+    expect(result).toEqual({ success: false, retryable: false, error: "Template paused" });
+  });
+
+  it("keeps the code and the message and nothing else, in a conversation conflict without an id", async () => {
+    mockFetch(409, ECHO);
+
+    const result = await realBird.createConversationWithTemplate({
+      phone: "+306900000001",
+      name: "Notis",
+      template: "notis_intro",
+      text: "",
+      idempotencyKey: "k2",
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("InvalidParameter");
+    expect(leaks(result)).toBe(false);
+  });
+
+  it("keeps the code and the message and nothing else, in the console when a message read fails", async () => {
+    mockFetch(404, ECHO);
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    await realBird.fetchMessage({ conversationId: "conv-1", messageId: "bm-1" });
+
+    expect(logged).toHaveBeenCalled();
+    expect(leaks(logged.mock.calls)).toBe(false);
+  });
+});
+
 describe("extractConflictingConversationId", () => {
   it("reads a UUID out of a details resource path", () => {
     expect(
-      extractConflictingConversationId(
-        { details: { resource: "conversations/9d0a2b1c-1111-2222-3333-444455556666" } },
-        null,
-      ),
+      extractConflictingConversationId({ details: { resource: "conversations/9d0a2b1c-1111-2222-3333-444455556666" } }),
     ).toBe("9d0a2b1c-1111-2222-3333-444455556666");
   });
 
   it("reads a whole-value UUID from a named details key", () => {
     expect(
-      extractConflictingConversationId(
-        { details: { conversationId: "9d0a2b1c-1111-2222-3333-444455556666" } },
-        null,
-      ),
+      extractConflictingConversationId({ details: { conversationId: "9d0a2b1c-1111-2222-3333-444455556666" } }),
     ).toBe("9d0a2b1c-1111-2222-3333-444455556666");
   });
 
@@ -252,42 +319,33 @@ describe("extractConflictingConversationId", () => {
     // Adopting one poisons the subscription: every later send targets a
     // conversation that does not exist, until the reader happens to write in.
     expect(
-      extractConflictingConversationId(
-        { id: "9d0a2b1c-1111-2222-3333-444455556666", message: "conflict" },
-        null,
-      ),
+      extractConflictingConversationId({ id: "9d0a2b1c-1111-2222-3333-444455556666", message: "conflict" }),
     ).toBeUndefined();
     expect(
-      extractConflictingConversationId(
-        { conversationId: "9d0a2b1c-1111-2222-3333-444455556666" },
-        null,
-      ),
+      extractConflictingConversationId({ conversationId: "9d0a2b1c-1111-2222-3333-444455556666" }),
     ).toBeUndefined();
   });
 
   it("does not substring-match a UUID out of free text in details", () => {
     expect(
-      extractConflictingConversationId(
-        { details: { message: 'see incident "9d0a2b1c-1111-2222-3333-444455556666" for context' } },
-        null,
-      ),
+      extractConflictingConversationId({ details: { message: 'see incident "9d0a2b1c-1111-2222-3333-444455556666" for context' } }),
     ).toBeUndefined();
   });
 
-  it("does NOT scan the raw body — a trace id there must never be adopted", () => {
+  it("does NOT scan the rest of the body — a trace id there must never be adopted", () => {
     // The adopted id is persisted on the subscription and every later
     // proactive send goes into it, so guessing is worse than reporting no
     // recoverable id.
     expect(
-      extractConflictingConversationId(
-        { message: "conflict" },
-        'trace "9d0a2b1c-1111-2222-3333-444455556666" — conversation exists',
-      ),
+      extractConflictingConversationId({
+        message: 'trace "9d0a2b1c-1111-2222-3333-444455556666" — conversation exists',
+      }),
     ).toBeUndefined();
   });
 
   it("returns undefined when nothing looks like a UUID", () => {
-    expect(extractConflictingConversationId({}, "nope")).toBeUndefined();
+    expect(extractConflictingConversationId({})).toBeUndefined();
+    expect(extractConflictingConversationId(null)).toBeUndefined();
   });
 });
 

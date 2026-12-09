@@ -738,8 +738,10 @@ async function runOneWake(
     }
   }
 
+  // The model writes the instant, so it can be any text, even the reader's
+  // phone number. The alert gives its length only: the wake trace has the text.
   for (const at of unparseableSchedules) {
-    await alert(`wake for ${sub.id} scheduled an unparseable instant (${at}) — note dropped`);
+    await alert(`wake for ${sub.id} scheduled an unparseable instant (${at.length} characters) — note dropped`);
   }
 
   if (supportRequestChange) {

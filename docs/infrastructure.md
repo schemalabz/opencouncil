@@ -118,6 +118,19 @@ When the preview is created, the `opencouncil-preview-create` script detects thi
 
   Every record also carries the container (`service.instance.id`) and the build's commit (`service.version`, from `NEXT_PUBLIC_BUILD_COMMIT_SHA`).
 
+  Notis loads the same preload: its `start` script (`npm start -w notis`) sets `OTEL_SERVICE_NAME=notis`. Notis gets the token from the same app-level variable, so the variable must reach the `notis` component at run time too.
+
+  **One project, many services.** Every service sends its logs to the same PostHog project for its environment: production to OpenCouncil, staging to Staging OpenCouncil. Two OpenTelemetry resource attributes tell the records apart. PostHog's Logs page filters on both.
+
+  | `service.name` | Service | Set by |
+  |---|---|---|
+  | `opencouncil` | The app | the default of `telemetry.cjs` |
+  | `notis` | Notis (`services/notis`) | `OTEL_SERVICE_NAME` in its `start` script |
+
+  `deployment.environment.name` is `production` or `staging` (`DEPLOYMENT_ENV`, else `NODE_ENV`). Set `DEPLOYMENT_ENV` on the `notis` component of each App Platform app. Without it, the value comes from `NODE_ENV`, which is `production` on staging too.
+
+  A new service gets its own row before it sends logs. Its name is the name of its App Platform component or its repository, in lower case. It sets `service.name` and `deployment.environment.name` itself. It also follows the rules of "Personal data" below before it starts to send logs.
+
   The client address comes from App Platform's `do-connecting-ip` header. A request without it, which did not pass the App Platform edge, gets the address of the socket's peer, never the first `X-Forwarded-For` entry. A request that the client aborts, or that fails before it has a status, is a `warn` record with `aborted: true` and no status. The console lines of a request share its trace id and its span id.
 
   `telemetry.cjs` keeps each request to PostHog under its 2 MB limit: a batch has at most `MAX_BATCH_RECORDS` records, a record body is cut to `MAX_BODY_BYTES` once JSON-escaped, and an attribute value to `MAX_ATTRIBUTE_CHARS` characters. Both PostHog projects keep logs for 90 days, which is the retention that the privacy policy states for server logs. This is a custom retention in the Logs settings of each project. The default is 14 days.
@@ -125,9 +138,11 @@ When the preview is created, the `opencouncil-preview-create` script detects thi
 - **Better Stack**: production stdout, through the App Platform log destination of the `opencouncil` service.
 - **Paths**: request records and lines take the path from the request line, remove the query string, and redact credentials in the path (`/mcp/mcp_…`, `/api/join/…`). `src/lib/utils/logSafePath.cjs` holds the one list for `telemetry.cjs` and for the app.
 - **Personal data**: nothing masks log output. The code keeps personal data out of log lines where they start:
-  - `createPrismaClient` rewrites Prisma errors without the arguments of the call.
+  - Every Prisma client rewrites its errors without the arguments of the call: the app's (`createPrismaClient`) and the two Notis clients (`notisDb()`, `mainDb()`). They use `withErrorsWithoutArguments` from `@opencouncil/ui/lib/prisma-errors`. Prisma emits an error event for a query that fails in the engine, so an error that the code expects and handles, such as a unique constraint race, also writes a `prisma:error` line at error level. A validation error that the client raises before the query writes no `prisma:error` line. The Notis clients, as the app's client, also write Prisma's warnings to stdout as `prisma:warn` lines.
+  - A Bird error keeps Bird's code and message, and the field names in its `details` without their values, with any phone number hidden (`birdErrorReason` in `@opencouncil/ui/lib/bird-sms`). Bird can repeat the request in the body, with the number, the reader's name and the text. The reason goes to the console, the alerts and the stored failure reason. A failure reason from a delivery webhook hides numbers too.
+  - The Notis Anthropic client writes only the SDK's log messages, never the request or the response that come with them, at every `ANTHROPIC_LOG` level. It also removes the model's tool input from the SDK's error for a tool input that is not valid JSON.
   - `executeElasticsearchWithRetry` removes the query from Elasticsearch errors.
-  - A lint rule (`consolePersonalDataSelectors` in `eslint.config.mjs`) checks console calls, in `.cjs` files too.
+  - A lint rule (`personalDataInLogSelectors` in `eslint.shared.mjs`) checks console calls, in `.cjs` files too. The app, the shared packages (`packages/*/src`) and Notis share it. It refuses a name of a contact field or a password, such as `email`, `phone` or `password`, in the arguments of the call. In Notis it also checks `alert()`, which writes to the console and to Discord, and `notify()`, which posts to Discord only. It checks them under the names that a file imports them as (`sendAlert`, `sendNotify`), as a method (`deps.alert?.()`), and as the alert that `webhookAlert()` returns. In Notis it also refuses the fields of a reader: `userName`, `profileText`, `memory`, `e164` and `readerWords`.
   - `tests/integration/log-personal-data.test.ts` runs the app's paths with canary values.
 
   Two PostHog settings find a line that still leaks:

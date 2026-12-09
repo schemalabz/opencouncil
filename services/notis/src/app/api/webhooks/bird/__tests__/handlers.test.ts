@@ -736,6 +736,7 @@ describe("resolveInboundBody", () => {
     const fields = await resolveInboundBody(
       inbound({ body: CUT, bodyFromPreview: true }),
       { db: makeFakeDb(), bird, alert },
+      "sub1",
     );
 
     expect(fields.body).toBe(FULL);
@@ -749,7 +750,7 @@ describe("resolveInboundBody", () => {
     bird.messageBody = FULL;
     const fields = inbound();
 
-    const resolved = await resolveInboundBody(fields, { db: makeFakeDb(), bird });
+    const resolved = await resolveInboundBody(fields, { db: makeFakeDb(), bird }, "sub1");
 
     expect(resolved).toBe(fields);
     expect(bird.messageReads).toEqual([]);
@@ -763,6 +764,7 @@ describe("resolveInboundBody", () => {
     const fields = await resolveInboundBody(
       inbound({ body: CUT, bodyFromPreview: true }),
       { db: makeFakeDb(), bird, alert },
+      "sub1",
     );
 
     expect(fields.body).toBe(CUT);
@@ -778,11 +780,15 @@ describe("resolveInboundBody", () => {
     const fields = await resolveInboundBody(
       inbound({ body: CUT, bodyFromPreview: true, birdMessageId: undefined }),
       { db: makeFakeDb(), bird, alert },
+      "sub1",
     );
 
     expect(fields.body).toBe(CUT);
     expect(bird.messageReads).toEqual([]);
     expect(alert).toHaveBeenCalledTimes(1);
+    // The alert reaches Discord and the logs: it names the reader by subscription, never by number.
+    expect(alert.mock.calls[0][0]).toContain("sub1");
+    expect(alert.mock.calls[0][0]).not.toContain("6900000001");
   });
 });
 
