@@ -22,6 +22,14 @@ const MAX_BODY_BYTES = 16_000;
 const MAX_ATTRIBUTE_CHARS = 1_024;
 const MAX_BATCH_RECORDS = 50;
 const FLUSH_TIMEOUT_MS = 2_000;
+// How often an instance records its memory, garbage collection, event loop and CPU.
+// The variable exists for the test.
+const RUNTIME_SAMPLE_MS = Number(process.env.TELEMETRY_RUNTIME_SAMPLE_MS) || 5 * 60 * 1000;
+// A sample is a warning from this share of the instance memory up.
+const RUNTIME_WARN_MEMORY_PERCENT = 85;
+// PostHog stores it in the `event_name` column: queries select the samples by it, not by the body.
+const RUNTIME_EVENT_NAME = 'process.runtime.sample';
+const MB = 2 ** 20;
 
 // `--require` also reaches worker threads. Only the main thread sends telemetry.
 if (isMainThread) {
@@ -94,6 +102,7 @@ function start(token) {
     logs.setGlobalLoggerProvider(loggerProvider);
 
     const requests = loggerProvider.getLogger('opencouncil.requests');
+    const requestCounts = { started: 0, ended: 0 };
     const tracerProvider = new NodeTracerProvider({
         spanProcessors: [{
             onStart: () => {},
@@ -123,6 +132,7 @@ function start(token) {
                     // peer, never the first X-Forwarded-For entry, which the client controls.
                     const client = connectingAddress(name => request.headers?.[name]) ?? request.socket?.remoteAddress;
                     if (client) span.setAttribute('client.address', client);
+                    requestCounts.started += 1;
                     // A request that stalls the server never ends, so only this line names it.
                     process.stdout.write(`[request] ${span.spanContext().spanId} start ${request.method} ${path}\n`);
                 },
@@ -146,6 +156,7 @@ function start(token) {
         void loggerProvider.forceFlush({ timeoutMillis: FLUSH_TIMEOUT_MS }).catch(() => {}).finally(() => exit(code));
     };
     process.stdout.write(`[telemetry] sending logs to ${new URL(url).host} as opencouncil (${deploymentEnv})\n`);
+    startRuntimeSamples(loggerProvider.getLogger('opencouncil.runtime'), SeverityNumber, requestCounts);
 
     /**
      * One record per incoming request, with the client address, to PostHog, and a
@@ -156,6 +167,7 @@ function start(token) {
         const path = span.attributes[PATH];
         // Only the HTTP server spans that requestHook marked; Next's own spans end here too.
         if (typeof path !== 'string') return;
+        requestCounts.ended += 1;
         const method = String(span.attributes['http.request.method'] ?? '');
         // 0 when the response failed with an error before it had a status.
         const status = Number(span.attributes['http.response.status_code'] ?? 0);
@@ -188,6 +200,104 @@ function start(token) {
             attributes: Object.fromEntries(Object.entries(attributes).filter(([, value]) => value !== undefined)),
         });
     }
+}
+
+/**
+ * One record per RUNTIME_SAMPLE_MS with the memory of the process, the garbage
+ * collection, the event loop delay and the CPU time of that window, and the same
+ * line on stdout. App Platform reports only the memory of the whole container: these
+ * records separate the V8 heap from the memory outside it. The stdout line stays in
+ * the crash tail of an instance that the platform kills.
+ */
+function startRuntimeSamples(logger, SeverityNumber, requestCounts) {
+    const { totalmem } = require('node:os');
+    const { constants, monitorEventLoopDelay, PerformanceObserver } = require('node:perf_hooks');
+    const { getHeapSpaceStatistics, getHeapStatistics } = require('node:v8');
+
+    const toMb = bytes => Math.round(bytes / MB);
+    const totalMb = toMb(totalmem());
+
+    let gc = { count: 0, majorCount: 0, ms: 0, maxMs: 0 };
+    const gcObserver = new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) {
+            gc.count += 1;
+            gc.ms += entry.duration;
+            gc.maxMs = Math.max(gc.maxMs, entry.duration);
+            if (entry.detail?.kind === constants.NODE_PERFORMANCE_GC_MAJOR) gc.majorCount += 1;
+        }
+    });
+    gcObserver.observe({ entryTypes: ['gc'] });
+    // The histogram holds the time between two timer ticks: the resolution plus the delay.
+    const LOOP_RESOLUTION_MS = 20;
+    const loopDelay = monitorEventLoopDelay({ resolution: LOOP_RESOLUTION_MS });
+    loopDelay.enable();
+
+    let windowStart = Date.now();
+    let cpu = process.cpuUsage();
+    let endedBefore = requestCounts.ended;
+
+    const sample = () => {
+        const now = Date.now();
+        const windowMs = Math.max(now - windowStart, 1);
+        const memory = process.memoryUsage();
+        const heap = getHeapStatistics();
+        const spaces = Object.fromEntries(getHeapSpaceStatistics().map(s => [s.space_name, s]));
+        const cpuUsed = process.cpuUsage(cpu);
+        const rssMb = toMb(memory.rss);
+        const rssPercent = Math.round((memory.rss / totalmem()) * 1000) / 10;
+        const delayMs = nanoseconds => Math.max(0, Math.round((nanoseconds / 1e6 - LOOP_RESOLUTION_MS) * 10) / 10);
+        const attributes = {
+            'process.uptime_s': Math.round(process.uptime()),
+            window_s: Math.round(windowMs / 1000),
+            'memory.total_mb': totalMb,
+            'memory.rss_mb': rssMb,
+            'memory.rss_percent': rssPercent,
+            'memory.heap_used_mb': toMb(memory.heapUsed),
+            'memory.heap_total_mb': toMb(memory.heapTotal),
+            'memory.heap_limit_mb': toMb(heap.heap_size_limit),
+            'memory.heap_old_space_used_mb': toMb(spaces.old_space?.space_used_size ?? 0),
+            'memory.heap_large_object_space_used_mb': toMb(spaces.large_object_space?.space_used_size ?? 0),
+            'memory.external_mb': toMb(memory.external),
+            'memory.array_buffers_mb': toMb(memory.arrayBuffers),
+            'memory.malloced_mb': toMb(heap.malloced_memory),
+            'gc.count': gc.count,
+            'gc.major_count': gc.majorCount,
+            'gc.ms': Math.round(gc.ms),
+            'gc.max_pause_ms': Math.round(gc.maxMs),
+            'event_loop.delay_p50_ms': delayMs(loopDelay.percentile(50)),
+            'event_loop.delay_p99_ms': delayMs(loopDelay.percentile(99)),
+            'event_loop.delay_max_ms': delayMs(loopDelay.max),
+            'cpu.percent': Math.round(((cpuUsed.user + cpuUsed.system) / 1000 / windowMs) * 1000) / 10,
+            'requests.count': requestCounts.ended - endedBefore,
+            'requests.in_flight': requestCounts.started - requestCounts.ended,
+            'process.active_resources': process.getActiveResourcesInfo().length,
+        };
+        const body =
+            `[runtime] rss ${rssMb} MB (${rssPercent}% of ${totalMb} MB), ` +
+            `heap ${attributes['memory.heap_used_mb']}/${attributes['memory.heap_total_mb']} MB of ${attributes['memory.heap_limit_mb']} MB, ` +
+            `external ${attributes['memory.external_mb']} MB, gc ${gc.count} (${gc.majorCount} major) ${attributes['gc.ms']} ms, ` +
+            `loop p99 ${attributes['event_loop.delay_p99_ms']} ms, cpu ${attributes['cpu.percent']}%, ` +
+            `${attributes['requests.count']} requests in ${attributes.window_s} s`;
+        const severity = rssPercent >= RUNTIME_WARN_MEMORY_PERCENT ? 'WARN' : 'INFO';
+
+        process.stdout.write(`${body}\n`);
+        logger.emit({ eventName: RUNTIME_EVENT_NAME, severityNumber: SeverityNumber[severity], severityText: severity.toLowerCase(), body, attributes });
+
+        gc = { count: 0, majorCount: 0, ms: 0, maxMs: 0 };
+        loopDelay.reset();
+        windowStart = now;
+        cpu = process.cpuUsage();
+        endedBefore = requestCounts.ended;
+    };
+    // A failed sample must not reach the app as an uncaught exception, and the samples
+    // must never keep the process alive on their own.
+    setInterval(() => {
+        try {
+            sample();
+        } catch (error) {
+            process.stderr.write(`[telemetry] runtime sample failed: ${error?.message ?? error}\n`);
+        }
+    }, RUNTIME_SAMPLE_MS).unref();
 }
 
 /**

@@ -15,7 +15,7 @@ const FIXTURE = join(__dirname, 'fixtures', 'telemetry.fixture.cjs');
 // PostHog drops a request over 2 MB whole.
 const POSTHOG_REQUEST_LIMIT = 2 * 1024 * 1024;
 
-interface OtlpValue { stringValue?: string; intValue?: string | number; boolValue?: boolean }
+interface OtlpValue { stringValue?: string; intValue?: string | number; doubleValue?: number; boolValue?: boolean }
 interface OtlpKeyValue { key: string; value: OtlpValue }
 interface OtlpLogRecord {
     severityNumber: number;
@@ -24,16 +24,18 @@ interface OtlpLogRecord {
     attributes?: OtlpKeyValue[];
     traceId?: string;
     spanId?: string;
+    eventName?: string;
 }
 interface OtlpExport {
     resourceLogs: { resource: { attributes: OtlpKeyValue[] }; scopeLogs: { logRecords: OtlpLogRecord[] }[] }[];
 }
 interface Export { headers: IncomingHttpHeaders; raw: string; records: OtlpLogRecord[]; resource: Record<string, unknown> }
-interface LogRecord { body: string; severityText: string; traceId?: string; spanId?: string; attributes: Record<string, unknown> }
+interface LogRecord { body: string; severityText: string; traceId?: string; spanId?: string; eventName?: string; attributes: Record<string, unknown> }
 
 function value(v: OtlpValue): unknown {
     if (v.stringValue !== undefined) return v.stringValue;
     if (v.intValue !== undefined) return Number(v.intValue);
+    if (v.doubleValue !== undefined) return v.doubleValue;
     if (v.boolValue !== undefined) return v.boolValue;
     return undefined;
 }
@@ -114,6 +116,7 @@ function records(exports: Export[]): LogRecord[] {
         severityText: r.severityText,
         traceId: r.traceId,
         spanId: r.spanId,
+        eventName: r.eventName,
         attributes: toObject(r.attributes),
     }));
 }
@@ -351,6 +354,38 @@ describe('telemetry.cjs at the edges', () => {
         child.process.kill('SIGTERM');
         const result = await Promise.race([child.exited, new Promise(r => setTimeout(r, 5000, 'still running').unref())]);
         expect(result).toBe('SIGTERM');
+    });
+
+    it('sends a runtime sample per interval, with the memory as numbers and the requests of the window', async () => {
+        receiver = await startReceiver();
+        child = startFixture({ ...TOKEN_ENV, OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: receiver.url, TELEMETRY_RUNTIME_SAMPLE_MS: '300' });
+        await waitFor(() => /LISTENING (\d+)/.test(child!.stdout()));
+        const port = Number(/LISTENING (\d+)/.exec(child.stdout())![1]);
+        await waitFor(() => (child!.stdout().match(/\[runtime\] /g) ?? []).length >= 1);
+        await get(port, '/ok');
+        await get(port, '/missing');
+        await waitFor(() => (child!.stdout().match(/\[runtime\] /g) ?? []).length >= 2);
+        child.process.kill('SIGTERM');
+        await child.exited;
+
+        const samples = records(receiver.exports).filter(r => r.eventName === 'process.runtime.sample');
+        expect(samples.length).toBeGreaterThanOrEqual(2);
+        expect(samples.every(s => s.body.startsWith('[runtime] '))).toBe(true);
+        const sample = samples[samples.length - 1].attributes;
+        expect(samples.every(s => s.severityText === 'info')).toBe(true);
+        expect(samples.reduce((sum, s) => sum + (s.attributes['requests.count'] as number), 0)).toBe(2);
+        expect(sample['requests.in_flight']).toBe(0);
+        // The fixture runs with --max-old-space-size=512.
+        expect(sample['memory.heap_limit_mb']).toBeGreaterThanOrEqual(512);
+        for (const key of [
+            'memory.rss_mb', 'memory.rss_percent', 'memory.total_mb', 'memory.heap_used_mb', 'memory.heap_total_mb',
+            'memory.heap_old_space_used_mb', 'memory.external_mb', 'memory.malloced_mb', 'gc.count', 'gc.ms',
+            'event_loop.delay_p99_ms', 'cpu.percent', 'process.uptime_s', 'process.active_resources',
+        ]) {
+            expect(typeof sample[key]).toBe('number');
+        }
+        expect(sample['memory.rss_mb']).toBeGreaterThan(sample['memory.heap_used_mb'] as number);
+        expect(child.stdout()).toMatch(/\[runtime\] rss \d+ MB \([\d.]+% of \d+ MB\), heap \d+\/\d+ MB of \d+ MB, .* \d+ requests in \d+ s\n/);
     });
 
     it('sends nothing from a worker thread', async () => {
