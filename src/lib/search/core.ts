@@ -5,11 +5,11 @@ import prisma from "@/lib/db/prisma";
 import { publicAdministrativeBodyRelation, roleWithRelationsInclude, subjectDecisionSelect, subjectHighlightsInclude } from '@/lib/db/types';
 import { TRANSCRIPT_PUBLIC_WHERE } from '@/lib/db/sharing/publicContent';
 import { MATCH_FIELDS } from './constants';
-import { SearchRequest, SearchResponse, SearchResultLight, SearchResultDetailed, SubjectDocument, ExtractedFilters, DerivedFilters, SearchMatches, RelatedScope } from './types';
+import { SearchRequest, SearchResponse, SearchResultLight, SearchResultDetailed, SubjectDocument, ExtractedFilters, DerivedFilters, SearchMatches, RelatedScope, SearchOptions } from './types';
 import { buildSearchQuery } from './query';
 import { buildRelatedSubjectsQuery, relatedScopeCityIds, RELATED_SUBJECTS_SIZE, type RelatedSubjectSeed } from './related';
 import { withIndexProfile, type IndexProfile } from './profile';
-import { extractFilters, processFilters, NO_EXTRACTED_FILTERS } from './filters';
+import { extractFilters, processFilters, NO_EXTRACTED_FILTERS, SearchBudgetSpentError } from './filters';
 import { sendErrorAdminAlert } from '@/lib/discord-core';
 import { executeElasticsearchWithRetry } from './retry';
 import { partitionHits, reportOrphanedHits, type EsHit } from './hits';
@@ -212,7 +212,7 @@ async function resolveVisibleHits(
 export async function searchSubjectsInRealm(
     request: SearchRequest,
     realmSource: RealmSource,
-    options?: { skipQueryLog?: boolean; searchId?: string }
+    options?: SearchOptions
 ): Promise<SubjectSearchHits> {
     // Persist the query for usage analytics. Skipped for paginated requests
     // (same query, next page), filter-only searches and internal callers.
@@ -256,6 +256,7 @@ export async function searchSubjectsInRealm(
             searchId,
             queryLength: request.query?.length ?? 0,
             realm,
+            origin: options?.origin,
             filters: {
                 cityIds,
                 personIds: request.personIds,
@@ -279,10 +280,15 @@ export async function searchSubjectsInRealm(
         let extractedFilters: ExtractedFilters = NO_EXTRACTED_FILTERS;
         if (queryText && derivingFilters) {
             try {
-                extractedFilters = await extractFilters(queryText, realm);
+                extractedFilters = await extractFilters(queryText, realm, options?.claimReading);
                 logEssential('[Search] Extracted filters:', { ...extractedFilters, locationName: extractedFilters.locationName === null ? null : '[named]' });
             } catch (error) {
-                console.error('[Search] AI filter extraction failed, continuing without AI filters:', error);
+                // A spent budget is expected under load, and the limiter has told the team.
+                if (error instanceof SearchBudgetSpentError) {
+                    console.warn(`[Search] ${error.message}, continuing without AI filters`);
+                } else {
+                    console.error('[Search] AI filter extraction failed, continuing without AI filters:', error);
+                }
             }
         }
 
@@ -545,7 +551,9 @@ async function hydrateSubjectHits(hits: SubjectSearchHit[], detailed: boolean): 
 /**
  * Search, hydrated into full subject rows.
  *
- * The client-facing entry point is `search()` in ./index.ts, which passes the
+ * A caller that serves the public passes `admitPublicSearch` (./admission.ts)
+ * first, and searches with the request and the options it gives back: the
+ * `search()` Server Action in ./index.ts and POST /api/search do. Both pass the
  * request-scoped realm resolver; server-side callers that hold their own realm
  * context (the MCP tool handlers, which run outside a request scope) pass the
  * realm itself. A caller that wants a lighter shape than `SearchResultLight`
@@ -554,7 +562,7 @@ async function hydrateSubjectHits(hits: SubjectSearchHit[], detailed: boolean): 
 export async function searchInRealm(
     request: SearchRequest,
     realmSource: RealmSource,
-    options?: { skipQueryLog?: boolean; searchId?: string }
+    options?: SearchOptions
 ): Promise<SearchResponse> {
     const { hits, total, dropped, derivedFilters, searchId } = await searchSubjectsInRealm(request, realmSource, options);
     if (hits.length === 0) return { results: [], total, dropped, derivedFilters };

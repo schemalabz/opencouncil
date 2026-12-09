@@ -1,13 +1,19 @@
 /** @jest-environment node */
-jest.mock('@/lib/search', () => ({
-    search: jest.fn(),
+jest.mock('@/lib/search/core', () => ({
+    searchInRealm: jest.fn(),
 }));
+jest.mock('@/lib/realm.server', () => ({ getRealm: jest.fn() }));
+// The admission has its own tests. Here it lets every search through as it came, unless a case says otherwise.
+const mockAdmit = jest.fn();
+jest.mock('@/lib/search/admission', () => ({ admitPublicSearch: (...args: unknown[]) => mockAdmit(...args) }));
 
 import { NextRequest } from 'next/server';
 import { POST } from '../route';
-import { search } from '@/lib/search';
+import { searchInRealm } from '@/lib/search/core';
+import { MAX_SEARCH_QUERY_LENGTH } from '@/lib/zod-schemas/search';
 
-const mockSearch = search as jest.MockedFunction<typeof search>;
+const mockSearch = searchInRealm as jest.MockedFunction<typeof searchInRealm>;
+const API_ORIGIN = { surface: 'api', automated: false };
 
 const post = (body: unknown) => POST(new NextRequest('http://localhost/api/search', {
     method: 'POST',
@@ -18,6 +24,7 @@ describe('POST /api/search', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         mockSearch.mockResolvedValue({ results: [], total: 0, dropped: 0, derivedFilters: {} });
+        mockAdmit.mockImplementation(async (_surface, request) => ({ ok: true, request, options: { origin: API_ORIGIN } }));
     });
 
     it('passes the administrative body filters to the search', async () => {
@@ -73,6 +80,56 @@ describe('POST /api/search', () => {
     it('reads the query text for filters when the request has a location', async () => {
         await post({ query: 'πάρκα το 2025', location: { point: { lat: 37.98, lng: 23.73 }, radiusMeters: 5000 } });
 
-        expect(mockSearch.mock.calls[0][0].config?.extractFilters).toBeUndefined();
+        expect(mockSearch.mock.calls[0][0].config?.extractFilters).toBe(true);
+    });
+
+    // A caller that holds its filters, or that sends a title and not a
+    // question, can decline the model call and the lookups.
+    it('lets the request turn the reading of the query off', async () => {
+        await post({ query: 'Ανάπλαση πλατείας Συντάγματος', extractFilters: false });
+
+        expect(mockSearch.mock.calls[0][0].config?.extractFilters).toBe(false);
+        expect(mockSearch.mock.calls[0][0]).not.toHaveProperty('extractFilters');
+    });
+
+    // The text goes to the index and to the embedding model.
+    it('refuses a query longer than the longest search text, before it counts or searches', async () => {
+        const response = await post({ query: 'α'.repeat(MAX_SEARCH_QUERY_LENGTH + 1) });
+
+        expect(response.status).toBe(400);
+        expect((await response.json()).error).toMatchObject({ code: 'INVALID_REQUEST', details: [{ path: ['query'] }] });
+        expect(mockAdmit).not.toHaveBeenCalled();
+        expect(mockSearch).not.toHaveBeenCalled();
+    });
+
+    it('searches a query of the longest length', async () => {
+        const response = await post({ query: 'α'.repeat(MAX_SEARCH_QUERY_LENGTH) });
+
+        expect(response.status).toBe(200);
+        expect(mockSearch).toHaveBeenCalledTimes(1);
+    });
+
+    it('admits the search as the API, and searches with what the admission gives back', async () => {
+        const admitted = { query: 'πάρκα', config: { extractFilters: false } };
+        mockAdmit.mockResolvedValue({ ok: true, request: admitted, options: { origin: API_ORIGIN } });
+
+        await post({ query: 'πάρκα' });
+
+        expect(mockAdmit.mock.calls[0][0]).toBe('api');
+        // The route passes the headers of its own request: the admission reads no request scope.
+        expect(mockAdmit.mock.calls[0][2]).toBeInstanceOf(Headers);
+        expect(mockSearch.mock.calls[0][0]).toBe(admitted);
+        expect(mockSearch.mock.calls[0][2]).toEqual({ origin: API_ORIGIN });
+    });
+
+    it('answers a client past its cap with 429 and the wait, and does not search', async () => {
+        mockAdmit.mockResolvedValue({ ok: false, retryAfterMs: 42_000 });
+
+        const response = await post({ query: 'πάρκα' });
+
+        expect(response.status).toBe(429);
+        expect(response.headers.get('Retry-After')).toBe('42');
+        expect((await response.json()).error.code).toBe('RATE_LIMITED');
+        expect(mockSearch).not.toHaveBeenCalled();
     });
 });

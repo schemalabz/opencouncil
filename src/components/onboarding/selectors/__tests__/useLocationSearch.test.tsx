@@ -7,6 +7,7 @@ jest.mock("@/lib/realm", () => ({ getRealmGeocoding: () => ({ country: "GR", lan
 jest.mock("@/lib/google-maps", () => ({ getPlaceSuggestions: jest.fn(), getPlaceDetails: jest.fn() }));
 
 import { getPlaceDetails, getPlaceSuggestions } from "@/lib/google-maps";
+import { refusedLookup, suggestionsFrom } from "@/lib/google/placesShape";
 import { useLocationSearch } from "../useLocationSearch";
 
 const suggestions = getPlaceSuggestions as jest.Mock;
@@ -38,6 +39,14 @@ describe("useLocationSearch", () => {
         await waitFor(() => expect(result.current.error).toEqual({ kind: "unavailable" }));
     });
 
+    it("says that the limit is reached when a limit refuses the suggestions", async () => {
+        suggestions.mockResolvedValue(suggestionsFrom(refusedLookup()));
+        const { result } = renderHook(() => useLocationSearch(city));
+
+        act(() => result.current.changeInput("Βουτσινά"));
+        await waitFor(() => expect(result.current.error).toEqual({ kind: "limitExceeded" }));
+    });
+
     it("drops a reply that arrives after the reader cleared the box", async () => {
         let reply: (value: { data: typeof voutsina[] }) => void = () => undefined;
         suggestions.mockReturnValue(new Promise(resolve => { reply = resolve; }));
@@ -54,7 +63,7 @@ describe("useLocationSearch", () => {
 
     it("resolves a suggestion to a point and clears the search", async () => {
         suggestions.mockResolvedValue({ data: [voutsina] });
-        details.mockResolvedValue({ text: "Βουτσινά 41, Χολαργός 155 61", coordinates: [23.79, 37.99] });
+        details.mockResolvedValue({ ok: true, place: { text: "Βουτσινά 41, Χολαργός 155 61", coordinates: [23.79, 37.99] } });
         const { result } = renderHook(() => useLocationSearch(city));
         act(() => result.current.changeInput("Βουτσινά"));
         await waitFor(() => expect(result.current.suggestions).toHaveLength(1));
@@ -68,7 +77,7 @@ describe("useLocationSearch", () => {
     });
 
     it("returns nothing and explains when the place has no details", async () => {
-        details.mockResolvedValue(null);
+        details.mockResolvedValue({ ok: false, reason: "unavailable" });
         const { result } = renderHook(() => useLocationSearch(city));
 
         let location: Awaited<ReturnType<typeof result.current.select>> = { text: "", coordinates: [0, 0] };
@@ -76,5 +85,16 @@ describe("useLocationSearch", () => {
 
         expect(location).toBeNull();
         expect(result.current.error).toEqual({ kind: "detailsUnavailable" });
+    });
+
+    // Past a limit, another suggestion fails the same way: the reader must
+    // be told to try again later, not to pick another one.
+    it("says that the limit is reached when the lookup of a pick is refused", async () => {
+        details.mockResolvedValue({ ok: false, reason: "limitExceeded" });
+        const { result } = renderHook(() => useLocationSearch(city));
+
+        await act(async () => { await result.current.select(voutsina); });
+
+        expect(result.current.error).toEqual({ kind: "limitExceeded" });
     });
 });

@@ -223,7 +223,7 @@ describe('the body scope of every reader builder (#829)', () => {
         search.mockResolvedValue({ hits: [{ id: subjectOf(YOUTH) }], total: 1, dropped: 0, derivedFilters: {} } as unknown as Awaited<ReturnType<typeof searchSubjectsInRealm>>)
 
         const asked = await (await mapSearch(new Request('http://localhost/api/map/search?q=θέμα&tier=secondary'))).json()
-        expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ tier: 'secondary' }), 'greece')
+        expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ tier: 'secondary' }), 'greece', expect.anything())
         expect(subjectsOf(asked.general)).toEqual([subjectOf(YOUTH)])
 
         // The same hit, unasked: the hydration keeps the reader default.

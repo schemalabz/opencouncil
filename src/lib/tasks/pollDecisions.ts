@@ -18,7 +18,11 @@ import { sortSubjectsByDiscussionOrder } from "@/lib/minutes/builders";
 import { AWAITING_DECISIONS_MEETING_WHERE, decisionPollCandidateWhere } from "@/lib/db/decisionEligibility";
 import { isCustomer } from "@/lib/cityStatus";
 import { upsertDecision, deleteDecision, DECISION_ELIGIBLE_SUBJECT_WHERE } from "@/lib/db/decisions";
-import { getCurrentUser, withUserAuthorizedToEdit } from "@/lib/auth";
+import { getCurrentUser, isUserAuthorizedToEdit, withUserAuthorizedToEdit } from "@/lib/auth";
+import { claimClientWorkAt, claimSharedBudget } from "@/lib/rate-limit/publicWork";
+import { RATE_LIMIT_KEY_PREFIX } from "@/lib/rate-limit/limiter";
+import { claimAlertWindow } from "@/lib/cache/alertWindow";
+import { sendErrorAdminAlert } from "@/lib/discord-core";
 import { getPeopleForMeeting } from "@/lib/db/people";
 import { deriveWindowDays } from "./decisionWindow";
 import { localCalendarDate } from "@/lib/formatters/time";
@@ -406,17 +410,68 @@ export async function pollDecisionsForRecentMeetings() {
     return { meetingsProcessed: dispatched, results };
 }
 
+export type SubjectPollStart =
+    | { status: 'requested' | 'already_running'; taskId: string; cityId: string; meetingId: string }
+    /**
+     * No poll started. Here: the subject can start no poll, the caller may
+     * not see the subject, the client is past its cap, or the budget of the
+     * day is spent. In the Server Action in front
+     * (src/lib/actions/decisions.ts): the caller is a program. The value does
+     * not say which, so a caller cannot tell a subject that it may not see
+     * from one that can start no poll.
+     */
+    | { status: 'refused' };
+
+/** Why a subject can start no poll. Each reason has its own alert window. */
+type NoPollReason = 'no-subject' | 'not-eligible' | 'takes-no-decisions' | 'did-not-take-place' | 'no-diavgeia-uid';
+
+const NO_POLL_ALERT_WINDOW_S = 60 * 60;
+
 /**
- * Server action: request a decision poll for a single subject.
- * Any user can trigger this (public-facing). Simple rate limiting via
- * checking for existing pending/running tasks within the last 5 minutes.
+ * The refusal of a subject that can start no poll. Anyone can send a subject
+ * id, so the alert comes once in a window for each reason and not once for
+ * each request. The log keeps every request. `subjectId` is null for an id
+ * that names no subject: the caller chose that text, so it goes neither into
+ * the channel of the team nor into the log.
  */
-export async function requestPollDecisionForSubject(subjectId: string): Promise<{
-    status: 'requested' | 'already_running';
-    taskId: string;
-    cityId: string;
-    meetingId: string;
-}> {
+async function refuseNoPoll(reason: NoPollReason, subjectId: string | null, detail: string): Promise<SubjectPollStart> {
+    console.warn(`[pollDecisions] No poll for subject ${subjectId ?? '(an id of no subject)'}: ${detail}`);
+    // As for a thrown Server Action (onRequestError): a local run keeps out of the team channel.
+    if (process.env.NODE_ENV === 'development') return { status: 'refused' };
+    if (await claimAlertWindow(`${RATE_LIMIT_KEY_PREFIX}:alert:decision-poll:${reason}`, NO_POLL_ALERT_WINDOW_S)) {
+        sendErrorAdminAlert({
+            source: 'Decision poll of a subject',
+            error: `${detail}. A request of the "fetch decision" button named a subject that can start no poll, ` +
+                `and got a refusal. Further requests for this reason are not reported for an hour.`,
+            context: { ...(subjectId && { subjectId }), reason },
+        }).catch(err => console.error('Failed to send the alert of a subject that can start no poll:', err));
+    }
+    return { status: 'refused' };
+}
+
+/**
+ * Request a decision poll for the meeting of a single subject, for a reader
+ * of the subject page. It needs no session, and a poll is a job on the task
+ * server, so these bound it: the caller must be able to see the subject,
+ * one meeting runs one poll at a time, and a poll that a reader starts
+ * counts against the cap of the client and against a budget per day that
+ * readers share. The scheduled polls and the polls of the admin pages do
+ * not come through here, so they count against neither.
+ *
+ * `client` is the client of the request, as clientIp names it. Null when the
+ * request did not pass the edge of App Platform: the cap of the client is
+ * then not applied.
+ *
+ * A refusal is a value and not a throw: every error a Server Action throws
+ * alerts the team. A subject that can start no poll is a refusal too: no such
+ * subject, a subject that is not eligible, a meeting that takes no decisions
+ * or did not take place, a municipality with no Diavgeia id. The page offers
+ * the button for none of them but one: a meeting that did not take place
+ * (`canPoll` in subject.tsx does not ask `takesPlace`). For the others, a
+ * refusal means that the page and this function disagree, or that a program
+ * sent the id. Either way the team gets one alert in a window for each reason.
+ */
+export async function requestPollDecisionForSubject(subjectId: string, client: string | null): Promise<SubjectPollStart> {
     const subject = await prisma.subject.findUnique({
         where: { id: subjectId },
         select: {
@@ -427,7 +482,9 @@ export async function requestPollDecisionForSubject(subjectId: string): Promise<
             withdrawn: true,
             cityId: true,
             councilMeetingId: true,
-            councilMeeting: { select: DECISION_KIND_SELECT },
+            councilMeeting: {
+                select: { ...DECISION_KIND_SELECT, released: true, scheduleStatus: true, city: { select: { diavgeiaUid: true } } },
+            },
         },
     });
 
@@ -435,14 +492,36 @@ export async function requestPollDecisionForSubject(subjectId: string): Promise<
     // which the meeting poll this dispatches to runs. Asking the same question
     // here is what keeps the button from offering a poll that then refuses the
     // subject: an out-of-agenda item carries no agendaItemIndex.
-    if (!subject || !isRecordSubject(subject) || subject.withdrawn) {
-        throw new Error(
-            `Subject not eligible for decisions (agendaItemIndex=${subject?.agendaItemIndex ?? 'null'}, ` +
-            `nonAgendaReason=${subject?.nonAgendaReason ?? 'null'}, withdrawn=${subject?.withdrawn ?? 'n/a'})`,
+    if (!subject) return refuseNoPoll('no-subject', null, 'No subject has this id');
+    if (!isRecordSubject(subject) || subject.withdrawn) {
+        return refuseNoPoll(
+            'not-eligible',
+            subject.id,
+            `Subject not eligible for decisions (agendaItemIndex=${subject.agendaItemIndex ?? 'null'}, ` +
+            `nonAgendaReason=${subject.nonAgendaReason ?? 'null'}, withdrawn=${subject.withdrawn})`,
         );
     }
     if (takesNoDecisions(subject.councilMeeting)) {
-        throw new Error('This meeting takes no decisions on Diavgeia');
+        return refuseNoPoll('takes-no-decisions', subject.id, 'This meeting takes no decisions on Diavgeia');
+    }
+
+    // What the poll itself refuses (pollDecisionsForMeeting), asked before
+    // the budget below: a click that can start nothing must not use it up.
+    if (!takesPlace(subject.councilMeeting)) {
+        return refuseNoPoll(
+            'did-not-take-place',
+            subject.id,
+            "The meeting did not take place (postponed or cancelled), so it has no decisions to poll",
+        );
+    }
+    if (!subject.councilMeeting.city.diavgeiaUid) {
+        return refuseNoPoll('no-diavgeia-uid', subject.id, "City does not have a Diavgeia UID configured");
+    }
+
+    // The page of an unreleased meeting shows the button to its editors only.
+    // Anyone can send a subject id, so the rule of the page is checked here.
+    if (!subject.councilMeeting.released && !(await isUserAuthorizedToEdit({ cityId: subject.cityId, councilMeetingId: subject.councilMeetingId }))) {
+        return { status: 'refused' };
     }
 
     // One poll per meeting at a time. Bounded by the task's own lifecycle rather
@@ -465,6 +544,16 @@ export async function requestPollDecisionForSubject(subjectId: string): Promise<
             cityId: subject.cityId,
             meetingId: subject.councilMeetingId,
         };
+    }
+
+    // Counted only here, where a job starts: a click that joins the running
+    // poll above costs nothing. The client first, so that a client past its
+    // cap does not use up the budget that readers share.
+    if (!(await claimClientWorkAt('decision-poll', client)).ok) {
+        return { status: 'refused' };
+    }
+    if (!(await claimSharedBudget('decision-poll')).ok) {
+        return { status: 'refused' };
     }
 
     const task = await pollDecisionsForMeeting(

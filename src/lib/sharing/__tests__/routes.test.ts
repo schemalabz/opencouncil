@@ -19,7 +19,9 @@ jest.mock('@/components/analytics/SubjectReadTracker', () => ({ __esModule: true
 jest.mock('@/components/meetings/subject/RelatedSubjectsSection', () => ({ RelatedSubjectsSection: jest.fn() }));
 jest.mock('@/components/meetings/subject/RelatedRecurrenceStrip', () => ({ RelatedRecurrenceStrip: jest.fn() }));
 jest.mock('@/lib/getMeetingData', () => ({ getMeetingDataCached: jest.fn(), getSubjectFromMeetingCached: jest.fn() }));
-jest.mock('@/lib/crawler.server', () => ({ isCrawlerRequest: jest.fn().mockResolvedValue(false) }));
+const BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+const mockRequest = { headers: new Headers({ 'user-agent': BROWSER }) };
+jest.mock('next/headers', () => ({ headers: async () => mockRequest.headers }));
 jest.mock('@/lib/seo/subjectStructuredData', () => ({ buildSubjectStructuredData: jest.fn(() => ({})), serializeStructuredData: jest.fn(() => '{}') }));
 
 import { ImageResponse } from 'next/og';
@@ -194,16 +196,20 @@ describe('server-rendered social preview contracts', () => {
         expect(junk.openGraph?.url).toBe('https://opencouncil.gr/city/meeting/subjects/subject');
     });
 
-    it('hands a crawler the subject without the related sections', async () => {
-        const { isCrawlerRequest } = jest.requireMock('@/lib/crawler.server') as { isCrawlerRequest: jest.Mock };
+    it.each([
+        ['a crawler', { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' }],
+        ['a request that names no user agent', {}],
+    ])('hands %s the subject without the related sections', async (_who, requestHeaders) => {
         const props = { params: Promise.resolve({ locale: 'en', cityId: 'city', meetingId: 'meeting', subjectId: 'subject' }), searchParams: Promise.resolve({}) };
         const subjectProps = async () => (await SubjectPage(props)).props.children.find((child: React.ReactElement) => child.type === Subject).props;
+        mockRequest.headers = new Headers({ 'user-agent': BROWSER });
         expect((await subjectProps()).related).toBeDefined();
         expect((await subjectProps()).relatedStrip).toBeDefined();
-        isCrawlerRequest.mockResolvedValueOnce(true);
-        const crawled = await subjectProps();
-        expect(crawled.related).toBeUndefined();
-        expect(crawled.relatedStrip).toBeUndefined();
+        mockRequest.headers = new Headers(requestHeaders);
+        const automated = await subjectProps();
+        mockRequest.headers = new Headers({ 'user-agent': BROWSER });
+        expect(automated.related).toBeUndefined();
+        expect(automated.relatedStrip).toBeUndefined();
     });
 
     it.each(['subject', 'meeting', 'city'])('ignores a contribution from another %s in subject metadata and highlighting', async (mismatch) => {

@@ -2,10 +2,8 @@
 
 import { headers } from "next/headers";
 import * as z from "zod";
-import { env } from "@/env.mjs";
 import { sendContactEmail, type ContactFormData } from "@/lib/email/contact";
-import { claimAllowance } from "@/lib/rate-limit/limiter";
-import { clientIp, hashIdentifier } from "@/lib/rate-limit/rules";
+import { claimAddressWork, claimClientWork, claimSharedBudget } from "@/lib/rate-limit/publicWork";
 
 /**
  * The contact form of the about page. Anyone may submit it, so this is the
@@ -25,13 +23,16 @@ const contactFormSchema = z.object({
 /**
  * Each submission is one email to the typed address with three staff inboxes
  * in copy. The cap on the client stops a script, the cap on the address keeps
- * one inbox quiet, and the cap on the whole form bounds a distributed run,
- * since nobody submits it sixty times an hour in good faith.
+ * one inbox quiet, and the cap on the whole form bounds a distributed run.
+ * The numbers are in the table of src/lib/rate-limit/publicWork.ts.
+ *
+ * In this order, so that a refused request does not use up the caps after it.
  */
-const CONTACT_WINDOW_MS = 60 * 60_000;
-const MAX_CONTACT_EMAILS_PER_IP_PER_WINDOW = 5;
-const MAX_CONTACT_EMAILS_PER_ADDRESS_PER_WINDOW = 3;
-const MAX_CONTACT_EMAILS_PER_WINDOW = 60;
+async function withinCaps(contactEmail: string): Promise<boolean> {
+    if (!(await claimClientWork("contact-form", await headers())).ok) return false;
+    if (!(await claimAddressWork("contact-form", contactEmail)).ok) return false;
+    return (await claimSharedBudget("contact-form")).ok;
+}
 
 export type SubmitContactFormResult = { success: true } | { success: false; message: string };
 
@@ -43,20 +44,7 @@ export async function submitContactForm(input: ContactFormData): Promise<SubmitC
     }
     const data = parsed.data;
 
-    const ip = clientIp(await headers());
-    const claim = await claimAllowance("contact-form", [
-        ...(ip
-            ? [{ name: "ip", key: `rate-limit:contact-form:ip:${ip}`, max: MAX_CONTACT_EMAILS_PER_IP_PER_WINDOW, windowMs: CONTACT_WINDOW_MS }]
-            : []),
-        {
-            name: "address",
-            key: `rate-limit:contact-form:address:${hashIdentifier(env.NEXTAUTH_SECRET, data.contactEmail)}`,
-            max: MAX_CONTACT_EMAILS_PER_ADDRESS_PER_WINDOW,
-            windowMs: CONTACT_WINDOW_MS,
-        },
-        { name: "all", key: "rate-limit:contact-form:all", max: MAX_CONTACT_EMAILS_PER_WINDOW, windowMs: CONTACT_WINDOW_MS },
-    ]);
-    if (!claim.ok) {
+    if (!(await withinCaps(data.contactEmail))) {
         return { success: false, message: "Too many requests" };
     }
 

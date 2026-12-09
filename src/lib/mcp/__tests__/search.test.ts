@@ -11,6 +11,8 @@ jest.mock('../realm-context', () => ({
     currentBaseUrl: () => 'https://opencouncil.gr',
 }));
 jest.mock('@/lib/db/prisma', () => ({ __esModule: true, default: {} }));
+const mockBudget = jest.fn();
+jest.mock('@/lib/rate-limit/publicWork', () => ({ claimSharedBudget: (...args: unknown[]) => mockBudget(...args) }));
 jest.mock('@/env.mjs', () => ({ env: {} }));
 jest.mock('@/auth', () => ({ auth: jest.fn() }));
 jest.mock('next-intl/server', () => ({ getTranslations: jest.fn() }));
@@ -25,6 +27,7 @@ const ANONYMOUS = null;
 beforeEach(() => {
     jest.clearAllMocks();
     searchInRealmMock.mockResolvedValue({ results: [], total: 0, dropped: 0, derivedFilters: {} });
+    mockBudget.mockResolvedValue({ ok: true });
 });
 
 describe('mcpSearch body filters', () => {
@@ -100,5 +103,77 @@ describe('mcpSearch pagination', () => {
         const result = await mcpSearch({ query: 'πάρκα', page: 2, pageSize: 10 }, ANONYMOUS);
         expect(result.pagination).toEqual({ page: 2, pageSize: 10 });
         expect(result).toHaveProperty('note');
+    });
+});
+
+// A semantic search embeds its query with a hosted model, and the tool needs no token.
+describe('mcpSearch semantic budget', () => {
+    const spent = { ok: false, cap: { name: 'all', key: 'k', max: 1, windowMs: 1 }, retryAfterMs: 1000 };
+    const config = () => searchInRealmMock.mock.calls[0][0].config;
+
+    it('counts the semantic search of a caller without a token', async () => {
+        await mcpSearch({ query: 'πάρκα', page: 1, pageSize: 10 }, ANONYMOUS);
+
+        expect(mockBudget).toHaveBeenCalledWith('mcp-anonymous-semantic');
+        expect(config().enableSemanticSearch).toBe(true);
+    });
+
+    it('answers on the words alone once the budget is spent, and says so', async () => {
+        mockBudget.mockResolvedValue(spent);
+
+        const result = await mcpSearch({ query: 'πάρκα', page: 1, pageSize: 10 }, ANONYMOUS);
+
+        expect(searchInRealmMock).toHaveBeenCalledTimes(1);
+        expect(config().enableSemanticSearch).toBe(false);
+        expect(result.note).toMatch(/words of the query only/);
+    });
+
+    it('adds no note while the budget is open', async () => {
+        const result = await mcpSearch({ query: 'πάρκα', page: 1, pageSize: 10 }, ANONYMOUS);
+
+        expect(result).not.toHaveProperty('note');
+    });
+
+    it('keeps both notes when results were withheld and the budget is spent', async () => {
+        mockBudget.mockResolvedValue(spent);
+        searchInRealmMock.mockResolvedValue({ results: [], total: 25, dropped: 1, derivedFilters: {} });
+
+        const result = await mcpSearch({ query: 'πάρκα', page: 1, pageSize: 10 }, ANONYMOUS);
+
+        expect(result.note).toMatch(/total count is unknown/);
+        expect(result.note).toMatch(/words of the query only/);
+    });
+
+    it('does not count a caller with a token', async () => {
+        mockBudget.mockResolvedValue(spent);
+
+        await mcpSearch({ query: 'πάρκα', page: 1, pageSize: 10 }, { userId: 'u1' } as never);
+
+        expect(mockBudget).not.toHaveBeenCalled();
+        expect(config().enableSemanticSearch).toBe(true);
+    });
+
+    it('does not count a listing by filters, which embeds nothing', async () => {
+        await mcpSearch({ cityIds: ['athens'], page: 1, pageSize: 10 }, ANONYMOUS);
+
+        expect(mockBudget).not.toHaveBeenCalled();
+    });
+
+    // The claim and the search must read the same query: a text of spaces is
+    // a listing for the search, so it must be one for the budget too.
+    it('treats a query of spaces as a listing by filters', async () => {
+        mockBudget.mockResolvedValue(spent);
+
+        const result = await mcpSearch({ query: '   ', page: 1, pageSize: 10 }, ANONYMOUS);
+
+        expect(mockBudget).not.toHaveBeenCalled();
+        expect(result).not.toHaveProperty('note');
+        expect(searchInRealmMock.mock.calls[0][0].query).toBeUndefined();
+    });
+
+    it('says in the log that the search came through the MCP server', async () => {
+        await mcpSearch({ query: 'πάρκα', page: 1, pageSize: 10 }, ANONYMOUS);
+
+        expect(searchInRealmMock.mock.calls[0][2]).toEqual({ origin: { surface: 'mcp', automated: false } });
     });
 });

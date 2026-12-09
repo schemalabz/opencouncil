@@ -46,7 +46,8 @@ export const searchPaths: Paths = {
             summary: 'Full-text search across transcripts',
             description: 'Searches meeting transcripts using Elasticsearch. Supports filtering by city, person, party, administrative body, topic, date range, and geographic location. '
                 + 'Results are limited to the municipalities of the host the request arrives on (opencouncil.gr returns Greek municipalities, opencouncil.fr French ones), '
-                + 'whether or not `cityIds` is set. A `cityIds` entry outside that country matches nothing.',
+                + 'whether or not `cityIds` is set. A `cityIds` entry outside that country matches nothing. '
+                + 'The API needs no key and has a limit per client. A client past it gets 429 with a `Retry-After` header.',
             tags: ['Search'],
             requestBody: {
                 required: true,
@@ -65,6 +66,15 @@ export const searchPaths: Paths = {
                 },
                 400: {
                     description: 'Invalid search parameters',
+                    content: {
+                        'application/json': { schema: searchErrorSchema },
+                    },
+                },
+                429: {
+                    description: 'Too many searches from this client. `Retry-After` gives the wait in seconds',
+                    headers: z.object({
+                        'Retry-After': z.string().meta({ description: 'The wait before the next search, in seconds' }),
+                    }),
                     content: {
                         'application/json': { schema: searchErrorSchema },
                     },

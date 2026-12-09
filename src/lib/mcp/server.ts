@@ -77,7 +77,8 @@ export function registerOpenCouncilServer(server: McpServer) {
                 'Returns compact results with URLs; ' +
                 'use get_subject / get_subject_transcript with a result id for details. `pagination.total` is ' +
                 'the search index\'s own match count — report it as approximate ("about N"), and ' +
-                'note it and `pagination.totalPages` are omitted when results had to be withheld. It searches subjects, so ' +
+                'note it and `pagination.totalPages` are omitted when results had to be withheld. Read `note` when it is ' +
+                'present: it says that results were withheld, or that the ranking used only the words of the query. It searches subjects, so ' +
                 'a meeting that is transcribed but not yet summarized has nothing here to match — use ' +
                 'list_meetings before you report that a topic was never discussed.',
             inputSchema: z.object({

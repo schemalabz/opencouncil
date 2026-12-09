@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useDebounce } from '@/hooks/use-debounce';
 import { getPlaceDetails, getPlaceSuggestions, type PlaceSuggestion, type PlaceSuggestionsResult } from '@/lib/google-maps';
 import { calculateGeometryBounds } from '@/lib/geo';
+import { isRefusedLookup } from '@/lib/google/placesShape';
 import { getRealmGeocoding } from '@/lib/realm';
 import type { CityWithGeometry } from '@/lib/db/cities';
 import type { Location } from '@/lib/types/onboarding';
@@ -27,7 +28,7 @@ function searchErrorFor(result: PlaceSuggestionsResult, query: string): Location
     if (!result.error) return { kind: 'noResults', query };
     if (result.error.type === 'API_ERROR') {
         if (result.error.status === 'REQUEST_DENIED') return { kind: 'unavailable' };
-        if (result.error.status === 'OVER_QUERY_LIMIT') return { kind: 'limitExceeded' };
+        if (isRefusedLookup(result.error)) return { kind: 'limitExceeded' };
         return { kind: 'apiError', status: result.error.status ?? '' };
     }
     if (result.error.type === 'NETWORK_ERROR') return { kind: 'network' };
@@ -132,11 +133,12 @@ export function useLocationSearch(city: Pick<CityWithGeometry, 'name' | 'geometr
         setError(null);
 
         try {
-            const placeDetails = await getPlaceDetails(suggestion.placeId, getRealmGeocoding(city.realm).language);
-            if (!placeDetails) {
-                setError({ kind: 'detailsUnavailable' });
+            const details = await getPlaceDetails(suggestion.placeId, getRealmGeocoding(city.realm).language);
+            if (!details.ok) {
+                setError({ kind: details.reason === 'limitExceeded' ? 'limitExceeded' : 'detailsUnavailable' });
                 return null;
             }
+            const placeDetails = details.place;
             currentInput.current = '';
             setInputValue('');
             setSuggestions([]);

@@ -140,6 +140,18 @@ Succeeded: 5 | Failed: 0 | Decisions Found: 0
 - Manual triggers from the admin panel get a completion summary when the task finishes (batch of 1). No separate started alert.
 - Sibling tasks are grouped by a ±2 minute window (`BATCH_WINDOW_MS`). The cron interval must be >4 minutes to avoid batch overlap.
 
+**"Fetch decision" for a subject that can start no poll:**
+
+The button of a subject page asks for one poll (`requestPollDecisionForSubject`). A request that can start no poll gets a refusal, and the team gets one alert an hour for each reason and deployment. A local development run (`NODE_ENV=development`) sends none, as for a thrown Server Action.
+```
+🚨 Error - Decision poll of a subject
+The meeting did not take place (postponed or cancelled), so it has no decisions to poll. A request of the "fetch decision" button named a subject that can start no poll, and got a refusal. Further requests for this reason are not reported for an hour.
+reason: did-not-take-place | subjectId: <id>
+```
+- `did-not-take-place` is expected: the page offers the button for a meeting that did not take place.
+- `no-subject` (an id that names no subject) comes from a program, not from the page. The alert does not repeat that id.
+- `not-eligible`, `takes-no-decisions` and `no-diavgeia-uid` mean that the page offered a button that can start nothing: the page and the poll disagree.
+
 **User Onboarded:**
 ```
 ✨ User Onboarded
@@ -190,13 +202,21 @@ When the agenda has something that a person must decide, a second alert follows,
 
 **Rate limit alerts:**
 
-The shared rate limiter (`src/lib/rate-limit/limiter.ts`) caps the emails that a public form can send. The magic-link sign-in has a cap per address and a cap per client. The contact form has a cap per client, a cap per address and a cap on the whole form. When a cap refuses a request, one alert names the surface and the cap. The same cap is not reported again for an hour. The alert carries no address and no client, only the cap:
+The shared rate limiter (`src/lib/rate-limit/limiter.ts`) caps the paid work that a request without a session can start: emails, model calls, Google lookups, task-server jobs. `docs/guides/public-work-limits.md` lists every cap. The magic-link sign-in has a cap per address and a cap per client. The contact form has a cap per client, a cap per address and a cap on the whole form. When a cap refuses a request, one alert names the surface and the cap. The same cap is not reported again for an hour. The alert carries no address and no client, only the cap:
 
 ```
 🚦 Rate limit reached: magic-link
 The "address" cap of magic-link refused a request: more than 5 in an hour.
 Further refusals on this cap are not reported for an hour.
 Surface: magic-link | Cap: address: 5 in an hour
+```
+
+A shared budget (`claimSharedBudget`) also sends one alert in each window when its count passes half of its number. For a daily budget that is at most one alert a day. For the two hourly budgets it is at most one an hour. The alert carries no address and no client. A cap per client or per address does not send it:
+
+```
+🚦 Half of a budget used: contact-form
+The "all" cap of contact-form has counted more than 30 of 60 in an hour. When the count goes past 60, the cap refuses every request until the window ends, and the refusal alert comes. Not reported again in this window.
+Surface: contact-form | Cap: all: 60 in an hour
 ```
 
 The limiter counts in Valkey. When `CACHE_URL` is set and Valkey does not answer, the request goes through uncounted. The limiter then sends one alert, and not another for ten minutes:

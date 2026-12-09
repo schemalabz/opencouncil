@@ -1,34 +1,12 @@
-import { getPlaceSuggestions as fetchPlaceSuggestions, getPlaceDetails as fetchPlaceDetails } from './actions';
-import { ApiResult } from '@/lib/result';
+import { getPlaceSuggestions as fetchPlaceSuggestions, getPlaceDetails as fetchPlaceDetails } from '@/lib/actions/places';
+import { isRefusedLookup, placeFrom, suggestionsFrom, type PlacePoint, type PlaceSuggestionsResult } from '@/lib/google/placesShape';
 
-// Define types for Google API responses
+export type { PlaceSuggestion, PlaceSuggestionsResult } from '@/lib/google/placesShape';
+
 export type LatLng = {
     lat: number;
     lng: number;
 };
-
-export type PlaceSuggestion = {
-    id: string;
-    text: string;
-    placeId: string;
-};
-
-// The fields this module reads from a Google autocomplete prediction. The
-// server action passes Google's body through untyped.
-type PlacePrediction = {
-    place_id: string;
-    description: string;
-};
-
-// Error type for API failures
-export type PlaceSuggestionsError = {
-    type: 'API_ERROR' | 'NETWORK_ERROR';
-    message: string;
-    status?: string;
-};
-
-// Result type that can either be suggestions or an error
-export type PlaceSuggestionsResult = ApiResult<PlaceSuggestion[], PlaceSuggestionsError>;
 
 /**
  * Get place suggestions based on input text
@@ -69,37 +47,7 @@ export async function getPlaceSuggestions(
             };
         }
 
-        const response = result.data;
-
-        // Check for Google API error status (ZERO_RESULTS is not an error)
-        if (response.status !== 'OK') {
-            // ZERO_RESULTS is not an error, it's a valid response with no results
-            if (response.status === 'ZERO_RESULTS') {
-                return { data: [] };
-            }
-
-            return {
-                data: [],
-                error: {
-                    type: 'API_ERROR',
-                    message: `Google API error: ${response.status}${response.error_message ? `: ${response.error_message}` : ''}`,
-                    status: response.status
-                }
-            };
-        }
-
-        // Check if we have valid predictions
-        if (response.predictions && Array.isArray(response.predictions)) {
-            const predictions: PlacePrediction[] = response.predictions;
-            const suggestions = predictions.map((prediction) => ({
-                id: prediction.place_id,
-                placeId: prediction.place_id,
-                text: prediction.description
-            }));
-            return { data: suggestions };
-        }
-
-        return { data: [] };
+        return suggestionsFrom(result.data);
     } catch (error) {
         console.error('Error fetching place suggestions:', error);
         return {
@@ -113,11 +61,22 @@ export async function getPlaceSuggestions(
 }
 
 /**
+ * The point of a picked suggestion, or why there is none. `limitExceeded`:
+ * the cap of this client or the daily budget refused the lookup, so the
+ * reader should try again later, not pick another suggestion.
+ */
+export type PlaceDetailsResult =
+    | { ok: true; place: PlacePoint }
+    | { ok: false; reason: 'limitExceeded' | 'unavailable' };
+
+const UNAVAILABLE: PlaceDetailsResult = { ok: false, reason: 'unavailable' };
+
+/**
  * Get place details from a place ID
  */
-export async function getPlaceDetails(placeId: string, language?: string): Promise<{ text: string; coordinates: [number, number] } | null> {
+export async function getPlaceDetails(placeId: string, language?: string): Promise<PlaceDetailsResult> {
     if (!placeId) {
-        return null;
+        return UNAVAILABLE;
     }
 
     try {
@@ -127,35 +86,18 @@ export async function getPlaceDetails(placeId: string, language?: string): Promi
         // Check if the server action failed
         if (!result.success) {
             console.error('Error getting place details:', result.error);
-            return null;
+            return UNAVAILABLE;
         }
+        if (isRefusedLookup(result.data)) return { ok: false, reason: 'limitExceeded' };
 
-        const response = result.data;
-
-        // Check for Google API error status
-        if (response.status !== 'OK') {
-            console.error('Error getting place details:', response.status);
-            return null;
+        const place = placeFrom(result.data);
+        if (!place) {
+            console.error('Error getting place details:', result.data.status);
+            return UNAVAILABLE;
         }
-
-        // Check if we have a valid result
-        if (response.result && response.status === 'OK') {
-            const { formatted_address, geometry } = response.result;
-
-            if (!geometry || !geometry.location) {
-                console.error('Location geometry missing in place details');
-                return null;
-            }
-
-            return {
-                text: formatted_address,
-                coordinates: [geometry.location.lng, geometry.location.lat]
-            };
-        }
-
-        return null;
+        return { ok: true, place };
     } catch (error) {
         console.error('Error fetching place details:', error);
-        return null;
+        return UNAVAILABLE;
     }
-} 
+}
