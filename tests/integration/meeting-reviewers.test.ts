@@ -106,7 +106,6 @@ describe('setMeetingReviewer', () => {
             cityId: 'city1',
             meetingId: 'm1',
             reviewer: { id: reviewer.id, name: reviewer.name, email: reviewer.email },
-            assignedBy: admin.name,
         })
 
         await setMeetingReviewer('city1', 'm1', reviewer.id)
@@ -116,15 +115,6 @@ describe('setMeetingReviewer', () => {
 
         await setMeetingReviewer('city1', 'm1', reviewer.id)
         expect(mockSendReviewAssignedEmail).toHaveBeenCalledTimes(2)
-    })
-
-    it('names an assigner who has no name by the email address', async () => {
-        const admin = await createUser('nameless@example.com', { isSuperAdmin: true, name: null })
-        __setSessionEmail(admin.email)
-        const reviewer = await createUser('reviewer@example.com', { isSuperAdmin: true })
-
-        await setMeetingReviewer('city1', 'm1', reviewer.id)
-        expect(mockSendReviewAssignedEmail).toHaveBeenCalledWith(expect.objectContaining({ assignedBy: 'nameless@example.com' }))
     })
 
     it('sends the email only after the action has returned', async () => {
@@ -181,19 +171,20 @@ describe('sendReviewAssignedEmail', () => {
         consoleError.mockRestore()
     })
 
-    it('sends the reviewer the meeting, the city and the assigner', async () => {
-        await sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'm1', reviewer, assignedBy: 'Νίκος' })
+    it('sends the reviewer the meeting and the city', async () => {
+        await sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'm1', reviewer })
 
         expect(mockSendEmail).toHaveBeenCalledTimes(1)
         const email = mockSendEmail.mock.calls[0][0]
         expect(email.to).toBe('maria@example.com')
         expect(email.subject).toMatch(/^Νέος έλεγχος: .*, Test City$/)
         expect(email.html).toContain('Δήμος Δοκιμής')
-        expect(email.html).toContain('Νίκος σας ανέθεσε')
+        expect(email.html).toContain('Γειά σας,')
+        expect(email.html).toContain('Σας ανατέθηκε ο έλεγχος')
     })
 
     it('links to the transcript on the realm domain of the city, and to all reviews on the deployment', async () => {
-        await sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'm1', reviewer, assignedBy: null })
+        await sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'm1', reviewer })
         const greek = mockSendEmail.mock.calls[0][0].html
         expect(greek).toContain('href="https://example.com/city1/m1/transcript?realm=greece"')
         expect(greek).toContain('href="https://example.com/admin/reviews"')
@@ -203,7 +194,7 @@ describe('sendReviewAssignedEmail', () => {
         try {
             await createCity({ id: 'nicosia', status: 'supported', realm: 'cyprus' })
             await createMeeting('nicosia', { id: 'm1' })
-            await sendReviewAssignedEmail({ cityId: 'nicosia', meetingId: 'm1', reviewer, assignedBy: null })
+            await sendReviewAssignedEmail({ cityId: 'nicosia', meetingId: 'm1', reviewer })
         } finally {
             process.env.NEXTAUTH_URL = deployment
         }
@@ -212,26 +203,21 @@ describe('sendReviewAssignedEmail', () => {
         expect(cyprus).toContain('href="https://opencouncil.gr/admin/reviews"')
     })
 
-    it('greets a reviewer with no name by the local part of the email address', async () => {
-        await sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'm1', reviewer: { ...reviewer, name: null }, assignedBy: null })
-        expect(mockSendEmail.mock.calls[0][0].html).toContain('Γεια σας Maria,')
-    })
-
     it('logs and sends nothing when the meeting is gone', async () => {
-        await expect(sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'gone', reviewer, assignedBy: null })).resolves.toBeUndefined()
+        await expect(sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'gone', reviewer })).resolves.toBeUndefined()
         expect(mockSendEmail).not.toHaveBeenCalled()
         expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('no meeting city1/gone'))
     })
 
     it('logs and does not throw when the send throws', async () => {
         mockSendEmail.mockRejectedValue(new Error('Resend is down'))
-        await expect(sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'm1', reviewer, assignedBy: null })).resolves.toBeUndefined()
+        await expect(sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'm1', reviewer })).resolves.toBeUndefined()
         expect(consoleError).toHaveBeenCalledWith('Error sending review assignment email:', expect.objectContaining({ message: 'Resend is down' }))
     })
 
     it('logs a send that Resend rejects', async () => {
         mockSendEmail.mockResolvedValue({ success: false, outcome: 'rejected', message: 'invalid address' })
-        await sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'm1', reviewer, assignedBy: null })
+        await sendReviewAssignedEmail({ cityId: 'city1', meetingId: 'm1', reviewer })
         expect(consoleError).toHaveBeenCalledWith('Review assignment email to user reviewer1 failed (rejected): invalid address')
     })
 })

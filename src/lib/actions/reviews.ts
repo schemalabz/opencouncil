@@ -26,12 +26,7 @@ export async function setMeetingReviewer(
     const assigner = await getCurrentUser();
     if (reviewer && reviewer.id !== previousReviewerId && reviewer.id !== assigner?.id) {
         // After the response, so the dropdown does not wait for the email.
-        after(() => sendReviewAssignedEmail({
-            cityId,
-            meetingId,
-            reviewer,
-            assignedBy: assigner?.name || assigner?.email || null,
-        }));
+        after(() => sendReviewAssignedEmail({ cityId, meetingId, reviewer }));
     }
     return reviewer;
 }

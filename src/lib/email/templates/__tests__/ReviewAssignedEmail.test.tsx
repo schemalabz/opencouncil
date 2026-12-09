@@ -2,8 +2,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ReviewAssignedEmail, reviewAssignedSubject } from '../ReviewAssignedEmail';
 
 const props = {
-    reviewerName: 'Δημήτρης Λαμπρινός',
-    assignedBy: 'Νίκος',
     meetingLabel: 'Δημοτικό Συμβούλιο · 10 Μαρτίου 2026',
     authorityName: 'Περιφέρεια Αττικής',
     transcriptUrl: 'https://opencouncil.gr/attica/mar10_2026/transcript',
@@ -19,10 +17,10 @@ describe('the review assignment email', () => {
             .toBe('Νέος έλεγχος: Δημοτικό Συμβούλιο · 10 Μαρτίου 2026, Αττική');
     });
 
-    it('greets the reviewer in the vocative and says who assigned the review', () => {
+    it('greets the reviewer and says that the review is theirs', () => {
         const html = renderToStaticMarkup(ReviewAssignedEmail(props));
-        expect(html).toContain('Γεια σας Δημήτρη Λαμπρινό,');
-        expect(html).toContain('Νίκος σας ανέθεσε τον έλεγχο');
+        expect(html).toContain('Γειά σας,');
+        expect(html).toContain('Σας ανατέθηκε ο έλεγχος της απομαγνητοφώνησης αυτής της συνεδρίασης:');
     });
 
     it('shows the meeting under the official name of the city', () => {
@@ -36,10 +34,5 @@ describe('the review assignment email', () => {
         const html = renderToStaticMarkup(ReviewAssignedEmail(props));
         expect(anchorText(html, props.transcriptUrl)).toContain('Ανοίξτε την απομαγνητοφώνηση');
         expect(anchorText(html, props.reviewsUrl)).toContain('Όλοι οι έλεγχοι');
-    });
-
-    it('leaves out the assigner when the name is unknown', () => {
-        const html = renderToStaticMarkup(ReviewAssignedEmail({ ...props, assignedBy: null }));
-        expect(html).toContain('Σας ανατέθηκε ο έλεγχος');
     });
 });

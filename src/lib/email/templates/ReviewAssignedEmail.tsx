@@ -2,7 +2,6 @@ import * as React from 'react';
 import { Section, Heading, Text, Button, Link } from '@react-email/components';
 import { BaseTemplate } from '../components/BaseTemplate';
 import { backOfficeLink } from '../components/BackOfficeEmail';
-import { klitiki } from '@/lib/utils';
 
 // Only superadmins receive this email, and they are the OpenCouncil team, so
 // it is in Greek whatever the realm of the meeting's city.
@@ -11,8 +10,6 @@ export const reviewAssignedSubject = (meetingLabel: string, cityName: string) =>
     `Νέος έλεγχος: ${meetingLabel}, ${cityName}`;
 
 interface ReviewAssignedEmailProps {
-    reviewerName: string;
-    assignedBy: string | null;
     meetingLabel: string;
     /** The official name of the city, such as "Δήμος Χανίων" or "Περιφέρεια Αττικής". */
     authorityName: string;
@@ -21,8 +18,6 @@ interface ReviewAssignedEmailProps {
 }
 
 export const ReviewAssignedEmail = ({
-    reviewerName,
-    assignedBy,
     meetingLabel,
     authorityName,
     transcriptUrl,
@@ -33,12 +28,8 @@ export const ReviewAssignedEmail = ({
     return (
         <BaseTemplate previewText={`Νέος έλεγχος: ${meetingLabel}`}>
             <Section>
-                <Text style={text}>Γεια σας {klitiki(reviewerName)},</Text>
-                <Text style={text}>
-                    {assignedBy
-                        ? `${assignedBy} σας ανέθεσε τον έλεγχο της απομαγνητοφώνησης αυτής της συνεδρίασης:`
-                        : 'Σας ανατέθηκε ο έλεγχος της απομαγνητοφώνησης αυτής της συνεδρίασης:'}
-                </Text>
+                <Text style={text}>Γειά σας,</Text>
+                <Text style={text}>Σας ανατέθηκε ο έλεγχος της απομαγνητοφώνησης αυτής της συνεδρίασης:</Text>
             </Section>
 
             <Section style={{ backgroundColor: '#f9fafb', borderRadius: '8px', padding: '16px 24px', margin: '16px 0' }}>

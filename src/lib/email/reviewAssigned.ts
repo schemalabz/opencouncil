@@ -12,15 +12,13 @@ interface ReviewAssignment {
     cityId: string;
     meetingId: string;
     reviewer: ReviewerUser;
-    /** The name, or else the email address, of the superadmin who made the assignment. */
-    assignedBy: string | null;
 }
 
 /**
  * Tell a superadmin that the review of a meeting is now theirs. The
  * assignment stands without the email, so a failure is logged and never thrown.
  */
-export async function sendReviewAssignedEmail({ cityId, meetingId, reviewer, assignedBy }: ReviewAssignment): Promise<void> {
+export async function sendReviewAssignedEmail({ cityId, meetingId, reviewer }: ReviewAssignment): Promise<void> {
     try {
         const meeting = await getMeetingForReviewEmail({ cityId, meetingId });
         if (!meeting) {
@@ -31,8 +29,6 @@ export async function sendReviewAssignedEmail({ cityId, meetingId, reviewer, ass
         const meetingLabel = meetingDatedLabel(meeting, 'el', meeting.city.timezone);
         const cityName = getLocalizedName(meeting.city, 'el');
         const html = await renderReactEmailToHtml(ReviewAssignedEmail({
-            reviewerName: reviewer.name || reviewer.email.split('@')[0],
-            assignedBy,
             meetingLabel,
             authorityName: meeting.city.name_municipality,
             transcriptUrl: realmContentUrl(meeting.city.realm, `/${cityId}/${meetingId}/transcript`),
