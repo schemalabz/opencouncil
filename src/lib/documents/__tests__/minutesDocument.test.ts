@@ -1,7 +1,11 @@
-import { renderMinutesDocx } from '../MinutesDocx';
 import { MinutesData, MinutesSubject } from '@/lib/minutes/types';
 import { committeeWithSubstitute, councilWithAbsentPresident, youthCouncilWithAbsentMember } from '@/lib/minutes/__tests__/rollCallFixtures';
-import { docxPart } from '../../../../../tests/helpers/docx';
+import { docxPart } from '../../../../tests/helpers/docx';
+import { documentContext } from '../block';
+import { renderDocument } from '../render';
+import { MINUTES_TEMPLATE } from '../templates';
+
+const renderMinutes = (data: MinutesData) => renderDocument(MINUTES_TEMPLATE, documentContext({ minutes: data }));
 
 function makeMinutesData(overrides: Partial<MinutesData> = {}): MinutesData {
     return {
@@ -52,25 +56,22 @@ function makeSubject(overrides: Partial<MinutesSubject> = {}): MinutesSubject {
     };
 }
 
-describe('renderMinutesDocx', () => {
-    it('should produce a valid Blob for minimal data', async () => {
+describe('the minutes document', () => {
+    it('should produce a document for minimal data', async () => {
         const data = makeMinutesData();
-        const blob = await renderMinutesDocx(data);
-        expect(blob).toBeInstanceOf(Blob);
-        expect(blob.size).toBeGreaterThan(0);
-        expect(blob.type).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        const docx = await renderMinutes(data);
+        expect(docx.length).toBeGreaterThan(0);
     });
 
-    it('should produce a Blob with subjects', async () => {
+    it('should produce a document with subjects', async () => {
         const data = makeMinutesData({
             subjects: [
                 makeSubject({ subjectId: 's1', agendaItemIndex: 1, name: 'Θέμα 1' }),
                 makeSubject({ subjectId: 's2', agendaItemIndex: 2, name: 'Θέμα 2' }),
             ],
         });
-        const blob = await renderMinutesDocx(data);
-        expect(blob).toBeInstanceOf(Blob);
-        expect(blob.size).toBeGreaterThan(0);
+        const docx = await renderMinutes(data);
+        expect(docx.length).toBeGreaterThan(0);
     });
 
     it('should handle subjects with full data', async () => {
@@ -138,11 +139,11 @@ describe('renderMinutesDocx', () => {
             ],
         });
 
-        const blob = await renderMinutesDocx(data);
-        expect(blob).toBeInstanceOf(Blob);
-        // Full data should produce a larger blob than empty data
-        const minimalBlob = await renderMinutesDocx(makeMinutesData());
-        expect(blob.size).toBeGreaterThan(minimalBlob.size);
+        const docx = await renderMinutes(data);
+        expect(docx.length).toBeGreaterThan(0);
+        // Full data should produce a larger file than empty data
+        const minimal = await renderMinutes(makeMinutesData());
+        expect(docx.length).toBeGreaterThan(minimal.length);
     });
 
     it('should handle beforeAgenda subjects', async () => {
@@ -156,9 +157,8 @@ describe('renderMinutesDocx', () => {
                 }),
             ],
         });
-        const blob = await renderMinutesDocx(data);
-        expect(blob).toBeInstanceOf(Blob);
-        expect(blob.size).toBeGreaterThan(0);
+        const docx = await renderMinutes(data);
+        expect(docx.length).toBeGreaterThan(0);
     });
 
     it('should handle subjects with attendance but no votes', async () => {
@@ -174,25 +174,24 @@ describe('renderMinutesDocx', () => {
                 }),
             ],
         });
-        const blob = await renderMinutesDocx(data);
-        expect(blob).toBeInstanceOf(Blob);
+        const docx = await renderMinutes(data);
+        expect(docx.length).toBeGreaterThan(0);
     });
 
     it('should handle no administrativeBody', async () => {
         const data = makeMinutesData({ administrativeBody: null });
-        const blob = await renderMinutesDocx(data);
-        expect(blob).toBeInstanceOf(Blob);
-        expect(blob.size).toBeGreaterThan(0);
+        const docx = await renderMinutes(data);
+        expect(docx.length).toBeGreaterThan(0);
     });
 });
 
 /** The rendered text lives in word/document.xml inside the docx zip. */
 async function docxText(data: MinutesData): Promise<string> {
-    const blob = await renderMinutesDocx(data);
-    return docxPart(blob);
+    const docx = await renderMinutes(data);
+    return docxPart(docx);
 }
 
-describe('MinutesDocx TOC order', () => {
+describe('minutes TOC order', () => {
     it('orders numbered subjects by section, then by number', async () => {
         const text = await docxText(makeMinutesData({
             subjects: [
@@ -222,7 +221,7 @@ describe('MinutesDocx TOC order', () => {
     });
 });
 
-describe('MinutesDocx TOC page links', () => {
+describe('minutes TOC page links', () => {
     const decision = { decisionNumber: '425/2026', protocolNumber: null, excerpt: null, references: null, voteResultPhrase: null };
 
     it('makes each TOC page number a link to its subject heading, which Word needs `\\h` for', async () => {
@@ -243,7 +242,7 @@ describe('MinutesDocx TOC page links', () => {
     });
 });
 
-describe('MinutesDocx decision number', () => {
+describe('minutes decision number', () => {
     it('renders decisionNumber, not protocolNumber', async () => {
         const text = await docxText(makeMinutesData({
             subjects: [makeSubject({
@@ -266,8 +265,8 @@ describe('MinutesDocx decision number', () => {
 
 /** Every visible text run of the rendered document, in order. */
 async function docxRuns(data: MinutesData): Promise<string[]> {
-    const blob = await renderMinutesDocx(data);
-    const xml = await docxPart(blob);
+    const docx = await renderMinutes(data);
+    const xml = await docxPart(docx);
     // Match `<w:t>` and `<w:t attr>` only. A bare `<w:t` prefix also matches
     // `<w:tbl>`, `<w:tblPr>` and `<w:tc>`, and pulls table and drawing XML into the runs.
     return [...xml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m => m[1]);
@@ -278,7 +277,7 @@ async function docxRuns(data: MinutesData): Promise<string[]> {
  *
  * `MinutesData` grew `subjects[].discussion` and `proceduralVotes` for the
  * decisions page, and the renderer is supposed to ignore both. The assertions
- * above this point check that a Blob comes back with a non-zero size, which
+ * above this point check that a file comes back with a non-zero size, which
  * stays true when the renderer starts reading a new field, renames every
  * heading, or drops a whole section — so they cannot answer that question.
  *
@@ -286,7 +285,7 @@ async function docxRuns(data: MinutesData): Promise<string[]> {
  * and the rendered runs must come back identical. That survives unrelated
  * additions to the document, which a snapshot would not.
  */
-describe('MinutesDocx output', () => {
+describe('minutes output', () => {
     const member = (personId: string, name: string) =>
         ({ personId, name, party: 'ΝΔ', partyLabel: 'ΝΔ' });
 
@@ -352,7 +351,7 @@ describe('MinutesDocx output', () => {
  * The roll call the minutes print before the first subject, run by run. The
  * decisions page reads the same lines, so a change here is a change there too.
  */
-describe('MinutesDocx roll call', () => {
+describe('minutes roll call', () => {
     it('prints a committee the mayor presides, with a substitute sitting in', async () => {
         expect(await docxRuns(committeeWithSubstitute())).toMatchSnapshot();
     });
@@ -416,7 +415,7 @@ describe('MinutesDocx roll call', () => {
     });
 });
 
-describe('MinutesDocx vote result from the phrase', () => {
+describe('minutes vote result from the phrase', () => {
     const member = (personId: string, name: string) =>
         ({ personId, name, party: null, partyLabel: null });
 

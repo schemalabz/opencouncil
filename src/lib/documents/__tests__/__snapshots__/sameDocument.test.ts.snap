@@ -40,10 +40,9 @@ exports[`the minutes are the same document, every part 1`] = `
   "docProps/core.xml": "<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <dc:title>12η Τακτική</dc:title>
-<dc:subject>Πρακτικά</dc:subject>
 <dc:creator>OpenCouncil</dc:creator>
 <dc:description>Πρακτικά Συνεδρίασης</dc:description>
-<cp:lastModifiedBy>Un-named</cp:lastModifiedBy>
+<cp:lastModifiedBy>OpenCouncil</cp:lastModifiedBy>
 <cp:revision>1</cp:revision>
 <dcterms:created xsi:type="dcterms:W3CDTF">«time»</dcterms:created>
 <dcterms:modified xsi:type="dcterms:W3CDTF">«time»</dcterms:modified>
@@ -4416,10 +4415,8 @@ exports[`the transcript is the same document, every part 1`] = `
   "docProps/core.xml": "<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <dc:title>12η Τακτική · 21/07/2026</dc:title>
-<dc:subject>Council Meeting</dc:subject>
 <dc:creator>OpenCouncil</dc:creator>
-<cp:keywords>council, meeting, transcript</cp:keywords>
-<dc:description>Council Meeting Transcript</dc:description>
+<dc:description>Απομαγνητοφώνηση</dc:description>
 <cp:lastModifiedBy>OpenCouncil</cp:lastModifiedBy>
 <cp:revision>1</cp:revision>
 <dcterms:created xsi:type="dcterms:W3CDTF">«time»</dcterms:created>
