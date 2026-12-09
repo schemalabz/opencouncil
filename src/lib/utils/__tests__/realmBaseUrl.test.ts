@@ -2,7 +2,7 @@ const mockEnv = { NEXTAUTH_URL: 'https://opencouncil.gr' };
 
 jest.mock('@/env.mjs', () => ({ env: mockEnv }));
 
-import { realmBaseUrl } from '../realmBaseUrl';
+import { realmBaseUrl, realmContentUrl } from '../realmBaseUrl';
 
 describe('realmBaseUrl', () => {
     beforeEach(() => {
@@ -40,5 +40,19 @@ describe('realmBaseUrl', () => {
         mockEnv.NEXTAUTH_URL = 'https://opencouncil.gr/';
         expect(realmBaseUrl(null)).toBe('https://opencouncil.gr');
         expect(realmBaseUrl()).toBe('https://opencouncil.gr');
+    });
+});
+
+describe('realmContentUrl', () => {
+    it("links to the realm's own domain with no override on production", () => {
+        mockEnv.NEXTAUTH_URL = 'https://opencouncil.gr';
+        expect(realmContentUrl('cyprus', '/nicosia')).toBe('https://opencouncil.cy/nicosia');
+        expect(realmContentUrl('greece', '/athens')).toBe('https://opencouncil.gr/athens');
+    });
+
+    it('names the realm on a preview, so a city of any realm opens there', () => {
+        mockEnv.NEXTAUTH_URL = 'https://pr-12.opencouncil.dev';
+        expect(realmContentUrl('cyprus', '/nicosia')).toBe('https://pr-12.opencouncil.dev/nicosia?realm=cyprus');
+        expect(realmContentUrl('greece', '/athens')).toBe('https://pr-12.opencouncil.dev/athens?realm=greece');
     });
 });

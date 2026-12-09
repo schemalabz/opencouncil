@@ -4,8 +4,8 @@ import { getTranslations } from 'next-intl/server'
 import { getSupportedCitiesWithLogosCached, getAboutPageStatsCached, getGitHubStatsCached } from '@/lib/cache/queries'
 import { withCanonicalUrl } from '@/lib/utils/hreflang'
 import { getRealm } from '@/lib/realm.server'
-import { getRealmBaseUrl, getRealmStage } from '@/lib/realm'
-import { realmBaseUrl } from '@/lib/utils/realmBaseUrl'
+import { getRealmStage } from '@/lib/realm'
+import { realmContentUrl } from '@/lib/utils/realmBaseUrl'
 import type { Realm } from '@prisma/client'
 import { buildOgImageUrl } from '@/lib/og/locale'
 
@@ -71,9 +71,7 @@ export async function generateMetadata(
  */
 function cityHref(city: { id: string; realm: Realm }, currentRealm: Realm): string {
     if (!city.realm || city.realm === currentRealm) return `/${city.id}`
-    const base = realmBaseUrl(city.realm)
-    const canonical = base === getRealmBaseUrl(city.realm)
-    return `${base}/${city.id}${canonical ? '' : `?realm=${city.realm}`}`
+    return realmContentUrl(city.realm, `/${city.id}`)
 }
 
 export default async function AboutPage() {

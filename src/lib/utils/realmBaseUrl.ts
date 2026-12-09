@@ -13,8 +13,9 @@ import { getRealmBaseUrl, isRealmApexHost } from '@/lib/realm';
  *
  * On a preview or localhost `NEXTAUTH_URL` is not a production apex and wins,
  * so links stay on the instance under review. That instance has one realm, so
- * a link to another realm's content opens there in Greek — append `?realm=…`
- * when that matters. A null realm keeps the configured host as is.
+ * a link to another realm's content opens there in Greek — use
+ * `realmContentUrl` when that matters. A null realm keeps the configured host
+ * as is.
  */
 export function realmBaseUrl(realm?: Realm | null): string {
     try {
@@ -26,4 +27,14 @@ export function realmBaseUrl(realm?: Realm | null): string {
         if (!realm) throw new Error('NEXTAUTH_URL is unset or malformed, and no realm was given to fall back to');
     }
     return getRealmBaseUrl(realm!);
+}
+
+/**
+ * Absolute URL of a page of `realm`'s content, such as `/${cityId}`.
+ * On a preview or localhost it adds `?realm=…`, because the host serves the
+ * realm of its override cookie and a city page of another realm returns 404.
+ */
+export function realmContentUrl(realm: Realm, path: string): string {
+    const base = realmBaseUrl(realm);
+    return base === getRealmBaseUrl(realm) ? `${base}${path}` : `${base}${path}?realm=${realm}`;
 }

@@ -2,6 +2,7 @@ import 'server-only';
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/db/prisma';
 import { peopleOnly } from '@/lib/db/types/user';
+import { meetingNameSelect } from '@/lib/db/types/meeting';
 
 export const reviewerUserSelect = {
   id: true,
@@ -29,6 +30,21 @@ export async function getSuperAdmins(): Promise<ReviewerUser[]> {
     where: { isSuperAdmin: true, ...peopleOnly },
     select: reviewerUserSelect,
     orderBy: { name: 'asc' },
+  });
+}
+
+const reviewEmailMeetingSelect = {
+  ...meetingNameSelect,
+  city: { select: { name: true, name_en: true, name_municipality: true, realm: true, timezone: true } },
+} satisfies Prisma.CouncilMeetingSelect;
+
+export type ReviewEmailMeeting = Prisma.CouncilMeetingGetPayload<{ select: typeof reviewEmailMeetingSelect }>;
+
+/** The meeting and city fields that the review assignment email shows. */
+export async function getMeetingForReviewEmail({ cityId, meetingId }: MeetingId): Promise<ReviewEmailMeeting | null> {
+  return prisma.councilMeeting.findUnique({
+    where: { cityId_id: { cityId, id: meetingId } },
+    select: reviewEmailMeetingSelect,
   });
 }
 
