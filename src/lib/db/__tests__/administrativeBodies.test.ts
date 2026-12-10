@@ -405,6 +405,63 @@ describe('the body writers save the document send settings with the body', () =>
     });
 });
 
+/**
+ * The template of a document and the days that its minutes wait are for a
+ * superadmin only (#1036, G5). The three writers ask for a superadmin when a
+ * setting names one of them, whatever its value, and for nobody more when no
+ * setting does.
+ */
+describe('the template and the wait of a document are for a superadmin', () => {
+    const plain = [{ kind: 'minutes' as const, enabled: false, recipientEmails: [] }];
+    const superadminFields = [
+        ['a template', { templateId: 'tpl-1' }],
+        ['no template', { templateId: null }],
+        ['a wait', { maxWaitDays: 10 }],
+        ['the default wait', { maxWaitDays: null }],
+    ] as const;
+    const asksForSuperadmin = () => mockWithUserAuthorizedToEdit.mock.calls.some(([scope]) => Object.keys(scope).length === 0);
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockFindUniqueOrThrow.mockResolvedValue({ cityId: 'zografou', type: 'council', tier: 'primary' });
+        mockUpdate.mockImplementation(async ({ data }: { data: unknown }) => ({ id: 'body-1', ...(data as object) }));
+        mockSettingFindMany.mockResolvedValue([]);
+        mockSettingUpsert.mockResolvedValue({});
+        // A city admin and a body admin pass their own check, and no superadmin check.
+        mockWithUserAuthorizedToEdit.mockImplementation(async (scope: object) => {
+            if (Object.keys(scope).length === 0) throw new Error('Not authorized');
+        });
+    });
+
+    it.each(superadminFields)('refuses %s from a city admin and from a body admin, and writes nothing', async (_name, field) => {
+        const settings = [{ ...plain[0], ...field }];
+        await expect(editAdministrativeBody('body-1', { name: 'x' }, settings)).rejects.toThrow('Not authorized');
+        await expect(editAdministrativeBodyContacts('body-1', {}, settings)).rejects.toThrow('Not authorized');
+        expect(mockUpdate).not.toHaveBeenCalled();
+        expect(mockSettingUpsert).not.toHaveBeenCalled();
+    });
+
+    it('asks for no superadmin when the settings name neither, and leaves the stored values', async () => {
+        await editAdministrativeBody('body-1', { name: 'x' }, plain);
+        await editAdministrativeBodyContacts('body-1', {}, plain);
+        expect(asksForSuperadmin()).toBe(false);
+        // Prisma leaves a column whose value is undefined as it is
+        expect(mockSettingUpsert.mock.calls[0][0].update).toEqual({ enabled: false, recipientEmails: [] });
+        expect(mockSettingUpsert.mock.calls[0][0].update.templateId).toBeUndefined();
+    });
+
+    it('writes the template and the wait of a superadmin, and clears them with null', async () => {
+        mockWithUserAuthorizedToEdit.mockResolvedValue(true);
+        await editAdministrativeBody('body-1', { name: 'x' }, [{ ...plain[0], templateId: 'tpl-1', maxWaitDays: 10 }]);
+        expect(asksForSuperadmin()).toBe(true);
+        expect(mockSettingUpsert.mock.calls[0][0].update).toMatchObject({ templateId: 'tpl-1', maxWaitDays: 10 });
+        expect(mockSettingUpsert.mock.calls[0][0].create).toMatchObject({ templateId: 'tpl-1', maxWaitDays: 10 });
+
+        await editAdministrativeBodyContacts('body-1', {}, [{ ...plain[0], templateId: null, maxWaitDays: null }]);
+        expect(mockSettingUpsert.mock.calls[1][0].update).toMatchObject({ templateId: null, maxWaitDays: null });
+    });
+});
+
 /** A route answers a NotFoundError with 404, where a plain Error was a 500. */
 describe('a write to a body that does not exist', () => {
     beforeEach(() => {

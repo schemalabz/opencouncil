@@ -11,7 +11,7 @@ export const minutesDueAtFixture = new Date('2026-03-14T22:00:00Z');
 
 /** A setting switched on well before the meeting. */
 export function setting(kind: DocumentKind, overrides: Partial<DocumentSendSettingRow> = {}): DocumentSendSettingRow {
-    return { kind, enabled: true, enabledAt: new Date('2026-01-01T00:00:00Z'), recipientEmails: ['clerk@example.org'], ...overrides };
+    return { kind, enabled: true, enabledAt: new Date('2026-01-01T00:00:00Z'), recipientEmails: ['clerk@example.org'], templateId: null, maxWaitDays: null, ...overrides };
 }
 
 type TaskRow = ReadinessFacts['taskStatuses'][number];

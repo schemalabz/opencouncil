@@ -301,10 +301,43 @@ model DocumentSendSetting {
   enabledAt DateTime @default(now())
   /// The first address is To, the rest are CC.
   recipientEmails String[] @default([])
+  /// The document that this send carries (#1036). Null: the document of the
+  /// kind as the code defines it (templateOf in src/lib/documents/templates.ts).
+  /// Only a superadmin sets it.
+  template   DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  templateId String?
+  /// The minutes go out no later than this many calendar days after the
+  /// meeting, complete or not. Null: MINUTES_THRESHOLD_DAYS. Only a superadmin sets it.
+  maxWaitDays Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([administrativeBodyId, kind])
+  @@index([templateId])
+}
+
+/// The pages around the blocks of a document: a key of LAYOUTS in
+/// src/lib/documents/docx/layout.ts.
+enum DocumentLayout {
+  plain
+  book
+}
+
+/// A document as a list of blocks in an order (#1036). It belongs to no city:
+/// a send of any body can use it. Only a superadmin writes it.
+model DocumentTemplate {
+  id        String   @id @default(cuid())
+  /// What the document is, in Greek. The properties of the file hold it.
+  name      String   @unique
+  layout    DocumentLayout
+  /// The blocks in the order of the print: [{ type, settings? }]. `type` is a
+  /// block of src/lib/documents/blocks, and `settings` holds the value of each
+  /// choice of that block. Checked on each write and each read (templateBlocksSchema).
+  blocks    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sendSettings DocumentSendSetting[]
 }
 
 /// pending: claimed, and the email has not gone out. sending: the email is

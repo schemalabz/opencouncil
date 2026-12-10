@@ -1,3 +1,5 @@
+import type { DocumentKind, DocumentLayout, Prisma } from '@prisma/client';
+import { templateBlocksSchema } from '@/lib/zod-schemas/documentTemplate';
 import type { Layout } from './docx/layout';
 
 /** A document: its blocks in the order of the print, and for each block the value of its choices. */
@@ -33,3 +35,26 @@ export const MINUTES_TEMPLATE: DocumentTemplate = {
         { type: 'epilogue' },
     ],
 };
+
+/** The document of each kind as the code defines it: what a send with no template of its own carries. */
+export const BUILT_IN_TEMPLATES = {
+    transcript: TRANSCRIPT_TEMPLATE,
+    minutes: MINUTES_TEMPLATE,
+} as const satisfies Record<DocumentKind, DocumentTemplate>;
+
+/** A row of the DocumentTemplate table, as far as a render reads it. */
+export interface StoredTemplate {
+    name: string;
+    layout: DocumentLayout;
+    blocks: Prisma.JsonValue;
+}
+
+/**
+ * The document of a send: the template that a superadmin gave it, or the
+ * document of its kind. No other code reads a send with no template, so the
+ * documents of today need no row in the database.
+ */
+export function templateOf(kind: DocumentKind, stored: StoredTemplate | null | undefined): DocumentTemplate {
+    if (!stored) return BUILT_IN_TEMPLATES[kind];
+    return { name: stored.name, layout: stored.layout, blocks: templateBlocksSchema.parse(stored.blocks) };
+}

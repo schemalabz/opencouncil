@@ -203,6 +203,18 @@ async function withBodyTypeAllowed(cityId: string, type: AdministrativeBodyType)
 }
 
 /**
+ * The template of a document and the days that its minutes wait are for a
+ * superadmin only (#1036). A request from any other person that names one of
+ * them is refused, whatever its value: the form of a city admin or a body
+ * admin never sends them.
+ */
+async function withSuperadminForDocumentFields(settings: DocumentSendSettingInput[] | undefined): Promise<void> {
+    if (settings?.some(setting => setting.templateId !== undefined || setting.maxWaitDays !== undefined)) {
+        await withUserAuthorizedToEdit({});
+    }
+}
+
+/**
  * Create a body with no auth check, for a caller that has already authorized
  * the write: {@link createAdministrativeBody} after its session gate, and the
  * MCP admin tools, which carry a token instead of a session.
@@ -232,6 +244,7 @@ export async function createAdministrativeBody(
 ): Promise<AdministrativeBodyWithSettings> {
     await withUserAuthorizedToEdit({ cityId: body.cityId });
     if (tierNeedsSuperadmin(newAdministrativeBodyData(body), null)) await withUserAuthorizedToEdit({});
+    await withSuperadminForDocumentFields(documentSendSettings);
     return createAdministrativeBodyDirect(body, documentSendSettings);
 }
 
@@ -297,6 +310,7 @@ export async function editAdministrativeBody(
     const stored = await getStoredBody(id);
     await withUserAuthorizedToEdit({ cityId: stored.cityId });
     if (tierNeedsSuperadmin({ type: edit.type ?? stored.type, tier: edit.tier ?? stored.tier }, stored)) await withUserAuthorizedToEdit({});
+    await withSuperadminForDocumentFields(documentSendSettings);
     return editAdministrativeBodyDirect(id, edit, documentSendSettings, stored);
 }
 
@@ -319,6 +333,7 @@ export async function editAdministrativeBodyContacts(
     if (!existingBody) throw new NotFoundError('Administrative body not found');
 
     await withUserAuthorizedToEdit({ cityId: existingBody.cityId, administrativeBodyId: id });
+    await withSuperadminForDocumentFields(documentSendSettings);
     if (contacts.notificationBehavior !== undefined && !isSecondaryBody(existingBody)) {
         throw new BadRequestError('The notification behaviour of this body is set by the city admin');
     }

@@ -167,7 +167,7 @@ export default function AdministrativeBodiesList({ cityId, authorityType, bodies
                     notificationBehavior: values.notificationBehavior,
                     showUnreviewedTranscript: values.showUnreviewedTranscript,
                     diavgeiaUnitIds: values.diavgeiaUnitIds,
-                    documentSendSettings: documentSendSettingsFromCards(values.documentSendSettings),
+                    documentSendSettings: documentSendSettingsFromCards(values.documentSendSettings, { superadmin: isSuperAdmin }),
                 } satisfies z.input<typeof administrativeBodySchema>),
             })
 
@@ -361,7 +361,7 @@ export default function AdministrativeBodiesList({ cityId, authorityType, bodies
                                     </FormItem>
                                 )}
                             />
-                            <DocumentSendFields form={form} authorityType={authorityType} />
+                            <DocumentSendFields form={form} authorityType={authorityType} superadmin={isSuperAdmin} />
                             <FormField
                                 control={form.control}
                                 name="notificationBehavior"

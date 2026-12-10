@@ -42,7 +42,7 @@ const FULL_BODY = {
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     documentSendSettings: [
-        { kind: 'transcript' as const, enabled: true, enabledAt: new Date('2026-01-01'), recipientEmails: ['secretary@example.org'] },
+        { kind: 'transcript' as const, enabled: true, enabledAt: new Date('2026-01-01'), recipientEmails: ['secretary@example.org'], templateId: null, maxWaitDays: null },
     ],
 };
 

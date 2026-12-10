@@ -10,6 +10,8 @@ import enValidation from '../../../../messages/en/validation.json';
 
 let mockSession: { user: { isSuperAdmin: boolean } } | null = null;
 jest.mock('next-auth/react', () => ({ useSession: () => ({ data: mockSession }) }));
+const mockTemplateOptions = jest.fn();
+jest.mock('@/lib/actions/documentTemplates', () => ({ getDocumentTemplateOptions: () => mockTemplateOptions() }));
 
 const messages = { ...enMain, admin: enAdmin, validation: enValidation } as AbstractIntlMessages;
 const fetchMock = jest.fn();
@@ -25,6 +27,8 @@ beforeAll(() => {
 beforeEach(() => {
     fetchMock.mockReset();
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: 'b1' }) });
+    mockTemplateOptions.mockReset();
+    mockTemplateOptions.mockResolvedValue([{ id: 'tpl-1', name: 'Πρακτικά Επιτροπής', layout: 'plain' }]);
 });
 
 const BODY: AdministrativeBodyWithSendSettings = {
@@ -161,5 +165,48 @@ describe('the body form of a region (#993)', () => {
         renderList();
         await openNew();
         expect(await typeOptions()).toEqual(['City Council', 'Municipal Committee', 'Municipal Community', 'Municipal Youth Council']);
+    });
+});
+
+// G5 of #1036: the template and the wait of a send are for a superadmin.
+describe('the template and the wait of a document in the body form (#1036)', () => {
+    afterEach(() => { mockSession = null; });
+
+    it('lets a superadmin give the minutes of a body a template and a wait, and sends both', async () => {
+        mockSession = { user: { isSuperAdmin: true } };
+        renderList([BODY]);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Body' }));
+
+        // The list of the templates arrives after the form opens
+        await screen.findAllByText('Document template');
+        const template = screen.getAllByRole('combobox').findIndex(box => box.textContent?.includes('Minutes (default)'));
+        expect(template).toBeGreaterThan(-1);
+        await choose(template, 'Πρακτικά Επιτροπής');
+        fireEvent.change(screen.getByLabelText('Maximum wait (days)'), { target: { value: '10' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        const { documentSendSettings } = sentBody();
+        expect(documentSendSettings).toEqual(expect.arrayContaining([
+            expect.objectContaining({ kind: 'minutes', templateId: 'tpl-1', maxWaitDays: 10 }),
+            expect.objectContaining({ kind: 'transcript', templateId: null, maxWaitDays: null }),
+        ]));
+    });
+
+    it('shows a city admin no template and no wait, and sends neither', async () => {
+        renderList([BODY]);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Body' }));
+        await screen.findByPlaceholderText('Body Name');
+
+        expect(screen.queryByText('Document template')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Maximum wait (days)')).not.toBeInTheDocument();
+        expect(mockTemplateOptions).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        for (const setting of sentBody().documentSendSettings) {
+            expect(setting).not.toHaveProperty('templateId');
+            expect(setting).not.toHaveProperty('maxWaitDays');
+        }
     });
 });

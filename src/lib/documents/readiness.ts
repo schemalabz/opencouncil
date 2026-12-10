@@ -9,7 +9,7 @@ import { localCalendarDate } from '@/lib/formatters/time';
 import { takesPlace } from '@/lib/meetingLifecycleRules';
 import { takesNoDecisions } from '@/lib/tasks/pollDecisionsBackoff';
 import { authorityHasDocument } from '@/lib/utils/authority';
-import { MINUTES_THRESHOLD_DAYS, settingAppliesTo, type DocumentSendRule } from './settings';
+import { MINUTES_THRESHOLD_DAYS, maxWaitDaysOf, settingAppliesTo, type DocumentSendRule } from './settings';
 
 /** The columns of a meeting that the rules read. */
 export interface ReadinessMeeting {
@@ -88,19 +88,20 @@ export type DocumentAutomation = 'reviewChoice' | 'whenReady';
 
 /**
  * The moment the minutes go out with or without every decision: the start of
- * the MINUTES_THRESHOLD_DAYS-th calendar day after the meeting, in the city's
- * timezone. A meeting on 1 Oct is due at 00:00 on 6 Oct, local time, so the
- * daily cron of 6 Oct sends it, whatever hour the meeting began.
+ * the `days`-th calendar day after the meeting, in the city's timezone. With
+ * the 5 days of MINUTES_THRESHOLD_DAYS, a meeting on 1 Oct is due at 00:00 on
+ * 6 Oct, local time, so the daily cron of 6 Oct sends it, whatever hour the
+ * meeting began. A body can have its own number of days (maxWaitDaysOf).
  */
-export function minutesDueAt(meetingDate: Date, timeZone: string): Date {
+export function minutesDueAt(meetingDate: Date, timeZone: string, days: number = MINUTES_THRESHOLD_DAYS): Date {
     const [year, month, day] = localCalendarDate(meetingDate, timeZone).split('-').map(Number);
-    const dueDay = new Date(Date.UTC(year, month - 1, day + MINUTES_THRESHOLD_DAYS)).toISOString().slice(0, 10);
+    const dueDay = new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
     return fromZonedTime(`${dueDay}T00:00:00`, timeZone);
 }
 
 const transcriptRule: DocumentRule = () => ({ state: 'complete' });
 
-const minutesRule: DocumentRule = ({ meeting, subjects, hasAgenda, summarized, pollable, polledAfterSummarize, now }) => {
+const minutesRule: DocumentRule = ({ setting, meeting, subjects, hasAgenda, summarized, pollable, polledAfterSummarize, now }) => {
     if (!summarized) return { state: 'wait', reason: 'summarize', dueAt: null };
     // A λογοδοσία takes no decisions, so its minutes are complete once
     // summarized, whatever its agenda holds: no poll fetches decisions for it,
@@ -111,7 +112,7 @@ const minutesRule: DocumentRule = ({ meeting, subjects, hasAgenda, summarized, p
     if (subjects.length === 0) return hasAgenda ? { state: 'complete' } : { state: 'wait', reason: 'agenda', dueAt: null };
     const missingSubjectIds = undecidedSubjectIds({ subjects });
     if (missingSubjectIds.length === 0) return { state: 'complete' };
-    const dueAt = minutesDueAt(meeting.dateTime, meeting.city.timezone);
+    const dueAt = minutesDueAt(meeting.dateTime, meeting.city.timezone, maxWaitDaysOf(setting));
     if (now.getTime() < dueAt.getTime()) return { state: 'wait', reason: 'decisions', dueAt };
     // Due: one poll first looks for the decisions of the subjects that the
     // summarize added, so the minutes do not list as missing what Diavgeia has.

@@ -1104,7 +1104,15 @@
                     "name": "Minutes",
                     "description": "Sent when every subject has its decision, or at the latest {days} days after the meeting, with the subjects that have no decision yet."
                 }
-            }
+            },
+            "template": "Document template",
+            "templateDescription": "It sets what the document of the body contains, in the download from the platform and in the email. You make the templates on the \"Document templates\" page of the admin area.",
+            "builtInTemplate": {
+                "transcript": "Transcript (default)",
+                "minutes": "Minutes (default)"
+            },
+            "maxWaitDays": "Maximum wait (days)",
+            "maxWaitDaysDescription": "How many days after the meeting the minutes wait for the decisions before they go out incomplete. Empty: {days} days."
         },
         "submitting": "Submitting...",
         "update": "Update",

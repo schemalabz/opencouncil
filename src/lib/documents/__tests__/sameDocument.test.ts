@@ -20,6 +20,8 @@ jest.mock('@/lib/db/meetings', () => ({ getCouncilMeeting: (...a: unknown[]) => 
 jest.mock('@/lib/db/transcript', () => ({ getTranscript: (...a: unknown[]) => mockGetTranscript(...a) }));
 jest.mock('@/lib/db/cities', () => ({ getCity: (...a: unknown[]) => mockGetCity(...a) }));
 jest.mock('@/lib/db/people', () => ({ getPeopleOfCityForContent: (...a: unknown[]) => mockGetPeopleOfCityForContent(...a) }));
+// No body of these tests has a template of its own: each prints the document of its kind.
+jest.mock('@/lib/db/prisma', () => ({ __esModule: true, default: { documentSendSetting: { findFirst: jest.fn().mockResolvedValue(null) } } }));
 // The minutes of these tests come from fixtures, not from the database.
 jest.mock('@/lib/minutes/getMinutesData', () => ({ getMinutesData: jest.fn() }));
 jest.mock('next-intl/server', () => ({

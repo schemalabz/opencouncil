@@ -3,7 +3,7 @@ import { AdministrativeBodyType, BodyTier, DocumentKind, NotificationBehavior } 
 import { decisionConventionsRecordSchema, decisionConventionsSchema } from '@/lib/decisionConventions';
 import { TIER_SCOPES } from '@/lib/utils/bodyTier';
 import { parseChannelRef } from '@/lib/utils/youtube';
-import { DOCUMENT_KINDS, splitRecipients } from '@/lib/documents/settings';
+import { DOCUMENT_KINDS, MAX_WAIT_DAYS_LIMIT, splitRecipients } from '@/lib/documents/settings';
 import type { DocumentSendSettingRow } from '@/lib/db/types/documentSend';
 import { blankToNull, webUrl } from './primitives';
 import { vmsg } from './messages';
@@ -50,12 +50,21 @@ export const bodyPlaceValue = z.string().trim().max(200);
 // In a request, an absent channel stays as it is. An empty string or null clears it.
 const youtubeChannelUrlRequest = blankToNull(z.union([youtubeChannelUrlValue, z.literal('')]));
 
+/** The longest wait of the minutes of a body, as the form and the routes take it. */
+export const maxWaitDaysValue = z.number().int().min(1).max(MAX_WAIT_DAYS_LIMIT);
+
 // One document of the "Αποστολή Εγγράφων" section, as the routes receive it.
 // An enabled document needs somebody to send it to.
+// `templateId` and `maxWaitDays` are for a superadmin only (#1036): the writers
+// in src/lib/db/administrativeBodies.ts refuse them from any other person.
+// Absent: the stored value stays. Null: the document of the kind, and
+// MINUTES_THRESHOLD_DAYS.
 export const documentSendSettingInputSchema = z.object({
     kind: z.enum(DocumentKind),
     enabled: z.boolean(),
     recipientEmails: z.array(z.email()),
+    templateId: z.string().min(1).max(64).nullable().optional(),
+    maxWaitDays: maxWaitDaysValue.nullable().optional(),
 }).refine(setting => !setting.enabled || setting.recipientEmails.length > 0, {
     error: 'An enabled document needs at least one recipient',
     path: ['recipientEmails'],
@@ -116,10 +125,14 @@ export function splitEmailList(value: string): string[] {
 // One card of the "Αποστολή Εγγράφων" section: the switch, the To address and
 // the comma-separated CC list. The addresses are checked whenever they are
 // typed; a To address is required only for a document that is switched on.
+// The template and the days show for a superadmin only (#1036). Null is the
+// document of the kind, and MINUTES_THRESHOLD_DAYS.
 export const documentSendCardSchema = z.object({
     enabled: z.boolean(),
     to: z.string().trim(),
     cc: z.string(),
+    templateId: z.string().nullable(),
+    maxWaitDays: maxWaitDaysValue.nullable(),
 }).superRefine((card, ctx) => {
     if (card.enabled && card.to === '') {
         ctx.addIssue({ code: 'custom', path: ['to'], message: vmsg('documentRecipientRequired') });
@@ -145,19 +158,30 @@ export function documentSendCardsFromSettings(settings: DocumentSendSettingRow[]
     for (const kind of DOCUMENT_KINDS) {
         const setting = settings?.find(s => s.kind === kind);
         const { to, cc } = splitRecipients(setting?.recipientEmails ?? []);
-        cards[kind] = { enabled: setting?.enabled ?? false, to: to ?? '', cc: cc.join(', ') };
+        cards[kind] = {
+            enabled: setting?.enabled ?? false,
+            to: to ?? '',
+            cc: cc.join(', '),
+            templateId: setting?.templateId ?? null,
+            maxWaitDays: setting?.maxWaitDays ?? null,
+        };
     }
     return cards;
 }
 
-/** The request body of the routes from the cards of the form. */
-export function documentSendSettingsFromCards(cards: DocumentSendCards): DocumentSendSettingInput[] {
+/**
+ * The request body of the routes from the cards of the form. Only the form of
+ * a superadmin sends the template and the days: the routes refuse them from
+ * any other person, and a request without them leaves the stored values.
+ */
+export function documentSendSettingsFromCards(cards: DocumentSendCards, { superadmin = false }: { superadmin?: boolean } = {}): DocumentSendSettingInput[] {
     return DOCUMENT_KINDS.map(kind => {
         const card = cards[kind];
         return {
             kind,
             enabled: card.enabled,
             recipientEmails: [...(card.to.trim() ? [card.to.trim()] : []), ...splitEmailList(card.cc)],
+            ...(superadmin ? { templateId: card.templateId, maxWaitDays: card.maxWaitDays } : {}),
         };
     });
 }

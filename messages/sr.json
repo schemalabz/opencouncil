@@ -1095,6 +1095,14 @@
             "cc": "Копија (CC)",
             "ccPlaceholder": "email1@municipality.gr, email2@municipality.gr",
             "ccDescription": "Додатне адресе, одвојене зарезима.",
+            "template": "Шаблон документа",
+            "templateDescription": "Одређује шта садржи документ тела, при преузимању са платформе и у имејлу. Шаблони се праве на страници „Document templates“ у администрацији.",
+            "builtInTemplate": {
+                "transcript": "Транскрипт (подразумевано)",
+                "minutes": "Записник (подразумевано)"
+            },
+            "maxWaitDays": "Најдуже чекање (дани)",
+            "maxWaitDaysDescription": "Колико дана после седнице записник чека одлуке пре него што се пошаље непотпун. Празно: {days} дана.",
             "documents": {
                 "transcript": {
                     "name": "Транскрипт",
