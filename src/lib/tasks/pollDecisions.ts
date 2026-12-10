@@ -9,7 +9,7 @@ import { readingStatesFacts } from "@/lib/derivation";
 import { startTask } from "./tasks";
 import { after } from "next/server";
 import prisma from "@/lib/db/prisma";
-import { Prisma } from "@prisma/client";
+import { Prisma, type TaskStatus } from "@prisma/client";
 import * as z from "zod";
 import { TAKES_PLACE_WHERE, takesPlace } from "@/lib/meetingLifecycleRules";
 
@@ -33,7 +33,8 @@ import { shouldSkipPolling, getBackoffState, TAKES_DECISIONS_WHERE, pendingPollT
 import { orderForPolling } from "./pollableMeetings";
 import { sendPollDecisionsBatchStartedAlert, sendPollDecisionsBatchCompletedAlert } from "@/lib/discord";
 import { agendaItemTitleOrName, isRecordSubject } from "@/lib/utils/subjects";
-import { normalizeAda } from "@/lib/utils/ada";
+import { diavgeiaAda } from "@/lib/zod-schemas/primitives";
+import { MAX_LOOKUP_ADAS } from "./startableTasks";
 import { BadRequestError, ForbiddenError, NotFoundError } from "@/lib/api/errors";
 import { sendReadyDocuments } from "@/lib/documents/automatic";
 
@@ -44,17 +45,9 @@ export type PollStart =
 
 // A Server Action has no runtime types. The ADAs reach the Diavgeia client on
 // the task server, so only a value in Diavgeia's own ADA form passes.
-const adaSchema = z.string().transform((value, ctx) => {
-    const ada = normalizeAda(value);
-    if (ada === null) {
-        ctx.addIssue({ code: 'custom', message: 'must be a Diavgeia ADA' });
-        return z.NEVER;
-    }
-    return ada;
-});
 const pollOptionsSchema = z.object({
     forceExtract: z.boolean().optional(),
-    lookupAdas: z.array(adaSchema).max(50).optional(),
+    lookupAdas: z.array(diavgeiaAda()).max(MAX_LOOKUP_ADAS).optional(),
 }).optional();
 
 export type PollOptions = { forceExtract?: boolean; lookupAdas?: string[] };
@@ -77,7 +70,8 @@ export async function requestPollDecisions(
             throw new ForbiddenError('Superadmin required for forced re-extraction');
         }
     }
-    return startDecisionPoll(cityId, councilMeetingId, rawOptions);
+    const start = await startDecisionPoll(cityId, councilMeetingId, rawOptions);
+    return start.status === 'started' ? { status: 'started', taskId: start.task.id } : start;
 }
 
 /**
@@ -89,7 +83,7 @@ export async function startDecisionPoll(
     cityId: string,
     councilMeetingId: string,
     rawOptions?: PollOptions,
-): Promise<PollStart> {
+): Promise<{ status: 'started'; task: TaskStatus } | Extract<PollStart, { status: 'alreadyRunning' }>> {
     const options = pollOptionsSchema.parse(rawOptions);
 
     // Two polls of one meeting race on the same candidates and bill twice;
@@ -101,8 +95,7 @@ export async function startDecisionPoll(
     const runningId = pendingPollTaskId(openTasks);
     if (runningId) return { status: 'alreadyRunning', taskId: runningId };
 
-    const task = await pollDecisionsForMeeting(cityId, councilMeetingId, options);
-    return { status: 'started', taskId: task.id };
+    return { status: 'started', task: await pollDecisionsForMeeting(cityId, councilMeetingId, options) };
 }
 
 /**

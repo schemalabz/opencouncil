@@ -114,6 +114,23 @@ describe('start_task', () => {
         expect(summarize.success).toBe(false);
         expect(summarize.error?.issues[0]).toMatchObject({ path: ['fast'], message: 'fast applies to transcribe only' });
     });
+
+    it('takes lookupAdas on pollDecisions only, and no force there', () => {
+        const base = { cityId: 'chania', meetingId: 'm1' };
+        expect(startTaskToolInput.parse({ ...base, type: 'pollDecisions' })).toMatchObject({ type: 'pollDecisions', force: false });
+        expect(startTaskToolInput.safeParse({ ...base, type: 'summarize', lookupAdas: ['ΨΡΩ4Ω9Ρ-ΛΞΛ'] }).error?.issues[0])
+            .toMatchObject({ path: ['lookupAdas'], message: 'lookupAdas applies to pollDecisions only' });
+        expect(startTaskToolInput.safeParse({ ...base, type: 'pollDecisions', force: true }).error?.issues[0])
+            .toMatchObject({ path: ['force'] });
+    });
+
+    it('brings a typed ΑΔΑ to Diavgeia\'s form and refuses a value that is not an ΑΔΑ', () => {
+        const base = { cityId: 'chania', meetingId: 'm1', type: 'pollDecisions' };
+        // Latin letters that look Greek, in lowercase, as a person types them.
+        expect(startTaskToolInput.parse({ ...base, lookupAdas: ['9ezpΩ9Ρ-9ΝΞ'] })).toMatchObject({ lookupAdas: ['9ΕΖΡΩ9Ρ-9ΝΞ'] });
+        expect(startTaskToolInput.safeParse({ ...base, lookupAdas: ['not an ada'] }).error?.issues[0].message).toMatch(/is not an ΑΔΑ/);
+        expect(startTaskToolInput.safeParse({ ...base, lookupAdas: [] }).success).toBe(false);
+    });
 });
 
 describe('the MCP body tools, the REST body routes and populate_city', () => {

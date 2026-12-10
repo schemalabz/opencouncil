@@ -13,6 +13,7 @@ import type { CityPopulationData } from '@/lib/zod-schemas/cityPopulation';
 import { createMeetingWithEffects, updateMeetingWithEffects, type MeetingDetailsEdit } from '@/lib/meetingWrites';
 import { pickRecordInput } from '@/lib/meetingLifecycleRules';
 import { startMeetingTask } from '@/lib/tasks/startMeetingTask';
+import { TASK_CONFIG, type TaskConfig } from '@/lib/tasks/types';
 import { completeUpload, startUpload } from '@/lib/uploads';
 import { listTranscriptEdits, revertTranscriptEdit } from '@/lib/db/utteranceEdits';
 import { revalidateAfterResponse } from '@/lib/cache/afterResponse';
@@ -182,9 +183,22 @@ export async function mcpUpdateMeeting(identity: McpIdentity, args: UpdateMeetin
 const TASK_NOTIFICATIONS_NOTE = 'processAgenda and summarize email the subscribers when they succeed, only for a released '
     + 'meeting that is still news. get_meeting\'s `notifications` says what they would do now.';
 
+/**
+ * The scope of the task type decides who starts it, as on the site: a body
+ * admin runs the steps of a meeting, but may not poll decisions. The switch
+ * has no default case, so a new scope does not compile until it has a case.
+ */
+function requireTaskStarter(identity: McpIdentity, scope: TaskConfig['scope'], cityId: string, meetingId: string): Promise<void> {
+    switch (scope) {
+        case 'meeting': return requireMeetingAdmin(identity, cityId, meetingId);
+        case 'city': return requireCityAdmin(identity, cityId);
+        case 'superadmin': return requireSuperadmin(identity);
+    }
+}
+
 export async function mcpStartTask(identity: McpIdentity, args: StartTaskToolArgs) {
     const { cityId, meetingId, ...request } = args;
-    await requireMeetingAdmin(identity, cityId, meetingId);
+    await requireTaskStarter(identity, TASK_CONFIG[request.type].scope, cityId, meetingId);
     await requireVisibleMeeting(cityId, meetingId, identity);
 
     const task = await startMeetingTask(cityId, meetingId, request);

@@ -264,6 +264,12 @@ describe('an administrator of one body', () => {
         expect(startMeetingTask).toHaveBeenCalledTimes(1);
     });
 
+    it('may not poll the decisions of a meeting of their body: polling is for the city', async () => {
+        await expect(mcpStartTask(ADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', type: 'pollDecisions', force: false }))
+            .rejects.toThrow(ForbiddenError);
+        expect(startMeetingTask).not.toHaveBeenCalled();
+    });
+
     it('is refused the city tools', async () => {
         await expect(mcpCreateCity(ADMIN_TOKEN, {
             id: 'lyon', name: 'Lyon', name_en: 'Lyon', name_municipality: 'Ville de Lyon',
@@ -583,6 +589,19 @@ describe('start_task', () => {
         expect(result.next).toMatch(/get_meeting/);
         // transcribe notifies nobody, so the result says nothing about notifications.
         expect(result).not.toHaveProperty('notifications');
+    });
+
+    it('lets a city admin poll the decisions of a meeting of their city', async () => {
+        asCityAdmin('argos');
+        (startMeetingTask as jest.Mock).mockResolvedValue({
+            id: 't3', type: 'pollDecisions', status: 'pending', stage: null, percentComplete: null,
+            createdAt: new Date('2026-09-23T10:00:00Z'), updatedAt: new Date('2026-09-23T10:00:00Z'), version: null,
+        });
+
+        const result = await mcpStartTask(ADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', type: 'pollDecisions', force: false });
+
+        expect(startMeetingTask).toHaveBeenCalledWith('argos', 'm1', { type: 'pollDecisions', force: false });
+        expect(result).toMatchObject({ id: 't3', type: 'pollDecisions', status: 'pending' });
     });
 
     it('tells the agent, without a read after the start, when processAgenda and summarize notify', async () => {

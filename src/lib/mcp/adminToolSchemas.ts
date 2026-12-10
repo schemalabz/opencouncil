@@ -2,12 +2,12 @@ import * as z from 'zod';
 import { AuthorityType, MeetingKind, Realm } from '@prisma/client';
 import { meetingKindTitle } from '@opencouncil/ui/lib/meeting-title';
 import type { MEETING_RECORD_INPUT_KEYS } from '@/lib/meetingLifecycleRules';
-import { STARTABLE_MEETING_TASKS } from '@/lib/tasks/startableTasks';
+import { MAX_LOOKUP_ADAS, STARTABLE_MEETING_TASKS } from '@/lib/tasks/startableTasks';
 import { baseCityFields, cityIdSchema, diavgeiaUidValue } from '@/lib/zod-schemas/city';
 import type { CitySettingsKey } from '@/lib/db/types/city';
 import { baseMeetingFields } from '@/lib/zod-schemas/meeting';
 import { isoZonedDateTime } from '@/lib/zod-schemas/dates';
-import { refuseDuplicateKeys, webUrl } from '@/lib/zod-schemas/primitives';
+import { diavgeiaAda, refuseDuplicateKeys, webUrl } from '@/lib/zod-schemas/primitives';
 import { UPLOAD_FORMAT_NAMES, type UploadKind } from '@/types/upload';
 import { completeUploadRequestSchema, uploadSizeBytes } from '@/lib/zod-schemas/upload';
 import { createTopicSchema, topicLabelKeys } from '@/lib/zod-schemas/topic';
@@ -209,14 +209,23 @@ export const startTaskToolInput = z.object({
             + 'A URL passed here is STORED on the meeting' }),
     additionalInstructions: z.string().min(1).optional()
         .meta({ description: 'summarize only: free-text guidance for the summary, e.g. what to pay attention to' }),
+    lookupAdas: z.array(diavgeiaAda()).min(1).max(MAX_LOOKUP_ADAS).optional()
+        .meta({ description: 'pollDecisions only: ΑΔΑ values to fetch from Diavgeia in addition to the poll, '
+            + 'for decisions that the municipality filed under a unit that the poll does not search' }),
 }).superRefine((args, ctx) => {
     // An option of another step would be dropped without a word,
     // and the caller would believe it was used.
-    const belongsTo = { videoUrl: 'transcribe', fast: 'transcribe', agendaUrl: 'processAgenda', municipalMinutesUrl: 'fixFromMinutes', additionalInstructions: 'summarize' } as const;
+    const belongsTo = {
+        videoUrl: 'transcribe', fast: 'transcribe', agendaUrl: 'processAgenda', municipalMinutesUrl: 'fixFromMinutes',
+        additionalInstructions: 'summarize', lookupAdas: 'pollDecisions',
+    } as const;
     for (const [option, step] of Object.entries(belongsTo)) {
         if (args[option as keyof typeof belongsTo] !== undefined && args.type !== step) {
             ctx.addIssue({ code: 'custom', path: [option], message: `${option} applies to ${step} only` });
         }
+    }
+    if (args.type === 'pollDecisions' && args.force) {
+        ctx.addIssue({ code: 'custom', path: ['force'], message: 'force does not apply to pollDecisions: a poll repeats without it' });
     }
 });
 export type StartTaskToolArgs = z.output<typeof startTaskToolInput>;
