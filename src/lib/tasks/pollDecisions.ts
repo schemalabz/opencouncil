@@ -34,7 +34,7 @@ import { orderForPolling } from "./pollableMeetings";
 import { sendPollDecisionsBatchStartedAlert, sendPollDecisionsBatchCompletedAlert } from "@/lib/discord";
 import { agendaItemTitleOrName, isRecordSubject } from "@/lib/utils/subjects";
 import { normalizeAda } from "@/lib/utils/ada";
-import { BadRequestError, NotFoundError } from "@/lib/api/errors";
+import { BadRequestError, ForbiddenError, NotFoundError } from "@/lib/api/errors";
 import { sendReadyDocuments } from "@/lib/documents/automatic";
 
 /** A manual poll either starts, or finds one already running for the meeting. */
@@ -57,23 +57,40 @@ const pollOptionsSchema = z.object({
     lookupAdas: z.array(adaSchema).max(50).optional(),
 }).optional();
 
+export type PollOptions = { forceExtract?: boolean; lookupAdas?: string[] };
+
+/**
+ * The manual poll of the decisions page: the session must administer the
+ * city. The plain poll stays city-admin: a manual link starts extraction
+ * automatically through this path. Cache-busting re-extraction is a
+ * superadmin cost operation, matching the decisions-page UI tiering.
+ */
 export async function requestPollDecisions(
     cityId: string,
     councilMeetingId: string,
-    rawOptions?: { forceExtract?: boolean; lookupAdas?: string[] },
+    rawOptions?: PollOptions,
 ): Promise<PollStart> {
     await withUserAuthorizedToEdit({ cityId });
-    const options = pollOptionsSchema.parse(rawOptions);
-
-    // The plain poll stays city-admin: a manual link starts extraction
-    // automatically through this path. Cache-busting re-extraction is a
-    // superadmin cost operation, matching the decisions-page UI tiering.
-    if (options?.forceExtract) {
+    if (rawOptions?.forceExtract) {
         const user = await getCurrentUser();
         if (!user?.isSuperAdmin) {
-            throw new Error('Superadmin required for forced re-extraction');
+            throw new ForbiddenError('Superadmin required for forced re-extraction');
         }
     }
+    return startDecisionPoll(cityId, councilMeetingId, rawOptions);
+}
+
+/**
+ * Start a poll of one meeting, or report the poll that already runs. Checks
+ * no rights: the caller does (requestPollDecisions for a session, the
+ * start_task tool for an MCP token). The options are untrusted input.
+ */
+export async function startDecisionPoll(
+    cityId: string,
+    councilMeetingId: string,
+    rawOptions?: PollOptions,
+): Promise<PollStart> {
+    const options = pollOptionsSchema.parse(rawOptions);
 
     // Two polls of one meeting race on the same candidates and bill twice;
     // the running one reads anything this one would.
