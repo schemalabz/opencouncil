@@ -1,4 +1,4 @@
-import type { AdministrativeBodyType, BodyTier, NotificationBehavior, Prisma } from '@prisma/client';
+import type { AdministrativeBody, AdministrativeBodyType, BodyTier, NotificationBehavior, Prisma } from '@prisma/client';
 import { meetingBodyTypeWhere } from '@/lib/db/meetingBodyFilter';
 
 /**
@@ -68,6 +68,37 @@ export function isSecondaryBody(body: { tier: BodyTier } | null | undefined): bo
  */
 export function defaultNotificationBehavior(tier: BodyTier): NotificationBehavior {
     return tier === 'secondary' ? 'NOTIFICATIONS_DISABLED' : 'NOTIFICATIONS_APPROVAL';
+}
+
+/**
+ * A new body as a caller sends it. A setting that the caller leaves out takes
+ * the default of the type: see {@link newAdministrativeBodyData}.
+ */
+export type NewAdministrativeBody = Pick<AdministrativeBody, 'cityId' | 'name' | 'name_en' | 'type'>
+    & Partial<Pick<AdministrativeBody, 'tier' | 'notificationBehavior' | 'showUnreviewedTranscript' | 'youtubeChannelUrl' | 'place'>>
+    & { diavgeiaUnitIds?: string[] | null };
+
+/**
+ * The row of a new body. Every request path that creates a body writes this
+ * row: the POST route of the admin form
+ * (/api/cities/[cityId]/administrative-bodies), the MCP tool populate_city and
+ * the MCP tool create_administrative_body. So the defaults of a type cannot
+ * disagree between them.
+ */
+export function newAdministrativeBodyData(body: NewAdministrativeBody): Prisma.AdministrativeBodyUncheckedCreateInput {
+    const tier = body.tier ?? defaultTierOf(body.type);
+    return {
+        cityId: body.cityId,
+        name: body.name,
+        name_en: body.name_en,
+        type: body.type,
+        tier,
+        notificationBehavior: body.notificationBehavior ?? defaultNotificationBehavior(tier),
+        showUnreviewedTranscript: body.showUnreviewedTranscript ?? true,
+        youtubeChannelUrl: body.youtubeChannelUrl ?? null,
+        diavgeiaUnitIds: body.diavgeiaUnitIds ?? [],
+        place: body.place ?? null,
+    };
 }
 
 /**

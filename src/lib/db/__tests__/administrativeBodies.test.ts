@@ -53,13 +53,14 @@ import {
     deleteAdministrativeBody,
     editAdministrativeBody,
     editAdministrativeBodyContacts,
+    editAdministrativeBodyDirect,
     getAdministrativeBodiesForCity,
     getAdministrativeBodiesWithPublicMeetings,
     getMeetingBodySettings,
     getBodyDirectory,
     getPublicAdministrativeBodiesForCity,
 } from '@/lib/db/administrativeBodies';
-import { publicAdministrativeBodySelect } from '@/lib/db/types';
+import { ADMINISTRATIVE_BODY_CONTACT_KEYS, ADMINISTRATIVE_BODY_EDIT_KEYS, publicAdministrativeBodySelect, type StoredAdministrativeBody } from '@/lib/db/types';
 import { PUBLIC_CITY_WHERE } from '@/lib/cityStatus';
 import { getActiveRoleCondition } from '@/lib/utils/roles';
 import type { DecisionConventions } from '@/lib/decisionConventions';
@@ -162,6 +163,50 @@ describe('the body writers never write the conventions column', () => {
         await editAdministrativeBody('b1', sent);
         const data = (mockUpdate as jest.Mock).mock.calls.at(-1)[0].data;
         expect(data).toEqual({ name: 'Νέο όνομα' });
+    });
+});
+
+/**
+ * The editable keys of a body are one list: a key in the list reaches the row,
+ * and a key outside it never does, whatever the caller sends.
+ */
+describe('editAdministrativeBodyDirect writes every editable key and nothing else', () => {
+    const STORED: StoredAdministrativeBody = {
+        cityId: 'zografou', name: 'Δημοτικό Συμβούλιο', name_en: 'Municipal Council', type: 'council', tier: 'primary',
+        notificationBehavior: 'NOTIFICATIONS_APPROVAL', showUnreviewedTranscript: true, youtubeChannelUrl: null, diavgeiaUnitIds: [], place: null,
+    };
+    // A value of the right type for each key; a key without one here gets a string, which the mock writes as it is.
+    const VALUES: Record<string, unknown> = {
+        name: 'Νέο όνομα', name_en: 'New name', type: 'council', tier: 'secondary', notificationBehavior: 'NOTIFICATIONS_AUTO',
+        showUnreviewedTranscript: false, youtubeChannelUrl: 'https://www.youtube.com/@zografou', diavgeiaUnitIds: ['81689'], place: 'Αίθουσα',
+    };
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockUpdate.mockImplementation(async ({ data }: { data: unknown }) => ({ id: 'b1', decisionConventions: null, ...(data as object) }));
+    });
+
+    it('writes each key of the list that the edit sends, and no cityId, conventions or settings', async () => {
+        const editable = Object.fromEntries(ADMINISTRATIVE_BODY_EDIT_KEYS.map(key => [key, VALUES[key] ?? `edited ${key}`]));
+        const sent = {
+            ...editable,
+            cityId: 'other-city',
+            decisionConventions: { provenance: { source: 'manual' } },
+            confirmConventions: true,
+            documentSendSettings: [{ kind: 'minutes', enabled: true, recipientEmails: ['a@example.com'] }],
+        } as unknown as Parameters<typeof editAdministrativeBodyDirect>[1];
+
+        await editAdministrativeBodyDirect('b1', sent, undefined, STORED);
+
+        expect(mockUpdate).toHaveBeenCalledTimes(1);
+        const { data } = mockUpdate.mock.calls[0][0];
+        expect(data).toStrictEqual(editable);
+        expect(data).not.toHaveProperty('cityId');
+        expect(mockSettingUpsert).not.toHaveBeenCalled();
+    });
+
+    it('leaves out each key that the edit leaves out, so the stored value stays', async () => {
+        await editAdministrativeBodyDirect('b1', { place: 'Αίθουσα' }, undefined, STORED);
+        expect(mockUpdate.mock.calls[0][0].data).toEqual({ place: 'Αίθουσα' });
     });
 });
 
@@ -486,5 +531,16 @@ describe('the contacts write and the updates switch', () => {
         expect(mockUpdate).not.toHaveBeenCalled();
         await editAdministrativeBodyContacts('committee', { youtubeChannelUrl: null });
         expect(mockUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('writes each contact key that the request sends, and no other field of the body', async () => {
+        mockFindUniqueOrThrow.mockResolvedValue({ cityId: 'chania', tier: 'secondary' });
+        const VALUES: Record<string, unknown> = { youtubeChannelUrl: 'https://www.youtube.com/@chania', notificationBehavior: 'NOTIFICATIONS_AUTO' };
+        const contacts = Object.fromEntries(ADMINISTRATIVE_BODY_CONTACT_KEYS.map(key => [key, VALUES[key] ?? `edited ${key}`]));
+        const sent = { ...contacts, name: 'Άλλο όνομα', tier: 'primary', cityId: 'other-city', decisionConventions: {} } as unknown as Parameters<typeof editAdministrativeBodyContacts>[1];
+
+        await editAdministrativeBodyContacts('youth', sent);
+
+        expect(mockUpdate.mock.calls[0][0].data).toStrictEqual(contacts);
     });
 });

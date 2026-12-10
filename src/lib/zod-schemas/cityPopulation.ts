@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import { basePartyFields } from './party';
 import { basePersonFields } from './person';
-import { baseAdministrativeBodyFields, bodyTierSchema, youtubeChannelUrlValue } from './administrativeBody';
+import { baseAdministrativeBodyFields, bodyTierSchema, diavgeiaUnitIdValue, youtubeChannelUrlValue } from './administrativeBody';
 import { baseRoleFields, roleDatesInOrder, roleDatesInOrderIssue, rolePeriodsOverlap } from './role';
 import { blankToNull, httpsUrl, refuseDuplicateKeys, webUrl } from './primitives';
 
@@ -46,10 +46,7 @@ export const cityPopulationSchema = z.object({
         tier: bodyTierSchema.optional()
             .describe('primary: the content of the body shows in every default scope. secondary: it shows only when a reader asks for it. Absent: the default of the type (youthCouncil is secondary, every other type primary)'),
         // Found by research (the add-city skill).
-        // The "unit" / "unit:signer" form that parseDiavgeiaUnitScope reads, narrowed to digits:
-        // Diavgeia unit and signer uids are numbers, so a comma-joined paste ("1,2") or a stray
-        // colon ("1:") is refused instead of saved as one entry.
-        diavgeiaUnitIds: z.array(z.string().trim().regex(/^\d+(:\d+)?$/, { error: 'Expected a Diavgeia unit uid, or unit:signer' }))
+        diavgeiaUnitIds: z.array(diavgeiaUnitIdValue)
             .nullable().optional()
             .describe('Greece: the Diavgeia units that publish this body\'s decisions, each "unit" or "unit:signer", or null'),
         youtubeChannelUrl: youtubeChannelUrlValue.nullable().optional()

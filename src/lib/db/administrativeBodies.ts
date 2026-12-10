@@ -13,16 +13,23 @@ import { getActiveRoleCondition } from "@/lib/utils/roles";
 import type { DirectoryBodyType } from "@/lib/realm";
 import { parseDecisionConventions } from "@/lib/decisionConventions";
 import {
+    ADMINISTRATIVE_BODY_CONTACT_KEYS,
+    ADMINISTRATIVE_BODY_EDIT_KEYS,
     administrativeBodySettingsSelect,
     publicAdministrativeBodySelect,
+    storedAdministrativeBodySelect,
+    type AdministrativeBodyContactsEdit,
+    type AdministrativeBodyEdit,
+    type AdministrativeBodyEditKey,
     type AdministrativeBodySettings,
     type AdministrativeBodyWithSettings,
     type PublicAdministrativeBody,
     type PublicAdministrativeBodyWithUpdates,
+    type StoredAdministrativeBody,
 } from "./types/administrativeBody";
 import { replaceDocumentSendSettings } from "./documentSends";
 import type { DocumentSendSettingInput } from "@/lib/zod-schemas/administrativeBody";
-import { bodySendsUpdates, isSecondaryBody, tierNeedsSuperadmin } from "@/lib/utils/bodyTier";
+import { bodySendsUpdates, isSecondaryBody, newAdministrativeBodyData, tierNeedsSuperadmin, type NewAdministrativeBody } from "@/lib/utils/bodyTier";
 import { authorityAllowsBodyType, bodyTypeRefusal } from "@/lib/utils/authority";
 import {
     administrativeBodyWithSendSettingsInclude,
@@ -195,63 +202,102 @@ async function withBodyTypeAllowed(cityId: string, type: AdministrativeBodyType)
     }
 }
 
-export async function createAdministrativeBody(
-    bodyData: Omit<AdministrativeBody, 'id' | 'createdAt' | 'updatedAt' | 'decisionConventions' | 'place'> & { place?: string | null },
+/**
+ * Create a body with no auth check, for a caller that has already authorized
+ * the write: {@link createAdministrativeBody} after its session gate, and the
+ * MCP admin tools, which carry a token instead of a session.
+ */
+export async function createAdministrativeBodyDirect(
+    body: NewAdministrativeBody,
     documentSendSettings?: DocumentSendSettingInput[],
 ): Promise<AdministrativeBodyWithSettings> {
-    await withUserAuthorizedToEdit({ cityId: bodyData.cityId });
-    if (tierNeedsSuperadmin(bodyData, null)) await withUserAuthorizedToEdit({});
-    await withBodyTypeAllowed(bodyData.cityId, bodyData.type);
+    await withBodyTypeAllowed(body.cityId, body.type);
     try {
-        const { cityId, name, name_en, type, tier, notificationBehavior, showUnreviewedTranscript, youtubeChannelUrl, diavgeiaUnitIds, place } = bodyData;
         // One transaction: a body is never left without the settings its request carried
-        const newBody = await prisma.$transaction(async (tx) => {
-            const created = await tx.administrativeBody.create({
-                data: { cityId, name, name_en, type, tier, notificationBehavior, showUnreviewedTranscript, youtubeChannelUrl, diavgeiaUnitIds, place },
-            });
-            if (documentSendSettings) await replaceDocumentSendSettings(tx, created.id, documentSendSettings);
-            return created;
+        const created = await prisma.$transaction(async (tx) => {
+            const row = await tx.administrativeBody.create({ data: newAdministrativeBodyData(body) });
+            if (documentSendSettings) await replaceDocumentSendSettings(tx, row.id, documentSendSettings);
+            return row;
         });
-        return withParsedConventions(newBody);
+        return withParsedConventions(created);
     } catch (error) {
         console.error('Error creating administrative body:', error);
         throw new Error('Failed to create administrative body');
     }
 }
 
-export async function editAdministrativeBody(
-    id: string,
-    bodyData: Partial<Omit<AdministrativeBody, 'id' | 'cityId' | 'createdAt' | 'updatedAt' | 'decisionConventions'>>,
+export async function createAdministrativeBody(
+    body: NewAdministrativeBody,
     documentSendSettings?: DocumentSendSettingInput[],
 ): Promise<AdministrativeBodyWithSettings> {
-    const existingBody = await prisma.administrativeBody.findUnique({
-        where: { id },
-        select: { cityId: true, type: true, tier: true },
-    });
-    if (!existingBody) throw new NotFoundError('Administrative body not found');
+    await withUserAuthorizedToEdit({ cityId: body.cityId });
+    if (tierNeedsSuperadmin(newAdministrativeBodyData(body), null)) await withUserAuthorizedToEdit({});
+    return createAdministrativeBodyDirect(body, documentSendSettings);
+}
 
-    await withUserAuthorizedToEdit({ cityId: existingBody.cityId });
-    // A field that the write leaves out keeps its stored value.
-    const next = { type: bodyData.type ?? existingBody.type, tier: bodyData.tier ?? existingBody.tier };
-    if (tierNeedsSuperadmin(next, existingBody)) await withUserAuthorizedToEdit({});
+/**
+ * The fields of a write that its list names and that it sets. A key outside
+ * the list, as a caller's cityId or conventions, never reaches the row.
+ */
+function pickBodyFields<K extends AdministrativeBodyEditKey>(
+    fields: Partial<Pick<AdministrativeBody, K>>,
+    keys: readonly K[],
+): Partial<Pick<AdministrativeBody, K>> {
+    return Object.fromEntries(
+        keys.filter((key) => fields[key] !== undefined).map((key) => [key, fields[key]]),
+    ) as Partial<Pick<AdministrativeBody, K>>;
+}
+
+async function getStoredBody(id: string): Promise<StoredAdministrativeBody> {
+    const stored = await prisma.administrativeBody.findUnique({ where: { id }, select: storedAdministrativeBodySelect });
+    if (!stored) throw new NotFoundError('Administrative body not found');
+    return stored;
+}
+
+/**
+ * Update a body with no auth check, for a caller that has already authorized
+ * the write: {@link editAdministrativeBody} after its session gate, and the
+ * MCP admin tools. A field that the edit leaves out keeps its stored value.
+ * Returns the stored fields before the write with the updated body, so the
+ * caller refreshes what a change of tier or type moves and can report the
+ * change. A caller that read the body to authorize passes that row as
+ * `stored`, so the check and the write read the same row.
+ */
+export async function editAdministrativeBodyDirect(
+    id: string,
+    edit: AdministrativeBodyEdit,
+    documentSendSettings?: DocumentSendSettingInput[],
+    stored?: StoredAdministrativeBody,
+): Promise<{ before: StoredAdministrativeBody; body: AdministrativeBodyWithSettings }> {
+    const before = stored ?? await getStoredBody(id);
     // A body keeps the type it has: only a change of type meets the rule.
-    if (next.type !== existingBody.type) await withBodyTypeAllowed(existingBody.cityId, next.type);
+    if (edit.type !== undefined && edit.type !== before.type) await withBodyTypeAllowed(before.cityId, edit.type);
+    const data = pickBodyFields(edit, ADMINISTRATIVE_BODY_EDIT_KEYS);
     try {
-        // Only the fields an editor may change. A caller's cityId or conventions never reach the row.
-        const { name, name_en, type, tier, notificationBehavior, showUnreviewedTranscript, youtubeChannelUrl, diavgeiaUnitIds, place } = bodyData;
-        const updatedBody = await prisma.$transaction(async (tx) => {
-            const updated = await tx.administrativeBody.update({
+        const updated = await prisma.$transaction(async (tx) => {
+            const row = await tx.administrativeBody.update({
                 where: { id },
-                data: { name, name_en, type, tier, notificationBehavior, showUnreviewedTranscript, youtubeChannelUrl, diavgeiaUnitIds, place },
+                data,
             });
             if (documentSendSettings) await replaceDocumentSendSettings(tx, id, documentSendSettings);
-            return updated;
+            return row;
         });
-        return withParsedConventions(updatedBody);
+        return { before, body: withParsedConventions(updated) };
     } catch (error) {
         console.error('Error editing administrative body:', error);
         throw new Error('Failed to edit administrative body');
     }
+}
+
+export async function editAdministrativeBody(
+    id: string,
+    edit: AdministrativeBodyEdit,
+    documentSendSettings?: DocumentSendSettingInput[],
+): Promise<{ before: StoredAdministrativeBody; body: AdministrativeBodyWithSettings }> {
+    const stored = await getStoredBody(id);
+    await withUserAuthorizedToEdit({ cityId: stored.cityId });
+    if (tierNeedsSuperadmin({ type: edit.type ?? stored.type, tier: edit.tier ?? stored.tier }, stored)) await withUserAuthorizedToEdit({});
+    return editAdministrativeBodyDirect(id, edit, documentSendSettings, stored);
 }
 
 /**
@@ -263,7 +309,7 @@ export async function editAdministrativeBody(
  */
 export async function editAdministrativeBodyContacts(
     id: string,
-    { youtubeChannelUrl, notificationBehavior }: Partial<Pick<AdministrativeBody, 'youtubeChannelUrl' | 'notificationBehavior'>>,
+    contacts: AdministrativeBodyContactsEdit,
     documentSendSettings?: DocumentSendSettingInput[],
 ): Promise<AdministrativeBodyWithSettings> {
     const existingBody = await prisma.administrativeBody.findUnique({
@@ -273,13 +319,13 @@ export async function editAdministrativeBodyContacts(
     if (!existingBody) throw new NotFoundError('Administrative body not found');
 
     await withUserAuthorizedToEdit({ cityId: existingBody.cityId, administrativeBodyId: id });
-    if (notificationBehavior !== undefined && !isSecondaryBody(existingBody)) {
+    if (contacts.notificationBehavior !== undefined && !isSecondaryBody(existingBody)) {
         throw new BadRequestError('The notification behaviour of this body is set by the city admin');
     }
     const updatedBody = await prisma.$transaction(async (tx) => {
         const updated = await tx.administrativeBody.update({
             where: { id },
-            data: { youtubeChannelUrl, notificationBehavior },
+            data: pickBodyFields(contacts, ADMINISTRATIVE_BODY_CONTACT_KEYS),
         });
         if (documentSendSettings) await replaceDocumentSendSettings(tx, id, documentSendSettings);
         return updated;

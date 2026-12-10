@@ -1,12 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath, revalidateTag } from 'next/cache';
 import { getAdministrativeBodiesForCity, getPublicAdministrativeBodiesForCity, createAdministrativeBody } from '@/lib/db/administrativeBodies';
+import { revalidateAfterBodyWrite } from '@/lib/administrativeBodyWrites';
 import { isUserAuthorizedToEdit, withUserAuthorizedToEdit } from '@/lib/auth';
 import { administrativeBodySchema } from '@/lib/zod-schemas/administrativeBody';
 import { handleApiError } from '@/lib/api/errors';
-import { defaultNotificationBehavior, defaultTierOf } from '@/lib/utils/bodyTier';
-import { getCityRealm } from '@/lib/db/cityRealm';
-import { cityListTags } from '@/lib/db/cityListing';
 
 
 export async function GET(request: NextRequest, props: { params: Promise<{ cityId: string }> }) {
@@ -38,32 +35,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ city
     try {
         await withUserAuthorizedToEdit({ cityId: params.cityId });
         const cityId = params.cityId;
-        const body = await request.json();
-        const parsed = administrativeBodySchema.parse(body);
-        const { name, name_en, type, tier, youtubeChannelUrl, notificationBehavior, showUnreviewedTranscript, diavgeiaUnitIds, place, documentSendSettings } = parsed;
-        const bodyTier = tier ?? defaultTierOf(type);
+        const { documentSendSettings, ...body } = administrativeBodySchema.parse(await request.json());
 
-        const newBody = await createAdministrativeBody({
-            name,
-            name_en,
-            type,
-            tier: bodyTier,
-            cityId,
-            youtubeChannelUrl: youtubeChannelUrl ?? null,
-            notificationBehavior: notificationBehavior ?? defaultNotificationBehavior(bodyTier),
-            showUnreviewedTranscript: showUnreviewedTranscript ?? true,
-            diavgeiaUnitIds: diavgeiaUnitIds ?? [],
-            place,
-        }, documentSendSettings);
-
-        revalidateTag(`city:${cityId}:administrativeBodies`, 'max');
-        revalidatePath(`/${cityId}/people`);
-        // Search reads the secondary bodies of the realm from a list under
-        // these tags (getSecondaryBodyIdsCached).
-        if (bodyTier === 'secondary') {
-            const realm = await getCityRealm(cityId);
-            if (realm) cityListTags(realm).forEach(tag => revalidateTag(tag, 'max'));
-        }
+        const newBody = await createAdministrativeBody({ ...body, cityId }, documentSendSettings);
+        await revalidateAfterBodyWrite(null, newBody);
 
         return NextResponse.json(newBody, { status: 201 });
     } catch (error) {

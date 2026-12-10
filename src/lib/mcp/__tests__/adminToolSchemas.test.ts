@@ -1,7 +1,18 @@
 /** @jest-environment node */
 // The schemas load without the write layer: no mock of Prisma, env.mjs or
 // adminData is necessary here.
-import { createMeetingToolInput, createTopicsToolInput, MAX_TOPICS_PER_CALL, startTaskToolInput, updateMeetingToolInput } from '@/lib/mcp/adminToolSchemas';
+import {
+    createAdministrativeBodyToolInput,
+    createMeetingToolInput,
+    createTopicsToolInput,
+    MAX_TOPICS_PER_CALL,
+    startTaskToolInput,
+    updateAdministrativeBodyToolInput,
+    updateMeetingToolInput,
+} from '@/lib/mcp/adminToolSchemas';
+import * as z from 'zod';
+import { administrativeBodySchema } from '@/lib/zod-schemas/administrativeBody';
+import { cityPopulationSchema } from '@/lib/zod-schemas/cityPopulation';
 import { meetingSchema } from '@/lib/zod-schemas/meeting';
 import { createTopicSchema } from '@/lib/zod-schemas/topic';
 
@@ -104,3 +115,49 @@ describe('start_task', () => {
         expect(summarize.error?.issues[0]).toMatchObject({ path: ['fast'], message: 'fast applies to transcribe only' });
     });
 });
+
+describe('the MCP body tools, the REST body routes and populate_city', () => {
+
+    it('show the description of a field that null clears on the property, where a client reads it', () => {
+        const properties = (z.toJSONSchema(updateAdministrativeBodyToolInput) as { properties: Record<string, { description?: string }> }).properties;
+        expect(properties.youtubeChannelUrl.description).toMatch(/YouTube/);
+        expect(properties.place.description).toMatch(/hall/);
+    });
+    const body = { name: 'Δημοτική Επιτροπή', name_en: 'Municipal Committee', type: 'committee' as const };
+    const populate = (adminBody: Record<string, unknown>) =>
+        cityPopulationSchema.safeParse({ cityId: 'glyfada', parties: [], people: [], administrativeBodies: [{ ...body, ...adminBody }] }).success;
+
+    it.each([
+        ['a short name', { name: 'Δ' }],
+        ['an unknown type', { type: 'senate' }],
+        ['a channel URL that is not a channel', { youtubeChannelUrl: 'https://www.youtube.com/watch?v=abc' }],
+    ])('agree to refuse %s', (_label, change) => {
+        expect(createAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', ...body, ...change }).success).toBe(false);
+        expect(administrativeBodySchema.safeParse({ ...body, ...change }).success).toBe(false);
+        expect(populate(change)).toBe(false);
+    });
+
+    it.each([['1,2'], ['12:'], ['unit']])('refuse the Diavgeia unit %s, as populate_city does', (unit) => {
+        expect(createAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', ...body, diavgeiaUnitIds: [unit] }).success).toBe(false);
+        expect(populate({ diavgeiaUnitIds: [unit] })).toBe(false);
+    });
+
+    it('takes a unit with a signer', () => {
+        expect(createAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', ...body, diavgeiaUnitIds: ['6105', '6105:100'] }).success).toBe(true);
+    });
+
+    it('refuses a field that the tool does not write', () => {
+        expect(createAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', ...body, documentSendSettings: [] }).success).toBe(false);
+        expect(updateAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', bodyId: 'b1', decisionConventions: {} }).success).toBe(false);
+    });
+
+    it('refuses an update with nothing to change', () => {
+        expect(updateAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', bodyId: 'b1' }).success).toBe(false);
+    });
+
+    it('clears the channel and the hall with null on an update only', () => {
+        expect(updateAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', bodyId: 'b1', youtubeChannelUrl: null, place: null }).success).toBe(true);
+        expect(createAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', ...body, place: null }).success).toBe(false);
+    });
+});
+

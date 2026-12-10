@@ -34,6 +34,11 @@ jest.mock('../../db/topicsAdmin', () => ({ createRealmTopicsDirect: jest.fn(), c
 jest.mock('../../meetingWrites', () => ({ createMeetingWithEffects: jest.fn(), updateMeetingWithEffects: jest.fn() }));
 jest.mock('../../db/meetings', () => ({ setMeetingReleaseDirect: jest.fn() }));
 jest.mock('../../notifications/meetingNotifications', () => ({ getReleaseOutlook: jest.fn() }));
+jest.mock('../../db/administrativeBodies', () => ({
+    createAdministrativeBodyDirect: jest.fn(),
+    editAdministrativeBodyDirect: jest.fn(),
+}));
+jest.mock('../../administrativeBodyWrites', () => ({ revalidateAfterBodyWrite: jest.fn() }));
 jest.mock('../realmGuards', () => ({
     assertCitiesInRealm: jest.fn(),
     requireRealmCity: jest.fn(),
@@ -52,7 +57,7 @@ import { cityProfile } from './cityProfileFixture';
 import { Prisma, Realm } from '@prisma/client';
 import {
     mcpInspectMedia, mcpCompleteUpload, mcpCreateCity, mcpCreateMeeting, mcpCreateTopics, mcpCreateUploadUrl, mcpListRealms, mcpPopulateCity, mcpUpdateCity, mcpStartTask,
-    mcpUpdateMeeting,
+    mcpUpdateMeeting, mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody,
 } from '../adminData';
 import type { McpAdminAccess } from '../adminAccess';
 import { mcpRealmStore, requestContext } from '../realm-context';
@@ -72,6 +77,9 @@ import { getReleaseOutlook } from '../../notifications/meetingNotifications';
 import { LifecycleRuleError } from '../../meetingLifecycleRules';
 import { completeUpload, startUpload } from '../../uploads';
 import * as cityPopulate from '../../db/cityPopulate';
+import { createAdministrativeBodyDirect, editAdministrativeBodyDirect } from '../../db/administrativeBodies';
+import { revalidateAfterBodyWrite } from '../../administrativeBodyWrites';
+import { requireCityBodies } from '../realmGuards';
 
 const ADMIN_TOKEN = { userId: 'u1' } as const;
 // The token of a superadmin account; the route resolved its access.
@@ -603,6 +611,71 @@ describe('complete_upload', () => {
     });
 });
 
+describe('administrative body tools', () => {
+    const STORED = {
+        id: 'committee', cityId: 'argos', name: 'Δημοτική Επιτροπή', name_en: 'Municipal Committee', type: 'committee', tier: 'primary',
+        notificationBehavior: 'NOTIFICATIONS_APPROVAL', youtubeChannelUrl: null, diavgeiaUnitIds: ['123'], place: null,
+        showUnreviewedTranscript: true, decisionConventions: null, createdAt: new Date(), updatedAt: new Date(),
+    };
+
+    it('creates the body through the shared write and returns it with its page', async () => {
+        asSuperadmin();
+        (createAdministrativeBodyDirect as jest.Mock).mockResolvedValue(STORED);
+        const result = await mcpCreateAdministrativeBody(SUPERADMIN_TOKEN, {
+            cityId: 'argos', name: 'Δημοτική Επιτροπή', name_en: 'Municipal Committee', type: 'committee', diavgeiaUnitIds: ['123'],
+        });
+        expect(createAdministrativeBodyDirect).toHaveBeenCalledWith({
+            cityId: 'argos', name: 'Δημοτική Επιτροπή', name_en: 'Municipal Committee', type: 'committee', diavgeiaUnitIds: ['123'],
+        });
+        expect(revalidateAfterBodyWrite).toHaveBeenCalledWith(null, STORED);
+        expect(result.administrativeBody).toMatchObject({ id: 'committee', tier: 'primary', diavgeiaUnitIds: ['123'] });
+        expect(result.administrativeBody.url).toMatch(/\/argos\/bodies\/committee$/);
+    });
+
+    it('refuses an unknown city before it writes', async () => {
+        asSuperadmin();
+        (requireRealmCity as jest.Mock).mockRejectedValueOnce(new NotFoundError('Unknown municipality: nowhere. See list_cities.'));
+        await expect(mcpCreateAdministrativeBody(SUPERADMIN_TOKEN, { cityId: 'nowhere', name: 'Επιτροπή', name_en: 'Committee', type: 'committee' }))
+            .rejects.toThrow(NotFoundError);
+        expect(createAdministrativeBodyDirect).not.toHaveBeenCalled();
+    });
+
+    it('refuses a body of another city before it writes', async () => {
+        asSuperadmin();
+        (requireCityBodies as jest.Mock).mockRejectedValueOnce(new NotFoundError('Unknown administrative body for argos: other. See get_city.'));
+        await expect(mcpUpdateAdministrativeBody(SUPERADMIN_TOKEN, { cityId: 'argos', bodyId: 'other', name: 'Επιτροπή' }))
+            .rejects.toThrow(NotFoundError);
+        expect(editAdministrativeBodyDirect).not.toHaveBeenCalled();
+    });
+
+    it('updates only the fields passed, and refreshes from the stored type and tier', async () => {
+        asSuperadmin();
+        const before = STORED;
+        (editAdministrativeBodyDirect as jest.Mock).mockResolvedValue({ before, body: { ...STORED, tier: 'secondary', diavgeiaUnitIds: ['456'] } });
+        const result = await mcpUpdateAdministrativeBody(SUPERADMIN_TOKEN, {
+            cityId: 'argos', bodyId: 'committee', tier: 'secondary', place: null, diavgeiaUnitIds: ['456'],
+        });
+        expect(requireCityBodies).toHaveBeenCalledWith('argos', ['committee']);
+        expect(editAdministrativeBodyDirect).toHaveBeenCalledWith('committee', { tier: 'secondary', place: null, diavgeiaUnitIds: ['456'] });
+        expect(revalidateAfterBodyWrite).toHaveBeenCalledWith(before, expect.objectContaining({ tier: 'secondary' }));
+        expect(result.administrativeBody.tier).toBe('secondary');
+        // The hall was already empty, so it is not a change. The old unit list stays readable.
+        expect(result.changes).toEqual({
+            tier: { before: 'primary', after: 'secondary' },
+            diavgeiaUnitIds: { before: ['123'], after: ['456'] },
+        });
+    });
+
+    it('reports no change for a resent unit list and for null on an empty channel', async () => {
+        asSuperadmin();
+        (editAdministrativeBodyDirect as jest.Mock).mockResolvedValue({ before: STORED, body: { ...STORED, diavgeiaUnitIds: ['123'] } });
+        const result = await mcpUpdateAdministrativeBody(SUPERADMIN_TOKEN, {
+            cityId: 'argos', bodyId: 'committee', diavgeiaUnitIds: ['123'], youtubeChannelUrl: null,
+        });
+        expect(result.changes).toEqual({});
+    });
+});
+
 /**
  * The permission matrix, in one place: which caller each admin function
  * refuses before it touches anything. The write collaborators are mocked, so
@@ -633,11 +706,13 @@ describe('permission matrix', () => {
         populate_city: (id: McpIdentityArg) => mcpPopulateCity(id, COUNCIL),
         update_city_demo: (id: McpIdentityArg) => mcpUpdateCity(id, { cityId: 'argos', status: 'demo' }),
         update_city_boundary: (id: McpIdentityArg) => mcpUpdateCity(id, { cityId: 'argos', geojson: '{}' }),
+        create_administrative_body: (id: McpIdentityArg) => mcpCreateAdministrativeBody(id, { cityId: 'argos', name: 'Επιτροπή', name_en: 'Committee', type: 'committee' }),
+        update_administrative_body: (id: McpIdentityArg) => mcpUpdateAdministrativeBody(id, { cityId: 'argos', bodyId: 'committee', name: 'Επιτροπή' }),
     };
     type McpIdentityArg = Parameters<typeof mcpCreateMeeting>[0];
     const writes = () => [
         createMeetingWithEffects, updateMeetingWithEffects, startMeetingTask, createCityDirect, populateCity, applyCityUpdateDirect, startUpload,
-        completeUpload,
+        completeUpload, createAdministrativeBodyDirect, editAdministrativeBodyDirect,
     ].map(fn => (fn as jest.Mock).mock.calls.length).reduce((a, b) => a + b, 0);
 
     const all = { ...cityScoped, ...superadminOnly };

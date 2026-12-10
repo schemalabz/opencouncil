@@ -3,7 +3,7 @@
 import "server-only";
 import type { AuthorityType } from '@prisma/client';
 import { authorityAllowsBodyType, bodyTypeRefusal } from '@/lib/utils/authority';
-import { defaultNotificationBehavior, defaultTierOf } from '@/lib/utils/bodyTier';
+import { newAdministrativeBodyData } from '@/lib/utils/bodyTier';
 import { youthCouncilOnly } from '@/lib/utils/youthCouncil';
 import type { Prisma } from '@prisma/client';
 import prisma from './prisma';
@@ -138,21 +138,9 @@ function writePopulation(validatedData: CityPopulationData, images: StoredImages
         await assertNoCityData(tx, cityId);
 
         const adminBodies = await Promise.all(
-            validatedData.administrativeBodies.map(adminBody => {
-                const tier = adminBody.tier ?? defaultTierOf(adminBody.type);
-                return tx.administrativeBody.create({
-                    data: {
-                        name: adminBody.name,
-                        name_en: adminBody.name_en,
-                        type: adminBody.type,
-                        tier,
-                        notificationBehavior: defaultNotificationBehavior(tier),
-                        diavgeiaUnitIds: adminBody.diavgeiaUnitIds ?? [],
-                        youtubeChannelUrl: adminBody.youtubeChannelUrl ?? null,
-                        cityId: cityId,
-                    },
-                });
-            })
+            validatedData.administrativeBodies.map(adminBody => tx.administrativeBody.create({
+                data: newAdministrativeBodyData({ ...adminBody, cityId }),
+            }))
         );
 
         const parties = await Promise.all(

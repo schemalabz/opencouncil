@@ -10,6 +10,14 @@ import { refuseDuplicateKeys, webUrl } from '@/lib/zod-schemas/primitives';
 import { UPLOAD_FORMAT_NAMES, type UploadKind } from '@/types/upload';
 import { completeUploadRequestSchema, uploadSizeBytes } from '@/lib/zod-schemas/upload';
 import { createTopicSchema, topicLabelKeys } from '@/lib/zod-schemas/topic';
+import {
+    baseAdministrativeBodyFields,
+    bodyPlaceValue,
+    bodyTierSchema,
+    diavgeiaUnitIdValue,
+    notificationBehaviorSchema,
+    youtubeChannelUrlValue,
+} from '@/lib/zod-schemas/administrativeBody';
 
 /**
  * The input schemas of the admin tools. adminTools.ts registers them, and
@@ -215,3 +223,53 @@ export type CreateTopicsToolArgs = z.output<typeof createTopicsToolInput>;
 
 export const inspectMediaToolInput = z.object({ url: webUrl() });
 export type InspectMediaToolArgs = z.output<typeof inspectMediaToolInput>;
+
+// The fields of the body form of the admin page, in the form a machine client sends them.
+const bodyFields = {
+    name: baseAdministrativeBodyFields.name.meta({ description: 'The name in the language of the city, e.g. "Δημοτική Επιτροπή"' }),
+    name_en: baseAdministrativeBodyFields.name_en.meta({ description: 'The name in English, e.g. "Municipal Committee"' }),
+    type: baseAdministrativeBodyFields.type
+        .meta({ description: 'council (the municipal or regional council), committee (e.g. the municipal committee), community (a local community), or youthCouncil. A region has a council and committees only' }),
+    tier: bodyTierSchema
+        .meta({ description: 'primary: the meetings of the body show in every default list. secondary: they show only when a reader asks for them. A new body takes the default of its type: youthCouncil is secondary, every other type primary' }),
+    notificationBehavior: notificationBehaviorSchema
+        .meta({ description: 'NOTIFICATIONS_APPROVAL: the notifications of a meeting wait for an admin. NOTIFICATIONS_AUTO: they go at once. NOTIFICATIONS_DISABLED: none. A new body takes APPROVAL, or DISABLED for a secondary body' }),
+    youtubeChannelUrl: youtubeChannelUrlValue
+        .meta({ description: 'The YouTube channel that streams the meetings of the body, e.g. https://www.youtube.com/@handle' }),
+    diavgeiaUnitIds: z.array(diavgeiaUnitIdValue)
+        .meta({ description: 'Greece: the Diavgeia units that publish the decisions of the body, each "unit" or "unit:signer". Replaces the whole list' }),
+    place: bodyPlaceValue.min(1).meta({ description: 'The hall where the body meets as a rule. The place of a meeting overrides it' }),
+};
+
+export const createAdministrativeBodyToolInput = z.object({
+    cityId: z.string().min(1),
+    name: bodyFields.name,
+    name_en: bodyFields.name_en,
+    type: bodyFields.type,
+    tier: bodyFields.tier.optional(),
+    notificationBehavior: bodyFields.notificationBehavior.optional(),
+    youtubeChannelUrl: bodyFields.youtubeChannelUrl.optional(),
+    diavgeiaUnitIds: bodyFields.diavgeiaUnitIds.optional(),
+    place: bodyFields.place.optional(),
+}).strict();
+export type CreateAdministrativeBodyToolArgs = z.output<typeof createAdministrativeBodyToolInput>;
+
+// JSON Schema puts a description given before .nullable() inside the string branch, where a client does not show it.
+const clearable = <T extends z.ZodType>(field: T) => field.nullable().meta({ description: field.description });
+
+export const updateAdministrativeBodyToolInput = z.object({
+    cityId: z.string().min(1),
+    bodyId: z.string().min(1).meta({ description: 'The id of the body, from get_city' }),
+    name: bodyFields.name.optional(),
+    name_en: bodyFields.name_en.optional(),
+    type: bodyFields.type.optional(),
+    tier: bodyFields.tier.optional(),
+    notificationBehavior: bodyFields.notificationBehavior.optional(),
+    youtubeChannelUrl: clearable(bodyFields.youtubeChannelUrl).optional(),
+    diavgeiaUnitIds: bodyFields.diavgeiaUnitIds.optional(),
+    place: clearable(bodyFields.place).optional(),
+}).strict().refine(({ cityId, bodyId, ...changes }) => Object.values(changes).some(value => value !== undefined), {
+    error: 'Pass at least one field to change.',
+});
+export type UpdateAdministrativeBodyToolArgs = z.output<typeof updateAdministrativeBodyToolInput>;
+

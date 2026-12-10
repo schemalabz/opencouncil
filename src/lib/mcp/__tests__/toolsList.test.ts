@@ -40,7 +40,7 @@ const PUBLIC_TOOLS = [
 ];
 const HIGHLIGHT_TOOLS = ['create_highlight', 'generate_highlight_video', 'list_highlights', 'set_highlight_showcase', 'get_highlight'];
 const MEETING_ADMIN_TOOLS = ['create_meeting', 'update_meeting', 'create_upload_url', 'complete_upload', 'inspect_media', 'start_task'];
-const SUPERADMIN_TOOLS = ['list_realms', 'create_topics', 'create_city', 'populate_city', 'update_city'];
+const SUPERADMIN_TOOLS = ['list_realms', 'create_topics', 'create_city', 'populate_city', 'update_city', 'create_administrative_body', 'update_administrative_body'];
 
 const USER: McpIdentity = { userId: 'u1' };
 
@@ -92,6 +92,23 @@ describe.each(CALLERS)('tools/list for $caller', ({ identity, adminAccess, tools
         expect(listed.map(tool => tool.name).sort()).toEqual([...tools].sort());
         expect(listed.filter(tool => tool.inputSchema.type !== 'object').map(tool => tool.name)).toEqual([]);
         expect(listed.filter(tool => tool.outputSchema !== undefined && tool.outputSchema.type !== 'object').map(tool => tool.name)).toEqual([]);
+    });
+});
+
+// update_administrative_body replaces the Diavgeia unit list and clears the
+// channel or the hall. A client that asks before a destructive tool must ask.
+describe('update_administrative_body in tools/list', () => {
+    let mcp: Awaited<ReturnType<typeof connectInMemory>>;
+    beforeEach(async () => {
+        mcp = await connectInMemory(serverFor(USER, { superadmin: true, cityIds: new Set(), bodyIds: new Set() }));
+    });
+    afterEach(() => mcp.close());
+
+    it('is marked destructive, and tells the assistant that a new tier keeps the notification setting', async () => {
+        const tool = (await mcp.listTools()).find(listed => listed.name === 'update_administrative_body') as
+            ListedTool & { annotations?: Record<string, boolean>; description?: string };
+        expect(tool.annotations).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false });
+        expect(tool.description).toMatch(/new tier keeps the stored notificationBehavior/);
     });
 });
 

@@ -1,7 +1,8 @@
 /** @jest-environment node */
 import type { NextRequest } from 'next/server';
 
-jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: jest.fn() }));
+// after() runs its callback at once: the cache refresh of a body write goes through it.
+jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: jest.fn((callback: () => unknown) => { callback(); }) }));
 jest.mock('next/cache', () => ({
     revalidatePath: jest.fn(),
     revalidateTag: jest.fn(),
@@ -12,10 +13,12 @@ jest.mock('@/lib/auth', () => ({
     withUserAuthorizedToEdit: jest.fn(),
 }));
 jest.mock('@/lib/db/administrativeBodies', () => ({
-    editAdministrativeBody: jest.fn().mockResolvedValue({ id: 'b1' }),
+    editAdministrativeBody: jest.fn().mockResolvedValue({
+        before: { cityId: 'zografou', type: 'council', tier: 'primary' },
+        body: { id: 'b1', type: 'council', tier: 'primary' },
+    }),
     editAdministrativeBodyContacts: jest.fn().mockResolvedValue({ id: 'b1' }),
     deleteAdministrativeBody: jest.fn(),
-    getBodyPageRow: jest.fn(),
 }));
 jest.mock('@/lib/db/cityRealm', () => ({ getCityRealm: jest.fn().mockResolvedValue('greece') }));
 jest.mock('@/lib/db/meetings', () => ({
@@ -29,8 +32,8 @@ jest.mock('@/lib/derivation/rederive', () => ({ rederiveMeetingsOfBody: jest.fn(
 
 import { DELETE, PUT } from '@/app/api/cities/[cityId]/administrative-bodies/[bodyId]/route';
 import { isUserAuthorizedToEdit, withUserAuthorizedToEdit } from '@/lib/auth';
-import { revalidateTag } from 'next/cache';
-import { deleteAdministrativeBody, editAdministrativeBody, editAdministrativeBodyContacts, getBodyPageRow } from '@/lib/db/administrativeBodies';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { deleteAdministrativeBody, editAdministrativeBody, editAdministrativeBodyContacts } from '@/lib/db/administrativeBodies';
 import { confirmDecisionConventions } from '@/lib/db/administrativeBodiesInternal';
 import { ConflictError, ForbiddenError, UnauthorizedError, validationErrorSchema } from '@/lib/api/errors';
 
@@ -87,7 +90,8 @@ describe('PUT /api/cities/[cityId]/administrative-bodies/[bodyId]', () => {
         const response = await put({ name: 'Δημοτικό Συμβούλιο', name_en: 'City Council', type: 'council' });
         expect(response.status).toBe(200);
         const [, data] = (editAdministrativeBody as jest.Mock).mock.calls[0];
-        expect(data).toMatchObject({ youtubeChannelUrl: undefined, diavgeiaUnitIds: undefined });
+        expect(data.youtubeChannelUrl).toBeUndefined();
+        expect(data.diavgeiaUnitIds).toBeUndefined();
     });
 
     it('clears the channel and the Diavgeia units that an update sends empty', async () => {
@@ -209,7 +213,6 @@ const mockIsCityAdmin = isUserAuthorizedToEdit as jest.MockedFunction<typeof isU
 const mockRequire = withUserAuthorizedToEdit as jest.MockedFunction<typeof withUserAuthorizedToEdit>;
 const mockEditContacts = editAdministrativeBodyContacts as jest.MockedFunction<typeof editAdministrativeBodyContacts>;
 const mockEditBody = editAdministrativeBody as jest.MockedFunction<typeof editAdministrativeBody>;
-const mockGetBodyPageRow = getBodyPageRow as jest.MockedFunction<typeof getBodyPageRow>;
 const mockRevalidateTag = revalidateTag as jest.MockedFunction<typeof revalidateTag>;
 
 const CITY = 'chania';
@@ -222,6 +225,11 @@ function putAs(body: unknown) {
     return PUT({ json: async () => body } as unknown as NextRequest, props);
 }
 
+/** What the edit answers: the type and the tier before the write, and the body after it. */
+function edited(before: { type: string; tier?: string }, after: { type: string; tier?: string }, cityId = CITY) {
+    return { before: { cityId, tier: 'secondary', ...before }, body: { id: BODY, tier: 'secondary', ...after } };
+}
+
 /**
  * PUT of a body: a payload with the contact fields alone reaches the
  * contacts write, whoever sends it. The page of the body sends that payload
@@ -231,8 +239,7 @@ function resetBodyPageMocks() {
     jest.clearAllMocks();
     mockRequire.mockResolvedValue(true);
     mockEditContacts.mockResolvedValue({ id: BODY } as never);
-    mockEditBody.mockResolvedValue({ id: BODY, type: 'youthCouncil' } as never);
-    mockGetBodyPageRow.mockResolvedValue({ id: BODY, type: 'youthCouncil' } as never);
+    mockEditBody.mockResolvedValue(edited({ type: 'youthCouncil' }, { type: 'youthCouncil' }) as never);
 }
 
 describe('PUT /api/cities/{cityId}/administrative-bodies/{bodyId} from the page of the body', () => {
@@ -297,7 +304,7 @@ describe('PUT /api/cities/{cityId}/administrative-bodies/{bodyId} from the page 
         expect(mockRevalidateTag).not.toHaveBeenCalledWith('cities:all', 'max');
         expect(mockRevalidateTag).not.toHaveBeenCalledWith(`city:${CITY}:people`, 'max');
 
-        mockGetBodyPageRow.mockResolvedValue({ id: BODY, type: 'committee' } as never);
+        mockEditBody.mockResolvedValue(edited({ type: 'committee' }, { type: 'youthCouncil' }) as never);
         await putAs(whole);
         expect(mockRevalidateTag).toHaveBeenCalledWith(`city:${CITY}:meetings`, 'max');
         expect(mockRevalidateTag).toHaveBeenCalledWith(`city:${CITY}:people`, 'max');
@@ -326,8 +333,7 @@ describe('PUT of a body that changes tier and keeps its type (#829)', () => {
     });
 
     it('writes the tier of a superadmin and refreshes every list that reads it', async () => {
-        (getBodyPageRow as jest.Mock).mockResolvedValue({ id: 'b1', type: 'council', tier: 'primary' });
-        (editAdministrativeBody as jest.Mock).mockResolvedValue({ id: 'b1', type: 'council', tier: 'secondary' });
+        (editAdministrativeBody as jest.Mock).mockResolvedValue(edited({ type: 'council', tier: 'primary' }, { type: 'council', tier: 'secondary' }, 'zografou'));
 
         const response = await put({ ...COMPANY, tier: 'secondary' });
 
@@ -347,8 +353,7 @@ describe('PUT of a body that changes tier and keeps its type (#829)', () => {
     });
 
     it('refreshes nothing beyond the bodies when neither the tier nor the type changes', async () => {
-        (getBodyPageRow as jest.Mock).mockResolvedValue({ id: 'b1', type: 'council', tier: 'secondary' });
-        (editAdministrativeBody as jest.Mock).mockResolvedValue({ id: 'b1', type: 'council', tier: 'secondary' });
+        (editAdministrativeBody as jest.Mock).mockResolvedValue(edited({ type: 'council' }, { type: 'council' }, 'zografou'));
 
         await put({ ...COMPANY, tier: 'secondary' });
 
@@ -356,9 +361,28 @@ describe('PUT of a body that changes tier and keeps its type (#829)', () => {
         expect(revalidateTag).not.toHaveBeenCalledWith('city:zografou:meetings', 'max');
     });
 
+    it('refreshes the city of the body, and not the city of the URL, when the two differ', async () => {
+        // The URL names zografou, and the stored body belongs to chania.
+        (editAdministrativeBody as jest.Mock).mockResolvedValue(edited({ type: 'council', tier: 'primary' }, { type: 'council', tier: 'secondary' }, 'chania'));
+
+        const response = await put({ ...COMPANY, tier: 'secondary' });
+
+        expect(response.status).toBe(200);
+        const tags = jest.mocked(revalidateTag).mock.calls.map(([tag]) => tag);
+        expect(tags).toEqual(expect.arrayContaining([
+            'city:chania:administrativeBodies',
+            'city:chania:meetings',
+            'city:chania:people',
+            'city:chania:basic',
+        ]));
+        expect(tags.filter(tag => tag.includes('zografou'))).toEqual([]);
+        const paths = jest.mocked(revalidatePath).mock.calls.map(([path]) => path);
+        expect(paths).toEqual(expect.arrayContaining(['/chania/people', '/chania']));
+        expect(paths.filter(path => path.includes('zografou'))).toEqual([]);
+    });
+
     it('leaves the tier out of the write when the request leaves it out', async () => {
-        (getBodyPageRow as jest.Mock).mockResolvedValue({ id: 'b1', type: 'council', tier: 'secondary' });
-        (editAdministrativeBody as jest.Mock).mockResolvedValue({ id: 'b1', type: 'council', tier: 'secondary' });
+        (editAdministrativeBody as jest.Mock).mockResolvedValue(edited({ type: 'council' }, { type: 'council' }, 'zografou'));
 
         await put(COMPANY);
 

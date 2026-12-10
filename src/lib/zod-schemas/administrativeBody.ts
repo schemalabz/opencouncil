@@ -39,6 +39,14 @@ export const youtubeChannelUrlValue = webUrl({
 }).refine(val => parseChannelRef(val) !== null, {
     error: vmsg('youtubeChannelUrl'),
 });
+// The "unit" / "unit:signer" form that parseDiavgeiaUnitScope reads, narrowed to digits:
+// Diavgeia unit and signer uids are numbers, so a comma-joined paste ("1,2") or a stray
+// colon ("1:") is refused instead of saved as one entry.
+export const diavgeiaUnitIdValue = z.string().trim().regex(/^\d+(:\d+)?$/, { error: 'Expected a Diavgeia unit uid, or unit:signer' });
+
+// The hall where the body meets as a rule.
+export const bodyPlaceValue = z.string().trim().max(200);
+
 // In a request, an absent channel stays as it is. An empty string or null clears it.
 const youtubeChannelUrlRequest = blankToNull(z.union([youtubeChannelUrlValue, z.literal('')]));
 
@@ -66,8 +74,8 @@ export const administrativeBodySchema = z.object({
     tier: bodyTierSchema.optional(),
     notificationBehavior: notificationBehaviorSchema.optional(),
     showUnreviewedTranscript: z.boolean().optional(),
-    // The hall where the body meets as a rule. An empty string clears it.
-    place: blankToNull(z.string().trim().max(200)),
+    // An empty string clears it.
+    place: blankToNull(bodyPlaceValue),
     // Comma-separated in the request, an array in the database. An empty string clears it.
     diavgeiaUnitIds: z.string().optional().transform(val => val?.split(',').map(s => s.trim()).filter(Boolean)),
 });

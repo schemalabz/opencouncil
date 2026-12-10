@@ -13,6 +13,8 @@ jest.mock('../adminData', () => ({
     mcpUpdateCity: jest.fn(),
     mcpStartTask: jest.fn(),
     mcpUpdateMeeting: jest.fn().mockResolvedValue({}),
+    mcpCreateAdministrativeBody: jest.fn().mockResolvedValue({}),
+    mcpUpdateAdministrativeBody: jest.fn().mockResolvedValue({}),
 }));
 // auth.ts reaches Prisma, and through it env.mjs, which jest does not transform.
 jest.mock('../../db/prisma', () => ({ __esModule: true, default: {} }));
@@ -21,6 +23,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { registerAdminTools } from '../adminTools';
 import {
     mcpCompleteUpload, mcpCreateCity, mcpCreateMeeting, mcpCreateTopics, mcpCreateUploadUrl, mcpPopulateCity, mcpUpdateCity, mcpStartTask, mcpUpdateMeeting,
+    mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody,
 } from '@/lib/mcp/adminData';
 import { connectInMemory } from './inMemoryClient';
 import { cityProfile } from './cityProfileFixture';
@@ -179,6 +182,40 @@ describe('create_topics through the SDK', () => {
         expect(result.isError).toBe(true);
         expect(result.content[0].text).toContain('shares a name or English name with topics[0]');
         expect(mcpCreateTopics).not.toHaveBeenCalled();
+    });
+});
+
+describe('create_administrative_body through the SDK', () => {
+    it('hands a valid body to the create handler', async () => {
+        const body = { cityId: 'argos', name: 'Δημοτική Επιτροπή', name_en: 'Municipal Committee', type: 'committee' };
+        const result = await mcp.call('create_administrative_body', body);
+        expect(result.isError).toBeFalsy();
+        expect(mcpCreateAdministrativeBody).toHaveBeenCalledWith(null, body);
+        expect(mcpUpdateAdministrativeBody).not.toHaveBeenCalled();
+    });
+});
+
+describe('update_administrative_body through the SDK', () => {
+    const BODY = { cityId: 'argos', bodyId: 'committee' };
+
+    it('refuses an update with no field to change, before the handler runs', async () => {
+        const result = await mcp.call('update_administrative_body', BODY);
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain('Pass at least one field to change');
+        expect(mcpUpdateAdministrativeBody).not.toHaveBeenCalled();
+    });
+
+    it('hands a null hall and a null channel to the update handler', async () => {
+        const result = await mcp.call('update_administrative_body', { ...BODY, place: null, youtubeChannelUrl: null });
+        expect(result.isError).toBeFalsy();
+        expect(mcpUpdateAdministrativeBody).toHaveBeenCalledWith(null, { ...BODY, place: null, youtubeChannelUrl: null });
+        expect(mcpCreateAdministrativeBody).not.toHaveBeenCalled();
+    });
+
+    it('refuses a field that the tool does not know', async () => {
+        const result = await mcp.call('update_administrative_body', { ...BODY, name: 'Επιτροπή', showUnreviewedTranscript: false });
+        expect(result.isError).toBe(true);
+        expect(mcpUpdateAdministrativeBody).not.toHaveBeenCalled();
     });
 });
 
