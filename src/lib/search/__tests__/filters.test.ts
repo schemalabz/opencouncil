@@ -175,11 +175,9 @@ describe('extractFilters', () => {
         expect(aiChatMock).toHaveBeenCalledWith(
             expect.any(String),
             'ανακύκλωση',
-            undefined,
-            undefined,
             expect.objectContaining({ model: 'claude-haiku-4-5' }),
         );
-        const { maxTokens } = aiChatMock.mock.calls[0][4] as { maxTokens: number };
+        const { maxTokens } = aiChatMock.mock.calls[0][2] as { maxTokens: number };
         expect(maxTokens).toBeLessThanOrEqual(1024);
     });
 

@@ -23,10 +23,19 @@ jest.mock('../../youtube', () => ({
 
 const mockCacheHas = jest.fn();
 const mockCacheSetJSON = jest.fn();
+const mockCacheIncrWindow = jest.fn();
+const mockCacheDelete = jest.fn();
 jest.mock('../../cache/valkey', () => ({
     cacheHas: (...args: unknown[]) => mockCacheHas(...args),
     cacheSetJSON: (...args: unknown[]) => mockCacheSetJSON(...args),
+    cacheIncrWindow: (...args: unknown[]) => mockCacheIncrWindow(...args),
+    cacheDelete: (...args: unknown[]) => mockCacheDelete(...args),
     cacheGetJSON: jest.fn(),
+}));
+
+const mockClaimAlertWindow = jest.fn();
+jest.mock('../../cache/alertWindow', () => ({
+    claimAlertWindow: (...args: unknown[]) => mockClaimAlertWindow(...args),
 }));
 
 const mockRequestTranscribeInternal = jest.fn();
@@ -37,7 +46,9 @@ jest.mock('../transcribeInternal', () => ({
 const mockMatchedAlert = jest.fn().mockResolvedValue(undefined);
 const mockMultiAlert = jest.fn().mockResolvedValue(undefined);
 const mockExhaustedAlert = jest.fn().mockResolvedValue(undefined);
+const mockFailingAlert = jest.fn().mockResolvedValue(undefined);
 jest.mock('../../discord', () => ({
+    sendLivestreamMatcherFailingAlert: (...args: unknown[]) => mockFailingAlert(...args),
     sendLivestreamMatchedAlert: (...args: unknown[]) => mockMatchedAlert(...args),
     sendLivestreamMultipleMeetingsAlert: (...args: unknown[]) => mockMultiAlert(...args),
     sendLivestreamRetriesExhaustedAlert: (...args: unknown[]) => mockExhaustedAlert(...args),
@@ -50,7 +61,7 @@ const mockEnv: { YOUTUBE_API_KEY?: string; NEXTAUTH_URL: string } = {
 };
 jest.mock('@/env.mjs', () => ({ env: mockEnv }));
 
-import { pollLivestreamsForRecentMeetings, matchMeetingToVideo } from '../pollLivestreams';
+import { pollLivestreamsForRecentMeetings, matchMeetingToVideo, plausibleRecordings } from '../pollLivestreams';
 
 const CHANNEL = 'https://www.youtube.com/@cityofathens.youtube';
 
@@ -81,6 +92,9 @@ beforeEach(() => {
     mockListRecentChannelVideos.mockResolvedValue([VIDEO]);
     mockCacheHas.mockResolvedValue(false);
     mockCacheSetJSON.mockResolvedValue(true);
+    mockCacheIncrWindow.mockResolvedValue({ count: 1, resetInMs: 1000 });
+    mockCacheDelete.mockResolvedValue(undefined);
+    mockClaimAlertWindow.mockResolvedValue(true);
     mockRequestTranscribeInternal.mockResolvedValue(undefined);
 });
 
@@ -129,6 +143,105 @@ describe('matchMeetingToVideo', () => {
         );
         expect(result).toEqual({ decision: 'match', videoId: 'v1', confidence: 0.9, reasoning: 'aligned' });
         expect(mockAiChat).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks Sonnet 5.5 for an answer that follows the decision schema', async () => {
+        aiDecision({ decision: 'no_match', videoId: null, confidence: 0.9, reasoning: 'none' });
+        await matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [VIDEO],
+        );
+        expect(mockAiChat.mock.calls[0][2]).toMatchObject({
+            model: 'claude-sonnet-5-5',
+            temperature: null,
+            maxTokens: 500,
+            thinking: { type: 'between_tools' },
+            effort: 'low',
+            outputSchema: { required: ['decision', 'videoId', 'confidence', 'reasoning'], additionalProperties: false },
+        });
+    });
+
+    it('sends a schema that structured outputs take: an enum, no number bounds', async () => {
+        aiDecision({ decision: 'no_match', videoId: null, confidence: 0.9, reasoning: 'none' });
+        await matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [VIDEO],
+        );
+        expect(mockAiChat.mock.calls[0][2].outputSchema).toEqual({
+            type: 'object',
+            properties: {
+                decision: { type: 'string', enum: ['match', 'no_match', 'multiple_meetings'] },
+                videoId: { type: ['string', 'null'] },
+                confidence: { type: 'number' },
+                reasoning: { type: 'string' },
+            },
+            required: ['decision', 'videoId', 'confidence', 'reasoning'],
+            additionalProperties: false,
+        });
+    });
+
+    it('rejects an answer that does not fit the schema', async () => {
+        aiDecision({ decision: 'match', videoId: 'v1', confidence: 85, reasoning: 'a percentage' });
+        await expect(matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [VIDEO],
+        )).rejects.toThrow("The matcher's answer does not fit its schema");
+    });
+
+    it('gives the matcher the start time and the length in minutes of each video', async () => {
+        aiDecision({ decision: 'no_match', videoId: null, confidence: 0.9, reasoning: 'none' });
+        await matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [{ ...VIDEO, startedAt: '2026-06-10T18:05:00Z', durationSec: 5430 }],
+        );
+        expect(JSON.parse(mockAiChat.mock.calls[0][1]).candidateVideos[0])
+            .toMatchObject({ startedAt: '2026-06-10T18:05:00Z', lengthMinutes: 91 });
+    });
+
+    it('reads a null videoId as no video', async () => {
+        aiDecision({ decision: 'no_match', videoId: null, confidence: 0.9, reasoning: 'none' });
+        const result = await matchMeetingToVideo(
+            { name: 'x', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [VIDEO],
+        );
+        expect(result.videoId).toBeUndefined();
+    });
+});
+
+describe('plausibleRecordings', () => {
+    const meetingTime = new Date('2026-06-10T18:00:00Z');
+    const video = (overrides: Record<string, unknown>) => ({ ...VIDEO, ...overrides });
+
+    it('drops a video that started more than 12 hours from the meeting', () => {
+        const old = video({ videoId: 'old', startedAt: '2026-06-03T18:00:00Z', durationSec: 3 * 3600 });
+        const current = video({ videoId: 'current', startedAt: '2026-06-10T17:55:00Z', durationSec: 3 * 3600 });
+        expect(plausibleRecordings(meetingTime, [old, current]).map(v => v.videoId)).toEqual(['current']);
+    });
+
+    it('reads the start of the broadcast before the publish time', () => {
+        // Published the next morning, but the stream began with the meeting.
+        const stream = video({ publishedAt: '2026-06-11T09:00:00Z', startedAt: '2026-06-10T18:05:00Z' });
+        expect(plausibleRecordings(meetingTime, [stream])).toHaveLength(1);
+    });
+
+    it('drops a stream that broke off within a minute, and keeps a two-minute meeting', () => {
+        const brokenOff = video({ videoId: 'broken-off', startedAt: '2026-06-10T18:00:00Z', durationSec: 21 });
+        const shortMeeting = video({ videoId: 'short-meeting', startedAt: '2026-06-10T18:05:00Z', durationSec: 116 });
+        expect(plausibleRecordings(meetingTime, [brokenOff, shortMeeting]).map(v => v.videoId)).toEqual(['short-meeting']);
+    });
+
+    it('keeps a video with no start time or length, as a cache entry written before the fields', () => {
+        expect(plausibleRecordings(meetingTime, [VIDEO])).toEqual([VIDEO]);
+    });
+
+    it('keeps a one-minute video that started exactly 12 hours before or after the meeting', () => {
+        const before = video({ videoId: 'before', startedAt: '2026-06-10T06:00:00Z', durationSec: 60 });
+        const after = video({ videoId: 'after', startedAt: '2026-06-11T06:00:00Z', durationSec: 60 });
+        expect(plausibleRecordings(meetingTime, [before, after]).map(v => v.videoId)).toEqual(['before', 'after']);
+    });
+
+    it('keeps a video with no start time and no publish time', () => {
+        expect(plausibleRecordings(meetingTime, [video({ publishedAt: '' })])).toHaveLength(1);
     });
 });
 
@@ -425,5 +538,149 @@ describe('pollLivestreamsForRecentMeetings', () => {
 
         expect(mockResolveChannelId).toHaveBeenCalledTimes(1);
         expect(mockListRecentChannelVideos).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not call the matcher when no video started near the meeting', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockListRecentChannelVideos.mockResolvedValue([{ ...VIDEO, startedAt: '2026-06-03T18:00:00Z' }]);
+
+        const summary = await pollLivestreamsForRecentMeetings();
+
+        expect(mockAiChat).not.toHaveBeenCalled();
+        expect(summary.results[0]).toMatchObject({ decision: 'no_match', action: 'skipped' });
+    });
+
+    it('alerts once the same meeting has failed four polls in a row', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 4, resetInMs: 1000 });
+
+        const summary = await pollLivestreamsForRecentMeetings();
+
+        expect(mockCacheIncrWindow).toHaveBeenCalledWith('oc:livestream:matcher-failures:athens:m1', 24 * 60 * 60 * 1000);
+        expect(mockClaimAlertWindow).toHaveBeenCalledWith('oc:livestream:matcher-failing-alert:athens:m1', 24 * 60 * 60);
+        expect(mockFailingAlert).toHaveBeenCalledTimes(1);
+        expect(mockFailingAlert.mock.calls[0][0]).toEqual([
+            expect.objectContaining({ meetingId: 'm1', cityName: 'Athens', failures: 4, error: 'overloaded' }),
+        ]);
+        expect(summary.errors).toBe(1);
+    });
+
+    it('does not alert before the fourth failure', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 3, resetInMs: 1000 });
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockClaimAlertWindow).not.toHaveBeenCalled();
+        expect(mockFailingAlert).not.toHaveBeenCalled();
+    });
+
+    it('alerts past the fourth failure when the poll at the fourth did not', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 5, resetInMs: 1000 });
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockFailingAlert).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not alert again while the run of failures has its alert', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 5, resetInMs: 1000 });
+        mockClaimAlertWindow.mockResolvedValue(false);
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockFailingAlert).not.toHaveBeenCalled();
+    });
+
+    it('names every failing meeting of a run in one alert', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting(), meeting({ id: 'm2' })]);
+        taskRows([...processAgendaDone(), ...processAgendaDone('m2')]);
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 4, resetInMs: 1000 });
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockFailingAlert).toHaveBeenCalledTimes(1);
+        expect(mockFailingAlert.mock.calls[0][0].map((m: { meetingId: string }) => m.meetingId)).toEqual(['m1', 'm2']);
+    });
+
+    it('cuts the error in the alert to 200 characters', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('x'.repeat(500)));
+        mockCacheIncrWindow.mockResolvedValue({ count: 4, resetInMs: 1000 });
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockFailingAlert.mock.calls[0][0][0].error).toHaveLength(200);
+    });
+
+    it('finishes the poll when the alert fails', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 4, resetInMs: 1000 });
+        mockFailingAlert.mockRejectedValueOnce(new Error('discord is down'));
+
+        await expect(pollLivestreamsForRecentMeetings()).resolves.toMatchObject({ errors: 1 });
+    });
+
+    it('clears the failure count and its alert when the matcher answers, a match included', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        aiDecision({ decision: 'match', videoId: 'v1', confidence: 0.95, reasoning: 'x' });
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockCacheDelete).toHaveBeenCalledWith('oc:livestream:matcher-failures:athens:m1');
+        expect(mockCacheDelete).toHaveBeenCalledWith('oc:livestream:matcher-failing-alert:athens:m1');
+        expect(mockCacheIncrWindow).not.toHaveBeenCalled();
+    });
+
+    it('does not count a failed transcribe start, which the retry budget covers', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        aiDecision({ decision: 'match', videoId: 'v1', confidence: 0.95, reasoning: 'x' });
+        mockRequestTranscribeInternal.mockRejectedValue(new Error('Failed to start task'));
+
+        const summary = await pollLivestreamsForRecentMeetings();
+
+        expect(summary.errors).toBe(1);
+        expect(mockCacheIncrWindow).not.toHaveBeenCalled();
+        expect(mockCacheDelete).toHaveBeenCalledWith('oc:livestream:matcher-failures:athens:m1');
+    });
+
+    it('counts a failed listing of the channel', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockListRecentChannelVideos.mockRejectedValue(new Error('quotaExceeded'));
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockCacheIncrWindow).toHaveBeenCalledWith('oc:livestream:matcher-failures:athens:m1', expect.any(Number));
+    });
+
+    it('neither counts nor alerts in a dry run', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        mockAiChat.mockRejectedValue(new Error('overloaded'));
+        mockCacheIncrWindow.mockResolvedValue({ count: 4, resetInMs: 1000 });
+
+        await pollLivestreamsForRecentMeetings({ dryRun: true });
+
+        expect(mockCacheIncrWindow).not.toHaveBeenCalled();
+        expect(mockCacheDelete).not.toHaveBeenCalled();
+        expect(mockFailingAlert).not.toHaveBeenCalled();
     });
 });

@@ -249,8 +249,6 @@ async function readFiltersFromQuery(
     const { result } = await aiChat<unknown>(
         prompt,
         query,
-        undefined,
-        undefined,
         { maxTokens: EXTRACTION_MAX_TOKENS, model: EXTRACTION_MODEL },
     );
     const wellFormed = wellFormedFiltersSchema.safeParse(result);

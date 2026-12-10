@@ -26,6 +26,7 @@ import {
     sendTaskAdminAlert,
     sendPollDecisionsBatchCompletedAlert,
     sendUserOnboardedAdminAlert,
+    sendLivestreamMatcherFailingAlert,
 } from '../discord';
 import { sendErrorAdminAlert } from '../discord-core';
 
@@ -120,6 +121,29 @@ describe('alert links', () => {
         mockGetCityRealm.mockRejectedValue(new Error('database is down'));
         await expect(sendMeetingCreatedAdminAlert(meeting)).resolves.toBeUndefined();
         expect(postedLinks()).toEqual(['https://opencouncil.gr/rennes/cm-1']);
+    });
+});
+
+describe('livestream matcher failing alert', () => {
+    const failure = (meetingId: string) => ({
+        cityId: 'rennes', cityName: 'Rennes', meetingId, meetingName: 'Conseil municipal', failures: 4, error: 'overloaded',
+    });
+
+    it('names the city of a single meeting, with its admin link and error', async () => {
+        await sendLivestreamMatcherFailingAlert([failure('cm-1')]);
+        const embed = postedEmbed();
+        expect(embed.title).toContain('- rennes');
+        expect(embed.fields).toHaveLength(1);
+        expect(embed.fields[0].value).toContain('overloaded');
+        expect(postedLinks()).toEqual(['https://opencouncil.fr/rennes/cm-1/admin']);
+    });
+
+    it('lists ten meetings and counts the rest', async () => {
+        await sendLivestreamMatcherFailingAlert(Array.from({ length: 12 }, (_, i) => failure(`cm-${i}`)));
+        const embed = postedEmbed();
+        expect(embed.title).toContain('- 12 meetings');
+        expect(embed.fields).toHaveLength(11);
+        expect(embed.fields[10]).toMatchObject({ name: 'More meetings', value: '2 more meetings are not listed.' });
     });
 });
 

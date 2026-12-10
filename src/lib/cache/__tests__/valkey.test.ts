@@ -1,13 +1,15 @@
 /** @jest-environment node */
-import { cacheIncrWindow, disconnectCache, INCR_WINDOW_DEADLINE_MS, INCR_WINDOW_PAUSE_MS } from '../valkey';
+import { cacheDelete, cacheIncrWindow, DELETE_DEADLINE_MS, disconnectCache, INCR_WINDOW_DEADLINE_MS, INCR_WINDOW_PAUSE_MS } from '../valkey';
 
 const mockConnect = jest.fn();
 const mockEval = jest.fn();
+const mockDel = jest.fn();
 const fakeClient = {
     isReady: false,
     on: jest.fn(),
     connect: (...args: unknown[]) => mockConnect(...args),
     eval: (...args: unknown[]) => mockEval(...args),
+    del: (...args: unknown[]) => mockDel(...args),
     disconnect: jest.fn().mockResolvedValue(undefined),
     quit: jest.fn().mockResolvedValue(undefined),
 };
@@ -21,6 +23,7 @@ beforeEach(() => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     mockConnect.mockReset();
     mockEval.mockReset();
+    mockDel.mockReset();
     fakeClient.isReady = false;
 });
 afterEach(async () => {
@@ -82,5 +85,34 @@ describe('cacheIncrWindow deadline', () => {
         await jest.advanceTimersByTimeAsync(INCR_WINDOW_PAUSE_MS);
         mockEval.mockResolvedValue([1, 1000]);
         await expect(cacheIncrWindow('k', 1000)).resolves.toEqual({ count: 1, resetInMs: 1000 });
+    });
+});
+
+describe('cacheDelete deadline', () => {
+    it('deletes when Valkey answers in time', async () => {
+        mockConnect.mockImplementation(async () => {
+            fakeClient.isReady = true;
+        });
+        mockDel.mockResolvedValue(1);
+        await expect(cacheDelete('k')).resolves.toBeUndefined();
+        expect(mockDel).toHaveBeenCalledWith('k');
+    });
+
+    it('returns when Valkey accepts the connection and never replies', async () => {
+        mockConnect.mockImplementation(async () => {
+            fakeClient.isReady = true;
+        });
+        mockDel.mockImplementation(never);
+        const deleted = cacheDelete('k');
+        await jest.advanceTimersByTimeAsync(DELETE_DEADLINE_MS);
+        await expect(deleted).resolves.toBeUndefined();
+    });
+
+    it('returns when the connection never completes', async () => {
+        mockConnect.mockImplementation(never);
+        const deleted = cacheDelete('k');
+        await jest.advanceTimersByTimeAsync(DELETE_DEADLINE_MS);
+        await expect(deleted).resolves.toBeUndefined();
+        expect(mockDel).not.toHaveBeenCalled();
     });
 });

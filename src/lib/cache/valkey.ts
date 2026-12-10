@@ -202,8 +202,23 @@ async function incrWindow(key: string, windowMs: number): Promise<CacheWindow> {
     }
 }
 
-/** Remove a key. No-ops when CACHE_URL is unset or on failure. */
+/**
+ * How long a delete may take, connect included. Callers await the delete on
+ * their normal path (the livestream poller between meetings, the subject
+ * image generator after a store), so a Valkey that stops replying must not
+ * hold them. A key left behind expires with its TTL.
+ */
+export const DELETE_DEADLINE_MS = 1000;
+
+/** Remove a key. No-ops when CACHE_URL is unset, on failure, or past DELETE_DEADLINE_MS. */
 export async function cacheDelete(key: string): Promise<void> {
+    const result = await withinDeadline(deleteKey(key), DELETE_DEADLINE_MS);
+    if (result === 'timeout') {
+        console.error(`[valkey] del timed out for ${key} after ${DELETE_DEADLINE_MS} ms`);
+    }
+}
+
+async function deleteKey(key: string): Promise<void> {
     try {
         const redis = await getClient();
         if (!redis) return;

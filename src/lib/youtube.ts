@@ -27,6 +27,14 @@ export interface YouTubeVideo {
     title: string;
     publishedAt: string;
     description?: string;
+    /**
+     * When the recording begins: the start of the broadcast for a livestream, the
+     * publish time for an upload. Optional because a cache entry written before the
+     * field existed lacks it.
+     */
+    startedAt?: string;
+    /** Length in seconds, or undefined when YouTube reports none. */
+    durationSec?: number;
 }
 
 function requireApiKey(): string {
@@ -70,6 +78,10 @@ interface VideosListResponse {
             // "none" for a finished/regular upload, "live" while broadcasting,
             // "upcoming" for a scheduled premiere/stream that hasn't started.
             liveBroadcastContent?: string;
+        };
+        contentDetails?: {
+            // ISO 8601, e.g. "PT2H14M7S".
+            duration?: string;
         };
         // Present only for videos that are (or were) live broadcasts.
         liveStreamingDetails?: {
@@ -133,6 +145,14 @@ async function resolveUploadsPlaylistId(channelId: string): Promise<string | nul
     return data.items?.[0]?.contentDetails?.relatedPlaylists?.uploads ?? null;
 }
 
+/** Seconds in an ISO 8601 duration such as "PT2H14M7S" or "P1DT2H", or undefined. */
+export function parseIsoDurationSeconds(duration: string | undefined): number | undefined {
+    const match = duration?.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+    if (!match) return undefined;
+    const [, days, hours, minutes, seconds] = match.map(n => Number(n ?? 0));
+    return ((days * 24 + hours) * 60 + minutes) * 60 + seconds;
+}
+
 /**
  * True for a scheduled ("upcoming") or in-progress ("live") broadcast — a stream
  * that has no complete recording to transcribe yet. A finished stream reports
@@ -187,9 +207,10 @@ export async function listRecentChannelVideos(channelId: string): Promise<YouTub
 
     if (orderedIds.length === 0) return [];
 
-    // One videos.list call (≤50 ids) for titles + authoritative live status.
+    // One videos.list call (≤50 ids) for titles, durations and authoritative live
+    // status. Extra parts do not raise the cost of 1 unit.
     const details = await ytFetch<VideosListResponse>('videos', {
-        part: 'snippet,liveStreamingDetails',
+        part: 'snippet,liveStreamingDetails,contentDetails',
         id: orderedIds.join(','),
     });
 
@@ -204,6 +225,10 @@ export async function listRecentChannelVideos(channelId: string): Promise<YouTub
             title: v.snippet?.title ?? '',
             publishedAt: v.snippet?.publishedAt ?? '',
             description: v.snippet?.description,
+            startedAt: v.liveStreamingDetails?.actualStartTime ?? v.snippet?.publishedAt,
+            // YouTube gives a live stream the length P0D, and can keep it while a
+            // finished stream is processed. A length of zero is no length.
+            durationSec: parseIsoDurationSeconds(v.contentDetails?.duration) || undefined,
         }));
 
     await cacheSetJSON(cacheKey, videos, CHANNEL_VIDEOS_TTL_SECONDS);

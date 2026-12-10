@@ -61,22 +61,25 @@ describe('aiChat', () => {
     });
   });
 
-  it('should include prefillSystemResponse in messages if provided', async () => {
-    const systemPrompt = 'You are a helpful assistant';
-    const userPrompt = 'Hello, world!';
-    const prefill = 'Previous response';
-    
-    await aiChat(systemPrompt, userPrompt, prefill);
-    
+  it('sends structured outputs, effort and thinking, and no temperature when asked', async () => {
+    const schema = { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'], additionalProperties: false };
+
+    await aiChat('system', 'user', {
+      model: 'claude-sonnet-5-5',
+      maxTokens: 500,
+      temperature: null,
+      outputSchema: schema,
+      effort: 'low',
+      thinking: { type: 'between_tools' },
+    });
+
     expect(mockCreate).toHaveBeenCalledWith({
-      model: "claude-sonnet-4-6",
-      max_tokens: 8192,
-      system: systemPrompt,
-      messages: [
-        { role: 'user', content: userPrompt },
-        { role: 'assistant', content: prefill }
-      ],
-      temperature: 0
+      model: 'claude-sonnet-5-5',
+      max_tokens: 500,
+      system: 'system',
+      messages: [{ role: 'user', content: 'user' }],
+      thinking: { type: 'between_tools' },
+      output_config: { format: { type: 'json_schema', schema }, effort: 'low' },
     });
   });
 
@@ -149,34 +152,34 @@ describe('aiChat', () => {
     await expect(aiChat('system', 'user')).rejects.toThrow("No content received from Claude");
   });
 
-  it('should prepend to response if prependToResponse is provided', async () => {
-    const expectedResponse = { answer: 'combined response' };
+  it('throws when Claude refuses', async () => {
     mockCreate.mockResolvedValue({
-      content: [{ type: 'text', text: '{"answer": "response"}' }],
+      content: [{ type: 'text', text: '' }],
       usage: {
         input_tokens: 100,
-        output_tokens: 50,
+        output_tokens: 0,
         cache_creation_input_tokens: 0,
         cache_read_input_tokens: 0
       },
-      stop_reason: "end_turn"
+      stop_reason: 'refusal'
     });
-    
-    // Mock JSON.parse to handle our specific test case
-    const originalJSONParse = JSON.parse;
-    global.JSON.parse = jest.fn().mockImplementation((text) => {
-      if (text.includes('combined')) {
-        return expectedResponse;
-      }
-      return originalJSONParse(text);
+
+    await expect(aiChat('system', 'user')).rejects.toThrow('Claude refused to answer');
+  });
+
+  it('reports a refusal that comes with no content as a refusal', async () => {
+    mockCreate.mockResolvedValue({
+      content: [],
+      usage: {
+        input_tokens: 100,
+        output_tokens: 0,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0
+      },
+      stop_reason: 'refusal'
     });
-    
-    const result = await aiChat<{ answer: string }>('system', 'user', undefined, '{"answer": "combined ');
-    
-    // Restore original JSON.parse
-    global.JSON.parse = originalJSONParse;
-    
-    expect(result.result).toEqual(expectedResponse);
+
+    await expect(aiChat('system', 'user')).rejects.toThrow('Claude refused to answer');
   });
 
   it('throws when the answer stops at max_tokens instead of continuing it', async () => {
