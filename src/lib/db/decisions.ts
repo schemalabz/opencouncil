@@ -7,16 +7,24 @@ import "server-only";
 import prisma from './prisma';
 import { localCalendarDate } from '@/lib/formatters/time';
 import { rederiveMeetingQuietly, rederiveMeetingsOfSubjects } from '@/lib/derivation/rederive';
-import { AttendanceStatus, DataSource, Decision, Prisma, TaskStatus, User, VoteType } from '@prisma/client';
+import { AttendanceStatus, DataSource, Decision, Prisma, VoteType } from '@prisma/client';
 
 /** Subjects eligible for decisions: agenda + out-of-agenda, excluding withdrawn.
  *  Shared between decision count queries and the polling pipeline. */
 export { DECISION_ELIGIBLE_SUBJECT_WHERE } from './decisionEligibility';
 import { DECISION_ELIGIBLE_SUBJECT_WHERE } from './decisionEligibility';
 
-export type DecisionWithSource = Decision & {
-    task: TaskStatus | null;
-    createdBy: User | null;
+/**
+ * Who linked a decision by hand, as the decisions page names them. Only the
+ * name and the email: the rest of a user row (phone, consents, superadmin
+ * flag) is no business of the people who read a meeting's decisions. The
+ * task row is left out too: no reader uses it.
+ */
+const decisionSourceInclude = {
+    createdBy: { select: { name: true, email: true } },
+} satisfies Prisma.DecisionInclude;
+
+export type DecisionWithSource = Prisma.DecisionGetPayload<{ include: typeof decisionSourceInclude }> & {
     /** True when a DecisionCandidate row backs this decision, making unlink reversible. Set by the meeting decisions GET route. */
     candidateBacked?: boolean;
 };
@@ -29,10 +37,7 @@ export async function getDecisionsForMeeting(cityId: string, meetingId: string):
                 councilMeetingId: meetingId,
             },
         },
-        include: {
-            task: true,
-            createdBy: true,
-        },
+        include: decisionSourceInclude,
     });
 }
 
