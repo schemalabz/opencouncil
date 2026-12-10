@@ -14,6 +14,10 @@ import { FONT_SIZE } from '../docx/style';
 export const rollCall = block({
     type: 'rollCall',
     label: { el: 'Σύνθεση και παρουσίες', en: 'Composition and roll call' },
+    description: {
+        el: 'Τα μέλη του οργάνου, και ποια ήταν παρόντα ή απόντα στην έναρξη της συνεδρίασης.',
+        en: 'The members of the body, and who was present or absent at the start of the meeting.',
+    },
     settings: {},
     async render(context) {
         const { councilComposition: composition, absentMembers, administrativeBody } = await context.minutes();

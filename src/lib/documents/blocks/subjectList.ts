@@ -64,6 +64,10 @@ function subjectTable(subjects: MinutesSubject[], useSequentialNumbers: boolean)
 export const subjectList = block({
     type: 'subjectList',
     label: { el: 'Πίνακας θεμάτων', en: 'Table of subjects' },
+    description: {
+        el: 'Δύο πίνακες με τα θέματα, τον αριθμό της απόφασης και τη σελίδα του καθενός: πρώτα τα θέματα της ημερήσιας διάταξης, μετά τα εκτός ημερήσιας.',
+        en: 'Two tables of the subjects with the decision number and the page of each: the subjects of the agenda, then the subjects outside the agenda.',
+    },
     settings: {},
     // Each line links to the bookmark that the subjects block puts on its subject.
     needs: ['subjects'],

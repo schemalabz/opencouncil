@@ -7,6 +7,7 @@ import { BUILT_IN_TEMPLATES, MINUTES_TEMPLATE, TRANSCRIPT_TEMPLATE, templateOf }
 const closing = block({
     type: 'closing',
     label: { el: 'Κλείσιμο', en: 'Closing' },
+    description: { el: 'Η υπογραφή στο τέλος.', en: 'The signature at the end.' },
     settings: {
         signer: {
             label: { el: 'Υπογράφει', en: 'Signed by' },
@@ -18,7 +19,14 @@ const closing = block({
     },
     async render() { return []; },
 });
-const index = block({ type: 'index', label: { el: 'Ευρετήριο', en: 'Index' }, settings: {}, needs: ['closing'], async render() { return []; } });
+const index = block({
+    type: 'index',
+    label: { el: 'Ευρετήριο', en: 'Index' },
+    description: { el: 'Οι σελίδες των θεμάτων.', en: 'The pages of the subjects.' },
+    settings: {},
+    needs: ['closing'],
+    async render() { return []; },
+});
 const blocks = [closing, index];
 
 describe('templateProblems', () => {
@@ -56,8 +64,8 @@ describe('blockCatalog', () => {
         const catalog = blockCatalog(blocks);
 
         expect(catalog).toEqual([
-            { type: 'closing', label: closing.label, settings: closing.settings, needs: [] },
-            { type: 'index', label: index.label, settings: {}, needs: ['closing'] },
+            { type: 'closing', label: closing.label, description: closing.description, settings: closing.settings, needs: [] },
+            { type: 'index', label: index.label, description: index.description, settings: {}, needs: ['closing'] },
         ]);
         expect(JSON.parse(JSON.stringify(catalog))).toEqual(catalog);
     });

@@ -17,6 +17,7 @@ function contextOf(load: Partial<DocumentContext> = {}): DocumentContext {
 const closing = block({
     type: 'closing',
     label: { el: 'Κλείσιμο', en: 'Closing' },
+    description: { el: 'Η υπογραφή στο τέλος.', en: 'The signature at the end.' },
     settings: {
         signer: {
             label: { el: 'Υπογράφει', en: 'Signed by' },

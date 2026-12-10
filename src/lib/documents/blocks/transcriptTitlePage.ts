@@ -8,6 +8,10 @@ import { block } from '../block';
 export const transcriptTitlePage = block({
     type: 'transcriptTitlePage',
     label: { el: 'Εξώφυλλο απομαγνητοφώνησης', en: 'Title page of the transcript' },
+    description: {
+        el: 'Η πρώτη σελίδα της απομαγνητοφώνησης: η συνεδρίαση, ο δήμος, η ημερομηνία και η σημείωση ότι το έγγραφο είναι ανεπίσημο.',
+        en: 'The first page of the transcript: the meeting, the municipality, the date and the note that the document is not official.',
+    },
     settings: {},
     async render(context) {
         const { meeting, city } = await context.transcript();

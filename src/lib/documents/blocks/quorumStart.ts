@@ -9,6 +9,10 @@ import { sentenceParagraphs } from '../docx/sentence';
 export const quorumStart = block({
     type: 'quorumStart',
     label: { el: 'Απαρτία και έναρξη', en: 'Quorum and start' },
+    description: {
+        el: 'Μία πρόταση με σταθερή διατύπωση: η διαπίστωση της απαρτίας και ποιος κήρυξε την έναρξη της συνεδρίασης.',
+        en: 'One sentence with fixed words: the quorum check and who started the meeting.',
+    },
     settings: {},
     fixedSentence: 'quorumStart',
     async render(context) {
