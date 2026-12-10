@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { getCurrentUser, withUserAuthorizedToEdit } from '@/lib/auth';
-import { getDecisionsForMeeting, getExtractedDataForMeeting, upsertDecision, deleteDecision, clearExtractedDataForMeeting, resetExtractionForSubject } from '@/lib/db/decisions';
-import { getUnresolvedCandidatesForMeeting, assignCandidate, dismissCandidate, undismissCandidate, getBackedDecisionIds } from '@/lib/db/decisionCandidates';
-import { deriveAndPersist, explainMeeting } from '@/lib/derivation/persist';
+import { upsertDecision, deleteDecision, clearExtractedDataForMeeting, resetExtractionForSubject } from '@/lib/db/decisions';
+import { assignCandidate, dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
+import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
+import { deriveAndPersist } from '@/lib/derivation/persist';
 import prisma from '@/lib/db/prisma';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 import { revalidateTag } from 'next/cache';
@@ -17,24 +18,7 @@ export async function GET(
     const params = await props.params;
     try {
         await withUserAuthorizedToEdit({ cityId: params.cityId });
-
-        // The derivation is read-only and pure over rows already fetched for it, so
-        // the page gets the issues and the per-row origins with the decisions
-        // themselves rather than on a second round trip.
-        const [decisions, extractedData, candidates, derivation] = await Promise.all([
-            getDecisionsForMeeting(params.cityId, params.meetingId),
-            getExtractedDataForMeeting(params.cityId, params.meetingId),
-            getUnresolvedCandidatesForMeeting(params.cityId, params.meetingId),
-            explainMeeting(params.cityId, params.meetingId),
-        ]);
-
-        // Unlink is only reversible when a candidate row backs the decision
-        // (onDelete: SetNull returns it to the unplaced pool). The UI warns
-        // before unlinking the unbacked rest (legacy ADA-less decisions).
-        const backedIds = await getBackedDecisionIds(decisions.map((d) => d.id));
-        const decisionsWithBacking = decisions.map((d) => ({ ...d, candidateBacked: backedIds.has(d.id) }));
-
-        return NextResponse.json({ decisions: decisionsWithBacking, extractedData, candidates, derivation });
+        return NextResponse.json(await getMeetingDecisionsView(params.cityId, params.meetingId));
     } catch (error) {
         return handleApiError(error, 'Failed to fetch decisions');
     }

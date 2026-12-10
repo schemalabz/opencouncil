@@ -45,8 +45,10 @@ jest.mock('../realmGuards', () => ({
     requireRealmCity: jest.fn(),
     requireCityBodies: jest.fn(),
 }));
+jest.mock('../../db/adaLookups', () => ({ getRecentAdaLookups: jest.fn() }));
 jest.mock('../data', () => ({ projectCityProfile: jest.fn() }));
 jest.mock('../gate', () => ({ requireVisibleMeeting: jest.fn() }));
+jest.mock('../../db/meetingDecisionsView', () => ({ getMeetingDecisionsView: jest.fn() }));
 jest.mock('../../tasks/startMeetingTask', () => ({ startMeetingTask: jest.fn() }));
 // The upload service signs against the bucket; its own tests cover it.
 jest.mock('../../uploads', () => ({ startUpload: jest.fn(), completeUpload: jest.fn() }));
@@ -58,8 +60,10 @@ import { cityProfile } from './cityProfileFixture';
 import { Prisma, Realm } from '@prisma/client';
 import {
     mcpInspectMedia, mcpCompleteUpload, mcpCreateCity, mcpCreateMeeting, mcpCreateTopics, mcpCreateUploadUrl, mcpListRealms, mcpPopulateCity, mcpUpdateCity, mcpStartTask,
-    mcpUpdateMeeting, mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody,
+    mcpUpdateMeeting, mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody, mcpGetMeetingDecisions,
 } from '../adminData';
+import { getMeetingDecisionsView } from '../../db/meetingDecisionsView';
+import { getRecentAdaLookups } from '../../db/adaLookups';
 import type { McpAdminAccess } from '../adminAccess';
 import { mcpRealmStore, requestContext } from '../realm-context';
 import { cityPopulationSchema, type CityPopulationInput } from '../../zod-schemas/cityPopulation';
@@ -791,6 +795,7 @@ describe('permission matrix', () => {
         update_city_boundary: (id: McpIdentityArg) => mcpUpdateCity(id, { cityId: 'argos', geojson: '{}' }),
         create_administrative_body: (id: McpIdentityArg) => mcpCreateAdministrativeBody(id, { cityId: 'argos', name: 'Επιτροπή', name_en: 'Committee', type: 'committee' }),
         update_administrative_body: (id: McpIdentityArg) => mcpUpdateAdministrativeBody(id, { cityId: 'argos', bodyId: 'committee', name: 'Επιτροπή' }),
+        get_meeting_decisions: (id: McpIdentityArg) => mcpGetMeetingDecisions(id, { cityId: 'argos', meetingId: 'm1' }),
     };
     type McpIdentityArg = Parameters<typeof mcpCreateMeeting>[0];
     const writes = () => [
@@ -955,5 +960,68 @@ describe('unrelease through update_meeting', () => {
     it('previews an unrelease without hiding the meeting', async () => {
         expect(await mcpUpdateMeeting(ADMIN_TOKEN, { ...args, dryRun: true })).toMatchObject({ released: true, changed: false, notifications: null });
         expect(setMeetingReleaseDirect).not.toHaveBeenCalled();
+    });
+});
+
+describe('get_meeting_decisions', () => {
+    const VIEW = {
+        subjects: [
+            { id: 's1', name: 'Τροποποίηση ΟΕΥ', agendaSectionIndex: null, agendaItemIndex: 1, nonAgendaReason: null },
+            { id: 's2', name: 'Παραχώρηση χώρου', agendaSectionIndex: null, agendaItemIndex: null, nonAgendaReason: 'outOfAgenda' },
+        ],
+        decisions: [{
+            id: 'd1', subjectId: 's1', ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', protocolNumber: 'ΑΔΣ116/2026',
+            title: 'Έγκριση τροποποίησης ΟΕΥ', pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΡΩ4Ω9Ρ-ΛΞΛ', candidateBacked: true,
+            excerpt: 'long text', extraction: null, extractorVersion: null, createdBy: { name: null, email: 'admin@example.org' },
+        }],
+        candidates: [{
+            id: 'c1', ada: '9ΩΠΦΩ9Ρ-7ΛΖ', title: 'Αντικατάσταση μέλους', pdfUrl: 'https://diavgeia.gov.gr/doc/9ΩΠΦΩ9Ρ-7ΛΖ',
+            publishDate: '2026-10-05', meetingDate: '2026-09-30', decisionNumber: '120/2026', readStatus: 'ok',
+            subjectId: 's2', confidence: 0.8, reasoning: 'title match', conflict: null,
+        }],
+        extractedData: [{ subjectId: 's1' }],
+        derivation: { attendance: [], votes: [], rollCall: [], events: [], issues: [] },
+    };
+
+    beforeEach(() => jest.clearAllMocks());
+
+    it('answers with each subject and its decision, the candidates and the lookups, and nothing the page alone draws', async () => {
+        (getRecentAdaLookups as jest.Mock).mockResolvedValue([{
+            taskId: 't9', ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', requestedAt: new Date('2026-10-08T20:00:00Z'),
+            outcome: { state: 'found', candidateId: null, organizationLabel: null, linkedTo: null },
+        }]);
+        asSuperadmin();
+        (getMeetingDecisionsView as jest.Mock).mockResolvedValue(VIEW);
+
+        const result = await mcpGetMeetingDecisions(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1' });
+
+        expect(getMeetingDecisionsView).toHaveBeenCalledWith('argos', 'm1');
+        expect(result.subjects).toEqual([
+            {
+                subjectId: 's1', agendaItemIndex: 1, outOfAgenda: false, name: 'Τροποποίηση ΟΕΥ',
+                decision: {
+                    ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', title: 'Έγκριση τροποποίησης ΟΕΥ',
+                    pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΡΩ4Ω9Ρ-ΛΞΛ', read: false, linkedBy: 'person',
+                },
+            },
+            { subjectId: 's2', agendaItemIndex: null, outOfAgenda: true, name: 'Παραχώρηση χώρου', decision: null },
+        ]);
+        expect(result.candidates).toEqual([{
+            candidateId: 'c1', ada: '9ΩΠΦΩ9Ρ-7ΛΖ', decisionNumber: '120/2026', title: 'Αντικατάσταση μέλους',
+            pdfUrl: 'https://diavgeia.gov.gr/doc/9ΩΠΦΩ9Ρ-7ΛΖ', publishDate: '2026-10-05', proposedSubjectId: 's2',
+            confidence: 0.8, linkedElsewhere: null,
+        }]);
+        expect(result.adaLookups).toEqual([{
+            ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', taskId: 't9', requestedAt: '2026-10-08T20:00:00.000Z',
+            outcome: { state: 'found', candidateId: null, organizationLabel: null, linkedTo: null },
+        }]);
+        expect(result.issues).toEqual([]);
+        expect(JSON.stringify(result)).not.toMatch(/admin@example\.org|long text|derivation|extractedData/);
+    });
+
+    it('is refused to a city administrator, who uses the decisions page', async () => {
+        asCityAdmin('argos');
+        await expect(mcpGetMeetingDecisions(ADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1' })).rejects.toThrow(ForbiddenError);
+        expect(getMeetingDecisionsView).not.toHaveBeenCalled();
     });
 });

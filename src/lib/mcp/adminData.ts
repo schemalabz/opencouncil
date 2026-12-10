@@ -31,6 +31,7 @@ import type {
     CreateUploadUrlToolArgs,
     ListTranscriptEditsToolArgs,
     RevertTranscriptEditToolArgs,
+    MeetingDecisionsToolArgs,
     StartTaskToolArgs,
     UpdateMeetingToolArgs,
     UpdateCityToolArgs,
@@ -49,6 +50,11 @@ import { getCityTimezone } from '@/lib/db/cityTimezone';
 import { parseBoundaryInput } from '@/lib/utils/geojson';
 import { isNewsPhase } from '@/lib/notifications/freshness';
 import { projectCityProfile } from './data';
+import { getRecentAdaLookups } from '@/lib/db/adaLookups';
+import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
+import { readingStatesFacts } from '@/lib/derivation';
+import { ISSUE_SEVERITY } from '@/lib/derivation/issueCatalogue';
+import { issueMessageEn } from '@/lib/derivation/issueTextEn';
 import type { CityChanges, UpdateCityResult } from './citySchemas';
 
 /**
@@ -216,7 +222,76 @@ export async function mcpStartTask(identity: McpIdentity, args: StartTaskToolArg
         // agent decides before it starts, from get_meeting's live `notifications`.
         ...(isNewsPhase(request.type) && { notifications: TASK_NOTIFICATIONS_NOTE }),
         next: 'The task runs on the task server and takes minutes. Poll get_meeting: its `tasks` list '
-            + 'carries the status, and a failed task carries the error.',
+            + 'carries the status, and a failed task carries the error.'
+            + (request.type === 'pollDecisions'
+                ? ' When it succeeds, a superadmin reads get_meeting_decisions for the new candidates and the lookups.'
+                : ''),
+    };
+}
+
+/**
+ * The decisions of one meeting, as a superadmin audits and fixes them: each
+ * subject that takes a decision with the one linked to it, the candidates not
+ * linked yet, what the recent ΑΔΑ lookups found, and the issues that the
+ * decisions page shows. The same view as the decisions route, without the
+ * extracted facts and the derived rows, which only the page draws.
+ */
+export async function mcpGetMeetingDecisions(identity: McpIdentity, args: MeetingDecisionsToolArgs) {
+    const { cityId, meetingId } = args;
+    await requireSuperadmin(identity);
+    await requireVisibleMeeting(cityId, meetingId, identity);
+
+    const [view, adaLookups] = await Promise.all([
+        getMeetingDecisionsView(cityId, meetingId),
+        getRecentAdaLookups(cityId, meetingId),
+    ]);
+    const decisionBySubject = new Map(view.decisions.map(d => [d.subjectId, d]));
+
+    return {
+        cityId,
+        meetingId,
+        url: `${meetingUrl(cityId, meetingId)}/decisions`,
+        subjects: view.subjects.map(s => {
+            const decision = decisionBySubject.get(s.id);
+            return {
+                subjectId: s.id,
+                agendaItemIndex: s.agendaItemIndex,
+                outOfAgenda: s.nonAgendaReason === 'outOfAgenda',
+                name: s.name,
+                decision: decision ? {
+                    ada: decision.ada,
+                    decisionNumber: decision.decisionNumber,
+                    title: decision.title,
+                    pdfUrl: decision.pdfUrl,
+                    // A decision without a usable reading adds no attendance or votes.
+                    read: readingStatesFacts(decision),
+                    linkedBy: decision.createdBy ? 'person' as const : 'poll' as const,
+                } : null,
+            };
+        }),
+        candidates: view.candidates.map(c => ({
+            candidateId: c.id,
+            ada: c.ada,
+            decisionNumber: c.decisionNumber,
+            title: c.title,
+            pdfUrl: c.pdfUrl,
+            publishDate: c.publishDate,
+            proposedSubjectId: c.subjectId,
+            confidence: c.confidence,
+            linkedElsewhere: c.conflict,
+        })),
+        adaLookups: adaLookups.map(l => ({
+            ada: l.ada,
+            taskId: l.taskId,
+            requestedAt: l.requestedAt.toISOString(),
+            outcome: l.outcome,
+        })),
+        issues: view.derivation.issues.map(issue => ({
+            severity: ISSUE_SEVERITY[issue.code],
+            code: issue.code,
+            subjectId: issue.subjectId ?? null,
+            message: issueMessageEn(issue),
+        })),
     };
 }
 

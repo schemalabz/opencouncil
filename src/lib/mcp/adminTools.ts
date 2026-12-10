@@ -9,6 +9,7 @@ import {
     mcpCreateMeeting,
     mcpCreateTopics,
     mcpCreateUploadUrl,
+    mcpGetMeetingDecisions,
     mcpListRealms,
     mcpListTranscriptEdits,
     mcpPopulateCity,
@@ -29,6 +30,7 @@ import {
     createUploadUrlToolInput,
     listTranscriptEditsToolInput,
     revertTranscriptEditToolInput,
+    meetingDecisionsToolInput,
     startTaskToolInput,
     updateMeetingToolInput,
     updateCityToolInput,
@@ -50,7 +52,34 @@ export function registerAdminTools(server: McpServer, access: McpAdminAccess) {
     registerTaskAdminTools(server);
     if (access.superadmin) {
         registerCityAdminTools(server);
+        registerDecisionAdminTools(server);
     }
+}
+
+/**
+ * The tools that audit and fix the Diavgeia decisions of a meeting. Superadmin
+ * only: they serve the team's audits of a city, not the city administrators,
+ * who use the decisions page.
+ */
+function registerDecisionAdminTools(server: McpServer) {
+    server.registerTool(
+        'get_meeting_decisions',
+        {
+            title: 'Get the decisions of a meeting',
+            annotations: { readOnlyHint: true, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Every subject of a meeting that takes a decision, in agenda order, with the '
+                + 'Diavgeia decision linked to it or null. A linked decision says whether we read its text '
+                + '(`read`) and whether a person or the poll linked it. Also the candidate decisions that are '
+                + 'not linked yet (each with the subject that the matcher proposes), the outcome of the recent '
+                + 'ΑΔΑ lookups started with start_task (pollDecisions with lookupAdas), and the issues that the '
+                + 'decisions page shows. A lookup that found its ΑΔΑ shows the candidate to link, or the subject '
+                + 'that already holds it. Read this before you change a link, and again when a poll ends.',
+            inputSchema: meetingDecisionsToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpGetMeetingDecisions(identityFromContext(ctx), args))
+    );
 }
 
 function registerMeetingAdminTools(server: McpServer) {

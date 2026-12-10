@@ -25,7 +25,7 @@ const decisionSourceInclude = {
 } satisfies Prisma.DecisionInclude;
 
 export type DecisionWithSource = Prisma.DecisionGetPayload<{ include: typeof decisionSourceInclude }> & {
-    /** True when a DecisionCandidate row backs this decision, making unlink reversible. Set by the meeting decisions GET route. */
+    /** True when a DecisionCandidate row backs this decision, making unlink reversible. Set by getMeetingDecisionsView. */
     candidateBacked?: boolean;
 };
 

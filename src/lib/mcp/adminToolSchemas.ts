@@ -244,6 +244,12 @@ export const revertTranscriptEditToolInput = z.object({
 });
 export type RevertTranscriptEditToolArgs = z.output<typeof revertTranscriptEditToolInput>;
 
+export const meetingDecisionsToolInput = z.object({
+    cityId: z.string().min(1),
+    meetingId: z.string().min(1),
+});
+export type MeetingDecisionsToolArgs = z.output<typeof meetingDecisionsToolInput>;
+
 export const createCityToolInput = z.object({
     id: cityIdSchema.meta({ description: 'URL slug: lowercase letters a-z and dashes only, e.g. "chania"' }),
     name: citySettingFields.name,
