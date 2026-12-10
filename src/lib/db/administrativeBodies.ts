@@ -295,14 +295,17 @@ export async function editAdministrativeBodyContacts(
  * meetings and its members (for example the minors of a youth council) in
  * every default list. Deleting only the roles of the members has the same
  * effect, so the message asks for the people.
+ *
+ * The admin of the city may; the admin of the body alone may not. The city
+ * comes from the URL, so a body of another city is not found there.
  */
-export async function deleteAdministrativeBody(id: string): Promise<void> {
-    await withUserAuthorizedToEdit({});
+export async function deleteAdministrativeBody(id: string, cityId: string): Promise<void> {
     const existingBody = await prisma.administrativeBody.findUnique({
         where: { id },
-        select: { id: true, _count: { select: { meetings: true, roles: true } } },
+        select: { cityId: true, _count: { select: { meetings: true, roles: true } } },
     });
-    if (!existingBody) throw new NotFoundError('Administrative body not found');
+    if (!existingBody || existingBody.cityId !== cityId) throw new NotFoundError('Administrative body not found');
+    await withUserAuthorizedToEdit({ cityId });
     const { meetings, roles } = existingBody._count;
     if (meetings > 0 || roles > 0) {
         throw new ConflictError(

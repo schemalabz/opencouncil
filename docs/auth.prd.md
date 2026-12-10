@@ -99,8 +99,8 @@ A body admin can also do these things:
   their link from the city admin.
 - Change the YouTube channel and the document send settings of their body. On a
   secondary body, switch the updates to its followers on and off (#829).
-- Invite and remove the admins of their body through
-  `/api/cities/{cityId}/administrative-bodies/{bodyId}/admins`.
+- Invite and remove the admins of their body, on the page of the body,
+  through `/api/admin/grants`.
 - Open the embed configurator of their body, at `/{cityId}/widget?body={bodyId}`
   (#829). The configurator is locked to the body.
 
@@ -123,8 +123,11 @@ meeting form, the member form, the contact settings, the list of admins, the
 claim links and the way to the embed configurator. The profile of a body admin
 links to it.
 
-A body has a maximum of 20 admins. Only a city admin or a superadmin can remove
-the last admin of a body.
+A body has a maximum of 20 admins. An admin of the body or of its city
+invites and removes them on the page of the body. A superadmin or a realm
+admin can also do this on `/admin/team`. Both pages use `/api/admin/grants`.
+Only an admin of the city or of a higher scope can remove the last admin of a
+body.
 
 ### What stays with the city
 

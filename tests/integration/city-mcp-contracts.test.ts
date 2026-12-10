@@ -10,6 +10,7 @@ import { cityProfileSchema, updateCityResultSchema } from '@/lib/mcp/citySchemas
 import { parseBoundaryInput } from '@/lib/utils/geojson';
 import { Realm } from '@prisma/client';
 import { mcpRealmStore, requestContext } from '@/lib/mcp/realm-context';
+import { superadmin } from '@/lib/auth/__tests__/fixtures';
 import { resetDatabase } from '../helpers/test-db';
 import { createCity, createUser } from '../helpers/factories';
 
@@ -17,7 +18,7 @@ const polygon: GeoJSON.Polygon = { type: 'Polygon', coordinates: [[[23, 38], [24
 const reversed: GeoJSON.Polygon = { type: 'Polygon', coordinates: [[[23, 38], [24, 39], [24, 38], [23, 38]]] };
 let identity: { userId: string };
 const asRequest = <T>(fn: () => Promise<T>) => mcpRealmStore.run(requestContext(Realm.greece, 'opencouncil.gr', identity, {
-    adminAccess: { superadmin: true, cityIds: new Set(), bodyIds: new Set() },
+    adminAccess: superadmin(identity.userId),
 }), fn);
 
 beforeEach(async () => {

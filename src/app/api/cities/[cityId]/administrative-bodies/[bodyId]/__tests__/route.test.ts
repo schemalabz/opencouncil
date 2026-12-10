@@ -404,7 +404,7 @@ describe('DELETE /api/cities/[cityId]/administrative-bodies/[bodyId]', () => {
         const response = await remove();
 
         expect(response.status).toBe(204);
-        expect(deleteAdministrativeBody).toHaveBeenCalledWith('b1');
+        expect(deleteAdministrativeBody).toHaveBeenCalledWith('b1', 'zografou');
         expect(revalidateTag).toHaveBeenCalledWith('city:zografou:administrativeBodies', 'max');
     });
 });

@@ -5,7 +5,7 @@ jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
 jest.mock('../prisma', () => ({ __esModule: true, default: {} }));
 jest.mock('../../cache', () => ({ createCache: jest.fn() }));
 jest.mock('../../realm.server', () => ({ getRealm: jest.fn() }));
-jest.mock('@/lib/auth', () => ({ withUserAuthorizedToEdit: jest.fn(), getCurrentUser: jest.fn() }));
+jest.mock('@/lib/auth', () => ({ withUserAuthorizedToEdit: jest.fn(), getCurrentUser: jest.fn(), getAdminRealms: jest.fn() }));
 jest.mock('../citiesAdmin', () => ({
     CITY_COUNT_SELECT: {}, CITY_ORDER_BY: [],
     createCityDirect: jest.fn(), updateCityGeometryDirect: jest.fn(), getCityWithCountsDirect: jest.fn(),
@@ -13,13 +13,15 @@ jest.mock('../citiesAdmin', () => ({
 
 import { createCity } from '../cities';
 import { createCityDirect } from '../citiesAdmin';
-import { withUserAuthorizedToEdit } from '@/lib/auth';
-import { ConflictError } from '@/lib/api/errors';
+import { getAdminRealms } from '@/lib/auth';
+import { ConflictError, ForbiddenError } from '@/lib/api/errors';
 
 const refusal = new ConflictError('Cannot publish "trikala" as a demo: realm greece already has a supported city (Athens).');
 
 beforeEach(() => {
     jest.clearAllMocks();
+    // null is a superadmin: every realm.
+    jest.mocked(getAdminRealms).mockResolvedValue(null);
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -29,7 +31,19 @@ describe('createCity', () => {
     it('passes the refusal of the demo rule through as it is', async () => {
         jest.mocked(createCityDirect).mockRejectedValueOnce(refusal);
         await expect(createCity(data)).rejects.toBe(refusal);
-        expect(withUserAuthorizedToEdit).toHaveBeenCalledWith({});
+        expect(getAdminRealms).toHaveBeenCalled();
+    });
+
+    it('lets an admin of the realm create a city in it', async () => {
+        jest.mocked(getAdminRealms).mockResolvedValue(['greece']);
+        jest.mocked(createCityDirect).mockResolvedValueOnce(data as Awaited<ReturnType<typeof createCityDirect>>);
+        await expect(createCity(data)).resolves.toBe(data);
+    });
+
+    it('refuses an admin of another realm, and writes nothing', async () => {
+        jest.mocked(getAdminRealms).mockResolvedValue(['sweden']);
+        await expect(createCity(data)).rejects.toBeInstanceOf(ForbiddenError);
+        expect(createCityDirect).not.toHaveBeenCalled();
     });
 
     it('still hides any other failure behind the generic message', async () => {

@@ -21,7 +21,7 @@ import CityOverviewPage from '@/app/[locale]/(city)/[cityId]/(other)/(tabs)/page
 import LatestMeetingPage from '@/app/[locale]/(city)/[cityId]/latest/page'
 import { __setSessionEmail } from '../mocks/auth'
 import { ensureTestDb, resetDatabase } from '../helpers/test-db'
-import { createAdministrativeBody, createCity, createMeeting, createUser } from '../helpers/factories'
+import { createAdministrativeBody, createCity, createGrant, createMeeting, createUser } from '../helpers/factories'
 
 const MIXED = 'mixed_city'   // a council and a youth council
 const YOUTH_ONLY = 'youth_city' // a youth council alone
@@ -85,9 +85,9 @@ describe('the tabs widen to the secondary tier by themselves (#829)', () => {
         await prisma.role.create({ data: { personId: 'lone_p', cityId: YOUTH_ONLY, administrativeBodyId: lone.id } })
 
         const bodyAdmin = await createUser('youth-admin@example.test')
-        await prisma.administers.create({ data: { userId: bodyAdmin.id, administrativeBodyId: youthId } })
+        await createGrant(bodyAdmin.id, { administrativeBodyId: youthId })
         const cityAdmin = await createUser('city-admin@example.test')
-        await prisma.administers.create({ data: { userId: cityAdmin.id, cityId: MIXED } })
+        await createGrant(cityAdmin.id, { cityId: MIXED })
     })
 
     afterEach(() => __setSessionEmail(null))

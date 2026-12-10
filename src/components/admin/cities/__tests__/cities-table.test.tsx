@@ -69,7 +69,7 @@ describe("CitiesAdminTable realm grouping", () => {
     );
 
     it("renders a group with a distinct label for every realm", () => {
-        render(<CitiesAdminTable cities={cities} realmBaseUrls={productionBaseUrls} />);
+        render(<CitiesAdminTable cities={cities} realmBaseUrls={productionBaseUrls} realms={[]} />);
         for (const realm of Object.values(Realm)) {
             expect(screen.getByText(`Πόλη ${realm}`)).toBeInTheDocument();
         }
@@ -82,7 +82,7 @@ describe("CitiesAdminTable realm grouping", () => {
     });
 
     it("links each city to its own realm's domain", () => {
-        render(<CitiesAdminTable cities={cities} realmBaseUrls={productionBaseUrls} />);
+        render(<CitiesAdminTable cities={cities} realmBaseUrls={productionBaseUrls} realms={[]} />);
         expect(screen.getByText("greece-city").closest("a")).toHaveAttribute("href", "https://opencouncil.gr/greece-city");
         expect(screen.getByText("france-city").closest("a")).toHaveAttribute("href", "https://opencouncil.fr/france-city");
     });
@@ -91,7 +91,7 @@ describe("CitiesAdminTable realm grouping", () => {
         const previewBaseUrls = Object.fromEntries(
             ALL_REALMS.map((realm) => [realm, "https://pr-7.opencouncil.dev"]),
         ) as Record<Realm, string>;
-        render(<CitiesAdminTable cities={cities} realmBaseUrls={previewBaseUrls} />);
+        render(<CitiesAdminTable cities={cities} realmBaseUrls={previewBaseUrls} realms={[]} />);
         expect(screen.getByText("france-city").closest("a")).toHaveAttribute(
             "href",
             "https://pr-7.opencouncil.dev/france-city?realm=france",
@@ -104,25 +104,25 @@ describe("CitiesAdminTable authority kinds (#993)", () => {
     const thessaly = makeCity({ id: "thessalia", name: "Θεσσαλία", name_en: "Thessaly", realm: "greece", authorityType: "region" });
 
     it("counts the municipalities and the regions of a realm apart", () => {
-        render(<CitiesAdminTable cities={[athens, thessaly]} realmBaseUrls={productionBaseUrls} />);
+        render(<CitiesAdminTable cities={[athens, thessaly]} realmBaseUrls={productionBaseUrls} realms={[]} />);
         expect(screen.getByText("cityCount:1")).toBeInTheDocument();
         expect(screen.getByText("regionCount:1")).toBeInTheDocument();
     });
 
     it("shows no region count for a realm that has no region", () => {
-        render(<CitiesAdminTable cities={[athens]} realmBaseUrls={productionBaseUrls} />);
+        render(<CitiesAdminTable cities={[athens]} realmBaseUrls={productionBaseUrls} realms={[]} />);
         expect(screen.getByText("cityCount:1")).toBeInTheDocument();
         expect(screen.queryByText(/^regionCount/)).not.toBeInTheDocument();
     });
 
     it("shows no municipality count for a realm that has only regions", () => {
-        render(<CitiesAdminTable cities={[thessaly]} realmBaseUrls={productionBaseUrls} />);
+        render(<CitiesAdminTable cities={[thessaly]} realmBaseUrls={productionBaseUrls} realms={[]} />);
         expect(screen.getByText("regionCount:1")).toBeInTheDocument();
         expect(screen.queryByText(/^cityCount/)).not.toBeInTheDocument();
     });
 
     it("names the kind of the authority in the title of the edit sheet", () => {
-        render(<CitiesAdminTable cities={[athens, thessaly]} realmBaseUrls={productionBaseUrls} />);
+        render(<CitiesAdminTable cities={[athens, thessaly]} realmBaseUrls={productionBaseUrls} realms={[]} />);
         expect(screen.getByText("editCity.municipality")).toBeInTheDocument();
         expect(screen.getByText("editCity.region")).toBeInTheDocument();
     });

@@ -28,6 +28,8 @@ interface CitiesAdminTableProps {
     cities: CityRow[];
     /** Per-realm base URL from `realmBaseUrl`: one admin page lists cities of every realm. */
     realmBaseUrls: Record<Realm, string>;
+    /** The realms the viewer may add a city to. */
+    realms: Realm[];
 }
 
 const STATUS_VARIANT: Record<CityStatus, "default" | "secondary" | "outline"> = {
@@ -36,7 +38,7 @@ const STATUS_VARIANT: Record<CityStatus, "default" | "secondary" | "outline"> = 
     pending: "outline",
 };
 
-export function CitiesAdminTable({ cities, realmBaseUrls }: CitiesAdminTableProps) {
+export function CitiesAdminTable({ cities, realmBaseUrls, realms }: CitiesAdminTableProps) {
     const t = useTranslations("admin.cities");
     const locale = useLocale();
     const [searchTerm, setSearchTerm] = useState("");
@@ -80,7 +82,7 @@ export function CitiesAdminTable({ cities, realmBaseUrls }: CitiesAdminTableProp
                 </div>
                 <FormSheet
                     FormComponent={CityForm}
-                    formProps={{}}
+                    formProps={{ realms }}
                     title={t("addCity")}
                     type="add"
                     closeOnSuccess
@@ -159,7 +161,7 @@ export function CitiesAdminTable({ cities, realmBaseUrls }: CitiesAdminTableProp
                                                     <CouncilQrStripsButton cityId={city.id} />
                                                     <FormSheet
                                                         FormComponent={CityForm}
-                                                        formProps={{ city }}
+                                                        formProps={{ city, realms }}
                                                         title={t(authorityKey("editCity", city))}
                                                         type="edit"
                                                         closeOnSuccess
