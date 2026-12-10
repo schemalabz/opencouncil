@@ -9,6 +9,10 @@ import { sentenceParagraphs } from '../docx/sentence';
 export const invitationParagraph = block({
     type: 'invitationParagraph',
     label: { el: 'Παράγραφος πρόσκλησης', en: 'Invitation paragraph' },
+    description: {
+        el: 'Μία πρόταση με σταθερή διατύπωση: ποιος συγκάλεσε τη συνεδρίαση, ποιο όργανο συνεδρίασε, πότε, με ποιον τρόπο και πού.',
+        en: 'One sentence with fixed words: who called the meeting, which body met, when, how and where.',
+    },
     settings: {},
     fixedSentence: 'invitation',
     async render(context) {

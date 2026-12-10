@@ -7,6 +7,10 @@ import { FONT_SIZE } from '../docx/style';
 export const attendanceChanges = block({
     type: 'attendanceChanges',
     label: { el: 'Προσελεύσεις και αποχωρήσεις', en: 'Arrivals and departures' },
+    description: {
+        el: 'Τα μέλη που προσήλθαν ή αποχώρησαν όσο διαρκούσε η συνεδρίαση.',
+        en: 'The members who came or left during the meeting.',
+    },
     settings: {},
     async render(context) {
         const { attendanceChanges: changes } = await context.minutes();

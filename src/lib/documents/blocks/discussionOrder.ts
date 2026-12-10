@@ -6,6 +6,10 @@ import { FONT_SIZE } from '../docx/style';
 export const discussionOrder = block({
     type: 'discussionOrder',
     label: { el: 'Σειρά συζήτησης', en: 'Order of discussion' },
+    description: {
+        el: 'Η σειρά με την οποία συζητήθηκαν τα θέματα. Τυπώνεται μόνο όταν διαφέρει από την ημερήσια διάταξη.',
+        en: 'The order in which the body discussed the subjects. It prints only when it is not the order of the agenda.',
+    },
     settings: {},
     async render(context) {
         const { discussionOrderLabel } = await context.minutes();

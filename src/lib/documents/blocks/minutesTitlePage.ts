@@ -19,6 +19,10 @@ const separator = () => new Paragraph({
 export const minutesTitlePage = block({
     type: 'minutesTitlePage',
     label: { el: 'Εξώφυλλο πρακτικών', en: 'Title page of the minutes' },
+    description: {
+        el: 'Η πρώτη σελίδα των πρακτικών: το έμβλημα και το όνομα του δήμου, το όργανο και τα στοιχεία της συνεδρίασης.',
+        en: 'The first page of the minutes: the logo and the name of the municipality, the body and the details of the meeting.',
+    },
     settings: {},
     async render(context) {
         const data = await context.minutes();

@@ -8,7 +8,7 @@ import type { DocumentTemplate } from './templates';
 
 /** Each block as the template page shows it, in the order of the list. */
 export function blockCatalog(blocks: readonly Block[] = BLOCKS): BlockDescriptor[] {
-    return blocks.map(({ type, label, settings, needs = [] }) => ({ type, label, settings, needs }));
+    return blocks.map(({ type, label, description, settings, needs = [] }) => ({ type, label, description, settings, needs }));
 }
 
 /**

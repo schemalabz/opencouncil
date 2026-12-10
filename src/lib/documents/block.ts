@@ -56,6 +56,8 @@ export interface Block<C extends Choices = Choices> {
     /** The name that a template holds. Do not change it after a template uses it. */
     type: string;
     label: Label;
+    /** What the block prints, in one sentence. The template page shows it beside the name. */
+    description: Label;
     settings: C;
     /** The blocks that a document with this block must also hold. A link to a part that is not in the document prints an error in Word. */
     needs?: readonly string[];
@@ -129,4 +131,4 @@ export function headOfMeeting(meeting: TranscriptData['meeting'], city: Transcri
 }
 
 /** What the template page shows of a block. It holds no function, so the server can send it to the browser. */
-export type BlockDescriptor = Pick<Block, 'type' | 'label' | 'settings'> & { needs: readonly string[] };
+export type BlockDescriptor = Pick<Block, 'type' | 'label' | 'description' | 'settings'> & { needs: readonly string[] };

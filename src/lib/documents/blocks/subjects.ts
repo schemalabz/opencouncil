@@ -137,6 +137,10 @@ function subjectSection(subject: MinutesSubject): DocxElement[] {
 export const subjects = block({
     type: 'subjects',
     label: { el: 'Θέματα', en: 'Subjects' },
+    description: {
+        el: 'Ένα κεφάλαιο για κάθε θέμα, με τη σειρά της συζήτησης: οι τοποθετήσεις, το κείμενο της απόφασης, η ψηφοφορία και ο αριθμός της απόφασης.',
+        en: 'One section for each subject, in the order of the discussion: the speeches, the text of the decision, the votes and the number of the decision.',
+    },
     settings: {},
     async render(context) {
         return (await context.minutes()).subjects.filter(hasSubjectSection).flatMap(subjectSection);
