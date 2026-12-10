@@ -1133,5 +1133,19 @@
             "notHeld": "Седница није одржана.",
             "laterPart": "Наставак седнице нема свој записник."
         }
+    },
+    "MinutesFixedSentences": {
+        "title": "Сталне реченице записника штампају се без:",
+        "values": {
+            "invitationProtocol": "броја протокола и датума позива",
+            "presidentName": "имена председника органа",
+            "presidingPerson": "имена особе која је председавала",
+            "bodyName": "назива органа",
+            "municipalityName": "назива општине",
+            "meetingKind": "врсте седнице",
+            "sessionNumber": "броја седнице",
+            "meetingFormat": "начина одржавања седнице",
+            "place": "места седнице"
+        }
     }
 }

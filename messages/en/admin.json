@@ -1133,5 +1133,19 @@
       "notHeld": "The meeting did not take place.",
       "laterPart": "A later part of a continued meeting has no minutes of its own."
     }
+  },
+  "MinutesFixedSentences": {
+    "title": "The fixed sentences of the minutes print without:",
+    "values": {
+      "invitationProtocol": "the protocol number and the date of the invitation",
+      "presidentName": "the name of the president of the body",
+      "presidingPerson": "the name of the person who presided",
+      "bodyName": "the name of the body",
+      "municipalityName": "the name of the municipality",
+      "meetingKind": "the kind of the meeting",
+      "sessionNumber": "the number of the meeting",
+      "meetingFormat": "the format of the meeting",
+      "place": "the place of the meeting"
+    }
   }
 }

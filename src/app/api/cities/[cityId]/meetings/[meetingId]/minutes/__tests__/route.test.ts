@@ -7,6 +7,7 @@
 const mockWithUserAuthorizedToEdit = jest.fn();
 const mockGetMinutesData = jest.fn();
 const mockGenerateMinutesDocxBuffer = jest.fn();
+const mockGetMeetingDocumentTemplate = jest.fn();
 
 jest.mock('@/lib/auth', () => ({
     withUserAuthorizedToEdit: (...args: unknown[]) => mockWithUserAuthorizedToEdit(...args),
@@ -18,7 +19,12 @@ jest.mock('@/lib/export/meetings-server', () => ({
     generateMinutesDocxBuffer: (...args: unknown[]) => mockGenerateMinutesDocxBuffer(...args),
 }));
 
+jest.mock('@/lib/db/documentTemplates', () => ({
+    getMeetingDocumentTemplate: (...args: unknown[]) => mockGetMeetingDocumentTemplate(...args),
+}));
+
 import { GET } from '../route';
+import { MINUTES_TEMPLATE } from '@/lib/documents/templates';
 
 const props = { params: Promise.resolve({ cityId: 'thessalia', meetingId: 'mar4_2026' }) };
 const URL_BASE = 'https://opencouncil.gr/api/cities/thessalia/meetings/mar4_2026/minutes';
@@ -29,6 +35,7 @@ beforeEach(() => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     mockWithUserAuthorizedToEdit.mockResolvedValue(true);
     mockGenerateMinutesDocxBuffer.mockResolvedValue(Buffer.from('docx'));
+    mockGetMeetingDocumentTemplate.mockResolvedValue(MINUTES_TEMPLATE);
 });
 
 afterEach(() => { jest.restoreAllMocks(); });
@@ -62,6 +69,35 @@ describe('GET /api/cities/[cityId]/meetings/[meetingId]/minutes', () => {
         const response = await GET(new Request(`${URL_BASE}?format=json`), props);
 
         expect(response.status).toBe(200);
-        expect(await response.json()).toEqual(dataOf('region'));
+        expect(await response.json()).toEqual({ ...dataOf('region'), missingFixedValues: [] });
+        // A region has no minutes document, so no template says what prints.
+        expect(mockGetMeetingDocumentTemplate).not.toHaveBeenCalled();
+    });
+
+    describe('the values that the fixed sentences print without (#1036)', () => {
+        const fixedSentences = {
+            invitation: { text: 'Κατόπιν της πρόσκλησης, συνήλθε.', missing: ['invitationProtocol', 'presidentName'] },
+            quorumStart: { text: 'Αφού διαπιστώθηκε η απαρτία, κηρύχθηκε η έναρξη της συνεδρίασης.', missing: ['presidentName', 'sessionNumber'] },
+        };
+        const json = async () => (await GET(new Request(`${URL_BASE}?format=json`), props)).json();
+
+        beforeEach(() => { mockGetMinutesData.mockResolvedValue({ ...dataOf('municipality'), fixedSentences }); });
+
+        it('names nothing when the template of the body prints no fixed sentence', async () => {
+            expect((await json()).missingFixedValues).toEqual([]);
+            expect(mockGetMeetingDocumentTemplate).toHaveBeenCalledWith('thessalia', 'mar4_2026', 'minutes');
+        });
+
+        it('names the missing values of the sentences that the template of the body prints', async () => {
+            mockGetMeetingDocumentTemplate.mockResolvedValue({ ...MINUTES_TEMPLATE, blocks: [{ type: 'invitationParagraph' }, { type: 'subjects' }] });
+            expect((await json()).missingFixedValues).toEqual(['invitationProtocol', 'presidentName']);
+
+            mockGetMeetingDocumentTemplate.mockResolvedValue({ ...MINUTES_TEMPLATE, blocks: [{ type: 'invitationParagraph' }, { type: 'quorumStart' }] });
+            expect((await json()).missingFixedValues).toEqual(['invitationProtocol', 'presidentName', 'sessionNumber']);
+        });
+
+        it('keeps the minutes as they are beside the list', async () => {
+            expect(await json()).toEqual({ ...dataOf('municipality'), fixedSentences, missingFixedValues: [] });
+        });
     });
 });

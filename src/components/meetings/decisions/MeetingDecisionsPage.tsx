@@ -45,7 +45,7 @@ import { readDiavgeiaUnitEntries } from '@/lib/utils/diavgeiaUnitScope';
 import { ConfirmSheet } from '@/components/meetings/decisions/ConfirmSheet';
 import { CandidateFacts } from '@/components/meetings/decisions/CandidateFacts';
 import { ManualDecisionForm, type ManualDecisionEntry } from '@/components/meetings/decisions/ManualDecisionForm';
-import type { MinutesData, MinutesSubject } from '@/lib/minutes/types';
+import type { MinutesJson, MinutesSubject } from '@/lib/minutes/types';
 import { buildTimeline } from '@/components/meetings/decisions/timeline';
 import { SubjectPresence } from '@/components/meetings/decisions/SubjectPresence';
 import { buildAttendance, buildSubjectRollCall } from '@/lib/minutes/builders';
@@ -209,7 +209,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
     const [isRederiving, setIsRederiving] = useState(false);
     const [hasLoaded, setHasLoaded] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
-    const [minutes, setMinutes] = useState<MinutesData | null>(null);
+    const [minutes, setMinutes] = useState<MinutesJson | null>(null);
     const [minutesFailed, setMinutesFailed] = useState(false);
     const [previewOpen, setPreviewOpen] = useState(false);
     const [derivationOpen, setDerivationOpen] = useState(false);
@@ -304,7 +304,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
         try {
             const response = await fetch(`/api/cities/${meeting.cityId}/meetings/${meeting.id}/minutes?format=json`);
             if (!response.ok) { setMinutesFailed(true); return; }
-            setMinutes(await response.json() as MinutesData);
+            setMinutes(await response.json() as MinutesJson);
         } catch {
             setMinutesFailed(true);
         }
@@ -1722,6 +1722,7 @@ export function MeetingDecisionsPage({ isSuperAdmin, bodySettings, minutesSend: 
                 <aside className="min-w-0">
                     <DecisionsRail
                         minutes={minutes}
+                        missingMinutesValues={minutes?.missingFixedValues}
                         timeline={timeline}
                         isSuperAdmin={isSuperAdmin}
                         minutesAvailable={authorityHasDocument(city, 'minutes')}

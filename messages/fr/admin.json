@@ -1133,5 +1133,19 @@
       "notHeld": "La séance n'a pas eu lieu.",
       "laterPart": "La suite d'une séance n'a pas de procès-verbal propre."
     }
+  },
+  "MinutesFixedSentences": {
+    "title": "Les phrases fixes du procès-verbal s'impriment sans :",
+    "values": {
+      "invitationProtocol": "le numéro de protocole et la date de la convocation",
+      "presidentName": "le nom du président de l'organe",
+      "presidingPerson": "le nom de la personne qui a présidé",
+      "bodyName": "le nom de l'organe",
+      "municipalityName": "le nom de la commune",
+      "meetingKind": "le type de la séance",
+      "sessionNumber": "le numéro de la séance",
+      "meetingFormat": "le mode de tenue de la séance",
+      "place": "le lieu de la séance"
+    }
   }
 }

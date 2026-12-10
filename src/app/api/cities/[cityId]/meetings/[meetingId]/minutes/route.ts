@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { withUserAuthorizedToEdit } from '@/lib/auth';
 import { ConflictError, handleApiError } from '@/lib/api/errors';
+import { getMeetingDocumentTemplate } from '@/lib/db/documentTemplates';
+import { missingFixedValues } from '@/lib/documents/catalog';
 import { getMinutesData } from '@/lib/minutes/getMinutesData';
+import type { MinutesJson } from '@/lib/minutes/types';
 import { generateMinutesFileName } from '@/lib/export/download';
 import { generateMinutesDocxBuffer } from '@/lib/export/meetings-server';
 import { authorityHasDocument } from '@/lib/utils/authority';
@@ -16,14 +19,23 @@ export async function GET(
 
         const data = await getMinutesData(params.cityId, params.meetingId);
 
+        const hasDocument = authorityHasDocument(data.city, 'minutes');
         const { searchParams } = new URL(request.url);
         if (searchParams.get('format') === 'json') {
-            return NextResponse.json(data);
+            // The minutes card names the values that the document of this body
+            // prints without. Only the template says which sentences print.
+            const json: MinutesJson = {
+                ...data,
+                missingFixedValues: hasDocument
+                    ? missingFixedValues(await getMeetingDocumentTemplate(params.cityId, params.meetingId, 'minutes'), data.fixedSentences)
+                    : [],
+            };
+            return NextResponse.json(json);
         }
 
         // The decisions page reads the JSON for its own tables. The document is
         // the part that a region does not get (authorityHasDocument).
-        if (!authorityHasDocument(data.city, 'minutes')) {
+        if (!hasDocument) {
             throw new ConflictError('The minutes are not available for a region');
         }
 
