@@ -43,6 +43,7 @@ import {
 } from './builders';
 
 import { buildTranscriptEntriesFromUtterances, CrossSubjectInfo, SpeakerResolver } from './transcriptEntries';
+import { buildFixedSentences } from './fixedSentences';
 import { meetingLabel } from '@/lib/meetingName';
 
 /** Who a document says presided, read off the raw extraction it was stored with. */
@@ -369,11 +370,17 @@ export async function getMinutesData(
 
     if (councilCompositionResult) councilCompositionResult.presidedBy = presidedBy;
     const presidentPersonId = president?.personId ?? null;
-    const someoneElsePresided = presidentPersonId !== null && presidentStandIn(
-        presidentPersonId,
-        meetingAttendance.some(a => a.personId === presidentPersonId && a.status === 'ABSENT'),
-        presidedBy,
-    ) !== null;
+    const presidentAbsent = presidentPersonId !== null
+        && meetingAttendance.some(a => a.personId === presidentPersonId && a.status === 'ABSENT');
+    const standIn = presidentPersonId !== null ? presidentStandIn(presidentPersonId, presidentAbsent, presidedBy) : null;
+    const someoneElsePresided = standIn !== null;
+    // Who the start sentence names in the place of the president (#1036, G13):
+    // a person of the roster that the documents say presided, whatever the
+    // roll call says. A president can attend and not preside, and a meeting can
+    // have no roll call. The ΠΡΟΕΔΡΟΣ line keeps the narrower rule of
+    // `presidentStandIn`. A name that is not a person of the roster can be the
+    // president, so it does not count here.
+    const presiderOfSentence = presidedBy?.personId && presidedBy.personId !== presidentPersonId ? presidedBy.personId : null;
 
     // Arrivals and departures: from the events the documents state when we hold
     // them, else reconstructed from per-subject attendance diffs (older polls).
@@ -463,5 +470,25 @@ export async function getMinutesData(
         ),
         subjects: minutesSubjects,
         epilogueEntries,
+        fixedSentences: buildFixedSentences({
+            // The app does not hold the invitation's protocol number and date yet (opencouncil-tasks#131).
+            invitationProtocol: null,
+            presidentName: president?.name ?? null,
+            // A sentence names a person first name first, so it reads the roster name, not the name of the lists.
+            // An absent president did not open the meeting, also when no document names who did.
+            standIn: presiderOfSentence
+                ? { name: peopleMap.get(presiderOfSentence)?.name ?? null }
+                : presidentAbsent ? { name: null } : null,
+            bodyName: meeting.administrativeBody?.name ?? null,
+            municipalityName: city.name_municipality,
+            kind: meeting.kind,
+            urgent: meeting.urgent,
+            sessionNumber: meeting.sessionNumber,
+            dateTime: meetingDate,
+            timezone: city.timezone,
+            format: meeting.format,
+            // The place of the meeting, else the hall of its body. The sentence leaves it out for a format with no place.
+            place: meeting.place ?? meeting.administrativeBody?.place ?? null,
+        }),
     };
 }

@@ -287,6 +287,45 @@ export interface MinutesProceduralVote {
     timestamp: number;
 }
 
+/**
+ * A value that a fixed sentence of the minutes names, and that the app does not
+ * hold for a meeting, or holds in a form that the sentence cannot print.
+ * `buildFixedSentences` says when each one is missing.
+ */
+export type MissingValue =
+    | 'invitationProtocol'
+    | 'presidentName'
+    | 'presidingPerson'
+    | 'bodyName'
+    | 'municipalityName'
+    | 'meetingKind'
+    | 'sessionNumber'
+    | 'meetingFormat'
+    | 'place';
+
+/**
+ * A fixed sentence as the minutes print it: `text` is the sentence without the
+ * phrase of each missing value, and `missing` names those values.
+ */
+export interface FixedSentence {
+    text: string;
+    missing: MissingValue[];
+}
+
+/** The fixed sentences of the minutes (#1036). No person types them: the values of the meeting give the words. */
+export interface MinutesFixedSentences {
+    /** The invitation paragraph: «Κατόπιν της … πρόσκλησης … συνήλθε …». */
+    invitation: FixedSentence;
+    /** The quorum and start sentence: «Αφού διαπιστώθηκε η απαρτία, … κήρυξε την έναρξη …». */
+    quorumStart: FixedSentence;
+}
+
+/**
+ * The JSON of the minutes route. The minutes hold no template, so the route
+ * adds the values that the template of the body prints without.
+ */
+export type MinutesJson = MinutesData & { missingFixedValues: MissingValue[] };
+
 export interface MinutesData {
     city: {
         name: string;
@@ -319,4 +358,10 @@ export interface MinutesData {
     subjects: MinutesSubject[];
     /** Orphaned utterances after the last subject (closing remarks) */
     epilogueEntries: MinutesTranscriptEntry[];
+    /**
+     * `getMinutesData` always sets it. It is optional for the data that a caller
+     * builds by hand: such data has no fixed sentence, and a block that prints
+     * one prints nothing.
+     */
+    fixedSentences?: MinutesFixedSentences;
 }
