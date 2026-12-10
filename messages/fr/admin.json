@@ -1134,6 +1134,131 @@
       "laterPart": "La suite d'une séance n'a pas de procès-verbal propre."
     }
   },
+  "documentTemplates": {
+    "title": "Modèles de document",
+    "lead": "Un modèle définit ce que contient le document qu'un organe reçoit (procès-verbal ou transcription), et dans quel ordre.",
+    "howTitle": "Comment ça marche",
+    "how": {
+      "create": "Créez un modèle. Vous pouvez partir d'un document par défaut ou d'un modèle vide.",
+      "build": "Choisissez les blocs, mettez-les dans l'ordre voulu et testez le résultat sur une séance réelle.",
+      "assign": "Attribuez le modèle à l'organe : dans le formulaire de l'organe, section « Envoi des documents », choisissez-le dans le champ « Modèle de document »."
+    },
+    "createBlank": "Nouveau modèle vide",
+    "newFrom": "Nouveau modèle à partir de celui-ci",
+    "newFromNamed": "Nouveau modèle à partir de celui-ci : {name}",
+    "copyName": "{name} (copie)",
+    "blocksCount": "{count, plural, one {# bloc} other {# blocs}}",
+    "contains": "Contient :",
+    "unknownBlock": "{type} (n'existe plus)",
+    "usedBy": "Utilisé par :",
+    "noUses": "Aucun organe ne l'utilise.",
+    "use": "{city} · {body} ({kind})",
+    "edit": "Modifier",
+    "editNamed": "Modifier : {name}",
+    "delete": "Supprimer",
+    "deleteNamed": "Supprimer : {name}",
+    "deleteBlocked": "Suppression impossible tant qu'un organe l'utilise.",
+    "updated": "Dernière modification : {date}",
+    "defaultBadge": "Par défaut",
+    "deleteTitle": "Supprimer le modèle",
+    "deleteDescription": "La suppression est définitive. Aucun organe n'utilise ce modèle.",
+    "deleted": "Le modèle est supprimé.",
+    "failed": "L'action n'a pas abouti. Réessayez.",
+    "builtIn": {
+      "title": "Documents par défaut",
+      "lead": "Un organe sans modèle propre reçoit l'un de ces deux documents. Ils ne changent pas, mais vous pouvez créer votre propre modèle à partir de l'un d'eux."
+    },
+    "stored": {
+      "title": "Vos modèles",
+      "empty": "Vous n'avez encore aucun modèle. Partez d'un document par défaut ci-dessous, ou choisissez « Nouveau modèle vide »."
+    },
+    "kinds": {
+      "transcript": "Transcription",
+      "minutes": "Procès-verbal"
+    },
+    "layouts": {
+      "plain": "Sans en-tête",
+      "book": "Avec en-tête de livre"
+    },
+    "layoutDescriptions": {
+      "plain": "Les pages n'ont pas d'en-tête.",
+      "book": "Chaque page après la première a un en-tête, comme dans un livre imprimé : les pages de droite indiquent la séance, celles de gauche la commune, et toutes le numéro de page."
+    },
+    "editor": {
+      "newTitle": "Nouveau modèle",
+      "editTitle": "Modifier le modèle",
+      "back": "Retour aux modèles",
+      "basedOn": "Il commence avec les blocs du document « {name} ». « {name} » ne change pas.",
+      "inUse": "Des organes utilisent déjà ce modèle. Après l'enregistrement, leurs prochains documents s'impriment avec vos modifications.",
+      "name": "Nom du modèle",
+      "namePlaceholder": "Πρακτικά Δημοτικής Επιτροπής",
+      "nameDescription": "Vous retrouvez le modèle sous ce nom dans le formulaire de l'organe. Les propriétés du fichier Word le contiennent aussi.",
+      "layout": "Mise en page",
+      "blocksLead": "Le document imprime les blocs dans l'ordre affiché, de haut en bas. Pour changer l'ordre, faites glisser un bloc par la poignée à gauche ou utilisez les flèches.",
+      "blocksEmpty": "Le document n'a encore aucun bloc. Ajoutez le premier depuis les blocs disponibles ci-dessous.",
+      "drag": "Faites glisser pour déplacer le bloc : {name}",
+      "dragHint": "Faites glisser pour changer la position du bloc",
+      "moveUp": "Monter d'une position : {name}",
+      "moveUpHint": "Monter d'une position",
+      "moveDown": "Descendre d'une position : {name}",
+      "moveDownHint": "Descendre d'une position",
+      "remove": "Retirer",
+      "removeNamed": "Retirer : {name}",
+      "unknownBlock": "Ce bloc n'existe plus sur la plateforme. Retirez-le avant d'enregistrer.",
+      "available": "Blocs disponibles",
+      "availableLead": "« Ajouter » place le bloc à la fin du document. Vous pouvez ensuite le déplacer.",
+      "full": "Le modèle a atteint sa limite de {max} blocs. Retirez-en un pour en ajouter un autre.",
+      "add": "Ajouter",
+      "addNamed": "Ajouter : {name}",
+      "alreadyIn": "Déjà dans le document.",
+      "needsHint": "Il a aussi besoin du bloc « {needed} ».",
+      "saveNew": "Enregistrer le nouveau modèle",
+      "saveChanges": "Enregistrer les modifications",
+      "saving": "Enregistrement…",
+      "saved": "Le modèle est enregistré.",
+      "cancel": "Fermer sans enregistrer",
+      "discardConfirm": "Vos modifications ne sont pas enregistrées. Fermer le modèle sans enregistrer ?",
+      "steps": {
+        "basics": "1. Nom et mise en page",
+        "blocks": "2. Blocs du document",
+        "save": "4. Enregistrement"
+      }
+    },
+    "problems": {
+      "title": "Le modèle ne peut pas encore être enregistré :",
+      "name": "Donnez un nom de 2 caractères ou plus.",
+      "empty": "Ajoutez un bloc ou plus.",
+      "unknown": "Le bloc « {type} » n'existe plus. Retirez-le.",
+      "needs": "Le bloc « {block} » a aussi besoin du bloc « {needed} » dans le même document."
+    },
+    "refusals": {
+      "invalid": "Le modèle ne peut pas être enregistré. {detail}",
+      "nameTaken": "Un autre modèle porte ce nom. Donnez un nom différent.",
+      "inUse": "Un organe utilise ce modèle. Donnez d'abord un autre modèle à l'organe.",
+      "notFound": "Le modèle n'existe plus."
+    },
+    "preview": {
+      "title": "3. Test sur une séance réelle (facultatif)",
+      "lead": "Voyez le document d'une séance tel que le modèle l'imprime maintenant, avant l'enregistrement. Le test n'enregistre pas le modèle et n'envoie rien à la commune.",
+      "city": "Commune",
+      "cityPlaceholder": "Choisissez une commune",
+      "meeting": "Séance",
+      "meetingPlaceholder": "Choisissez une séance",
+      "noMeetings": "La commune n'a aucune séance",
+      "loading": "Chargement…",
+      "meetingsFailed": "Les séances de la commune n'ont pas été chargées. Choisissez de nouveau la commune.",
+      "show": "Afficher le document",
+      "download": "Télécharger pour Word (.docx)",
+      "pagesLabel": "Le document de test",
+      "pagesNote": "Cet aperçu est approximatif. Les sauts de page et les numéros de page peuvent être différents dans Word.",
+      "tryAgain": "Réessayer",
+      "rendering": "Création du document…",
+      "failed": "Le document de test n'a pas été créé. Réessayez.",
+      "fileName": "Document de test",
+      "blocked": "Corrigez d'abord ce que l'étape 4 indique.",
+      "chooseMeeting": "Choisissez d'abord une commune et une séance."
+    }
+  },
   "MinutesFixedSentences": {
     "title": "Les phrases fixes du procès-verbal s'impriment sans :",
     "values": {

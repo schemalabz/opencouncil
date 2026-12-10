@@ -1,6 +1,6 @@
 "use client"
 
-import { LayoutDashboard, Users, FileText, Files, FileOutput, UserRound, List, RefreshCw, Search, Bell, QrCode, ClipboardCheck, MessageSquareText, Landmark, Tag, Building2, BarChart3, Bot } from "lucide-react";
+import { LayoutDashboard, Users, FileText, Files, FileOutput, UserRound, List, RefreshCw, Search, Bell, QrCode, ClipboardCheck, MessageSquareText, Landmark, Tag, Building2, BarChart3, Bot, LayoutTemplate } from "lucide-react";
 import Image from "next/image";
 import { Link, usePathname } from "@/i18n/routing";
 import {
@@ -46,6 +46,7 @@ const menuGroups = [
             { title: "Decisions", icon: Landmark, url: "/admin/decisions" },
             { title: "Offers", icon: Files, url: "/admin/offers" },
             { title: "Reports", icon: FileOutput, url: "/admin/reports" },
+            { title: "Document templates", icon: LayoutTemplate, url: "/admin/document-templates" },
         ],
     },
     {

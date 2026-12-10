@@ -333,6 +333,13 @@ const COMPUTED_GROUPS: { group: string; members?: MemberSource; why?: string }[]
     { group: 'AdministrativeBodiesList.types.', members: { prismaEnum: 'AdministrativeBodyType' } },
     { group: 'AdministrativeBodiesList.documentSends.documents.', members: { prismaEnum: 'DocumentKind' } },
     { group: 'AdministrativeBodiesList.documentSends.builtInTemplate.', members: { prismaEnum: 'DocumentKind' } },
+    { group: 'admin.documentTemplates.kinds.', members: { prismaEnum: 'DocumentKind' } },
+    { group: 'admin.documentTemplates.layouts.', members: { prismaEnum: 'DocumentLayout' } },
+    { group: 'admin.documentTemplates.layoutDescriptions.', members: { prismaEnum: 'DocumentLayout' } },
+    {
+        group: 'admin.documentTemplates.refusals.',
+        members: { file: 'src/lib/actions/documentTemplates.ts', type: 'TemplateRefusalReason' },
+    },
     {
         group: 'admin.MinutesFixedSentences.values.',
         members: { file: 'src/lib/minutes/types.ts', type: 'MissingValue' },
