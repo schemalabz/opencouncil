@@ -19,6 +19,7 @@ import {
     notificationBehaviorSchema,
     youtubeChannelUrlValue,
 } from '@/lib/zod-schemas/administrativeBody';
+import { decisionUpsertSchema } from '@/lib/zod-schemas/decision';
 
 /**
  * The input schemas of the admin tools. adminTools.ts registers them, and
@@ -249,6 +250,61 @@ export const meetingDecisionsToolInput = z.object({
     meetingId: z.string().min(1),
 });
 export type MeetingDecisionsToolArgs = z.output<typeof meetingDecisionsToolInput>;
+
+// The document fields of PUT …/decisions, so the tool and the route check a
+// link the same way. The ΑΔΑ is not one of them: see ADA_NOT_TAKEN_MESSAGE.
+const decisionDocument = decisionUpsertSchema.shape;
+const linkDocumentFields = {
+    pdfUrl: decisionDocument.pdfUrl.optional()
+        .meta({ description: 'The PDF of a decision from the municipality\'s site, or the PDF of the decision that the subject '
+            + 'holds, to correct its number. Link a Diavgeia decision by its candidateId' }),
+    decisionNumber: decisionDocument.decisionNumber.meta({ description: 'The number that the decision carries, e.g. "171/2025"' }),
+    protocolNumber: decisionDocument.protocolNumber,
+    title: decisionDocument.title,
+};
+
+export const NO_DECISION_GIVEN_MESSAGE = 'Give a candidateId, or a pdfUrl with the decision number';
+
+// A typed ΑΔΑ beside another PDF made a replace delete the decision and create
+// it again, so the candidate behind it came back unresolved. A Diavgeia
+// decision is linked through its candidate, which carries the ΑΔΑ.
+export const ADA_NOT_TAKEN_MESSAGE = 'link_decision takes no ada. For a Diavgeia decision, start_task with '
+    + 'pollDecisions and lookupAdas, read get_meeting_decisions when the poll ends, then link the candidate '
+    + 'with candidateId';
+
+// A strict object, so an ada is refused with the path to take, not stripped without a word.
+export const linkDecisionToolInput = z.strictObject({
+    cityId: z.string().min(1),
+    meetingId: z.string().min(1),
+    subjectId: z.string().min(1).meta({ description: 'The subject that takes the decision' }),
+    candidateId: z.string().min(1).optional()
+        .meta({ description: 'A candidate of the meeting, from get_meeting_decisions. This is how a Diavgeia decision is linked. '
+            + 'Leave it out to link a document by its URL' }),
+    ...linkDocumentFields,
+    replace: z.boolean().optional()
+        .meta({ description: 'Replace the decision that the subject already holds. Without it, a subject with another decision is refused' }),
+}, {
+    error: issue => (issue.code === 'unrecognized_keys' && issue.keys.includes('ada') ? ADA_NOT_TAKEN_MESSAGE : undefined),
+}).superRefine((args, ctx) => {
+    // A link names its decision one way: a candidate, or a document.
+    if (args.candidateId) {
+        for (const key of Object.keys(linkDocumentFields) as (keyof typeof linkDocumentFields)[]) {
+            if (args[key] !== undefined) {
+                ctx.addIssue({ code: 'custom', path: [key], message: `${key} does not apply when candidateId is given` });
+            }
+        }
+    } else if (!args.pdfUrl) {
+        ctx.addIssue({ code: 'custom', path: ['candidateId'], message: NO_DECISION_GIVEN_MESSAGE });
+    }
+});
+export type LinkDecisionToolArgs = z.output<typeof linkDecisionToolInput>;
+
+export const unlinkDecisionToolInput = z.object({
+    cityId: z.string().min(1),
+    meetingId: z.string().min(1),
+    subjectId: z.string().min(1),
+});
+export type UnlinkDecisionToolArgs = z.output<typeof unlinkDecisionToolInput>;
 
 export const createCityToolInput = z.object({
     id: cityIdSchema.meta({ description: 'URL slug: lowercase letters a-z and dashes only, e.g. "chania"' }),

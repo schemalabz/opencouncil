@@ -1,19 +1,34 @@
 // Server-only: no auth check. The callers authorize first — the decisions
 // route with a session, the MCP admin tools with a token.
 import "server-only";
-import type { Decision } from '@prisma/client';
+import type { Decision, Prisma } from '@prisma/client';
 import prisma from './prisma';
 import { deleteDecision, replacesLinkedDocument, upsertDecision, type UpsertDecisionData } from './decisions';
-import { assignCandidate } from './decisionCandidates';
+import { assignCandidate, getBackedDecisionIds } from './decisionCandidates';
 import { DecisionWriteError, SUBJECT_HAS_DECISION_MESSAGE } from '@/lib/utils/decisionWriteCause';
 import { revalidateAfterResponse } from '@/lib/cache/afterResponse';
 
-/**
- * The link writes of a meeting's decisions, with the checks every caller
- * needs: the subject belongs to the meeting, and an ΑΔΑ is linked to one
- * subject only. A refusal throws a DecisionWriteError that names its cause.
- * A write refreshes the cached meetings of the city, for every caller.
- */
+// The link writes of a meeting's decisions, with the checks every caller
+// needs: the subject belongs to the meeting, and an ΑΔΑ is linked to one
+// subject only. A refusal throws a DecisionWriteError that names its cause.
+// A write refreshes the cached meetings of the city, for every caller.
+
+const heldDecisionSelect = {
+    id: true, ada: true, decisionNumber: true, protocolNumber: true, title: true, pdfUrl: true, publishDate: true,
+    extraction: true, extractorVersion: true,
+} satisfies Prisma.DecisionSelect;
+export type HeldDecision = Prisma.DecisionGetPayload<{ select: typeof heldDecisionSelect }> & {
+    /** A candidate backs the decision, as on the decisions page: an unlink returns it to the meeting. */
+    candidateBacked: boolean;
+};
+
+/** The document fields of the decision that a subject holds, with its reading and its backing, or null. */
+export async function getHeldDecision(subjectId: string): Promise<HeldDecision | null> {
+    const decision = await prisma.decision.findUnique({ where: { subjectId }, select: heldDecisionSelect });
+    if (!decision) return null;
+    const backedIds = await getBackedDecisionIds([decision.id]);
+    return { ...decision, candidateBacked: backedIds.has(decision.id) };
+}
 
 const revalidateMeetings = (cityId: string) => revalidateAfterResponse({ tags: [`city:${cityId}:meetings`] });
 
@@ -80,9 +95,14 @@ export async function saveDecision(
     return decision;
 }
 
-/** Remove the decision of a subject. A candidate that backed it returns to the meeting's candidates. */
-export async function unlinkDecision(cityId: string, meetingId: string, subjectId: string): Promise<void> {
+/**
+ * Remove the decision of a subject. A candidate that backed it returns to the
+ * meeting's candidates, and the answer says whether one did.
+ */
+export async function unlinkDecision(cityId: string, meetingId: string, subjectId: string): Promise<{ candidateReturned: boolean }> {
     await requireSubjectInMeeting(cityId, meetingId, subjectId);
+    const held = await getHeldDecision(subjectId);
     await deleteDecision(subjectId);
     revalidateMeetings(cityId);
+    return { candidateReturned: held?.candidateBacked ?? false };
 }

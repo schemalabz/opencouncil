@@ -5,7 +5,7 @@ jest.mock('next/cache', () => ({ revalidateTag: jest.fn(), revalidatePath: jest.
 
 import { revalidateTag } from 'next/cache'
 import prisma from '@/lib/db/prisma'
-import { linkCandidate, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks'
+import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks'
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause'
 import { resetDatabase } from '../helpers/test-db'
 import { createCity, createMeeting, createSubject } from '../helpers/factories'
@@ -77,14 +77,32 @@ describe('unlinkDecision', () => {
         const candidate = await prisma.decisionCandidate.create({ data: { cityId, ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', readStatus: 'ok', councilMeetingId: 'm1' } })
         await linkCandidate(cityId, 'm1', { candidateId: candidate.id, subjectId: 's1' })
 
-        await unlinkDecision(cityId, 'm1', 's1')
+        expect(await unlinkDecision(cityId, 'm1', 's1')).toEqual({ candidateReturned: true })
 
         expect(await prisma.decision.count()).toBe(0)
         expect(await prisma.decisionCandidate.findUnique({ where: { id: candidate.id } })).toMatchObject({ decisionId: null, councilMeetingId: 'm1' })
     })
 
+    it('says that no candidate returned for a decision linked by URL, or for a subject without a decision', async () => {
+        await saveDecision(cityId, 'm1', { subjectId: 's1', pdfUrl: 'https://vrilissia.gr/171.pdf', decisionNumber: '171/2025' })
+
+        expect(await unlinkDecision(cityId, 'm1', 's1')).toEqual({ candidateReturned: false })
+        expect(await unlinkDecision(cityId, 'm1', 's2')).toEqual({ candidateReturned: false })
+    })
+
     it('refuses a subject of another meeting', async () => {
         expect(await causeOf(unlinkDecision(cityId, 'm1', 'other'))).toEqual({ code: 'subjectNotFound' })
+    })
+})
+
+describe('getHeldDecision', () => {
+    it('says whether a candidate backs the decision that a subject holds', async () => {
+        const candidate = await prisma.decisionCandidate.create({ data: { cityId, ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', readStatus: 'ok', councilMeetingId: 'm1' } })
+        await linkCandidate(cityId, 'm1', { candidateId: candidate.id, subjectId: 's1' })
+        await saveDecision(cityId, 'm1', { subjectId: 's2', pdfUrl: 'https://vrilissia.gr/171.pdf', decisionNumber: '171/2025' })
+
+        expect(await getHeldDecision('s1')).toMatchObject({ ada: 'ΑΑΑ1-ΒΒ1', candidateBacked: true })
+        expect(await getHeldDecision('s2')).toMatchObject({ pdfUrl: 'https://vrilissia.gr/171.pdf', candidateBacked: false })
     })
 })
 

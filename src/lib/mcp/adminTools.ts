@@ -10,6 +10,8 @@ import {
     mcpCreateTopics,
     mcpCreateUploadUrl,
     mcpGetMeetingDecisions,
+    mcpLinkDecision,
+    mcpUnlinkDecision,
     mcpListRealms,
     mcpListTranscriptEdits,
     mcpPopulateCity,
@@ -30,7 +32,9 @@ import {
     createUploadUrlToolInput,
     listTranscriptEditsToolInput,
     revertTranscriptEditToolInput,
+    linkDecisionToolInput,
     meetingDecisionsToolInput,
+    unlinkDecisionToolInput,
     startTaskToolInput,
     updateMeetingToolInput,
     updateCityToolInput,
@@ -70,8 +74,9 @@ function registerDecisionAdminTools(server: McpServer) {
             _meta: category('admin'),
             description:
                 'Superadmin only. Every subject of a meeting that takes a decision, in agenda order, with the '
-                + 'Diavgeia decision linked to it or null. A linked decision says whether we read its text '
-                + '(`read`) and whether a person or the poll linked it. Also the candidate decisions that are '
+                + 'Diavgeia decision linked to it or null. A linked decision gives its numbers and its publication date, '
+                + 'and says whether we read its text (`read`), whether a candidate backs it (`candidateBacked`: an '
+                + 'unlink returns that candidate to the meeting) and whether a person or the poll linked it. Also the candidate decisions that are '
                 + 'not linked yet (each with the subject that the matcher proposes), the outcome of the recent '
                 + 'ΑΔΑ lookups started with start_task (pollDecisions with lookupAdas), and the issues that the '
                 + 'decisions page shows. A lookup that found its ΑΔΑ shows the candidate to link, or the subject '
@@ -79,6 +84,46 @@ function registerDecisionAdminTools(server: McpServer) {
             inputSchema: meetingDecisionsToolInput,
         },
         (args, ctx: ServerContext) => run(() => mcpGetMeetingDecisions(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'link_decision',
+        {
+            title: 'Link a decision to a subject',
+            annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Link a decision to a subject of a meeting, as the decisions page does. Name '
+                + 'the decision one way: `candidateId`, a candidate from get_meeting_decisions; or `pdfUrl` with '
+                + '`decisionNumber`, for a document from the municipality\'s site, or to correct the number of '
+                + 'the decision that the subject already holds. The tool takes no ΑΔΑ: link a Diavgeia decision by '
+                + 'its candidate. When it is not among the candidates, start_task with pollDecisions and `lookupAdas` '
+                + 'first, and read get_meeting_decisions when the poll ends. A subject that holds another decision is refused: '
+                + 'confirm with the user, then pass `replace`, which swaps it in one step and returns a candidate '
+                + 'behind the old one to the meeting. A candidate links only to a subject of its own meeting; to '
+                + 'move one, unlink it, then look its ΑΔΑ up on the other meeting with start_task. Read '
+                + 'get_meeting_decisions first, and show the user each link before you make it. The answer gives the '
+                + 'decision that the subject holds after the link, with the document fields of get_meeting_decisions '
+                + 'and `read`.',
+            inputSchema: linkDecisionToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpLinkDecision(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'unlink_decision',
+        {
+            title: 'Unlink the decision of a subject',
+            annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Remove the decision linked to a subject, for a link that is wrong. A candidate '
+                + 'that backed it returns to its meeting, so it can be linked again. A decision linked by URL is '
+                + 'gone for good. get_meeting_decisions says which case applies (`candidateBacked`), and the answer '
+                + 'says whether a candidate returned (`candidateReturned`). Confirm with the user before you call.',
+            inputSchema: unlinkDecisionToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpUnlinkDecision(identityFromContext(ctx), args))
     );
 }
 

@@ -45,10 +45,11 @@ jest.mock('../realmGuards', () => ({
     requireRealmCity: jest.fn(),
     requireCityBodies: jest.fn(),
 }));
-jest.mock('../../db/adaLookups', () => ({ getRecentAdaLookups: jest.fn() }));
 jest.mock('../data', () => ({ projectCityProfile: jest.fn() }));
 jest.mock('../gate', () => ({ requireVisibleMeeting: jest.fn() }));
+jest.mock('../../db/adaLookups', () => ({ getRecentAdaLookups: jest.fn() }));
 jest.mock('../../db/meetingDecisionsView', () => ({ getMeetingDecisionsView: jest.fn() }));
+jest.mock('../../db/decisionLinks', () => ({ getHeldDecision: jest.fn(), linkCandidate: jest.fn(), saveDecision: jest.fn(), unlinkDecision: jest.fn() }));
 jest.mock('../../tasks/startMeetingTask', () => ({ startMeetingTask: jest.fn() }));
 // The upload service signs against the bucket; its own tests cover it.
 jest.mock('../../uploads', () => ({ startUpload: jest.fn(), completeUpload: jest.fn() }));
@@ -60,8 +61,10 @@ import { cityProfile } from './cityProfileFixture';
 import { Prisma, Realm } from '@prisma/client';
 import {
     mcpInspectMedia, mcpCompleteUpload, mcpCreateCity, mcpCreateMeeting, mcpCreateTopics, mcpCreateUploadUrl, mcpListRealms, mcpPopulateCity, mcpUpdateCity, mcpStartTask,
-    mcpUpdateMeeting, mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody, mcpGetMeetingDecisions,
+    mcpUpdateMeeting, mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody, mcpGetMeetingDecisions, mcpLinkDecision, mcpUnlinkDecision,
 } from '../adminData';
+import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision } from '../../db/decisionLinks';
+import { DecisionWriteError } from '../../utils/decisionWriteCause';
 import { getMeetingDecisionsView } from '../../db/meetingDecisionsView';
 import { getRecentAdaLookups } from '../../db/adaLookups';
 import type { McpAdminAccess } from '../adminAccess';
@@ -796,11 +799,13 @@ describe('permission matrix', () => {
         create_administrative_body: (id: McpIdentityArg) => mcpCreateAdministrativeBody(id, { cityId: 'argos', name: 'Επιτροπή', name_en: 'Committee', type: 'committee' }),
         update_administrative_body: (id: McpIdentityArg) => mcpUpdateAdministrativeBody(id, { cityId: 'argos', bodyId: 'committee', name: 'Επιτροπή' }),
         get_meeting_decisions: (id: McpIdentityArg) => mcpGetMeetingDecisions(id, { cityId: 'argos', meetingId: 'm1' }),
+        link_decision: (id: McpIdentityArg) => mcpLinkDecision(id, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', candidateId: 'c1' }),
+        unlink_decision: (id: McpIdentityArg) => mcpUnlinkDecision(id, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' }),
     };
     type McpIdentityArg = Parameters<typeof mcpCreateMeeting>[0];
     const writes = () => [
         createMeetingWithEffects, updateMeetingWithEffects, startMeetingTask, createCityDirect, populateCity, applyCityUpdateDirect, startUpload,
-        completeUpload, createAdministrativeBodyDirect, editAdministrativeBodyDirect,
+        completeUpload, createAdministrativeBodyDirect, editAdministrativeBodyDirect, linkCandidate, saveDecision, unlinkDecision,
     ].map(fn => (fn as jest.Mock).mock.calls.length).reduce((a, b) => a + b, 0);
 
     const all = { ...cityScoped, ...superadminOnly };
@@ -972,6 +977,8 @@ describe('get_meeting_decisions', () => {
         decisions: [{
             id: 'd1', subjectId: 's1', ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', protocolNumber: 'ΑΔΣ116/2026',
             title: 'Έγκριση τροποποίησης ΟΕΥ', pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΡΩ4Ω9Ρ-ΛΞΛ', candidateBacked: true,
+            // 00:30 in Athens on 5 October: the city's calendar date, as the candidates carry it.
+            publishDate: new Date('2026-10-04T21:30:00Z'),
             excerpt: 'long text', extraction: null, extractorVersion: null, createdBy: { name: null, email: 'admin@example.org' },
         }],
         candidates: [{
@@ -985,13 +992,13 @@ describe('get_meeting_decisions', () => {
 
     beforeEach(() => jest.clearAllMocks());
 
-    it('answers with each subject and its decision, the candidates and the lookups, and nothing the page alone draws', async () => {
+    it('answers with each subject and its decision, with its protocol number, its publication date and its candidate backing, the candidates and the lookups, and nothing the page alone draws', async () => {
+        asSuperadmin();
+        (getMeetingDecisionsView as jest.Mock).mockResolvedValue(VIEW);
         (getRecentAdaLookups as jest.Mock).mockResolvedValue([{
             taskId: 't9', ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', requestedAt: new Date('2026-10-08T20:00:00Z'),
             outcome: { state: 'found', candidateId: null, organizationLabel: null, linkedTo: null },
         }]);
-        asSuperadmin();
-        (getMeetingDecisionsView as jest.Mock).mockResolvedValue(VIEW);
 
         const result = await mcpGetMeetingDecisions(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1' });
 
@@ -1000,8 +1007,9 @@ describe('get_meeting_decisions', () => {
             {
                 subjectId: 's1', agendaItemIndex: 1, outOfAgenda: false, name: 'Τροποποίηση ΟΕΥ',
                 decision: {
-                    ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', title: 'Έγκριση τροποποίησης ΟΕΥ',
-                    pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΡΩ4Ω9Ρ-ΛΞΛ', read: false, linkedBy: 'person',
+                    ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', protocolNumber: 'ΑΔΣ116/2026', title: 'Έγκριση τροποποίησης ΟΕΥ',
+                    pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΡΩ4Ω9Ρ-ΛΞΛ', publishDate: '2026-10-05', read: false,
+                    candidateBacked: true, linkedBy: 'person',
                 },
             },
             { subjectId: 's2', agendaItemIndex: null, outOfAgenda: true, name: 'Παραχώρηση χώρου', decision: null },
@@ -1023,5 +1031,133 @@ describe('get_meeting_decisions', () => {
         asCityAdmin('argos');
         await expect(mcpGetMeetingDecisions(ADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1' })).rejects.toThrow(ForbiddenError);
         expect(getMeetingDecisionsView).not.toHaveBeenCalled();
+    });
+});
+
+describe('link_decision', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        asSuperadmin();
+        (getHeldDecision as jest.Mock).mockResolvedValue({ ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', protocolNumber: null, title: null, pdfUrl: 'https://d/1', publishDate: null });
+    });
+
+    it('links a candidate, as the superadmin, and passes replace through', async () => {
+        const result = await mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', candidateId: 'c1', replace: true });
+
+        expect(linkCandidate).toHaveBeenCalledWith('argos', 'm1', { candidateId: 'c1', subjectId: 's1' }, { userId: 'bot', replace: true });
+        expect(result).toMatchObject({ subjectId: 's1', decision: { ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ' } });
+        expect(result.next).toMatch(/pollDecisions/);
+    });
+
+    it('answers with the protocol number, the publication date and the candidate backing of the decision that the subject holds', async () => {
+        (getHeldDecision as jest.Mock).mockResolvedValue({
+            id: 'd1', ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', protocolNumber: 'ΑΔΣ116/2026', title: 'Έγκριση',
+            pdfUrl: 'https://d/1', publishDate: new Date('2026-10-04T21:30:00Z'), extraction: null, extractorVersion: null,
+            candidateBacked: true,
+        });
+        const result = await mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', candidateId: 'c1' });
+
+        expect(result.decision).toEqual({
+            ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', protocolNumber: 'ΑΔΣ116/2026', title: 'Έγκριση',
+            pdfUrl: 'https://d/1', publishDate: '2026-10-05', read: false, candidateBacked: true,
+        });
+    });
+
+    it('asks for no poll after a correction that keeps the reading of the decision', async () => {
+        (getHeldDecision as jest.Mock).mockResolvedValue({
+            id: 'd1', ada: null, decisionNumber: '116/2026', protocolNumber: null, title: null, pdfUrl: 'https://d/1',
+            publishDate: null, extraction: { attendance: [] }, extractorVersion: '4', candidateBacked: false,
+        });
+        const result = await mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', pdfUrl: 'https://d/1', decisionNumber: '116/2026' });
+
+        expect(result.decision).toMatchObject({ read: true });
+        expect(result.next).not.toMatch(/pollDecisions/);
+    });
+
+    it('asks for a poll after a link that leaves the decision unread', async () => {
+        (getHeldDecision as jest.Mock).mockResolvedValue({
+            id: 'd2', ada: null, decisionNumber: '117/2026', protocolNumber: null, title: null, pdfUrl: 'https://d/2',
+            publishDate: null, extraction: null, extractorVersion: null, candidateBacked: false,
+        });
+        const result = await mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', pdfUrl: 'https://d/2', replace: true });
+
+        expect(result.decision).toMatchObject({ read: false });
+        expect(result.next).toMatch(/not read yet[\s\S]*pollDecisions/);
+    });
+
+    it('links a document by its URL, and refuses to overwrite another decision without replace', async () => {
+        await mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', pdfUrl: 'https://vrilissia.gr/116.pdf', decisionNumber: '116/2026' });
+        expect(saveDecision).toHaveBeenCalledWith('argos', 'm1', expect.objectContaining({
+            subjectId: 's1', pdfUrl: 'https://vrilissia.gr/116.pdf', decisionNumber: '116/2026', createdById: 'bot',
+        }), 'refuse');
+
+        await mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', pdfUrl: 'https://d/2', replace: true });
+        expect(saveDecision).toHaveBeenLastCalledWith('argos', 'm1', expect.anything(), 'replace');
+    });
+
+    it('corrects the number of the decision that the subject holds, and keeps what the caller leaves out', async () => {
+        const publishDate = new Date('2026-10-05T00:00:00Z');
+        (getHeldDecision as jest.Mock).mockResolvedValue({
+            ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116', protocolNumber: 'ΑΔΣ116', title: 'Έγκριση', pdfUrl: 'https://d/1', publishDate,
+        });
+        await mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', pdfUrl: 'https://d/1', decisionNumber: '116/2026' });
+
+        expect(saveDecision).toHaveBeenCalledWith('argos', 'm1', {
+            subjectId: 's1', pdfUrl: 'https://d/1', decisionNumber: '116/2026', protocolNumber: 'ΑΔΣ116',
+            ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', title: 'Έγκριση', publishDate, createdById: 'bot',
+        }, 'refuse');
+    });
+
+    it('replaces the decision by another URL, and keeps none of the fields of the replaced document', async () => {
+        (getHeldDecision as jest.Mock).mockResolvedValue({
+            ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116', protocolNumber: 'ΑΔΣ116', title: 'Έγκριση',
+            pdfUrl: 'https://d/1', publishDate: new Date('2026-10-05T00:00:00Z'),
+        });
+        await mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', pdfUrl: 'https://d/2', replace: true });
+
+        expect(saveDecision).toHaveBeenCalledWith('argos', 'm1', {
+            subjectId: 's1', pdfUrl: 'https://d/2', decisionNumber: undefined, protocolNumber: undefined,
+            ada: undefined, title: undefined, publishDate: undefined, createdById: 'bot',
+        }, 'replace');
+    });
+
+    it('turns each refusal into an error that says what to do next', async () => {
+        (linkCandidate as jest.Mock).mockRejectedValueOnce(new DecisionWriteError({ code: 'subjectHasDecision' }, 'Subject already has a decision — remove it first'));
+        await expect(mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', candidateId: 'c1' }))
+            .rejects.toThrow(/pass replace[\s\S]*candidateId/);
+
+        (linkCandidate as jest.Mock).mockRejectedValueOnce(new DecisionWriteError({ code: 'adaLinkedElsewhere', subjectId: 's7' }, 'This decision is already linked to another subject'));
+        await expect(mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', candidateId: 'c1' }))
+            .rejects.toThrow(/s7/);
+
+        (linkCandidate as jest.Mock).mockRejectedValueOnce(new DecisionWriteError({ code: 'subjectNotFound' }, 'Subject not found in this meeting'));
+        await expect(mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 'x', candidateId: 'c1' }))
+            .rejects.toThrow(NotFoundError);
+    });
+});
+
+describe('unlink_decision', () => {
+    beforeEach(() => jest.clearAllMocks());
+
+    it('unlinks the decision of a subject, as the superadmin', async () => {
+        asSuperadmin();
+        (unlinkDecision as jest.Mock).mockResolvedValue({ candidateReturned: false });
+        await expect(mcpUnlinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' }))
+            .resolves.toMatchObject({ subjectId: 's1', decision: null });
+        expect(unlinkDecision).toHaveBeenCalledWith('argos', 'm1', 's1');
+    });
+
+    it('says that a candidate returned to the meeting after the unlink of a candidate-backed decision', async () => {
+        asSuperadmin();
+        (unlinkDecision as jest.Mock).mockResolvedValue({ candidateReturned: true });
+        await expect(mcpUnlinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' }))
+            .resolves.toMatchObject({ subjectId: 's1', decision: null, candidateReturned: true });
+    });
+
+    it('says that no candidate returned after the unlink of another decision', async () => {
+        asSuperadmin();
+        (unlinkDecision as jest.Mock).mockResolvedValue({ candidateReturned: false });
+        await expect(mcpUnlinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' }))
+            .resolves.toMatchObject({ subjectId: 's1', decision: null, candidateReturned: false });
     });
 });

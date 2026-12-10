@@ -31,13 +31,16 @@ import type {
     CreateUploadUrlToolArgs,
     ListTranscriptEditsToolArgs,
     RevertTranscriptEditToolArgs,
+    LinkDecisionToolArgs,
     MeetingDecisionsToolArgs,
+    UnlinkDecisionToolArgs,
     StartTaskToolArgs,
     UpdateMeetingToolArgs,
     UpdateCityToolArgs,
     CreateAdministrativeBodyToolArgs,
     UpdateAdministrativeBodyToolArgs,
 } from './adminToolSchemas';
+import { NO_DECISION_GIVEN_MESSAGE } from './adminToolSchemas';
 import { requireAdminAccess, requireBodyAdmin, requireCityAdmin, requireMeetingAdmin, requireSuperadmin } from './adminAccess';
 import { requireVisibleMeeting } from './gate';
 import { mcpTaskSummary } from './taskSummary';
@@ -52,7 +55,10 @@ import { isNewsPhase } from '@/lib/notifications/freshness';
 import { projectCityProfile } from './data';
 import { getRecentAdaLookups } from '@/lib/db/adaLookups';
 import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
+import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision, type HeldDecision } from '@/lib/db/decisionLinks';
+import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 import { readingStatesFacts } from '@/lib/derivation';
+import { localCalendarDate } from '@/lib/formatters/time';
 import { ISSUE_SEVERITY } from '@/lib/derivation/issueCatalogue';
 import { issueMessageEn } from '@/lib/derivation/issueTextEn';
 import type { CityChanges, UpdateCityResult } from './citySchemas';
@@ -230,6 +236,24 @@ export async function mcpStartTask(identity: McpIdentity, args: StartTaskToolArg
 }
 
 /**
+ * A linked decision document, as get_meeting_decisions and link_decision both
+ * answer it. `publishDate` is the city's calendar date, as on the candidates.
+ */
+function projectDecisionDocument(decision: Omit<HeldDecision, 'id'>, timeZone: string) {
+    return {
+        ada: decision.ada,
+        decisionNumber: decision.decisionNumber,
+        protocolNumber: decision.protocolNumber,
+        title: decision.title,
+        pdfUrl: decision.pdfUrl,
+        publishDate: decision.publishDate ? localCalendarDate(decision.publishDate, timeZone) : null,
+        // A decision without a usable reading adds no attendance or votes.
+        read: readingStatesFacts(decision),
+        candidateBacked: decision.candidateBacked,
+    };
+}
+
+/**
  * The decisions of one meeting, as a superadmin audits and fixes them: each
  * subject that takes a decision with the one linked to it, the candidates not
  * linked yet, what the recent ΑΔΑ lookups found, and the issues that the
@@ -241,9 +265,10 @@ export async function mcpGetMeetingDecisions(identity: McpIdentity, args: Meetin
     await requireSuperadmin(identity);
     await requireVisibleMeeting(cityId, meetingId, identity);
 
-    const [view, adaLookups] = await Promise.all([
+    const [view, adaLookups, timeZone] = await Promise.all([
         getMeetingDecisionsView(cityId, meetingId),
         getRecentAdaLookups(cityId, meetingId),
+        getCityTimezone(cityId),
     ]);
     const decisionBySubject = new Map(view.decisions.map(d => [d.subjectId, d]));
 
@@ -259,12 +284,7 @@ export async function mcpGetMeetingDecisions(identity: McpIdentity, args: Meetin
                 outOfAgenda: s.nonAgendaReason === 'outOfAgenda',
                 name: s.name,
                 decision: decision ? {
-                    ada: decision.ada,
-                    decisionNumber: decision.decisionNumber,
-                    title: decision.title,
-                    pdfUrl: decision.pdfUrl,
-                    // A decision without a usable reading adds no attendance or votes.
-                    read: readingStatesFacts(decision),
+                    ...projectDecisionDocument(decision, timeZone),
                     linkedBy: decision.createdBy ? 'person' as const : 'poll' as const,
                 } : null,
             };
@@ -292,6 +312,96 @@ export async function mcpGetMeetingDecisions(identity: McpIdentity, args: Meetin
             subjectId: issue.subjectId ?? null,
             message: issueMessageEn(issue),
         })),
+    };
+}
+
+/** A refused link as an error that tells the assistant what to do next. */
+function linkRefusal(error: unknown): never {
+    if (!(error instanceof DecisionWriteError)) throw error;
+    const { code, subjectId } = error.writeCause;
+    if (code === 'subjectNotFound' || code === 'candidateNotFound') throw new NotFoundError(error.message);
+    if (code === 'subjectHasDecision') {
+        throw new ConflictError('The subject already holds another decision. To correct the number of that '
+            + 'decision, pass its pdfUrl as get_meeting_decisions gives it. To swap it for another document, '
+            + 'confirm with the user, then pass replace. A decision that has an ΑΔΑ is linked by its candidateId, '
+            + 'not by a URL.');
+    }
+    const holder = subjectId ? ` The subject that holds it: ${subjectId}. Unlink it there first, or link another document.` : '';
+    throw new ConflictError(`${error.message}.${holder}`);
+}
+
+/**
+ * Link a decision to a subject: a candidate of the meeting, or a document by
+ * its URL. A subject that holds another decision is refused unless the
+ * caller passes replace: an assistant never overwrites a link it did not see.
+ */
+export async function mcpLinkDecision(identity: McpIdentity, args: LinkDecisionToolArgs) {
+    const { cityId, meetingId, subjectId, candidateId, replace } = args;
+    await requireSuperadmin(identity);
+    await requireVisibleMeeting(cityId, meetingId, identity);
+    const userId = identity?.userId;
+
+    try {
+        if (candidateId) {
+            await linkCandidate(cityId, meetingId, { candidateId, subjectId }, { userId, replace });
+        } else {
+            // The schema asks for one of the two; this keeps the type narrow.
+            if (!args.pdfUrl) throw new BadRequestError(`${NO_DECISION_GIVEN_MESSAGE}.`);
+            // A write with the PDF that the subject holds corrects that decision.
+            // The fields that the caller leaves out stay as they are, so a new
+            // number does not erase the title or the publication date. The ΑΔΑ
+            // always stays: the tool takes none, and another one is another document.
+            const held = await getHeldDecision(subjectId);
+            const kept = held?.pdfUrl === args.pdfUrl ? held : null;
+            await saveDecision(cityId, meetingId, {
+                subjectId,
+                pdfUrl: args.pdfUrl,
+                decisionNumber: args.decisionNumber ?? kept?.decisionNumber ?? undefined,
+                protocolNumber: args.protocolNumber ?? kept?.protocolNumber ?? undefined,
+                ada: kept?.ada ?? undefined,
+                title: args.title ?? kept?.title ?? undefined,
+                publishDate: kept?.publishDate ?? undefined,
+                createdById: userId,
+            }, replace ? 'replace' : 'refuse');
+        }
+    } catch (error) {
+        linkRefusal(error);
+    }
+
+    const [held, timeZone] = await Promise.all([getHeldDecision(subjectId), getCityTimezone(cityId)]);
+    const decision = held && projectDecisionDocument(held, timeZone);
+    return {
+        cityId,
+        meetingId,
+        subjectId,
+        decision,
+        url: `${meetingUrl(cityId, meetingId)}/decisions`,
+        next: decision?.read
+            ? 'The decision keeps its reading, so its attendance and votes still count. No poll is needed.'
+            : 'The linked document is not read yet. Start pollDecisions with start_task to read its '
+                + 'attendance and votes, which the minutes need.',
+    };
+}
+
+/** Remove the decision of a subject. A candidate that backed it returns to the meeting. */
+export async function mcpUnlinkDecision(identity: McpIdentity, args: UnlinkDecisionToolArgs) {
+    const { cityId, meetingId, subjectId } = args;
+    await requireSuperadmin(identity);
+    await requireVisibleMeeting(cityId, meetingId, identity);
+
+    let unlinked: { candidateReturned: boolean };
+    try {
+        unlinked = await unlinkDecision(cityId, meetingId, subjectId);
+    } catch (error) {
+        linkRefusal(error);
+    }
+    return {
+        cityId,
+        meetingId,
+        subjectId,
+        decision: null,
+        candidateReturned: unlinked.candidateReturned,
+        url: `${meetingUrl(cityId, meetingId)}/decisions`,
     };
 }
 
