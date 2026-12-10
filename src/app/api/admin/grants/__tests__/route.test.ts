@@ -43,7 +43,7 @@ describe('/api/admin/grants', () => {
         expect(listGrants).toHaveBeenCalledWith({ realms: null, cityId: undefined, includeRevoked: false });
     });
 
-    // The page of a body serves the admins of the city and of the body, who hold no
+    // The Team tab of a city and the page of a body serve the admins of the city and of the body, who hold no
     // realm: the grants module checks what they administer in the city.
     it('GET with a cityId skips the realm gate and leaves the check to the grants module', async () => {
         (listGrants as jest.Mock).mockResolvedValue([]);
@@ -70,10 +70,7 @@ describe('/api/admin/grants', () => {
         expect(response.status).toBe(201);
         expect(await response.json()).toEqual({ id: 'g1', inviteEmailSent: false });
         expect(gate).not.toHaveBeenCalled();
-        expect(inviteGrant).toHaveBeenCalledWith(
-            { email: 'clerk@example.org', name: 'Clerk', role: 'records', scope: { cityId: 'athens' } },
-            expect.any(NextRequest),
-        );
+        expect(inviteGrant).toHaveBeenCalledWith({ email: 'clerk@example.org', name: 'Clerk', role: 'records', scope: { cityId: 'athens' } });
     });
 
     it.each([
