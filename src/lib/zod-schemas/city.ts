@@ -1,8 +1,10 @@
 import * as z from 'zod';
 import { isTimeZone } from '@/lib/formatters/time';
-import { AuthorityType, CityStatus, HighlightCreationPermission, CityLanguage, Realm } from '@prisma/client';
+import { AuthorityType, CityStatus, HighlightCreationPermission, CityLanguage, Realm, type City } from '@prisma/client';
 import { blankToNull, logoFile, queryFlag, stringBoolean, webUrl } from './primitives';
 import { vmsg } from './messages';
+import { CITY_SETTINGS_KEYS, CITY_SUPERADMIN_KEYS } from '@/lib/db/types/city';
+import { definedFields } from '@/lib/utils/pickFields';
 
 // Prisma enum schemas
 export const authorityTypeSchema = z.enum(AuthorityType);
@@ -39,6 +41,37 @@ export const CITY_DEFAULTS = {
   language: 'el' as CityLanguage,
   realm: 'greece' as Realm,
 } as const;
+
+type NewCityRow = Omit<City, 'createdAt' | 'updatedAt' | 'peopleOrdering'>;
+
+/**
+ * The columns that a caller may give a new city: its settings, the fields of
+ * a superadmin, and the fields that only a new city has.
+ */
+const NEW_CITY_KEYS = [
+  ...CITY_SETTINGS_KEYS, ...CITY_SUPERADMIN_KEYS, 'id', 'authorityType', 'logoImage', 'wikipediaId', 'population',
+] as const satisfies ReadonlyArray<keyof NewCityRow>;
+
+/** The fields that a new city must name. Every other field takes CITY_DEFAULTS, or null. */
+export type NewCity = Pick<City, 'id' | 'name' | 'name_en' | 'name_municipality' | 'name_municipality_en' | 'timezone'>
+  & Partial<Pick<City, (typeof NEW_CITY_KEYS)[number]>>;
+
+/**
+ * The row of a new city, for every writer of one: the form route and the
+ * create_city tool. A field that the caller leaves undefined takes its default.
+ * A key that is not in NEW_CITY_KEYS stays out: both callers spread a parsed
+ * request into it, and prisma.city.create refuses a key that is not a column.
+ */
+export function newCityData(city: NewCity): NewCityRow {
+  return {
+    ...CITY_DEFAULTS,
+    logoImage: null,
+    wikipediaId: null,
+    diavgeiaUid: null,
+    population: null,
+    ...definedFields(city, NEW_CITY_KEYS),
+  };
+}
 
 // The id is part of every URL of the city.
 export const cityIdSchema = z.string().min(2, {

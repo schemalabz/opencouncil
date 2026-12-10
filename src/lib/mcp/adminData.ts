@@ -14,7 +14,7 @@ import { pickRecordInput } from '@/lib/meetingLifecycleRules';
 import { startMeetingTask } from '@/lib/tasks/startMeetingTask';
 import { completeUpload, startUpload } from '@/lib/uploads';
 import { revalidateAfterResponse } from '@/lib/cache/afterResponse';
-import { CITY_DEFAULTS, cityLanguageSchema } from '@/lib/zod-schemas/city';
+import { cityLanguageSchema, newCityData } from '@/lib/zod-schemas/city';
 import { ALL_REALMS, REALMS, getRealmDisplayName } from '@/lib/realm';
 import { countCitiesByRealmAndStatus } from '@/lib/db/citiesAdmin';
 import { countActiveTopicsByRealm, createRealmTopicsDirect } from '@/lib/db/topicsAdmin';
@@ -310,22 +310,7 @@ export async function mcpCreateCity(identity: McpIdentity, args: CreateCityToolA
             `The ${realm} realm has no default content language. Pass "language", the language the council meets in: one of ${Object.values(CityLanguage).join(', ')}. A council that meets in another language cannot be added yet.`,
         );
     }
-    const city = await createCityOrConflict({
-        ...CITY_DEFAULTS,
-        id: args.id,
-        name: args.name,
-        name_en: args.name_en,
-        name_municipality: args.name_municipality,
-        name_municipality_en: args.name_municipality_en,
-        timezone: args.timezone,
-        authorityType: args.authorityType,
-        language,
-        realm,
-        logoImage: null,
-        wikipediaId: null,
-        diavgeiaUid: null,
-        population: null,
-    });
+    const city = await createCityOrConflict(newCityData({ ...args, language, realm }));
 
     // The old id list is a 404 for the URL this answer carries, so the next
     // request must not be served from it.

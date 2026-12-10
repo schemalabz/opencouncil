@@ -4,6 +4,7 @@ import prisma from "./prisma";
 import { ConflictError, NotFoundError } from '@/lib/api/errors';
 import type { CityBoundarySummary } from '@/lib/zod-schemas/city';
 import type { CityWithCounts } from './cities';
+import type { CityUpdateData } from './types/city';
 import { CUSTOMER_CITY_WHERE } from '@/lib/cityStatus';
 import { CITY_COUNT_SELECT, CITY_ORDER_BY } from "./cityListing";
 export { CITY_COUNT_SELECT, CITY_ORDER_BY } from "./cityListing";
@@ -38,9 +39,6 @@ export async function createCityDirect(cityData: Omit<City, 'createdAt' | 'updat
     return prisma.city.create({ data: cityData });
 }
 
-// No kind: it is set when the city is created (see updateCityFormDataSchema).
-type CityEdit = Partial<Omit<City, 'id' | 'createdAt' | 'updatedAt' | 'authorityType'>>;
-
 /**
  * Update a city with no auth check. The PUT route of a city checks the session
  * and picks the fields that each editor may change before it calls this.
@@ -48,7 +46,7 @@ type CityEdit = Partial<Omit<City, 'id' | 'createdAt' | 'updatedAt' | 'authority
  * so a concurrent customer upgrade in the same realm can still pass: the
  * guard is against a mistaken write, not a race.
  */
-export async function editCityDirect(id: string, cityData: CityEdit): Promise<City> {
+export async function editCityDirect(id: string, cityData: CityUpdateData): Promise<City> {
     return prisma.$transaction(async db => {
         await assertDemoChangeAllowed(id, cityData, db);
         return db.city.update({ where: { id }, data: cityData });

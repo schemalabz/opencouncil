@@ -125,6 +125,47 @@ describe('PUT /api/cities/[cityId]', () => {
         expect(upsertCityMessage).not.toHaveBeenCalled();
     });
 
+    // What CityForm sends on an edit: every setting, the superadmin fields,
+    // the kind and the id, and an empty string for a blank uid.
+    const FORM = {
+        name: 'Αθήνα',
+        name_en: 'Athens',
+        name_municipality: 'Δήμος Αθηναίων',
+        name_municipality_en: 'Municipality of Athens',
+        timezone: 'Europe/Athens',
+        id: 'athens',
+        authorityType: 'municipality',
+        status: 'demo',
+        supportsNotifications: 'true',
+        consultationsEnabled: 'false',
+        highlightCreationPermission: 'EVERYONE',
+        diavgeiaUid: '',
+        language: 'fr',
+        realm: 'cyprus',
+    };
+    const SETTINGS = {
+        name: 'Αθήνα',
+        name_en: 'Athens',
+        name_municipality: 'Δήμος Αθηναίων',
+        name_municipality_en: 'Municipality of Athens',
+        timezone: 'Europe/Athens',
+        supportsNotifications: true,
+        consultationsEnabled: false,
+        highlightCreationPermission: 'EVERYONE',
+        diavgeiaUid: null,
+    };
+
+    it('writes every setting of the form for a city admin, and no superadmin field', async () => {
+        jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
+        expect((await put(FORM)).status).toBe(200);
+        expect(editCityDirect).toHaveBeenCalledWith('athens', SETTINGS);
+    });
+
+    it('writes every setting of the form and the superadmin fields for a superadmin', async () => {
+        expect((await put(FORM)).status).toBe(200);
+        expect(editCityDirect).toHaveBeenCalledWith('athens', { ...SETTINGS, status: 'demo', language: 'fr', realm: 'cyprus' });
+    });
+
     it('removes the logo on removeLogoImage=true', async () => {
         await put({ removeLogoImage: 'true' });
         expect(editCityDirect).toHaveBeenCalledWith('athens', { logoImage: null });

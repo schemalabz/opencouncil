@@ -6,7 +6,7 @@ import { parseBoundaryInput } from '@/lib/utils/geojson'
 import { uploadFile } from '@/lib/s3'
 import { STORED_IMAGE_KINDS } from '@/lib/utils/imageUpload';
 import { isUserAuthorizedToEdit, getCurrentUser } from '@/lib/auth'
-import { citiesListQuerySchema, createCityFormDataSchema } from '@/lib/zod-schemas/city'
+import { citiesListQuerySchema, createCityFormDataSchema, newCityData } from '@/lib/zod-schemas/city'
 import { parseFormData, readFormData } from '@/lib/api/form-data-parser'
 import { handleApiError, notAuthorizedErrorResponse } from '@/lib/api/errors'
 
@@ -36,12 +36,12 @@ export async function POST(request: Request) {
 
     try {
         const formData = await readFormData(request);
-        const data = parseFormData(formData, createCityFormDataSchema);
+        const { geometry, logoImage, ...fields } = parseFormData(formData, createCityFormDataSchema);
 
         // Boundary paste: validate before any side effects (logo upload, insert).
         let boundary: ReturnType<typeof parseBoundaryInput> | null = null;
-        if (data.geometry) {
-            boundary = parseBoundaryInput(data.geometry);
+        if (geometry) {
+            boundary = parseBoundaryInput(geometry);
             if (!boundary.ok) {
                 return NextResponse.json({ error: `Invalid boundary GeoJSON: ${boundary.error}` }, { status: 400 });
             }
@@ -49,35 +49,17 @@ export async function POST(request: Request) {
 
         // `createCity` checks the demo rule again inside the write. This early
         // call keeps a refused create from uploading a logo first.
-        if (data.status === 'demo') {
-            await assertDemoAllowed({ realm: data.realm });
+        if (fields.status === 'demo') {
+            await assertDemoAllowed({ realm: fields.realm });
         }
 
-        const result = await uploadFile(data.logoImage, {
+        const result = await uploadFile(logoImage, {
             prefix: STORED_IMAGE_KINDS.cityLogo.prefix,
             useCdn: true
         });
         const logoImageUrl = result.url;
 
-        const city = await createCity({
-            id: data.id,
-            name: data.name,
-            name_en: data.name_en,
-            name_municipality: data.name_municipality,
-            name_municipality_en: data.name_municipality_en,
-            timezone: data.timezone,
-            logoImage: logoImageUrl,
-            status: data.status,
-            authorityType: data.authorityType,
-            wikipediaId: null,
-            supportsNotifications: data.supportsNotifications,
-            consultationsEnabled: data.consultationsEnabled,
-            highlightCreationPermission: data.highlightCreationPermission,
-            diavgeiaUid: data.diavgeiaUid || null,
-            language: data.language,
-            realm: data.realm,
-            population: null,
-        });
+        const city = await createCity(newCityData({ ...fields, logoImage: logoImageUrl }));
 
         if (boundary?.ok) {
             await updateCityGeometry(city.id, boundary.geometry);

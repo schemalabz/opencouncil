@@ -2,7 +2,7 @@
 // src/lib/actions/administrativeBodies.ts, and the API routes check their
 // input with zod.
 import "server-only";
-import { AdministrativeBody, AdministrativeBodyType, Prisma, Realm } from '@prisma/client';
+import { AdministrativeBodyType, Prisma, Realm } from '@prisma/client';
 import prisma from "./prisma";
 import { createCache } from "../cache/index";
 import { cityListTags } from "./cityListing";
@@ -20,7 +20,6 @@ import {
     storedAdministrativeBodySelect,
     type AdministrativeBodyContactsEdit,
     type AdministrativeBodyEdit,
-    type AdministrativeBodyEditKey,
     type AdministrativeBodySettings,
     type AdministrativeBodyWithSettings,
     type PublicAdministrativeBody,
@@ -31,6 +30,7 @@ import { replaceDocumentSendSettings } from "./documentSends";
 import type { DocumentSendSettingInput } from "@/lib/zod-schemas/administrativeBody";
 import { bodySendsUpdates, isSecondaryBody, newAdministrativeBodyData, tierNeedsSuperadmin, type NewAdministrativeBody } from "@/lib/utils/bodyTier";
 import { authorityAllowsBodyType, bodyTypeRefusal } from "@/lib/utils/authority";
+import { definedFields } from "@/lib/utils/pickFields";
 import {
     administrativeBodyWithSendSettingsInclude,
     bodyContactsSelect,
@@ -235,19 +235,6 @@ export async function createAdministrativeBody(
     return createAdministrativeBodyDirect(body, documentSendSettings);
 }
 
-/**
- * The fields of a write that its list names and that it sets. A key outside
- * the list, as a caller's cityId or conventions, never reaches the row.
- */
-function pickBodyFields<K extends AdministrativeBodyEditKey>(
-    fields: Partial<Pick<AdministrativeBody, K>>,
-    keys: readonly K[],
-): Partial<Pick<AdministrativeBody, K>> {
-    return Object.fromEntries(
-        keys.filter((key) => fields[key] !== undefined).map((key) => [key, fields[key]]),
-    ) as Partial<Pick<AdministrativeBody, K>>;
-}
-
 async function getStoredBody(id: string): Promise<StoredAdministrativeBody> {
     const stored = await prisma.administrativeBody.findUnique({ where: { id }, select: storedAdministrativeBodySelect });
     if (!stored) throw new NotFoundError('Administrative body not found');
@@ -272,7 +259,7 @@ export async function editAdministrativeBodyDirect(
     const before = stored ?? await getStoredBody(id);
     // A body keeps the type it has: only a change of type meets the rule.
     if (edit.type !== undefined && edit.type !== before.type) await withBodyTypeAllowed(before.cityId, edit.type);
-    const data = pickBodyFields(edit, ADMINISTRATIVE_BODY_EDIT_KEYS);
+    const data = definedFields(edit, ADMINISTRATIVE_BODY_EDIT_KEYS);
     try {
         const updated = await prisma.$transaction(async (tx) => {
             const row = await tx.administrativeBody.update({
@@ -325,7 +312,7 @@ export async function editAdministrativeBodyContacts(
     const updatedBody = await prisma.$transaction(async (tx) => {
         const updated = await tx.administrativeBody.update({
             where: { id },
-            data: pickBodyFields(contacts, ADMINISTRATIVE_BODY_CONTACT_KEYS),
+            data: definedFields(contacts, ADMINISTRATIVE_BODY_CONTACT_KEYS),
         });
         if (documentSendSettings) await replaceDocumentSendSettings(tx, id, documentSendSettings);
         return updated;

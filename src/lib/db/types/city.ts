@@ -1,10 +1,36 @@
-import { City } from '@prisma/client';
+import type { City, Prisma } from '@prisma/client';
+import { selectOf } from '@/lib/utils/pickFields';
 
 /**
- * Type for city update data
- * Excludes fields that shouldn't be updated directly
+ * The fields that an edit of a city may write. Not the kind of authority: it
+ * is set when the city is created (see updateCityFormDataSchema). Not the
+ * boundary: it is written through PostGIS (updateCityGeometryDirect).
  */
 export type CityUpdateData = Partial<
   Omit<City, 'id' | 'createdAt' | 'updatedAt' | 'geometry' | 'authorityType'>
 >;
 
+/**
+ * The settings of a city that an editor of the city may change, in one list.
+ * The edit route of the form, the update_city tool and the `admin` block of
+ * get_city read it. For a new setting, the compiler names each place that it
+ * must reach: the form schema, the fields of the tools and the stored
+ * settings of get_city. The logo is an upload, so the route writes it on its
+ * own. The kind of authority is set when the city is created and never changes.
+ */
+export const CITY_SETTINGS_KEYS = [
+  'name', 'name_en', 'name_municipality', 'name_municipality_en', 'timezone',
+  'supportsNotifications', 'consultationsEnabled', 'highlightCreationPermission', 'diavgeiaUid',
+] as const satisfies ReadonlyArray<keyof City>;
+
+export type CitySettingsKey = (typeof CITY_SETTINGS_KEYS)[number];
+export type CitySettings = Pick<City, CitySettingsKey>;
+
+/** The settings as a select and as a pick mask of a response schema. */
+export const citySettingsSelect = selectOf(CITY_SETTINGS_KEYS) satisfies Prisma.CitySelect;
+
+/**
+ * The fields of a city that only a superadmin may change: they make a city a
+ * customer, or move it to another realm (tenant) or content language.
+ */
+export const CITY_SUPERADMIN_KEYS = ['status', 'language', 'realm'] as const satisfies ReadonlyArray<keyof City>;

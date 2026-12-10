@@ -5,6 +5,7 @@ import {
   createCityFormDataSchema,
   updateCityFormDataSchema,
   CITY_DEFAULTS,
+  newCityData,
 } from '../city';
 
 // Shared base data used across tests.
@@ -420,5 +421,31 @@ describe('CITY_DEFAULTS alignment', () => {
 describe('European meeting language acceptance', () => {
   it.each('en cy ga da no is et lv lt cs sk hu sl hr ro bg mk mt lb uk ru tr sq eu'.split(' '))('accepts the meeting language %s independently of the UI locale', language => {
     expect(baseCityFormSchema.parse({ ...validFrontendBase, language }).language).toBe(language);
+  });
+});
+
+describe('newCityData', () => {
+  const required = { id: 'trikala', name: 'Τρίκαλα', name_en: 'Trikala', name_municipality: 'Δήμος Τρικκαίων', name_municipality_en: 'Municipality of Trikala', timezone: 'Europe/Athens' };
+
+  it('fills every field that the caller does not name', () => {
+    expect(newCityData(required)).toEqual({
+      ...required, ...CITY_DEFAULTS, logoImage: null, wikipediaId: null, diavgeiaUid: null, population: null,
+    });
+  });
+
+  it('keeps a default for a field that the caller leaves undefined', () => {
+    expect(newCityData({ ...required, status: undefined, diavgeiaUid: undefined, realm: 'cyprus' }))
+      .toMatchObject({ status: 'pending', diavgeiaUid: null, realm: 'cyprus' });
+  });
+
+  it('keeps a null that the caller gives', () => {
+    expect(newCityData({ ...required, logoImage: null, diavgeiaUid: null })).toMatchObject({ logoImage: null, diavgeiaUid: null });
+  });
+
+  // Both callers spread a parsed request into it, and prisma.city.create
+  // refuses a key that is not a column with "Unknown argument".
+  it('leaves out a key of the input that is not a column of the city', () => {
+    const parsedRequest = { ...required, geometry: '{"type":"Polygon"}', removeLogoImage: false };
+    expect(newCityData(parsedRequest)).toEqual(newCityData(required));
   });
 });
