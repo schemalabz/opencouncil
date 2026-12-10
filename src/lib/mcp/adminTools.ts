@@ -181,15 +181,18 @@ function registerCityAdminTools(server: McpServer) {
             title: 'Update a city',
             annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
             _meta: category('admin'),
-            description: 'Superadmin only. Update a city boundary with geojson, or publish a pending city with status: "demo". '
-                + 'Send boundary and publication changes in separate calls; empty calls and unsupported fields are refused. '
+            description: 'Superadmin only. Update a city boundary with geojson, publish a pending city with status: "demo", '
+                + 'or change its settings: the names, the time zone, notifications, consultations, who may create highlights '
+                + 'and the Diavgeia uid. A setting that you omit stays as it is; pass diavgeiaUid: null to clear it. '
+                + 'Send boundary and publication changes in separate calls; a setting can go with either. Empty calls and unsupported fields are refused. '
+                + 'Status supported, the realm and the content language change on the admin page of the city only. '
                 + 'GeoJSON uses the same normalization and storage as the city edit form and replaces the existing boundary. '
                 + 'Confirm the source, municipal territorial unit and replacement before writing; never substitute a country outline or bounding box. '
                 + 'Demo publication makes the city and already released meetings discoverable on its realm; draft meetings stay unreleased. '
-                + 'It does not enable official support or notifications, and refuses supported cities. '
+                + 'Demo publication does not enable official support or notifications, and it refuses supported cities. '
                 + 'It also refuses a realm that already has a supported city: a demo is allowed only in a realm with no customer. '
-                + 'Returns the same city profile as get_city, plus changed and before/after changes. Equivalent boundaries and existing demos are no-ops. '
-                + 'Read get_city and obtain publication approval first; approval to import pending is not approval to publish.',
+                + 'Returns the same city profile as get_city, plus changed and before/after changes for each changed field. Equivalent boundaries, existing demos and unchanged settings are no-ops. '
+                + 'Read get_city and obtain approval first; approval to import pending is not approval to publish.',
             inputSchema: updateCityToolInput,
             outputSchema: updateCityResultSchema,
         },
@@ -238,7 +241,8 @@ function registerCityAdminTools(server: McpServer) {
             description:
                 'Superadmin only. Create a municipality or a region in the realm of this domain, or in the realm '
                 + 'you name. The city is saved as '
-                + 'pending, so it is not public, and it has no logo and no boundary. Add the logo on the site '
+                + 'pending, so it is not public, and it has no logo and no boundary. Pass diavgeiaUid for a Greek city, so that '
+                + 'its decisions can be polled. Add the logo on the site '
                 + 'and the verified boundary with update_city using geojson. Fill it with populate_city. The id is permanent and is part of every URL of '
                 + 'the city. Confirm the id and the names with the user before you call.',
             inputSchema: createCityToolInput,
@@ -292,8 +296,8 @@ function registerCityAdminTools(server: McpServer) {
             description:
                 'Superadmin only. Change the name, type, tier, notifications, YouTube channel, Diavgeia units or hall of '
                 + 'an administrative body (ids from get_city). A field that you omit stays as it is. Pass null to clear '
-                + 'youtubeChannelUrl or place. diavgeiaUnitIds replaces the whole list, and get_city does not show the '
-                + 'stored list: get the complete list from the user before you pass it. A new type keeps the stored tier: '
+                + 'youtubeChannelUrl or place. diavgeiaUnitIds replaces the whole list: read the stored list in the admin '
+                + 'block of get_city, and pass the complete new list. A new type keeps the stored tier: '
                 + 'pass tier to change it. A new tier moves the meetings and the members of the body between the default '
                 + 'lists and the secondary lists: say so to the user. A new tier keeps the stored notificationBehavior, and '
                 + 'a secondary body has nobody to approve a pending notification: pass notificationBehavior with the tier. Returns the body with its url, and `changes`: each '

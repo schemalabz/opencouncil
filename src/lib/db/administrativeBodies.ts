@@ -16,12 +16,14 @@ import {
     ADMINISTRATIVE_BODY_CONTACT_KEYS,
     ADMINISTRATIVE_BODY_EDIT_KEYS,
     administrativeBodySettingsSelect,
+    editableAdministrativeBodySelect,
     publicAdministrativeBodySelect,
     storedAdministrativeBodySelect,
     type AdministrativeBodyContactsEdit,
     type AdministrativeBodyEdit,
     type AdministrativeBodySettings,
     type AdministrativeBodyWithSettings,
+    type EditableAdministrativeBody,
     type PublicAdministrativeBody,
     type PublicAdministrativeBodyWithUpdates,
     type StoredAdministrativeBody,
@@ -127,6 +129,22 @@ export async function getPublicAdministrativeBodiesForCity(cityId: string): Prom
         console.error('Error fetching administrative bodies:', error);
         throw new Error('Failed to fetch administrative bodies');
     }
+}
+
+/**
+ * Every administrative body of a city with the fields that an editor may
+ * change. No access check: for callers that have done their own (get_city of
+ * the MCP, for an editor of the city).
+ */
+export async function getEditableAdministrativeBodiesDirect(cityId: string): Promise<EditableAdministrativeBody[]> {
+    return prisma.administrativeBody.findMany({
+        where: { cityId },
+        select: editableAdministrativeBodySelect,
+        orderBy: [
+            { type: 'asc' },
+            { name: 'asc' },
+        ],
+    });
 }
 
 /**

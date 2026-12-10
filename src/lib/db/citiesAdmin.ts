@@ -4,7 +4,8 @@ import prisma from "./prisma";
 import { ConflictError, NotFoundError } from '@/lib/api/errors';
 import type { CityBoundarySummary } from '@/lib/zod-schemas/city';
 import type { CityWithCounts } from './cities';
-import type { CityUpdateData } from './types/city';
+import { CITY_SETTINGS_KEYS, citySettingsSelect, type CitySettings, type CityUpdateData } from './types/city';
+import { definedFields, pickFields } from '@/lib/utils/pickFields';
 import { CUSTOMER_CITY_WHERE } from '@/lib/cityStatus';
 import { CITY_COUNT_SELECT, CITY_ORDER_BY } from "./cityListing";
 export { CITY_COUNT_SELECT, CITY_ORDER_BY } from "./cityListing";
@@ -128,43 +129,64 @@ export async function updateCityGeometryDirect(id: string, geometry: GeoJSON.Pol
     if (updated === 0) throw new NotFoundError('City not found');
 }
 
-type CityUpdate = { status: 'demo'; geometry?: never } | { geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon; status?: never };
-type CityUpdateSnapshot = Pick<City, 'status'> & { boundary: CityBoundarySummary | null };
+/**
+ * One call changes the boundary or the publication, not both, and any of the
+ * settings with either.
+ */
+type CityUpdate = { settings?: CitySettingsEdit } & (
+    | { status: 'demo'; geometry?: never }
+    | { geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon; status?: never }
+    | { status?: never; geometry?: never }
+);
+type CitySettingsEdit = Partial<CitySettings>;
+type CityUpdateSnapshot = Pick<City, 'status'> & { boundary: CityBoundarySummary | null; settings: CitySettings };
 
 /**
  * Authorized callers only. Lock comparison and write together: two concurrent
  * retries must not both report a new publication/boundary. Existing writers
  * take the transaction client, so storage and eligibility rules stay shared.
+ * A setting is written only when it differs from the stored value, so a
+ * retry changes nothing.
  */
 export async function applyCityUpdateDirect(cityId: string, update: CityUpdate): Promise<{
-    before: CityUpdateSnapshot; after: CityUpdateSnapshot; changed: boolean; city: CityWithCounts;
+    before: CityUpdateSnapshot; after: CityUpdateSnapshot; changed: boolean; boundaryChanged: boolean; city: CityWithCounts;
 }> {
     return prisma.$transaction(async db => {
         const rows = await db.$queryRaw<Pick<City, 'status' | 'realm'>[]>`SELECT status, realm FROM "City" WHERE id = ${cityId} FOR UPDATE`;
         if (!rows[0]) throw new NotFoundError('City not found');
-        const before = { status: rows[0].status, boundary: await getCityBoundarySummary(cityId, db) };
+        const stored = await db.city.findUniqueOrThrow({ where: { id: cityId }, select: citySettingsSelect });
+        const before = { status: rows[0].status, boundary: await getCityBoundarySummary(cityId, db), settings: stored };
         let status = before.status;
-        let changed = false;
+        let boundaryChanged = false;
+        const requested = update.settings ?? {};
+        const changedSettings = CITY_SETTINGS_KEYS.filter(key => requested[key] !== undefined && requested[key] !== stored[key]);
+        if (changedSettings.length > 0) {
+            await db.city.update({ where: { id: cityId }, data: definedFields(requested, changedSettings) });
+        }
         if (update.geometry !== undefined) {
             const equal = await db.$queryRaw<{ equal: boolean | null }[]>`
                 SELECT ST_Equals(geometry, ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(update.geometry)}), 4326)) AS equal
                 FROM "City" WHERE id = ${cityId}
             `;
-            changed = equal[0]?.equal !== true;
-            if (changed) await updateCityGeometryDirect(cityId, update.geometry, db);
-        } else if (before.status !== 'demo') {
+            boundaryChanged = equal[0]?.equal !== true;
+            if (boundaryChanged) await updateCityGeometryDirect(cityId, update.geometry, db);
+        } else if (update.status === 'demo' && before.status !== 'demo') {
             await assertDemoAllowed({ realm: rows[0].realm, exceptCityId: cityId }, db);
             // The shared predicate still refuses supported cities.
             status = (await publishCityDemoDirect(cityId, db)).status;
-            changed = true;
         }
         const city = await getCityWithCountsDirect(cityId, db);
         if (!city) throw new NotFoundError('City not found');
         return {
             city,
             before,
-            after: { status, boundary: changed && update.geometry !== undefined ? await getCityBoundarySummary(cityId, db) : before.boundary },
-            changed,
+            after: {
+                status,
+                boundary: boundaryChanged ? await getCityBoundarySummary(cityId, db) : before.boundary,
+                settings: pickFields(city, CITY_SETTINGS_KEYS),
+            },
+            changed: boundaryChanged || status !== before.status || changedSettings.length > 0,
+            boundaryChanged,
         };
     });
 }

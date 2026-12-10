@@ -18,6 +18,21 @@ import { BadRequestError } from '@/lib/api/errors';
 import { McpClient } from '../../../../services/notis/src/lib/mcp-client';
 
 import { cityProfile } from './cityProfileFixture';
+import { cityProfileSchema } from '../citySchemas';
+import { updateAdministrativeBodyToolInput, updateCityToolInput } from '../adminToolSchemas';
+
+const adminBlock = {
+    settings: {
+        name: 'Laholm', name_en: 'Laholm', name_municipality: 'Laholms kommun', name_municipality_en: 'Laholm Municipality',
+        timezone: 'Europe/Stockholm', supportsNotifications: false, consultationsEnabled: false,
+        highlightCreationPermission: 'ADMINS_ONLY', diavgeiaUid: null,
+    },
+    administrativeBodies: [{
+        id: 'council', name: 'Kommunfullmäktige', name_en: 'Municipal Council', type: 'council', tier: 'primary',
+        notificationBehavior: 'NOTIFICATIONS_DISABLED', showUnreviewedTranscript: false, youtubeChannelUrl: null,
+        diavgeiaUnitIds: [], place: null,
+    }],
+} as const;
 
 async function connect() {
     const server = new McpServer({ name: 'test', version: '1' });
@@ -91,4 +106,25 @@ it('feeds a validated city result through the actual Notis HTTP consumer', async
         global.fetch = originalFetch;
         await mcp.close();
     }
+});
+
+it('returns the admin block of an editor through the SDK output contract', async () => {
+    const profile = { ...cityProfile, admin: adminBlock };
+    (mcpGetCity as jest.Mock).mockResolvedValue(profile);
+    const mcp = await connect();
+    try {
+        const response = await mcp.request('tools/call', { name: 'get_city', arguments: { cityId: 'laholm' } });
+        expect(response.error).toBeUndefined();
+        expect(response.result?.isError).not.toBe(true);
+        expect(response.result?.structuredContent).toEqual(profile);
+    } finally { await mcp.close(); }
+});
+
+// A caller who may change a field can read it: each field of a write tool is in the admin block of get_city.
+it('reads in the admin block every field that update_city and update_administrative_body write', () => {
+    const admin = cityProfileSchema.shape.admin.unwrap().shape;
+    const written = (shape: object, ids: string[]) => Object.keys(shape).filter(key => !ids.includes(key));
+    expect(Object.keys(admin.settings.shape)).toEqual(expect.arrayContaining(written(updateCityToolInput.shape, ['cityId', 'status', 'geojson'])));
+    expect(Object.keys(admin.administrativeBodies.element.shape))
+        .toEqual(expect.arrayContaining(written(updateAdministrativeBodyToolInput.shape, ['cityId', 'bodyId'])));
 });
