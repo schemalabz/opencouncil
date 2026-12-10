@@ -3,9 +3,9 @@
 import "server-only";
 import type { Decision } from '@prisma/client';
 import prisma from './prisma';
-import { deleteDecision, upsertDecision, type UpsertDecisionData } from './decisions';
+import { deleteDecision, replacesLinkedDocument, upsertDecision, type UpsertDecisionData } from './decisions';
 import { assignCandidate } from './decisionCandidates';
-import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
+import { DecisionWriteError, SUBJECT_HAS_DECISION_MESSAGE } from '@/lib/utils/decisionWriteCause';
 import { revalidateAfterResponse } from '@/lib/cache/afterResponse';
 
 /**
@@ -25,17 +25,30 @@ export async function requireSubjectInMeeting(cityId: string, meetingId: string,
     if (!subject) throw new DecisionWriteError({ code: 'subjectNotFound' }, 'Subject not found in this meeting');
 }
 
-/** Link a candidate of the meeting to one of its subjects. */
+/**
+ * Link a candidate of the meeting to one of its subjects. A subject that
+ * already holds a decision is refused, or, with `replace`, gets the candidate
+ * in the old decision's place.
+ */
 export async function linkCandidate(
     cityId: string,
     meetingId: string,
     link: { candidateId: string; subjectId: string },
-    options: { userId?: string } = {},
+    options: { userId?: string; replace?: boolean } = {},
 ): Promise<void> {
     await requireSubjectInMeeting(cityId, meetingId, link.subjectId);
-    await assignCandidate(cityId, meetingId, link.candidateId, link.subjectId, options.userId);
+    await assignCandidate(cityId, meetingId, link.candidateId, link.subjectId, options.userId, { replace: options.replace });
     revalidateMeetings(cityId);
 }
+
+/**
+ * What a document write does to a subject that already holds another document:
+ * `update` rewrites the decision in place, as the decisions page expects;
+ * `refuse` throws, so a caller never overwrites a link it did not look at;
+ * `replace` swaps the decision out, and its candidate returns to the meeting.
+ * A corrected number of the same document is an update in every mode.
+ */
+export type OnExistingDecision = 'update' | 'refuse' | 'replace';
 
 /**
  * Link a document by its URL and numbers: a PDF from outside Diavgeia, an ΑΔΑ
@@ -45,6 +58,7 @@ export async function saveDecision(
     cityId: string,
     meetingId: string,
     data: Omit<UpsertDecisionData, 'taskId'>,
+    onExisting: OnExistingDecision = 'update',
 ): Promise<Decision> {
     // Decision.ada is unique: an ΑΔΑ already linked to another subject must
     // surface as a readable conflict, not a Prisma P2002.
@@ -58,7 +72,10 @@ export async function saveDecision(
         }
     }
     await requireSubjectInMeeting(cityId, meetingId, data.subjectId);
-    const decision = await upsertDecision(data);
+    if (onExisting === 'refuse' && await replacesLinkedDocument(data)) {
+        throw new DecisionWriteError({ code: 'subjectHasDecision' }, SUBJECT_HAS_DECISION_MESSAGE);
+    }
+    const decision = await upsertDecision(data, { replace: onExisting === 'replace' });
     revalidateMeetings(cityId);
     return decision;
 }

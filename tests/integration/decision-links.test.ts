@@ -3,6 +3,7 @@
 // A write refreshes the cache of the city's meetings; there is no Next request here.
 jest.mock('next/cache', () => ({ revalidateTag: jest.fn(), revalidatePath: jest.fn() }))
 
+import { revalidateTag } from 'next/cache'
 import prisma from '@/lib/db/prisma'
 import { linkCandidate, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks'
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause'
@@ -84,5 +85,73 @@ describe('unlinkDecision', () => {
 
     it('refuses a subject of another meeting', async () => {
         expect(await causeOf(unlinkDecision(cityId, 'm1', 'other'))).toEqual({ code: 'subjectNotFound' })
+    })
+})
+
+describe('replacing the decision a subject holds', () => {
+    const candidate = (ada: string) => prisma.decisionCandidate.create({ data: {
+        cityId, ada, pdfUrl: `https://d/${ada}`, readStatus: 'ok', councilMeetingId: 'm1',
+    } })
+
+    it('refuses a candidate for a subject that holds a decision, unless the caller replaces it', async () => {
+        const old = await candidate('ΑΑΑ1-ΒΒ1')
+        const fresh = await candidate('ΓΓΓ2-ΔΔ2')
+        await linkCandidate(cityId, 'm1', { candidateId: old.id, subjectId: 's1' })
+
+        expect(await causeOf(linkCandidate(cityId, 'm1', { candidateId: fresh.id, subjectId: 's1' }))).toEqual({ code: 'subjectHasDecision' })
+        await linkCandidate(cityId, 'm1', { candidateId: fresh.id, subjectId: 's1' }, { replace: true })
+
+        expect(await prisma.decision.findUnique({ where: { subjectId: 's1' } })).toMatchObject({ ada: 'ΓΓΓ2-ΔΔ2' })
+        expect(await prisma.decisionCandidate.findUnique({ where: { id: old.id } })).toMatchObject({ decisionId: null, councilMeetingId: 'm1' })
+        expect(await prisma.decision.count()).toBe(1)
+    })
+
+    it('swaps a document in, and returns the candidate behind the old one to the meeting', async () => {
+        const old = await candidate('ΑΑΑ1-ΒΒ1')
+        await linkCandidate(cityId, 'm1', { candidateId: old.id, subjectId: 's1' })
+        const before = await prisma.decision.findUniqueOrThrow({ where: { subjectId: 's1' } })
+
+        const after = await saveDecision(cityId, 'm1', { subjectId: 's1', pdfUrl: 'https://vrilissia.gr/116.pdf', decisionNumber: '116/2026' }, 'replace')
+
+        expect(after.id).not.toBe(before.id)
+        expect(after).toMatchObject({ ada: null, pdfUrl: 'https://vrilissia.gr/116.pdf' })
+        expect(await prisma.decisionCandidate.findUnique({ where: { id: old.id } })).toMatchObject({ decisionId: null })
+    })
+
+    it('refuses another document when the caller asks not to overwrite, but corrects a number', async () => {
+        await saveDecision(cityId, 'm1', { subjectId: 's1', ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', decisionNumber: '270/2026' })
+
+        expect(await causeOf(saveDecision(cityId, 'm1', { subjectId: 's1', pdfUrl: 'https://d/other' }, 'refuse')))
+            .toEqual({ code: 'subjectHasDecision' })
+        await saveDecision(cityId, 'm1', { subjectId: 's1', ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', decisionNumber: '269/2026' }, 'refuse')
+
+        expect(await prisma.decision.findUnique({ where: { subjectId: 's1' } })).toMatchObject({ decisionNumber: '269/2026' })
+    })
+
+    it('rewrites the decision in place by default, as the decisions page expects', async () => {
+        const first = await saveDecision(cityId, 'm1', { subjectId: 's1', pdfUrl: 'https://d/1' })
+        const second = await saveDecision(cityId, 'm1', { subjectId: 's1', pdfUrl: 'https://d/2' })
+        expect(second.id).toBe(first.id)
+        expect(second.pdfUrl).toBe('https://d/2')
+    })
+})
+
+describe('the cache of the city\'s meetings', () => {
+    it('is refreshed after each link write, and not after a refused one', async () => {
+        const candidate = await prisma.decisionCandidate.create({ data: { cityId, ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', readStatus: 'ok', councilMeetingId: 'm1' } })
+        const writes = [
+            () => linkCandidate(cityId, 'm1', { candidateId: candidate.id, subjectId: 's1' }),
+            () => saveDecision(cityId, 'm1', { subjectId: 's2', pdfUrl: 'https://vrilissia.gr/171.pdf' }),
+            () => unlinkDecision(cityId, 'm1', 's1'),
+        ]
+        for (const write of writes) {
+            jest.mocked(revalidateTag).mockClear()
+            await write()
+            expect(revalidateTag).toHaveBeenCalledWith(`city:${cityId}:meetings`, 'max')
+        }
+
+        jest.mocked(revalidateTag).mockClear()
+        expect(await causeOf(saveDecision(cityId, 'm1', { subjectId: 'other', pdfUrl: 'https://d/2' }))).toEqual({ code: 'subjectNotFound' })
+        expect(revalidateTag).not.toHaveBeenCalled()
     })
 })

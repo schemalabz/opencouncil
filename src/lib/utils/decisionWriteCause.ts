@@ -62,10 +62,12 @@ export class DecisionWriteError extends Error {
     }
 }
 
+export const SUBJECT_HAS_DECISION_MESSAGE = 'Subject already has a decision — remove it first';
+
 /** Every English sentence the server throws or returns, and what it means. */
 const CAUSE_BY_MESSAGE: Record<string, DecisionWriteCauseCode> = {
     'This decision is already linked to another subject': 'adaLinkedElsewhere',
-    'Subject already has a decision — remove it first': 'subjectHasDecision',
+    [SUBJECT_HAS_DECISION_MESSAGE]: 'subjectHasDecision',
     'Candidate is already resolved': 'candidateResolved',
     'Candidate was resolved concurrently': 'candidateResolved',
     'Candidate not found': 'candidateNotFound',

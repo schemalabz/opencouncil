@@ -78,6 +78,19 @@ export function clearDecisionDerivedFacts(tx: Prisma.TransactionClient, subjectI
 }
 
 /**
+ * Whether a write would point the subject at another document than the one
+ * it holds: another ΑΔΑ, or another PDF. A corrected number of the same
+ * document is not another document.
+ */
+export async function replacesLinkedDocument(data: Pick<UpsertDecisionData, 'subjectId' | 'ada' | 'pdfUrl'>): Promise<boolean> {
+    const existing = await prisma.decision.findUnique({
+        where: { subjectId: data.subjectId },
+        select: { ada: true, pdfUrl: true },
+    });
+    return existing !== null && ((data.ada ?? null) !== existing.ada || data.pdfUrl !== existing.pdfUrl);
+}
+
+/**
  * Link a decision document to a subject, or replace the one it carries.
  *
  * Replacing the document drops what the previous one yielded, in the same
@@ -86,17 +99,17 @@ export function clearDecisionDerivedFacts(tx: Prisma.TransactionClient, subjectI
  * the page's own rule is that everything a row states comes from one document.
  * Re-pointing at the same document — the same ΑΔΑ submitted twice, a corrected
  * decision number — keeps them, because they still describe what is linked.
+ *
+ * With `replace`, a new document gets a new Decision row instead of rewriting
+ * the old one, in the same transaction. A candidate that backed the old row
+ * then returns to its meeting, instead of backing a document it never was.
  */
-export async function upsertDecision(data: UpsertDecisionData): Promise<Decision> {
-    const existing = await prisma.decision.findUnique({
-        where: { subjectId: data.subjectId },
-        select: { ada: true, pdfUrl: true },
-    });
-    const replacesDocument = existing !== null
-        && ((data.ada ?? null) !== existing.ada || data.pdfUrl !== existing.pdfUrl);
+export async function upsertDecision(data: UpsertDecisionData, options: { replace?: boolean } = {}): Promise<Decision> {
+    const replacesDocument = await replacesLinkedDocument(data);
 
     const decision = await prisma.$transaction(async tx => {
-        if (replacesDocument) await Promise.all(clearDecisionDerivedFacts(tx, data.subjectId));
+        if (replacesDocument && options.replace) await removeDecisionInTx(tx, data.subjectId);
+        else if (replacesDocument) await Promise.all(clearDecisionDerivedFacts(tx, data.subjectId));
         return tx.decision.upsert({
             where: { subjectId: data.subjectId },
             create: {
@@ -127,11 +140,18 @@ export async function upsertDecision(data: UpsertDecisionData): Promise<Decision
     return decision;
 }
 
+/**
+ * Drop the decision of a subject, with what its document yielded, inside the
+ * caller's transaction. A candidate that backed it returns to its meeting
+ * (onDelete: SetNull). A subject without a decision is left as it is.
+ */
+export async function removeDecisionInTx(tx: Prisma.TransactionClient, subjectId: string): Promise<void> {
+    await Promise.all(clearDecisionDerivedFacts(tx, subjectId));
+    await tx.decision.deleteMany({ where: { subjectId } });
+}
+
 export async function deleteDecision(subjectId: string): Promise<void> {
-    await prisma.$transaction(async tx => {
-        await Promise.all(clearDecisionDerivedFacts(tx, subjectId));
-        await tx.decision.deleteMany({ where: { subjectId } });
-    });
+    await prisma.$transaction(tx => removeDecisionInTx(tx, subjectId));
     await rederiveMeetingsOfSubjects([subjectId]);
 }
 
