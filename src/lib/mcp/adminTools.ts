@@ -9,6 +9,7 @@ import {
     mcpCreateMeeting,
     mcpCreateTopics,
     mcpCreateUploadUrl,
+    mcpDismissCandidate,
     mcpGetMeetingDecisions,
     mcpLinkDecision,
     mcpUnlinkDecision,
@@ -32,6 +33,7 @@ import {
     createUploadUrlToolInput,
     listTranscriptEditsToolInput,
     revertTranscriptEditToolInput,
+    dismissCandidateToolInput,
     linkDecisionToolInput,
     meetingDecisionsToolInput,
     unlinkDecisionToolInput,
@@ -124,6 +126,22 @@ function registerDecisionAdminTools(server: McpServer) {
             inputSchema: unlinkDecisionToolInput,
         },
         (args, ctx: ServerContext) => run(() => mcpUnlinkDecision(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'dismiss_candidate',
+        {
+            title: 'Dismiss a candidate decision',
+            annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Dismiss a candidate decision of a meeting that belongs to no subject of it, e.g. '
+                + 'a decision of another body or of another session. A dismissed candidate leaves the list of '
+                + 'get_meeting_decisions, and a later poll does not propose it again. Pass restore to bring back '
+                + 'a candidate that was dismissed by mistake. Confirm with the user before you call.',
+            inputSchema: dismissCandidateToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpDismissCandidate(identityFromContext(ctx), args))
     );
 }
 

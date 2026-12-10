@@ -50,6 +50,7 @@ jest.mock('../gate', () => ({ requireVisibleMeeting: jest.fn() }));
 jest.mock('../../db/adaLookups', () => ({ getRecentAdaLookups: jest.fn() }));
 jest.mock('../../db/meetingDecisionsView', () => ({ getMeetingDecisionsView: jest.fn() }));
 jest.mock('../../db/decisionLinks', () => ({ getHeldDecision: jest.fn(), linkCandidate: jest.fn(), saveDecision: jest.fn(), unlinkDecision: jest.fn() }));
+jest.mock('../../db/decisionCandidates', () => ({ dismissCandidate: jest.fn(), undismissCandidate: jest.fn() }));
 jest.mock('../../tasks/startMeetingTask', () => ({ startMeetingTask: jest.fn() }));
 // The upload service signs against the bucket; its own tests cover it.
 jest.mock('../../uploads', () => ({ startUpload: jest.fn(), completeUpload: jest.fn() }));
@@ -61,8 +62,9 @@ import { cityProfile } from './cityProfileFixture';
 import { Prisma, Realm } from '@prisma/client';
 import {
     mcpInspectMedia, mcpCompleteUpload, mcpCreateCity, mcpCreateMeeting, mcpCreateTopics, mcpCreateUploadUrl, mcpListRealms, mcpPopulateCity, mcpUpdateCity, mcpStartTask,
-    mcpUpdateMeeting, mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody, mcpGetMeetingDecisions, mcpLinkDecision, mcpUnlinkDecision,
+    mcpUpdateMeeting, mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody, mcpGetMeetingDecisions, mcpLinkDecision, mcpUnlinkDecision, mcpDismissCandidate,
 } from '../adminData';
+import { dismissCandidate, undismissCandidate } from '../../db/decisionCandidates';
 import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision } from '../../db/decisionLinks';
 import { DecisionWriteError } from '../../utils/decisionWriteCause';
 import { getMeetingDecisionsView } from '../../db/meetingDecisionsView';
@@ -801,11 +803,12 @@ describe('permission matrix', () => {
         get_meeting_decisions: (id: McpIdentityArg) => mcpGetMeetingDecisions(id, { cityId: 'argos', meetingId: 'm1' }),
         link_decision: (id: McpIdentityArg) => mcpLinkDecision(id, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', candidateId: 'c1' }),
         unlink_decision: (id: McpIdentityArg) => mcpUnlinkDecision(id, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' }),
+        dismiss_candidate: (id: McpIdentityArg) => mcpDismissCandidate(id, { cityId: 'argos', meetingId: 'm1', candidateId: 'c1' }),
     };
     type McpIdentityArg = Parameters<typeof mcpCreateMeeting>[0];
     const writes = () => [
         createMeetingWithEffects, updateMeetingWithEffects, startMeetingTask, createCityDirect, populateCity, applyCityUpdateDirect, startUpload,
-        completeUpload, createAdministrativeBodyDirect, editAdministrativeBodyDirect, linkCandidate, saveDecision, unlinkDecision,
+        completeUpload, createAdministrativeBodyDirect, editAdministrativeBodyDirect, linkCandidate, saveDecision, unlinkDecision, dismissCandidate, undismissCandidate,
     ].map(fn => (fn as jest.Mock).mock.calls.length).reduce((a, b) => a + b, 0);
 
     const all = { ...cityScoped, ...superadminOnly };
@@ -1159,5 +1162,30 @@ describe('unlink_decision', () => {
         (unlinkDecision as jest.Mock).mockResolvedValue({ candidateReturned: false });
         await expect(mcpUnlinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' }))
             .resolves.toMatchObject({ subjectId: 's1', decision: null, candidateReturned: false });
+    });
+});
+
+describe('dismiss_candidate', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        asSuperadmin();
+    });
+
+    it('dismisses a candidate of the meeting, and restores it when asked', async () => {
+        await expect(mcpDismissCandidate(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', candidateId: 'c1' }))
+            .resolves.toMatchObject({ candidateId: 'c1', dismissed: true });
+        expect(dismissCandidate).toHaveBeenCalledWith('argos', 'm1', 'c1');
+
+        await expect(mcpDismissCandidate(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', candidateId: 'c1', restore: true }))
+            .resolves.toMatchObject({ candidateId: 'c1', dismissed: false });
+        expect(undismissCandidate).toHaveBeenCalledWith('argos', 'm1', 'c1');
+    });
+
+    it('answers a candidate outside the meeting with not found, and a linked one with a conflict', async () => {
+        (dismissCandidate as jest.Mock).mockRejectedValueOnce(new DecisionWriteError({ code: 'candidateNotFound' }, 'Candidate not found'));
+        await expect(mcpDismissCandidate(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', candidateId: 'x' })).rejects.toThrow(NotFoundError);
+
+        (dismissCandidate as jest.Mock).mockRejectedValueOnce(new DecisionWriteError({ code: 'candidateResolved' }, 'Candidate is already resolved'));
+        await expect(mcpDismissCandidate(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', candidateId: 'c1' })).rejects.toThrow(ConflictError);
     });
 });

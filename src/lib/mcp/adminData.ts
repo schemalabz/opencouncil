@@ -31,6 +31,7 @@ import type {
     CreateUploadUrlToolArgs,
     ListTranscriptEditsToolArgs,
     RevertTranscriptEditToolArgs,
+    DismissCandidateToolArgs,
     LinkDecisionToolArgs,
     MeetingDecisionsToolArgs,
     UnlinkDecisionToolArgs,
@@ -56,6 +57,7 @@ import { projectCityProfile } from './data';
 import { getRecentAdaLookups } from '@/lib/db/adaLookups';
 import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
 import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision, type HeldDecision } from '@/lib/db/decisionLinks';
+import { dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 import { readingStatesFacts } from '@/lib/derivation';
 import { localCalendarDate } from '@/lib/formatters/time';
@@ -403,6 +405,24 @@ export async function mcpUnlinkDecision(identity: McpIdentity, args: UnlinkDecis
         candidateReturned: unlinked.candidateReturned,
         url: `${meetingUrl(cityId, meetingId)}/decisions`,
     };
+}
+
+/**
+ * Dismiss a candidate that belongs to no subject of the meeting, or restore
+ * one dismissed by mistake. A dismissed candidate stays dismissed through
+ * later polls.
+ */
+export async function mcpDismissCandidate(identity: McpIdentity, args: DismissCandidateToolArgs) {
+    const { cityId, meetingId, candidateId, restore } = args;
+    await requireSuperadmin(identity);
+    await requireVisibleMeeting(cityId, meetingId, identity);
+
+    try {
+        await (restore ? undismissCandidate : dismissCandidate)(cityId, meetingId, candidateId);
+    } catch (error) {
+        linkRefusal(error);
+    }
+    return { cityId, meetingId, candidateId, dismissed: !restore, url: `${meetingUrl(cityId, meetingId)}/decisions` };
 }
 
 /** Where an uploaded file goes next, per kind. */

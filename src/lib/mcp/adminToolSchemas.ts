@@ -306,6 +306,14 @@ export const unlinkDecisionToolInput = z.object({
 });
 export type UnlinkDecisionToolArgs = z.output<typeof unlinkDecisionToolInput>;
 
+export const dismissCandidateToolInput = z.object({
+    cityId: z.string().min(1),
+    meetingId: z.string().min(1),
+    candidateId: z.string().min(1).meta({ description: 'A candidate of the meeting, from get_meeting_decisions' }),
+    restore: z.boolean().optional().meta({ description: 'Bring back a dismissed candidate instead' }),
+});
+export type DismissCandidateToolArgs = z.output<typeof dismissCandidateToolInput>;
+
 export const createCityToolInput = z.object({
     id: cityIdSchema.meta({ description: 'URL slug: lowercase letters a-z and dashes only, e.g. "chania"' }),
     name: citySettingFields.name,
