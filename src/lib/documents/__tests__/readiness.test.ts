@@ -13,7 +13,7 @@ import {
 import { MINUTES_THRESHOLD_DAYS } from '../settings';
 import { daysAfter, meetingDate, minutesDueAtFixture as dueAt, readinessFacts, reviewTask, setting as settingOf, summarizeTask, task } from './factsFixture';
 
-const setting = { enabled: true, enabledAt: new Date('2026-01-01T00:00:00Z'), recipientEmails: ['clerk@example.org'] };
+const setting = { enabled: true, enabledAt: new Date('2026-01-01T00:00:00Z'), recipientEmails: ['clerk@example.org'], templateId: null, maxWaitDays: null };
 const minute = 60 * 1000;
 const laterPart = { continuationOfId: 'first-part', kind: null, continuationOf: { kind: 'ordinary' as const } };
 
@@ -152,6 +152,19 @@ describe('evaluateReadiness', () => {
             expect(minutesDueAt(new Date('2026-03-27T17:00:00Z'), 'Europe/Athens')).toEqual(new Date('2026-03-31T21:00:00Z'));
             // Another realm counts in its own timezone
             expect(minutesDueAt(meetingDate, 'Europe/Paris')).toEqual(new Date('2026-03-14T23:00:00Z'));
+        });
+
+        it('counts the days of the body when a superadmin gave it its own wait (#1036)', () => {
+            expect(minutesDueAt(meetingDate, 'Europe/Athens', 10)).toEqual(new Date(dueAt.getTime() + 5 * 24 * 60 * 60 * 1000));
+            const waits = { ...setting, maxWaitDays: 10 };
+            // Day 6: past the 5 days of every other body, and still a wait for this one
+            expect(evaluateReadiness('minutes', input({ setting: waits, subjects: [{ id: 's1', decided: false }], now: daysAfter(6) })))
+                .toEqual({ state: 'wait', reason: 'decisions', dueAt: minutesDueAt(meetingDate, 'Europe/Athens', 10) });
+            expect(evaluateReadiness('minutes', input({ setting: waits, subjects: [{ id: 's1', decided: false }], now: daysAfter(11) })))
+                .toEqual({ state: 'incomplete', missingSubjectIds: ['s1'] });
+            // A shorter wait sends sooner
+            expect(evaluateReadiness('minutes', input({ setting: { ...setting, maxWaitDays: 2 }, subjects: [{ id: 's1', decided: false }], now: daysAfter(3) })))
+                .toEqual({ state: 'incomplete', missingSubjectIds: ['s1'] });
         });
 
         describe('the summarize gate', () => {

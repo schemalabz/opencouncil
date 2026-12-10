@@ -4,6 +4,7 @@ import {
     administrativeBodySchema,
     documentSendCardSchema,
     documentSendCardsFromSettings,
+    documentSendSettingInputSchema,
     documentSendSettingsFromCards,
     type DocumentSendCard,
 } from '../administrativeBody';
@@ -52,7 +53,8 @@ describe('administrativeBodySchema', () => {
 describe('administrativeBodyFormSchema', () => {
     const validForm = { ...validBody, tier: 'primary', notificationBehavior: 'NOTIFICATIONS_APPROVAL', showUnreviewedTranscript: true, decisionConventions: null };
 
-    const cards = { transcript: { enabled: false, to: '', cc: '' }, minutes: { enabled: false, to: '', cc: '' } };
+    const card = { enabled: false, to: '', cc: '', templateId: null, maxWaitDays: null };
+    const cards = { transcript: card, minutes: card };
 
     it('accepts a form without the optional fields', () => {
         expect(administrativeBodyFormSchema.safeParse({ ...validForm, documentSendSettings: cards }).success).toBe(true);
@@ -92,7 +94,7 @@ describe('document send settings', () => {
     });
 
     describe('the cards of the form', () => {
-        const card = (overrides: Partial<DocumentSendCard>): DocumentSendCard => ({ enabled: false, to: '', cc: '', ...overrides });
+        const card = (overrides: Partial<DocumentSendCard>): DocumentSendCard => ({ enabled: false, to: '', cc: '', templateId: null, maxWaitDays: null, ...overrides });
         const issues = (c: DocumentSendCard) => {
             const result = documentSendCardSchema.safeParse(c);
             return result.success ? [] : result.error.issues.map(issue => issue.path.join('.'));
@@ -112,17 +114,33 @@ describe('document send settings', () => {
 
         it('round-trips the stored settings through the cards', () => {
             const stored = [
-                { kind: 'transcript' as const, enabled: true, enabledAt: new Date('2026-01-01T00:00:00Z'), recipientEmails: ['to@example.org', 'cc1@example.org', 'cc2@example.org'] },
+                { kind: 'transcript' as const, enabled: true, enabledAt: new Date('2026-01-01T00:00:00Z'), recipientEmails: ['to@example.org', 'cc1@example.org', 'cc2@example.org'], templateId: 'tpl-1', maxWaitDays: null },
+                { kind: 'minutes' as const, enabled: false, enabledAt: new Date('2026-01-01T00:00:00Z'), recipientEmails: [], templateId: null, maxWaitDays: 10 },
             ];
             const cards = documentSendCardsFromSettings(stored);
             expect(cards).toEqual({
-                transcript: { enabled: true, to: 'to@example.org', cc: 'cc1@example.org, cc2@example.org' },
-                minutes: { enabled: false, to: '', cc: '' },
+                transcript: { enabled: true, to: 'to@example.org', cc: 'cc1@example.org, cc2@example.org', templateId: 'tpl-1', maxWaitDays: null },
+                minutes: { enabled: false, to: '', cc: '', templateId: null, maxWaitDays: 10 },
             });
+            // The form of a city admin or a body admin sends neither the template nor the days
             expect(documentSendSettingsFromCards(cards)).toEqual([
                 { kind: 'transcript', enabled: true, recipientEmails: ['to@example.org', 'cc1@example.org', 'cc2@example.org'] },
                 { kind: 'minutes', enabled: false, recipientEmails: [] },
             ]);
+            expect(documentSendSettingsFromCards(cards)[0]).not.toHaveProperty('templateId');
+            expect(documentSendSettingsFromCards(cards, { superadmin: true })).toEqual([
+                { kind: 'transcript', enabled: true, recipientEmails: ['to@example.org', 'cc1@example.org', 'cc2@example.org'], templateId: 'tpl-1', maxWaitDays: null },
+                { kind: 'minutes', enabled: false, recipientEmails: [], templateId: null, maxWaitDays: 10 },
+            ]);
+        });
+
+        it('takes a wait of 1 to 60 whole days, and no other number', () => {
+            const setting = { kind: 'minutes', enabled: false, recipientEmails: [] };
+            expect(documentSendSettingInputSchema.safeParse({ ...setting, maxWaitDays: 10 }).success).toBe(true);
+            expect(documentSendSettingInputSchema.safeParse({ ...setting, maxWaitDays: null }).success).toBe(true);
+            for (const maxWaitDays of [0, 61, 2.5, '10']) {
+                expect(documentSendSettingInputSchema.safeParse({ ...setting, maxWaitDays }).success).toBe(false);
+            }
         });
     });
 });

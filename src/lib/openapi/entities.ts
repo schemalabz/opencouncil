@@ -92,6 +92,12 @@ export const DocumentSendSettingSchema = z.object({
         description: 'When the document was last switched on. Only a meeting held at or after it goes out on its own.',
     }),
     recipientEmails: z.array(z.string()).meta({ description: 'The first address is To, the rest are CC.' }),
+    templateId: z.string().nullable().meta({
+        description: 'The document template of this send. Null: the document of the kind as the platform defines it. Only a superadmin sets it.',
+    }),
+    maxWaitDays: z.number().int().nullable().meta({
+        description: 'The minutes go out no later than this many calendar days after the meeting, complete or not. Null: 5 days. Only a superadmin sets it.',
+    }),
 }).meta({ id: 'DocumentSendSetting' });
 
 // A body as the body form of an admin of the city reads it: the settings and

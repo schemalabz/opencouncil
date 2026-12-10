@@ -12,6 +12,9 @@ import type { DocumentSendSettingRow } from '@/lib/db/types/documentSend';
  */
 export const MINUTES_THRESHOLD_DAYS = 5;
 
+/** The longest wait that a superadmin can give the minutes of a body, in calendar days. */
+export const MAX_WAIT_DAYS_LIMIT = 60;
+
 /**
  * How long a claim may stand before its sender counts as dead. A pending claim
  * that old is released for the next run. A sending claim that old may have
@@ -47,6 +50,11 @@ export type DocumentSendRule = Omit<DocumentSendSettingRow, 'kind'>;
 export function settingAppliesTo(setting: DocumentSendRule | null | undefined, meetingDate: Date): boolean {
     if (!setting || !setting.enabled) return false;
     return meetingDate.getTime() >= setting.enabledAt.getTime();
+}
+
+/** How many calendar days the minutes of the body wait for their decisions: its own number (#1036), or MINUTES_THRESHOLD_DAYS. */
+export function maxWaitDaysOf(setting: Pick<DocumentSendRule, 'maxWaitDays'> | null | undefined): number {
+    return setting?.maxWaitDays ?? MINUTES_THRESHOLD_DAYS;
 }
 
 /**

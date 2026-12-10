@@ -20,6 +20,7 @@ WITH mtg AS (SELECT c, m FROM sel),
 SELECT t AS "table", n::text AS n FROM (VALUES
   ('City', (SELECT count(*) FROM "City")),
   ('Topic', (SELECT count(*) FROM "Topic")),
+  ('DocumentTemplate', (SELECT count(*) FROM "DocumentTemplate")),
   ('AdministrativeBody', (SELECT count(*) FROM "AdministrativeBody")),
   ('Party', (SELECT count(*) FROM "Party")),
   ('Person', (SELECT count(*) FROM "Person")),

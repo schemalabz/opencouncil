@@ -8,6 +8,7 @@ import enAdmin from '../../../../messages/en/admin.json';
 import enValidation from '../../../../messages/en/validation.json';
 
 jest.mock('next-auth/react', () => ({ useSession: () => ({ data: null }) }));
+jest.mock('@/lib/actions/documentTemplates', () => ({ getDocumentTemplateOptions: jest.fn(async () => []) }));
 
 const messages = { ...enMain, admin: enAdmin, validation: enValidation } as AbstractIntlMessages;
 
