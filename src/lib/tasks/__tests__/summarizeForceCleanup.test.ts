@@ -102,7 +102,7 @@ jest.mock('../pollDecisions', () => ({
 }));
 
 jest.mock('../../auth', () => ({
-  withUserAuthorizedToEdit: jest.fn().mockResolvedValue(undefined),
+  withRight: jest.fn().mockResolvedValue(undefined),
 }));
 
 const EMPTY_RESPONSE: SummarizeResult = {

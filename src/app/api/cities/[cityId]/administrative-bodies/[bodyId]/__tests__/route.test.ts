@@ -8,8 +8,8 @@ jest.mock('next/cache', () => ({
 }));
 // An admin of the city: an admin of the body only takes the contacts branch.
 jest.mock('@/lib/auth', () => ({
-    isUserAuthorizedToEdit: jest.fn().mockResolvedValue(true),
-    withUserAuthorizedToEdit: jest.fn(),
+    hasRight: jest.fn().mockResolvedValue(true),
+    withRight: jest.fn(),
 }));
 jest.mock('@/lib/db/administrativeBodies', () => ({
     editAdministrativeBody: jest.fn().mockResolvedValue({ id: 'b1' }),
@@ -28,7 +28,7 @@ jest.mock('@/lib/db/administrativeBodiesInternal', () => ({
 jest.mock('@/lib/derivation/rederive', () => ({ rederiveMeetingsOfBody: jest.fn() }));
 
 import { DELETE, PUT } from '@/app/api/cities/[cityId]/administrative-bodies/[bodyId]/route';
-import { isUserAuthorizedToEdit, withUserAuthorizedToEdit } from '@/lib/auth';
+import { hasRight, withRight } from '@/lib/auth';
 import { revalidateTag } from 'next/cache';
 import { deleteAdministrativeBody, editAdministrativeBody, editAdministrativeBodyContacts, getBodyPageRow } from '@/lib/db/administrativeBodies';
 import { confirmDecisionConventions } from '@/lib/db/administrativeBodiesInternal';
@@ -105,20 +105,20 @@ describe('PUT /api/cities/[cityId]/administrative-bodies/[bodyId]', () => {
 });
 
 describe('PUT /api/cities/[cityId]/administrative-bodies/[bodyId] by an admin of the body', () => {
-    const guard = withUserAuthorizedToEdit as jest.Mock;
+    const guard = withRight as jest.Mock;
 
     beforeEach(() => {
         jest.clearAllMocks();
-        (isUserAuthorizedToEdit as jest.Mock).mockResolvedValue(false);
+        (hasRight as jest.Mock).mockResolvedValue(false);
         guard.mockResolvedValue(undefined);
     });
-    afterAll(() => (isUserAuthorizedToEdit as jest.Mock).mockResolvedValue(true));
+    afterAll(() => (hasRight as jest.Mock).mockResolvedValue(true));
 
     it('writes the YouTube channel and ignores the rest', async () => {
         const response = await put({ name: 'Renamed', type: 'committee', youtubeChannelUrl: '' });
 
         expect(response.status).toBe(200);
-        expect(guard).toHaveBeenCalledWith({ cityId: 'zografou', administrativeBodyId: 'b1' });
+        expect(guard).toHaveBeenCalledWith('admin', { cityId: 'zografou', administrativeBodyId: 'b1' });
         expect(editAdministrativeBodyContacts).toHaveBeenCalledWith('b1', { youtubeChannelUrl: null }, undefined);
         expect(editAdministrativeBody).not.toHaveBeenCalled();
     });
@@ -153,21 +153,21 @@ describe('PUT /api/cities/[cityId]/administrative-bodies/[bodyId] by an admin of
 describe('PUT /api/cities/[cityId]/administrative-bodies/[bodyId] with document send settings', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        (isUserAuthorizedToEdit as jest.Mock).mockResolvedValue(true);
-        (withUserAuthorizedToEdit as jest.Mock).mockResolvedValue(undefined);
+        (hasRight as jest.Mock).mockResolvedValue(true);
+        (withRight as jest.Mock).mockResolvedValue(undefined);
     });
 
     const BODY = { name: 'Δημοτικό Συμβούλιο', name_en: 'City Council', type: 'council' };
 
     // A body admin reaches the contacts path (#828), which carries the settings too (#874)
     it('lets an admin of the body replace its document send settings, and nothing else', async () => {
-        (isUserAuthorizedToEdit as jest.Mock).mockResolvedValue(false);
+        (hasRight as jest.Mock).mockResolvedValue(false);
         const settings = [{ kind: 'minutes', enabled: true, recipientEmails: ['minutes@example.org'] }];
 
         const response = await put({ name: 'Renamed', youtubeChannelUrl: '', documentSendSettings: settings });
 
         expect(response.status).toBe(200);
-        expect(withUserAuthorizedToEdit).toHaveBeenCalledWith({ cityId: 'zografou', administrativeBodyId: 'b1' });
+        expect(withRight).toHaveBeenCalledWith('admin', { cityId: 'zografou', administrativeBodyId: 'b1' });
         expect(editAdministrativeBodyContacts).toHaveBeenCalledWith('b1', { youtubeChannelUrl: null }, settings);
         expect(editAdministrativeBody).not.toHaveBeenCalled();
     });
@@ -181,7 +181,7 @@ describe('PUT /api/cities/[cityId]/administrative-bodies/[bodyId] with document 
         const response = await put({ ...BODY, documentSendSettings: settings });
 
         expect(response.status).toBe(200);
-        expect(isUserAuthorizedToEdit).toHaveBeenCalledWith({ cityId: 'zografou' });
+        expect(hasRight).toHaveBeenCalledWith('admin', { cityId: 'zografou' });
         expect(editAdministrativeBody).toHaveBeenCalledWith('b1', expect.objectContaining({ name: 'Δημοτικό Συμβούλιο' }), settings);
     });
 
@@ -205,8 +205,8 @@ describe('PUT /api/cities/[cityId]/administrative-bodies/[bodyId] with document 
     });
 });
 
-const mockIsCityAdmin = isUserAuthorizedToEdit as jest.MockedFunction<typeof isUserAuthorizedToEdit>;
-const mockRequire = withUserAuthorizedToEdit as jest.MockedFunction<typeof withUserAuthorizedToEdit>;
+const mockIsCityAdmin = hasRight as jest.MockedFunction<typeof hasRight>;
+const mockRequire = withRight as jest.MockedFunction<typeof withRight>;
 const mockEditContacts = editAdministrativeBodyContacts as jest.MockedFunction<typeof editAdministrativeBodyContacts>;
 const mockEditBody = editAdministrativeBody as jest.MockedFunction<typeof editAdministrativeBody>;
 const mockGetBodyPageRow = getBodyPageRow as jest.MockedFunction<typeof getBodyPageRow>;
@@ -245,7 +245,7 @@ describe('PUT /api/cities/{cityId}/administrative-bodies/{bodyId} from the page 
         const res = await putAs(CONTACTS);
 
         expect(res.status).toBe(200);
-        expect(mockRequire).toHaveBeenCalledWith({ cityId: CITY, administrativeBodyId: BODY });
+        expect(mockRequire).toHaveBeenCalledWith('admin', { cityId: CITY, administrativeBodyId: BODY });
         expect(mockEditContacts).toHaveBeenCalledWith(BODY, { youtubeChannelUrl: CONTACTS.youtubeChannelUrl }, SETTINGS);
         expect(mockEditBody).not.toHaveBeenCalled();
     });
@@ -321,8 +321,8 @@ describe('PUT of a body that changes tier and keeps its type (#829)', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        (isUserAuthorizedToEdit as jest.Mock).mockResolvedValue(true);
-        (withUserAuthorizedToEdit as jest.Mock).mockResolvedValue(undefined);
+        (hasRight as jest.Mock).mockResolvedValue(true);
+        (withRight as jest.Mock).mockResolvedValue(undefined);
     });
 
     it('writes the tier of a superadmin and refreshes every list that reads it', async () => {
@@ -382,7 +382,7 @@ describe('DELETE /api/cities/[cityId]/administrative-bodies/[bodyId]', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        (withUserAuthorizedToEdit as jest.Mock).mockResolvedValue(undefined);
+        (withRight as jest.Mock).mockResolvedValue(undefined);
     });
 
     it.each([

@@ -45,8 +45,6 @@ const LEGACY_CLIENT_IMPORTS = new Set([
     'src/components/cities/CityPeople.tsx -> db/people',
     'src/components/consultations/ConsultationMap.tsx -> db/cities',
     'src/components/consultations/LocationNavigator.tsx -> db/cities',
-    'src/components/highlights/HighlightActionsMenu.tsx -> db/highlights',
-    'src/components/layout/account-links.tsx -> db/highlights',
     'src/components/meetings/CouncilMeetingDataContext.tsx -> db/people',
     'src/components/meetings/CouncilMeetingDataContext.tsx -> db/speakerSegments',
     'src/components/meetings/admin/Admin.tsx -> db/tasks',
@@ -94,7 +92,7 @@ const PUBLIC_ACTIONS: Record<string, string> = {
     'signupPlaces.reverseGeocodePlace': 'public read: the name of a place inside a signup municipality; cached per cell, capped per client, counted against a daily budget',
 };
 
-const GUARD = /\b(withUserAuthorizedToEdit|isUserAuthorizedToEdit|getCurrentUser|isSuperAdmin|auth)\s*\(/;
+const GUARD = /\b(withRight|hasRight|withUserAuthorizedToEdit|isUserAuthorizedToEdit|getCurrentUser|isSuperAdmin|auth)\s*\(/;
 
 function walk(dir: string, out: string[] = []): string[] {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

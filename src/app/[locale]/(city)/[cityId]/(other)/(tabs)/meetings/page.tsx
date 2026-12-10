@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { BodyTier } from "@prisma/client";
 import { Metadata } from "next";
-import { getUnreleasedScope } from "@/lib/auth";
+import { getUnreleasedScope, heldScope } from "@/lib/auth";
 import { DEFAULT_MEETING_PAGE_SIZE, findMeetingIdsMatching } from "@/lib/db/meetingsList";
 import { isSecondaryBody, readTier, tabTier, type BodyScope } from "@/lib/utils/bodyTier";
 import CityMeetings from "@/components/cities/CityMeetings";
@@ -113,23 +113,26 @@ export default async function MeetingsPage(
 ) {
     const [{ cityId, locale }, searchParams] = await Promise.all([props.params, props.searchParams]);
 
-    const [city, publicBodies, allBodies, unreleased, tCommon] = await Promise.all([
+    const [city, publicBodies, allBodies, unreleased, manages, tCommon] = await Promise.all([
         getCityCached(cityId),
         // The picker's own source. Deriving it from the listed rows hid every
         // body whose last meeting fell outside them.
         getAdministrativeBodiesWithPublicMeetingsCached(cityId),
         // Every body, unreleased-only ones included, for the type-to-ids filter.
         getPublicAdministrativeBodiesForCityCached(cityId),
-        // A city admin edits every meeting; a body admin adds meetings of their bodies.
+        // Every role sees the drafts of its scope.
         getUnreleasedScope(cityId),
+        // Only a holder of meeting.manage adds a meeting: in every body for a
+        // city scope, in the own bodies for a body scope.
+        heldScope('meeting.manage', cityId),
         getTranslations({ locale, namespace: 'Common' }),
     ]);
-    const canEdit = unreleased.all || unreleased.bodyIds.length > 0;
+    const seesDrafts = unreleased.all || unreleased.bodyIds.length > 0;
     // The picker offers the bodies with a released meeting. The bodies the
     // editor administers join it, every body for a city admin and their own
     // for a body admin: the drafts of a body with no released meeting yet
     // would otherwise hide behind the default chip with no chip to reach them.
-    const editorBodies = !canEdit
+    const editorBodies = !seesDrafts
         ? []
         : allBodies.filter(body => unreleased.all || unreleased.bodyIds.includes(body.id));
     const everyBody = [...publicBodies, ...editorBodies.filter(body => !publicBodies.some(known => known.id === body.id))];
@@ -176,8 +179,8 @@ export default async function MeetingsPage(
             realm={city.realm}
             authorityType={city.authorityType}
             timezone={city.timezone}
-            canEdit={canEdit}
-            editableBodyIds={unreleased.all ? undefined : unreleased.bodyIds}
+            canEdit={manages.all || manages.bodyIds.length > 0}
+            editableBodyIds={manages.all ? undefined : manages.bodyIds}
             administrativeBodies={administrativeBodies}
             secondaryTier={{ available: secondaryAvailable, shown: showSecondary }}
             now={new Date()}

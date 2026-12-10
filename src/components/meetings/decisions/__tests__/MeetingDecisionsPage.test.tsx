@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { MeetingDecisionsPage } from '../MeetingDecisionsPage';
+import { TranscriptOptionsProvider } from '../../options/OptionsContext';
 import { requestPollDecisions } from '@/lib/actions/decisions';
 import { readAdaLookup } from '@/lib/actions/adaLookups';
 import admin from '../../../../../messages/el/admin.json';
@@ -204,10 +205,13 @@ beforeEach(() => {
 
 afterAll(() => { global.fetch = originalFetch; });
 
-const renderPage = async () => {
+/** A records keeper's page, or a superadmin's with `cityAdmin`: the superadmin may also send the documents. */
+const renderPage = async (cityAdmin = false) => {
     render(
         <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
-            <MeetingDecisionsPage isSuperAdmin={false} canSendDocuments={false} bodySettings={null} minutesSend={null} />
+            <TranscriptOptionsProvider rights={['records.read', 'records.edit', 'minutes.export']} canCreateHighlights={false}>
+                <MeetingDecisionsPage cityAdmin={cityAdmin} canSendDocuments={cityAdmin} bodySettings={null} minutesSend={null} />
+            </TranscriptOptionsProvider>
         </NextIntlClientProvider>,
     );
     await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
@@ -231,6 +235,27 @@ describe('MeetingDecisionsPage — the minutes of a region (#993)', () => {
 
         expect(screen.getByText(admin.decisionsPage.rail.regionMinutes)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: admin.decisionsPage.previewMinutes })).not.toBeInTheDocument();
+    });
+});
+
+describe('MeetingDecisionsPage — a viewer', () => {
+    it('reads the table, asks for no minutes, and answers nothing', async () => {
+        store.candidates = [candidate()];
+        render(
+            <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
+                <TranscriptOptionsProvider rights={['records.read']} canCreateHighlights={false}>
+                    <MeetingDecisionsPage cityAdmin={false} canSendDocuments={false} bodySettings={null} minutesSend={null} />
+                </TranscriptOptionsProvider>
+            </NextIntlClientProvider>,
+        );
+        await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
+        await screen.findByText(/637\/2026/);
+
+        expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/minutes'))).toBe(false);
+        expect(screen.queryByText('Προεπισκόπηση')).not.toBeInTheDocument();
+        for (const name of ['Συμπλήρωση αριθμού', 'Όχι', 'Ναι, είναι αυτή', 'Έλεγχος τώρα']) {
+            expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+        }
     });
 });
 
@@ -664,14 +689,7 @@ describe('MeetingDecisionsPage — the names an issue prints', () => {
     beforeEach(() => { mockMeetingData.getPerson = id => (id === 'p1' ? { name: 'Παπαδόπουλος Γιώργος' } : undefined); });
     afterEach(() => { mockMeetingData.getPerson = original; });
 
-    const renderAsSuperAdmin = async () => {
-        render(
-            <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
-                <MeetingDecisionsPage isSuperAdmin canSendDocuments bodySettings={null} minutesSend={null} />
-            </NextIntlClientProvider>,
-        );
-        await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
-    };
+    const renderAsSuperAdmin = () => renderPage(true);
 
     it('names the presiding members from the city\'s people, never by id', async () => {
         store.derivation = derivation([{ code: 'PRESIDING_DISAGREES', source: 'decision',
@@ -697,14 +715,7 @@ describe('MeetingDecisionsPage — the names an issue prints', () => {
 });
 
 describe('MeetingDecisionsPage — from the issues card to the subject', () => {
-    const renderAsSuperAdmin = async () => {
-        render(
-            <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
-                <MeetingDecisionsPage isSuperAdmin canSendDocuments bodySettings={null} minutesSend={null} />
-            </NextIntlClientProvider>,
-        );
-        await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
-    };
+    const renderAsSuperAdmin = () => renderPage(true);
     afterEach(() => window.localStorage.clear());
 
     it('opens the subject\'s issues under its row, turning audit mode on, and states each issue once', async () => {
@@ -936,7 +947,9 @@ describe('MeetingDecisionsPage — the minutes send line follows the server', ()
         await withFakeTimers(async () => {
             render(
                 <NextIntlClientProvider locale="el" messages={{ admin, Subject: el.Subject }}>
-                    <MeetingDecisionsPage isSuperAdmin={false} canSendDocuments={false} bodySettings={null} minutesSend={waiting} />
+                    <TranscriptOptionsProvider rights={['records.read', 'records.edit', 'minutes.export']} canCreateHighlights={false}>
+                        <MeetingDecisionsPage cityAdmin={false} canSendDocuments={false} bodySettings={null} minutesSend={waiting} />
+                    </TranscriptOptionsProvider>
                 </NextIntlClientProvider>,
             );
             await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
@@ -955,7 +968,9 @@ describe('MeetingDecisionsPage — the minutes send line follows the server', ()
         await withFakeTimers(async () => {
             render(
                 <NextIntlClientProvider locale="el" messages={{ admin, Subject: el.Subject }}>
-                    <MeetingDecisionsPage isSuperAdmin canSendDocuments bodySettings={null} minutesSend={{ ...waiting, state: 'pending', waitReason: null, dueAt: null }} />
+                    <TranscriptOptionsProvider rights={['records.read', 'records.edit', 'minutes.export']} canCreateHighlights={false}>
+                        <MeetingDecisionsPage cityAdmin canSendDocuments bodySettings={null} minutesSend={{ ...waiting, state: 'pending', waitReason: null, dueAt: null }} />
+                    </TranscriptOptionsProvider>
                 </NextIntlClientProvider>,
             );
             await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
@@ -970,7 +985,9 @@ describe('MeetingDecisionsPage — the minutes send line follows the server', ()
     it('shows an admin of the city where the minutes stand, without the send button', async () => {
         render(
             <NextIntlClientProvider locale="el" messages={{ admin, Subject: el.Subject }}>
-                <MeetingDecisionsPage isSuperAdmin canSendDocuments={false} bodySettings={null} minutesSend={sent} />
+                <TranscriptOptionsProvider rights={['records.read', 'records.edit', 'minutes.export']} canCreateHighlights={false}>
+                    <MeetingDecisionsPage cityAdmin canSendDocuments={false} bodySettings={null} minutesSend={sent} />
+                </TranscriptOptionsProvider>
             </NextIntlClientProvider>,
         );
         await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });

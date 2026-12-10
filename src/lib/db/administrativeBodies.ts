@@ -6,7 +6,7 @@ import { AdministrativeBody, AdministrativeBodyType, Prisma, Realm } from '@pris
 import prisma from "./prisma";
 import { createCache } from "../cache/index";
 import { cityListTags } from "./cityListing";
-import { withUserAuthorizedToEdit } from "../auth";
+import { withRight, withUserAuthorizedToEdit } from "../auth";
 import { BadRequestError, ConflictError, NotFoundError } from "@/lib/api/errors";
 import { PUBLIC_CITY_WHERE } from "@/lib/cityStatus";
 import { getActiveRoleCondition } from "@/lib/utils/roles";
@@ -171,11 +171,11 @@ export async function getSecondaryBodyIdsCached(realm: Realm): Promise<string[]>
 
 /**
  * The settings of the body that holds a meeting, for the meeting's admin page
- * and decisions page. Throws unless the session edits the meeting: an admin of
- * the city, or an admin of the meeting's body. Null when the meeting has no body.
+ * and decisions page. Throws unless the session holds a role on the meeting:
+ * every role reads the drafts. Null when the meeting has no body.
  */
 export async function getMeetingBodySettings(cityId: string, meetingId: string): Promise<AdministrativeBodySettings | null> {
-    await withUserAuthorizedToEdit({ cityId, councilMeetingId: meetingId });
+    await withRight('drafts.read', { cityId, councilMeetingId: meetingId });
     const meeting = await prisma.councilMeeting.findUnique({
         where: { cityId_id: { cityId, id: meetingId } },
         select: { administrativeBody: { select: administrativeBodySettingsSelect } },
