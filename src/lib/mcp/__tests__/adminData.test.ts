@@ -682,6 +682,17 @@ describe('create_upload_url', () => {
         expect(result.next).toMatch(/complete_upload/);
         expect(result.next).toMatch(/youtubeUrl/);
     });
+
+    it('takes a decision that is not on Diavgeia, and points to link_decision', async () => {
+        asCityAdmin('argos');
+        (startUpload as jest.Mock).mockResolvedValue(PLAN);
+        const result = await mcpCreateUploadUrl(ADMIN_TOKEN, {
+            cityId: 'argos', kind: 'decision', identifier: '116-2026', format: 'pdf', sizeBytes: 300_000,
+        });
+
+        expect(startUpload).toHaveBeenCalledWith({ cityId: 'argos', kind: 'decision', identifier: '116-2026' }, 'pdf', 300_000);
+        expect(result.next).toMatch(/pdfUrl, with the decision number, to link_decision/);
+    });
 });
 
 describe('complete_upload', () => {

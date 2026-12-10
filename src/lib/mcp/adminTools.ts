@@ -202,14 +202,16 @@ function registerMeetingAdminTools(server: McpServer) {
             _meta: category('admin'),
             description:
                 'Get short-lived URLs to upload the agenda, the recording (video or audio) or the municipality\'s own '
-                + 'verbatim minutes (πρακτικά) of a meeting to the file storage of OpenCouncil, in a municipality that '
-                + 'you administer. Use it when the file has no public URL that the task server can read: an email '
-                + 'attachment, a download link that expires, a video joined from parts or downloaded from a player. '
-                + 'An agenda or minutes is a PDF or a .docx, at most 20 MiB; '
+                + 'verbatim minutes (πρακτικά) of a meeting, or a decision that is not on Diavgeia, to the file storage '
+                + 'of OpenCouncil, in a municipality that you administer. Use it when the file has no public URL that '
+                + 'the task server can read: an email attachment, a download link that expires, a video joined from '
+                + 'parts or downloaded from a player. Use it also for a decision that a municipality '
+                + 'publishes on its own site, so that the link does not depend on that site. '
+                + 'An agenda or minutes is a PDF or a .docx, at most 20 MiB; a decision is a PDF, at most 20 MiB; '
                 + 'a recording is a video (.mp4, .mov, .mkv) or an audio file (.mp3, .wav, .m4a, .aac), at most 40 GiB. A file of up '
                 + 'to partSize bytes goes up in one PUT, and `completion` is null. A bigger file goes up in parts, '
                 + 'one PUT per part, and complete_upload then joins them. The answer\'s `next` gives the steps. An '
-                + 'agenda or a recording is then public at `publicUrl`. Minutes stay private, and need the meetingId '
+                + 'agenda, a recording or a decision is then public at `publicUrl`. Minutes stay private, and need the meetingId '
                 + 'of an existing meeting: the task server reads them for that meeting only.',
             inputSchema: createUploadUrlToolInput,
         },

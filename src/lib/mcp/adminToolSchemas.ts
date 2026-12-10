@@ -158,23 +158,25 @@ export type UpdateMeetingToolArgs = z.output<typeof updateMeetingToolInput>;
 
 /**
  * The kinds of meeting file an assistant can upload: the ones that an MCP
- * tool then takes as a URL. A decision has no MCP tool that reads it yet.
+ * tool then takes as a URL. link_decision takes a decision.
  */
-export const MCP_UPLOAD_KINDS = ['agenda', 'recording', 'municipalMinutes'] as const satisfies readonly UploadKind[];
+export const MCP_UPLOAD_KINDS = ['agenda', 'recording', 'municipalMinutes', 'decision'] as const satisfies readonly UploadKind[];
 
 export const createUploadUrlToolInput = z.object({
     cityId: z.string().min(1),
     kind: z.enum(MCP_UPLOAD_KINDS)
         .meta({ description: 'What the file is: the agenda of a meeting, the recording (video or audio) of a meeting, '
-            + "or municipalMinutes, the municipality's own verbatim minutes (πρακτικά) of a meeting" }),
+            + "municipalMinutes, the municipality's own verbatim minutes (πρακτικά) of a meeting, "
+            + 'or a decision that is not on Diavgeia' }),
     identifier: z.string().regex(/^[a-z0-9-]{1,40}$/)
         .meta({ description: 'Names the file: the date of the meeting, e.g. "2026-10-15", or the date and the '
-            + 'body, e.g. "2026-10-15-oikonomiki". Lowercase letters a-z, digits and dashes only' }),
+            + 'body, e.g. "2026-10-15-oikonomiki"; for a decision, its number, e.g. "116-2026". '
+            + 'Lowercase letters a-z, digits and dashes only' }),
     meetingId: z.string().min(1).optional()
         .meta({ description: 'The meeting the file is for. Minutes need it, and then it names the file in place of '
             + 'identifier: the task server reads only the minutes that were uploaded for their meeting' }),
     format: z.enum(UPLOAD_FORMAT_NAMES)
-        .meta({ description: 'The format of the file: pdf or docx for an agenda or minutes; mp4, mov or mkv for a video recording, mp3, wav, m4a or aac for an audio one. '
+        .meta({ description: 'The format of the file: pdf or docx for an agenda or minutes; pdf for a decision; mp4, mov or mkv for a video recording, mp3, wav, m4a or aac for an audio one. '
             + 'The answer carries the matching Content-Type' }),
     sizeBytes: uploadSizeBytes
         .meta({ description: 'The exact size of the file in bytes, e.g. from `wc -c < <file>`. It decides '

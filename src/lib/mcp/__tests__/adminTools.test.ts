@@ -239,8 +239,8 @@ describe('create_upload_url through the SDK', () => {
         expect(mcpCreateUploadUrl).not.toHaveBeenCalled();
     });
 
-    it('refuses a kind that no MCP tool reads, and a format that no kind takes', async () => {
-        expect((await mcp.call('create_upload_url', { ...AGENDA, kind: 'decision' })).isError).toBe(true);
+    it('refuses a kind that does not exist, and a format that no kind takes', async () => {
+        expect((await mcp.call('create_upload_url', { ...AGENDA, kind: 'minutes' })).isError).toBe(true);
         expect((await mcp.call('create_upload_url', { ...AGENDA, format: 'doc' })).isError).toBe(true);
         expect(mcpCreateUploadUrl).not.toHaveBeenCalled();
     });

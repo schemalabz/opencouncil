@@ -433,6 +433,7 @@ const UPLOAD_NEXT_STEP: Record<CreateUploadUrlToolArgs['kind'], string> = {
     municipalMinutes: 'pass publicUrl as municipalMinutesUrl to update_meeting of the same meeting, '
         + 'or to start_task with type fixFromMinutes. The file stays private: nobody can read it at publicUrl, '
         + 'and the task server gets a signed URL for this meeting only.',
+    decision: 'pass publicUrl as pdfUrl, with the decision number, to link_decision (superadmin only).',
 };
 
 /**
