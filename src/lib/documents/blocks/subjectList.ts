@@ -65,6 +65,8 @@ export const subjectList = block({
     type: 'subjectList',
     label: { el: 'Πίνακας θεμάτων', en: 'Table of subjects' },
     settings: {},
+    // Each line links to the bookmark that the subjects block puts on its subject.
+    needs: ['subjects'],
     async render(context) {
         const { subjects } = await context.minutes();
         if (subjects.length === 0) return [];

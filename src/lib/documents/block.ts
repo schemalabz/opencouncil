@@ -3,7 +3,7 @@
 import type { MeetingDataForExport } from '@/lib/export/meetings';
 import { meetingLabel } from '@/lib/meetingName';
 import type { DocxElement } from '@/lib/minutes/markdownToDocx';
-import type { MinutesData } from '@/lib/minutes/types';
+import type { MinutesData, MinutesFixedSentences } from '@/lib/minutes/types';
 import type { RoleTitles } from '@/lib/utils/roles';
 
 export type { DocxElement };
@@ -57,6 +57,14 @@ export interface Block<C extends Choices = Choices> {
     type: string;
     label: Label;
     settings: C;
+    /** The blocks that a document with this block must also hold. A link to a part that is not in the document prints an error in Word. */
+    needs?: readonly string[];
+    /**
+     * The fixed sentence of the minutes that the block prints. The minutes
+     * card names the missing values of the sentences that the template of a
+     * body prints (`missingFixedValues`).
+     */
+    fixedSentence?: keyof MinutesFixedSentences;
     /** The paragraphs and the tables of the block, for the meeting of the context. Nothing to print is an empty list. */
     render(context: DocumentContext, settings: ChoiceValues<C>): Promise<DocxElement[]>;
 }
@@ -68,9 +76,12 @@ export function block<const C extends Choices>(definition: Block<C>): Block<C> {
 
 /**
  * The value of each choice of a block: the value that the template holds, or
- * the first option. A value that is not an option is an error.
+ * the first option. A value that is not an option is an error, and so is a
+ * value for a choice that the block does not have.
  */
 export function choiceValues(block: Block, held: Record<string, string> = {}): Record<string, string> {
+    const unknown = Object.keys(held).find(key => !(key in block.settings));
+    if (unknown !== undefined) throw new Error(`The block "${block.type}" has no setting "${unknown}"`);
     return Object.fromEntries(Object.entries(block.settings).map(([key, choice]) => {
         const value = held[key] ?? choice.options[0].value;
         if (!choice.options.some(option => option.value === value)) {
@@ -116,3 +127,6 @@ function part<T>(name: string, held: T | undefined, loader: (() => Promise<T>) |
 export function headOfMeeting(meeting: TranscriptData['meeting'], city: TranscriptData['city']): DocumentData['head'] {
     return { title: meetingLabel(meeting, 'el', city.timezone), municipality: city.name_municipality };
 }
+
+/** What the template page shows of a block. It holds no function, so the server can send it to the browser. */
+export type BlockDescriptor = Pick<Block, 'type' | 'label' | 'settings'> & { needs: readonly string[] };
