@@ -2,6 +2,7 @@ import { HeadingLevel, Paragraph, TextRun } from 'docx';
 import { buildRollCall, formatRollCallMemberLabel, formatRollCallSentenceName } from '@/lib/minutes/builders';
 import type { MinutesRollCallMember } from '@/lib/minutes/types';
 import { block } from '../block';
+import { AFTER_BLOCK, blockEnd } from '../choices';
 import { FONT_SIZE } from '../docx/style';
 
 /**
@@ -18,8 +19,8 @@ export const rollCall = block({
         el: 'Τα μέλη του οργάνου, και ποια ήταν παρόντα ή απόντα στην έναρξη της συνεδρίασης.',
         en: 'The members of the body, and who was present or absent at the start of the meeting.',
     },
-    settings: {},
-    async render(context) {
+    settings: { after: AFTER_BLOCK },
+    async render(context, { after }) {
         const { councilComposition: composition, absentMembers, administrativeBody } = await context.minutes();
         if (!composition) return [];
 
@@ -103,7 +104,7 @@ export const rollCall = block({
             }));
         }
 
-        paragraphs.push(new Paragraph({ pageBreakBefore: true }));
+        paragraphs.push(...blockEnd(after));
         return paragraphs;
     },
 });

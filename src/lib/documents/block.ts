@@ -27,12 +27,17 @@ export interface Choice {
 interface ChoiceOption {
     value: string;
     label: Label;
+    /** The blocks that a document must also hold when a block prints with this option. */
+    needs?: readonly string[];
 }
 
 export type Choices = Record<string, Choice>;
 
+/** The values that a choice can have. */
+export type ChoiceValue<C extends Choice> = C['options'][number]['value'];
+
 /** The value of each choice, by the key of the choice. */
-export type ChoiceValues<C extends Choices> = { [K in keyof C]: C[K]['options'][number]['value'] };
+export type ChoiceValues<C extends Choices> = { [K in keyof C]: ChoiceValue<C[K]> };
 
 /** The transcript of a meeting with the people who speak in it. `roleTitles` are in the language of the city. */
 export type TranscriptData = MeetingDataForExport & { roleTitles: RoleTitles };
@@ -59,7 +64,11 @@ export interface Block<C extends Choices = Choices> {
     /** What the block prints, in one sentence. The template page shows it beside the name. */
     description: Label;
     settings: C;
-    /** The blocks that a document with this block must also hold. A link to a part that is not in the document prints an error in Word. */
+    /**
+     * The blocks that a document with this block must also hold, whatever its
+     * settings are. A link to a part that is not in the document prints an
+     * error in Word. A need of one form only is on the option of that form.
+     */
     needs?: readonly string[];
     /**
      * The fixed sentence of the minutes that the block prints. The minutes
@@ -91,6 +100,17 @@ export function choiceValues(block: Block, held: Record<string, string> = {}): R
         }
         return [key, value];
     }));
+}
+
+/**
+ * The blocks that a document must also hold for a block with the settings
+ * that a template holds: the needs of the block, then the needs of the option
+ * of each choice. The template page reads the same function as the server.
+ */
+export function neededBlocks(block: Pick<Block, 'settings' | 'needs'>, held: Record<string, string> = {}): string[] {
+    const ofOptions = Object.entries(block.settings).flatMap(([key, choice]) =>
+        (choice.options.find(option => option.value === held[key]) ?? choice.options[0]).needs ?? []);
+    return [...new Set([...(block.needs ?? []), ...ofOptions])];
 }
 
 /**
