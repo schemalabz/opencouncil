@@ -4,26 +4,24 @@ jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
 jest.mock('@/auth', () => ({ auth: jest.fn().mockResolvedValue({ user: { id: 'u1' } }) }));
 jest.mock('@/lib/auth', () => ({ getCurrentUser: jest.fn(), withUserAuthorizedToEdit: jest.fn() }));
 jest.mock('@/lib/db/decisions', () => ({
-    getDecisionsForMeeting: jest.fn(),
-    getExtractedDataForMeeting: jest.fn(),
-    upsertDecision: jest.fn().mockResolvedValue({ id: 'd1' }),
-    deleteDecision: jest.fn(),
     clearExtractedDataForMeeting: jest.fn(),
     resetExtractionForSubject: jest.fn(),
+}));
+jest.mock('@/lib/db/decisionLinks', () => ({
+    saveDecision: jest.fn().mockResolvedValue({ id: 'd1' }),
+    linkCandidate: jest.fn(),
+    unlinkDecision: jest.fn(),
+    requireSubjectInMeeting: jest.fn(),
 }));
 jest.mock('@/lib/db/decisionCandidates', () => ({ dismissCandidate: jest.fn() }));
 jest.mock('@/lib/derivation/persist', () => ({}));
 jest.mock('@/lib/db/meetingDecisionsView', () => ({ getMeetingDecisionsView: jest.fn() }));
-jest.mock('@/lib/db/prisma', () => ({
-    __esModule: true,
-    default: { subject: { findFirst: jest.fn().mockResolvedValue({ id: 's1' }) }, decision: { findUnique: jest.fn() } },
-}));
 
-import { GET, POST, PUT } from '@/app/api/cities/[cityId]/meetings/[meetingId]/decisions/route';
+import { DELETE, GET, POST, PUT } from '@/app/api/cities/[cityId]/meetings/[meetingId]/decisions/route';
 import { withUserAuthorizedToEdit } from '@/lib/auth';
 import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors';
-import { upsertDecision } from '@/lib/db/decisions';
+import { saveDecision, unlinkDecision } from '@/lib/db/decisionLinks';
 import { dismissCandidate } from '@/lib/db/decisionCandidates';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 
@@ -42,13 +40,13 @@ describe('PUT decisions pdfUrl', () => {
         'refuses %s with 400', async (pdfUrl) => {
             const response = await put(pdfUrl);
             expect(response.status).toBe(400);
-            expect(upsertDecision).not.toHaveBeenCalled();
+            expect(saveDecision).not.toHaveBeenCalled();
         });
 
     it('takes a Diavgeia document URL', async () => {
         const response = await put('https://diavgeia.gov.gr/doc/ΨΚΖ7ΩΗ5-ΑΡΚ');
         expect(response.status).toBe(200);
-        expect(upsertDecision).toHaveBeenCalledWith(expect.objectContaining({ pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΚΖ7ΩΗ5-ΑΡΚ' }));
+        expect(saveDecision).toHaveBeenCalledWith('athens', 'm1', expect.objectContaining({ pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΚΖ7ΩΗ5-ΑΡΚ', createdById: 'u1' }));
     });
 });
 
@@ -70,6 +68,19 @@ describe('POST decisions write failures', () => {
 
         expect(response.status).toBe(409);
         expect(await response.json()).toEqual({ error: 'Candidate is already resolved', code: 'candidateResolved' });
+    });
+
+    it('answers a subject or a candidate outside the meeting with 404 and its cause', async () => {
+        (dismissCandidate as jest.Mock).mockRejectedValue(new DecisionWriteError({ code: 'candidateNotFound' }, 'Candidate not found'));
+        expect((await dismiss()).status).toBe(404);
+
+        (unlinkDecision as jest.Mock).mockRejectedValue(new DecisionWriteError({ code: 'subjectNotFound' }, 'Subject not found in this meeting'));
+        const response = await DELETE(
+            new Request('http://localhost/api/cities/athens/meetings/m1/decisions?subjectId=other', { method: 'DELETE' }),
+            { params: Promise.resolve({ cityId: 'athens', meetingId: 'm1' }) },
+        );
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual({ error: 'Subject not found in this meeting', code: 'subjectNotFound' });
     });
 
     it('answers any other failure with a 500 that does not carry its message', async () => {
