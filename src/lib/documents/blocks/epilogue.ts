@@ -1,4 +1,5 @@
 import { block } from '../block';
+import { SPEECH_FORM } from '../choices';
 import { speechParagraphs } from '../docx/speeches';
 
 /** The speeches after the last subject: the close of the meeting. */
@@ -9,8 +10,8 @@ export const epilogue = block({
         el: 'Όσα ειπώθηκαν μετά το τελευταίο θέμα, ως τη λήξη της συνεδρίασης.',
         en: 'The speeches after the last subject, to the close of the meeting.',
     },
-    settings: {},
-    async render(context) {
-        return speechParagraphs((await context.minutes()).epilogueEntries);
+    settings: { speeches: SPEECH_FORM },
+    async render(context, { speeches }) {
+        return speechParagraphs((await context.minutes()).epilogueEntries, speeches);
     },
 });

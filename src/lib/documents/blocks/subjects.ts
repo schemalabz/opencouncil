@@ -2,24 +2,29 @@ import { AlignmentType, Bookmark, HeadingLevel, InternalHyperlink, Paragraph, Te
 import { formatPhraseOnlyOutcome, minutesVoteLists } from '@/lib/minutes/builders';
 import { markdownToDocxParagraphs } from '@/lib/minutes/markdownToDocx';
 import type { MinutesSubject } from '@/lib/minutes/types';
-import { block, type DocxElement } from '../block';
+import { block, type Choices, type ChoiceValues, type DocxElement } from '../block';
+import { SPEECH_FORM } from '../choices';
 import { speechParagraphs } from '../docx/speeches';
 import { FONT_SIZE } from '../docx/style';
-import { hasSubjectSection, subjectAnchor } from '../docx/subjectAnchor';
+import { hasSubjectSection, subjectAnchor, subjectHeading } from '../docx/subjectAnchor';
 
-function subjectSection(subject: MinutesSubject): DocxElement[] {
+const SETTINGS = {
+    speeches: SPEECH_FORM,
+    // The minutes of a body that sends its decisions apart print the discussion only.
+    decision: {
+        label: { el: 'Κείμενο απόφασης, ψηφοφορία και αριθμός απόφασης', en: 'Text of the decision, votes and decision number' },
+        options: [
+            { value: 'show', label: { el: 'Τυπώνονται', en: 'Printed' } },
+            { value: 'hide', label: { el: 'Δεν τυπώνονται', en: 'Not printed' } },
+        ],
+    },
+} as const satisfies Choices;
+
+function subjectSection(subject: MinutesSubject, settings: ChoiceValues<typeof SETTINGS>): DocxElement[] {
     const paragraphs: DocxElement[] = [];
 
     // The speeches between the subject before and this one
-    paragraphs.push(...speechParagraphs(subject.preDiscussionEntries));
-
-    const headingPrefix = subject.nonAgendaReason === 'outOfAgenda'
-        ? null
-        : subject.agendaItemIndex !== null
-            ? `ΘΕΜΑ ${subject.agendaItemIndex}`
-            : 'ΘΕΜΑ';
-
-    const headingText = headingPrefix ? `${headingPrefix}: ${subject.name}` : subject.name;
+    paragraphs.push(...speechParagraphs(subject.preDiscussionEntries, settings.speeches));
 
     // The bookmark is the target of the page number in the table of subjects
     paragraphs.push(new Paragraph({
@@ -28,7 +33,7 @@ function subjectSection(subject: MinutesSubject): DocxElement[] {
         children: [
             new Bookmark({
                 id: subjectAnchor(subject.subjectId),
-                children: [new TextRun({ text: headingText, size: FONT_SIZE.HEADING, bold: true })],
+                children: [new TextRun({ text: subjectHeading(subject), size: FONT_SIZE.HEADING, bold: true })],
             }),
         ],
     }));
@@ -85,7 +90,15 @@ function subjectSection(subject: MinutesSubject): DocxElement[] {
         }));
     }
 
-    paragraphs.push(...speechParagraphs(subject.transcriptEntries));
+    paragraphs.push(...speechParagraphs(subject.transcriptEntries, settings.speeches));
+    if (settings.decision === 'show') paragraphs.push(...decisionParagraphs(subject));
+
+    return paragraphs;
+}
+
+/** What the body decided on a subject: the text of the decision, the votes and the number of the decision. */
+function decisionParagraphs(subject: MinutesSubject): DocxElement[] {
+    const paragraphs: DocxElement[] = [];
 
     // Decision excerpt (no heading, extra spacing to separate from the speeches)
     if (subject.decision?.excerpt) {
@@ -141,8 +154,8 @@ export const subjects = block({
         el: 'Ένα κεφάλαιο για κάθε θέμα, με τη σειρά της συζήτησης: οι τοποθετήσεις, το κείμενο της απόφασης, η ψηφοφορία και ο αριθμός της απόφασης.',
         en: 'One section for each subject, in the order of the discussion: the speeches, the text of the decision, the votes and the number of the decision.',
     },
-    settings: {},
-    async render(context) {
-        return (await context.minutes()).subjects.filter(hasSubjectSection).flatMap(subjectSection);
+    settings: SETTINGS,
+    async render(context, settings) {
+        return (await context.minutes()).subjects.filter(hasSubjectSection).flatMap(subject => subjectSection(subject, settings));
     },
 });

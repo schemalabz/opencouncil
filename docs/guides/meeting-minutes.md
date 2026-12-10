@@ -180,14 +180,28 @@ The quality tooling (the meeting checker with its claims fixture, the measure ov
 
 ## How the DOCX is built
 
-The minutes and the transcript are documents of blocks (#1036). A block prints one part of a document: the title page, the roll call, the table of subjects, the subjects. A template is an ordered list of blocks with a page layout. `renderDocument` (`src/lib/documents/render.ts`) prints the blocks of a template in order and packs one DOCX.
+The minutes and the transcript are documents of blocks (#1036). A block prints one part of a document: the title, the roll call, the list of subjects, the subjects. A template is an ordered list of blocks with a page layout. `renderDocument` (`src/lib/documents/render.ts`) prints the blocks of a template in order and packs one DOCX.
 
 - **The blocks**: `src/lib/documents/blocks/`, one file for each block. `src/lib/documents/blocks/index.ts` lists them.
 - **The contract**: `src/lib/documents/block.ts`. A block has a `type`, a label, its settings and one `render` function. A setting is a choice from a fixed list. No setting takes text that a person types.
+- **The settings**: a block names its choices in `settings`, and `render` gets the value of each. The first option of a choice is the value of a template that holds none. The template page shows each choice of a block with no other change. A choice that more than one block has is in `src/lib/documents/choices.ts`: the form of the speeches, and where the next block starts.
+- **The checks**: `templateProblems` (`src/lib/documents/catalog.ts`) names why a template cannot print. A document holds each block one time: a second copy of the subjects would write the same bookmarks. A block names in `needs` the blocks that the document must also hold. When only one form of a block needs another block, the option of that form names it: the table of the list of subjects needs the subjects, and the plain list does not.
 - **The data**: a block reads the context (`DocumentContext`). The context loads the minutes or the transcript on the first read, one time for the whole document. `meetingContext` (`src/lib/documents/meetingContext.ts`) is the context of one meeting.
 - **The templates**: `MINUTES_TEMPLATE` and `TRANSCRIPT_TEMPLATE` in `src/lib/documents/templates.ts`. Every body gets these two today.
 
-To add a block, add its file and add one line to the list. A block prints only after a template names it. A block that reads a new kind of data also needs a new part: add the part to `DocumentData` in `block.ts` and its loader to `meetingContext`.
+To add a block:
+
+1. Add the file of the block to `src/lib/documents/blocks/`.
+2. Add one line for the block to the list in `src/lib/documents/blocks/index.ts`.
+
+A block prints only after a template names it.
+
+To add a setting to a block, add a choice to the `settings` of the block. Make the first option of the choice what the block prints today. A document that is in use then stays the same.
+
+A block that reads a new kind of data also needs a new part:
+
+1. Add the part to `DocumentData` in `block.ts`.
+2. Add the loader of the part to `meetingContext`.
 
 `src/lib/documents/__tests__/sameDocument.test.ts` compares each XML part of both documents with a snapshot. The parts include `docProps/core.xml`, which holds the properties of the file. The test replaces the two times of the render in that part with a fixed word. A change to that snapshot is a change to what a municipality receives. Read the difference before you record it again.
 

@@ -31,8 +31,16 @@ const CATALOG: BlockDescriptor[] = [
         type: 'subjectList',
         label: { el: 'Κατάλογος θεμάτων', en: 'Subject list' },
         description: { el: 'Ο πίνακας των θεμάτων.', en: 'The table of the subjects.' },
-        settings: {},
-        needs: ['subjects'],
+        settings: {
+            form: {
+                label: { el: 'Μορφή', en: 'Form' },
+                options: [
+                    { value: 'table', label: { el: 'Πίνακας με σελίδες', en: 'Table with pages' }, needs: ['subjects'] },
+                    { value: 'list', label: { el: 'Απλή λίστα', en: 'Plain list' } },
+                ],
+            },
+        },
+        needs: [],
     },
     {
         type: 'subjects',
@@ -202,6 +210,11 @@ describe('the document templates page (#1036)', () => {
         expect(screen.getByRole('button', { name: 'Show the document' })).toBeDisabled();
         expect(screen.getByRole('button', { name: 'Download for Word (.docx)' })).toBeDisabled();
         expect(screen.getByText('First correct what step 4 names.')).toBeInTheDocument();
+
+        // The plain list has no link to the subjects, so the need goes with the table
+        await choose(screen.getByLabelText('Form'), 'Plain list');
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Save the new template' })).toBeEnabled();
     });
 
     it('offers a block one time: the document cannot hold a second copy', () => {

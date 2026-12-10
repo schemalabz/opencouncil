@@ -2,9 +2,19 @@ import { HeadingLevel, PageReference, Paragraph, Table, TableCell, TableRow, Tex
 import { getWithdrawnLabelGreek } from '@/lib/minutes/builders';
 import type { MinutesSubject } from '@/lib/minutes/types';
 import { compareAgendaPosition } from '@/lib/utils';
-import { block, type DocxElement } from '../block';
+import { block, type Choice, type ChoiceValue, type DocxElement } from '../block';
+import { AFTER_BLOCK, blockEnd } from '../choices';
 import { FONT_SIZE } from '../docx/style';
-import { hasSubjectSection, subjectAnchor } from '../docx/subjectAnchor';
+import { hasSubjectSection, subjectAnchor, subjectHeading } from '../docx/subjectAnchor';
+
+const FORM = {
+    label: { el: 'Μορφή', en: 'Form' },
+    options: [
+        // Each line of the table links to the bookmark that the subjects block puts on its subject.
+        { value: 'table', label: { el: 'Πίνακας με αριθμό απόφασης και σελίδα', en: 'A table with the decision number and the page' }, needs: ['subjects'] },
+        { value: 'list', label: { el: 'Απλή λίστα', en: 'A plain list' } },
+    ],
+} as const satisfies Choice;
 
 function cell(text: string, bold: boolean): TableCell {
     return new TableCell({
@@ -57,21 +67,39 @@ function subjectTable(subjects: MinutesSubject[], useSequentialNumbers: boolean)
     });
 }
 
+/** One line for each subject: its heading, and the word for a subject that the body did not discuss. */
+function subjectLines(subjects: MinutesSubject[], useSequentialNumbers: boolean): Paragraph[] {
+    return subjects.map((subject, index) => new Paragraph({
+        spacing: { before: 60, after: 60 },
+        children: [
+            new TextRun({ text: useSequentialNumbers ? `${index + 1}. ${subject.name}` : subjectHeading(subject), size: FONT_SIZE.BODY }),
+            ...(subject.withdrawn
+                ? [new TextRun({ text: ` (${getWithdrawnLabelGreek(subject)})`, size: FONT_SIZE.BODY, color: '666666' })]
+                : []),
+        ],
+    }));
+}
+
+/** One group of subjects in each form of `FORM`. `useSequentialNumbers`: the subjects have no number of their own. */
+const GROUP: Record<ChoiceValue<typeof FORM>, (subjects: MinutesSubject[], useSequentialNumbers: boolean) => DocxElement[]> = {
+    table: (subjects, useSequentialNumbers) => [subjectTable(subjects, useSequentialNumbers)],
+    list: subjectLines,
+};
+
 /**
- * The subjects as two tables with the decision number and the page of each:
- * the subjects of the agenda, then the subjects outside the agenda.
+ * The subjects in two groups: the subjects of the agenda, then the subjects
+ * outside the agenda. A group is a table with the decision number and the page
+ * of each subject, or a plain list.
  */
 export const subjectList = block({
     type: 'subjectList',
-    label: { el: 'Πίνακας θεμάτων', en: 'Table of subjects' },
+    label: { el: 'Κατάλογος θεμάτων', en: 'List of subjects' },
     description: {
-        el: 'Δύο πίνακες με τα θέματα, τον αριθμό της απόφασης και τη σελίδα του καθενός: πρώτα τα θέματα της ημερήσιας διάταξης, μετά τα εκτός ημερήσιας.',
-        en: 'Two tables of the subjects with the decision number and the page of each: the subjects of the agenda, then the subjects outside the agenda.',
+        el: 'Τα θέματα σε δύο ομάδες: πρώτα της ημερήσιας διάταξης, μετά τα εκτός ημερήσιας. Κάθε ομάδα είναι πίνακας με τον αριθμό της απόφασης και τη σελίδα κάθε θέματος, ή απλή λίστα.',
+        en: 'The subjects in two groups: the subjects of the agenda, then the subjects outside the agenda. A group is a table with the decision number and the page of each subject, or a plain list.',
     },
-    settings: {},
-    // Each line links to the bookmark that the subjects block puts on its subject.
-    needs: ['subjects'],
-    async render(context) {
+    settings: { form: FORM, after: AFTER_BLOCK },
+    async render(context, { form, after }) {
         const { subjects } = await context.minutes();
         if (subjects.length === 0) return [];
 
@@ -87,7 +115,7 @@ export const subjectList = block({
                 spacing: { before: 360, after: 200 },
                 children: [new TextRun({ text: 'ΘΕΜΑΤΑ ΗΜΕΡΗΣΙΑΣ ΔΙΑΤΑΞΗΣ', size: FONT_SIZE.HEADING, bold: true })],
             }));
-            elements.push(subjectTable(agenda, false));
+            elements.push(...GROUP[form](agenda, false));
         }
 
         if (outOfAgenda.length > 0) {
@@ -96,10 +124,10 @@ export const subjectList = block({
                 spacing: { before: agenda.length > 0 ? 480 : 360, after: 200 },
                 children: [new TextRun({ text: 'ΕΚΤΟΣ ΗΜΕΡΗΣΙΑΣ ΔΙΑΤΑΞΗΣ ΘΕΜΑΤΑ', size: FONT_SIZE.HEADING, bold: true })],
             }));
-            elements.push(subjectTable(outOfAgenda, true));
+            elements.push(...GROUP[form](outOfAgenda, true));
         }
 
-        elements.push(new Paragraph({ pageBreakBefore: true }));
+        elements.push(...blockEnd(after));
         return elements;
     },
 });

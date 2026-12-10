@@ -1,7 +1,7 @@
 // What a document template may hold, checked against the list of blocks. The
 // list imports the docx library, so this module stays on the server; the
 // template page gets the descriptors as data.
-import { choiceValues, type Block, type BlockDescriptor } from './block';
+import { choiceValues, neededBlocks, type Block, type BlockDescriptor } from './block';
 import { BLOCKS } from './blocks';
 import type { MinutesFixedSentences, MissingValue } from '@/lib/minutes/types';
 import type { DocumentTemplate } from './templates';
@@ -13,8 +13,12 @@ export function blockCatalog(blocks: readonly Block[] = BLOCKS): BlockDescriptor
 
 /**
  * Why the blocks of a template cannot print, one sentence per fault. Empty
- * when they can: each type exists, each setting holds an option of its
- * choice, and each block has the blocks that it needs.
+ * when they can: each type exists and stands one time, each setting holds an
+ * option of its choice, and each block has the blocks that its settings need.
+ *
+ * One time: a second copy of the subjects writes the bookmarks of the first,
+ * so a page link has two targets. No block of the platform prints a part that
+ * a document holds two times.
  */
 export function templateProblems(template: Pick<DocumentTemplate, 'blocks'>, blocks: readonly Block[] = BLOCKS): string[] {
     const problems: string[] = [];
@@ -25,12 +29,15 @@ export function templateProblems(template: Pick<DocumentTemplate, 'blocks'>, blo
             problems.push(`Block ${index + 1}: the block "${type}" does not exist`);
             continue;
         }
+        if (template.blocks.findIndex(entry => entry.type === type) < index) {
+            problems.push(`Block ${index + 1}: the document holds the block "${type}" already`);
+        }
         try {
             choiceValues(block, settings);
         } catch (error) {
             problems.push(`Block ${index + 1}: ${error instanceof Error ? error.message : String(error)}`);
         }
-        for (const needed of block.needs ?? []) {
+        for (const needed of neededBlocks(block, settings)) {
             if (!held.has(needed)) problems.push(`Block ${index + 1}: the block "${type}" needs the block "${needed}" in the same document`);
         }
     }

@@ -3,7 +3,7 @@ import { committeeWithSubstitute, councilWithAbsentPresident, youthCouncilWithAb
 import { docxPart } from '../../../../tests/helpers/docx';
 import { documentContext } from '../block';
 import { renderDocument } from '../render';
-import { MINUTES_TEMPLATE } from '../templates';
+import { MINUTES_TEMPLATE, type DocumentTemplate } from '../templates';
 
 const renderMinutes = (data: MinutesData) => renderDocument(MINUTES_TEMPLATE, documentContext({ minutes: data }));
 
@@ -263,13 +263,16 @@ describe('minutes decision number', () => {
     });
 });
 
-/** Every visible text run of the rendered document, in order. */
-async function docxRuns(data: MinutesData): Promise<string[]> {
-    const docx = await renderMinutes(data);
-    const xml = await docxPart(docx);
+/** Every visible text run of a document part, in order. */
+function runsIn(xml: string): string[] {
     // Match `<w:t>` and `<w:t attr>` only. A bare `<w:t` prefix also matches
     // `<w:tbl>`, `<w:tblPr>` and `<w:tc>`, and pulls table and drawing XML into the runs.
     return [...xml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m => m[1]);
+}
+
+/** Every visible text run of the rendered document, in order. */
+async function docxRuns(data: MinutesData): Promise<string[]> {
+    return runsIn(await docxPart(await renderMinutes(data)));
 }
 
 /**
@@ -444,5 +447,93 @@ describe('minutes vote result from the phrase', () => {
             'ΑΠΟΝΤΕΣ (1): ', 'Έψιλον Ελένη',
         ]);
         expect(runs.join('\n')).not.toContain('ΥΠΕΡ (');
+    });
+});
+
+// G7: a template changes a setting of a block, and the block prints the other form.
+describe('the settings of the blocks (#1036)', () => {
+    const speech = (speakerName: string, role: string | null, text: string) =>
+        ({ type: 'speaker' as const, speakerName, party: 'ΝΔ', partyLabel: 'ΝΔ', role, text, timestamp: 3725 });
+    const data = makeMinutesData({
+        councilComposition: {
+            mayor: { name: 'Δήμαρχος', personId: 'mayor', note: null },
+            president: { name: 'Πρόεδρος', personId: 'p1' },
+            members: [{ personId: 'p1', name: 'Άλφα', party: 'ΝΔ', partyLabel: 'ΝΔ' }],
+            substituteMembers: [],
+        },
+        absentMembers: [],
+        preambleEntries: [speech('Κ. Κασάπης', 'Πρόεδρος', 'Αρχίζει η συνεδρίαση.')],
+        subjects: [
+            makeSubject({
+                decision: { decisionNumber: '425/2026', protocolNumber: null, excerpt: 'Εγκρίνει ομόφωνα.', references: null, voteResultPhrase: null },
+                voteResult: {
+                    forMembers: [{ personId: 'p1', name: 'Άλφα', party: null, partyLabel: null }],
+                    againstMembers: [], abstainMembers: [], presentMembers: [], didNotVoteMembers: [], absentMembers: [],
+                    fromPhraseOnly: false, passed: true, isUnanimous: true,
+                },
+                transcriptEntries: [speech('Θ. Πουρσαϊτίδης', null, 'Συμφωνώ με την εισήγηση.')],
+            }),
+            makeSubject({ subjectId: 'subject-2', agendaItemIndex: 2, name: 'Παραχώρηση χώρου', withdrawn: true }),
+            makeSubject({ subjectId: 'subject-3', agendaItemIndex: null, nonAgendaReason: 'outOfAgenda', name: 'Κατεπείγουσα προμήθεια' }),
+        ],
+        epilogueEntries: [speech('Κ. Κασάπης', 'Πρόεδρος', 'Λύεται η συνεδρίαση.')],
+    });
+    const xmlOf = async (...blocks: DocumentTemplate['blocks']) =>
+        docxPart(await renderDocument({ name: 'Δοκιμή', layout: 'plain', blocks }, documentContext({ minutes: data })));
+    const PAGE_BREAK = '<w:pageBreakBefore/>';
+
+    it.each(['preamble', 'subjects', 'epilogue'])('prints the speeches of the block «%s» on one line, with no party and no time', async type => {
+        const detailed = runsIn(await xmlOf({ type }));
+        const inline = runsIn(await xmlOf({ type, settings: { speeches: 'inline' } }));
+
+        expect(detailed).toEqual(expect.arrayContaining(['01:02:05']));
+        expect(detailed.join('|')).toContain('(ΝΔ)');
+        expect(inline.join('|')).not.toMatch(/01:02:05|ΝΔ/);
+        // The role stands first. A speaker with no role has the name alone, and the diaeresis stays on a capital.
+        expect(inline.join('|')).toMatch(type === 'subjects'
+            ? /ΘΕΜΑ 1: Έγκριση προϋπολογισμού\|Θ\. ΠΟΥΡΣΑΪΤΙΔΗΣ: \|Συμφωνώ με την εισήγηση\./
+            : /ΠΡΟΕΔΡΟΣ \(Κ\. ΚΑΣΑΠΗΣ\): \|(Αρχίζει|Λύεται) η συνεδρίαση\./);
+    });
+
+    it('leaves the decision, the votes and the decision number out of the subjects', async () => {
+        const decision = ['Εγκρίνει ομόφωνα.', 'ΥΠΕΡ (1): ', 'Αρ. Απόφασης: 425/2026'];
+
+        expect(runsIn(await xmlOf({ type: 'subjects' }))).toEqual(expect.arrayContaining(decision));
+
+        const hidden = runsIn(await xmlOf({ type: 'subjects', settings: { decision: 'hide' } }));
+        for (const run of decision) expect(hidden).not.toContain(run);
+        expect(hidden).toContain('Συμφωνώ με την εισήγηση.');
+    });
+
+    it('prints the subjects as a plain list: no table, no decision number and no page', async () => {
+        const table = await xmlOf({ type: 'subjectList' });
+        const list = await xmlOf({ type: 'subjectList', settings: { form: 'list' } });
+
+        expect(table).toContain('<w:tbl>');
+        expect(runsIn(table)).toContain('425/2026');
+        expect(list).not.toMatch(/<w:tbl>|PAGEREF/);
+        expect(runsIn(list)).toEqual([
+            'ΘΕΜΑΤΑ ΗΜΕΡΗΣΙΑΣ ΔΙΑΤΑΞΗΣ',
+            'ΘΕΜΑ 1: Έγκριση προϋπολογισμού',
+            'ΘΕΜΑ 2: Παραχώρηση χώρου', ' (Αποσύρθηκε)',
+            'ΕΚΤΟΣ ΗΜΕΡΗΣΙΑΣ ΔΙΑΤΑΞΗΣ ΘΕΜΑΤΑ',
+            '1. Κατεπείγουσα προμήθεια',
+        ]);
+    });
+
+    it.each(['rollCall', 'subjectList'])('starts the block after «%s» on the same page', async type => {
+        expect(await xmlOf({ type })).toContain(PAGE_BREAK);
+        expect(await xmlOf({ type, settings: { after: 'samePage' } })).not.toContain(PAGE_BREAK);
+    });
+
+    it('prints the title at the top of the first page: the same lines as the cover page, and the text starts under them', async () => {
+        const lines = ['ΔΗΜΟΣ ΖΩΓΡΑΦΟΥ', 'Δημοτικό Συμβούλιο', 'ΠΡΑΚΤΙΚΑ ΣΥΝΕΔΡΙΑΣΗΣ', 'Τακτική Συνεδρίαση', 'Σάββατο, 15 Ιουνίου 2024, 21:00'];
+        const cover = await xmlOf({ type: 'minutesTitlePage' });
+        const heading = await xmlOf({ type: 'minutesTitlePage', settings: { form: 'heading' } });
+
+        expect(runsIn(cover).filter(run => lines.includes(run))).toEqual(lines);
+        expect(cover).toContain(PAGE_BREAK);
+        expect(runsIn(heading)).toEqual([...lines, 'OpenCouncil · opencouncil.gr/city-1']);
+        expect(heading).not.toContain(PAGE_BREAK);
     });
 });
