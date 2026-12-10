@@ -109,10 +109,23 @@ export const baseCityFields = {
   realm: realmSchema,
 };
 
+/**
+ * The uid of an organization on Diavgeia, e.g. "6314" for ΔΗΜΟΣ ΧΑΛΑΝΔΡΙΟΥ.
+ * Every uid of its open data API (/opendata/organizations.json) is digits.
+ */
+export const diavgeiaUidValue = z.string().trim().regex(/^\d+$/, {
+  error: vmsg('diavgeiaUidFormat'),
+});
+
+// In a form, an empty field, or one of spaces only, means no uid.
+const diavgeiaUidOrBlank = z.string().trim().regex(/^\d*$/, {
+  error: vmsg('diavgeiaUidFormat'),
+});
+
 // Base schema for frontend forms (React Hook Form) — uses booleans directly
 export const baseCityFormSchema = z.object({
   ...baseCityFields,
-  diavgeiaUid: z.string().optional(),
+  diavgeiaUid: diavgeiaUidOrBlank.optional(),
 });
 
 // Base schema for FormData (backend API routes) — transforms strings to booleans
@@ -121,7 +134,7 @@ export const baseCityFormDataSchema = z.object({
   authorityType: authorityTypeSchema,
   supportsNotifications: stringBoolean,
   consultationsEnabled: stringBoolean,
-  diavgeiaUid: blankToNull(z.string()),
+  diavgeiaUid: blankToNull(diavgeiaUidOrBlank),
   // Pasted boundary GeoJSON, still as text: routes parse it with
   // parseBoundaryInput (shared with the form) and write via PostGIS.
   // Absent/empty = leave the stored geometry unchanged.

@@ -424,6 +424,24 @@ describe('European meeting language acceptance', () => {
   });
 });
 
+describe('diavgeiaUid', () => {
+  it('accepts the digits of a Diavgeia organization, without the spaces around them', () => {
+    expect(updateCityFormDataSchema.parse({ diavgeiaUid: ' 6314 ' }).diavgeiaUid).toBe('6314');
+  });
+
+  it('reads an empty field as no uid', () => {
+    expect(updateCityFormDataSchema.parse({ diavgeiaUid: '' }).diavgeiaUid).toBeNull();
+    expect(updateCityFormDataSchema.parse({ diavgeiaUid: '   ' }).diavgeiaUid).toBeNull();
+    expect(baseCityFormSchema.parse({ ...validFrontendBase, diavgeiaUid: '' }).diavgeiaUid).toBe('');
+  });
+
+  it.each(['ΔΗΜΟΣ ΧΑΛΑΝΔΡΙΟΥ', '6314a', '63 14', 'https://diavgeia.gov.gr/f/chalandri'])('refuses %j', diavgeiaUid => {
+    const result = updateCityFormDataSchema.safeParse({ diavgeiaUid });
+    expect(result.error?.issues).toEqual([expect.objectContaining({ path: ['diavgeiaUid'], message: 'The Diavgeia UID must contain digits only.' })]);
+    expect(baseCityFormSchema.safeParse({ ...validFrontendBase, diavgeiaUid }).success).toBe(false);
+  });
+});
+
 describe('newCityData', () => {
   const required = { id: 'trikala', name: 'Τρίκαλα', name_en: 'Trikala', name_municipality: 'Δήμος Τρικκαίων', name_municipality_en: 'Municipality of Trikala', timezone: 'Europe/Athens' };
 
