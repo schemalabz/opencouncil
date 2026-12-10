@@ -34,6 +34,7 @@ import { orderForPolling } from "./pollableMeetings";
 import { sendPollDecisionsBatchStartedAlert, sendPollDecisionsBatchCompletedAlert } from "@/lib/discord";
 import { agendaItemTitleOrName, isRecordSubject } from "@/lib/utils/subjects";
 import { normalizeAda } from "@/lib/utils/ada";
+import { BadRequestError, NotFoundError } from "@/lib/api/errors";
 import { sendReadyDocuments } from "@/lib/documents/automatic";
 
 /** A manual poll either starts, or finds one already running for the meeting. */
@@ -142,25 +143,25 @@ export async function pollDecisionsForMeeting(
     });
 
     if (!councilMeeting) {
-        throw new Error("Council meeting not found");
+        throw new NotFoundError("Council meeting not found");
     }
 
     // The cron and the bulk dialog skip these meetings already; a direct call does not.
     if (!takesPlace(councilMeeting)) {
-        throw new Error("The meeting did not take place (postponed or cancelled), so it has no decisions to poll");
+        throw new BadRequestError("The meeting did not take place (postponed or cancelled), so it has no decisions to poll");
     }
     // Here every poll arrives: the cron, the follow-ups, the admin batch and
     // the subject page.
     if (takesNoDecisions(councilMeeting)) {
-        throw new Error("This meeting takes no decisions on Diavgeia");
+        throw new BadRequestError("This meeting takes no decisions on Diavgeia");
     }
 
     if (!councilMeeting.city.diavgeiaUid) {
-        throw new Error("City does not have a Diavgeia UID configured");
+        throw new BadRequestError("City does not have a Diavgeia UID configured");
     }
 
     if (councilMeeting.subjects.length === 0) {
-        throw new Error("No eligible subjects to poll (subjects must have agendaItemIndex or be outOfAgenda, and not be withdrawn)");
+        throw new BadRequestError("No eligible subjects to poll (subjects must have agendaItemIndex or be outOfAgenda, and not be withdrawn)");
     }
 
     // Fetch people for name matching during extraction
