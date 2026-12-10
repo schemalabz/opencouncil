@@ -466,10 +466,9 @@ async function refuseNoPoll(reason: NoPollReason, subjectId: string | null, deta
  * alerts the team. A subject that can start no poll is a refusal too: no such
  * subject, a subject that is not eligible, a meeting that takes no decisions
  * or did not take place, a municipality with no Diavgeia id. The page offers
- * the button for none of them but one: a meeting that did not take place
- * (`canPoll` in subject.tsx does not ask `takesPlace`). For the others, a
- * refusal means that the page and this function disagree, or that a program
- * sent the id. Either way the team gets one alert in a window for each reason.
+ * the button for none of them (`canPoll` in subject.tsx). A refusal means
+ * that the page and this function disagree, or that a program sent the id.
+ * Either way the team gets one alert in a window for each reason.
  */
 export async function requestPollDecisionForSubject(subjectId: string, client: string | null): Promise<SubjectPollStart> {
     const subject = await prisma.subject.findUnique({
