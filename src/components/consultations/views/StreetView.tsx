@@ -83,7 +83,7 @@ export default function StreetView({ address, lookup, overview, href, commentCou
                     </ul>
                 ) : (
                     <p className={cn(cardClass, "p-4 text-[17px] text-stone-700")}>
-                        Δεν βρήκαμε θέσεις στάθμευσης ακριβώς στη διεύθυνσή σας. Δείτε τον χάρτη για τους γύρω δρόμους.
+                        Το σχέδιο δεν αλλάζει κάτι ακριβώς στη διεύθυνσή σας. Δείτε τον χάρτη για τους γύρω δρόμους.
                     </p>
                 )}
 
