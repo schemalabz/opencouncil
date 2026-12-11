@@ -7,6 +7,8 @@ import prisma from '@/lib/db/prisma'
 import { handlePollDecisionsResult } from '@/lib/tasks/pollDecisions'
 import { clearExtractedDataForMeeting, deleteDecision, resetExtractionForSubject, upsertDecision } from '@/lib/db/decisions'
 import { applyCandidateConflictResolution, assignCandidate } from '@/lib/db/decisionCandidates'
+import * as persist from '@/lib/derivation/persist'
+import { deriveAndPersist } from '@/lib/derivation/persist'
 import { resetDatabase } from '../helpers/test-db'
 import { createAdministrativeBody, createCity, createMeeting, createPerson, createSubject, createTaskStatus } from '../helpers/factories'
 import { makeExtractedDecision, makePollDecisionsResult } from '../helpers/builders'
@@ -185,5 +187,75 @@ describe('a replace of a read decision re-derives the meeting', () => {
         await upsertDecision({ subjectId: s[1].id, pdfUrl: 'https://example.com/other.pdf' }, { replace: true })
         expect((await prisma.decision.findUnique({ where: { subjectId: s[1].id } }))?.pdfUrl).toBe('https://example.com/other.pdf')
         await expectNothingOfTheOldDocument()
+    })
+})
+
+/**
+ * A corrected decision number moves the subject in or out of a range of
+ * decisions that another page names. The meeting must follow the new number
+ * at once, not at the next poll.
+ */
+describe('a corrected decision number re-derives the meeting', () => {
+    let cityId: string
+    let meetingId: string
+    let b: { id: string }
+    let s: Array<{ id: string }>
+
+    beforeEach(async () => {
+        await resetDatabase(prisma)
+        cityId = (await createCity({ id: 'c1' })).id
+        const body = await createAdministrativeBody(cityId, { notificationBehavior: 'NOTIFICATIONS_DISABLED' })
+        meetingId = (await createMeeting(cityId, { id: 'm1', administrativeBodyId: body.id })).id
+        const a = await createPerson(cityId, { name: 'Άννα Αλεξίου' })
+        b = await createPerson(cityId, { name: 'Βασίλης Βλάχος' })
+        s = []
+        // Item 3 carries a wrong number: 35 instead of 32.
+        for (const [i, decisionNumber] of [[1, '30/2026'], [2, '31/2026'], [3, '35/2026']] as const) {
+            const subject = await createSubject(meetingId, cityId, { id: `s${i}`, name: `Θέμα ${i}`, agendaItemIndex: i })
+            await prisma.decision.create({ data: { subjectId: subject.id, pdfUrl: `https://example.com/${i}.pdf`, ada: `ADA-${i}`, decisionNumber } })
+            s.push(subject)
+        }
+        // The page of item 2 states that B was out of the room for decisions 31 to 32.
+        const absentForRange: PollDecisionsAttendanceEvent = {
+            personId: b.id, name: 'Βλάχος Βασίλης', type: 'absent_for_vote',
+            anchor: { kind: 'decision_number', agendaItemIndex: null, nonAgendaReason: null, decisionNumber: '31', decisionNumberTo: '32', subjectId: null, phase: null, timing: null },
+            rawText: 'Ο κ. Βλάχος απουσίαζε κατά τη λήψη των αποφάσεων με αρ. 31 – 32', reportingPdfCount: 1, totalPdfCount: 1,
+        }
+        const task = await createTaskStatus(meetingId, cityId, { type: 'pollDecisions', version: 4 })
+        await handlePollDecisionsResult(task.id, makePollDecisionsResult({ extractions: { decisions: [
+            makeExtractedDecision({ subjectId: s[0].id, rollCallPresent: [a.id, b.id] }),
+            makeExtractedDecision({ subjectId: s[1].id, rollCallPresent: [a.id, b.id], attendanceChanges: [absentForRange] }),
+            makeExtractedDecision({ subjectId: s[2].id, rollCallPresent: [a.id, b.id] }),
+        ], warnings: [] } }))
+        expect(await statusOf(b.id, s[2].id)).toBe('PRESENT')
+    })
+    const statusOf = async (personId: string, subjectId: string) =>
+        (await prisma.subjectAttendance.findFirst({ where: { subjectId, personId, source: 'decision' } }))?.status
+    const attendanceRows = () => prisma.subjectAttendance.findMany({
+        where: { subject: { councilMeetingId: meetingId } },
+        select: { subjectId: true, personId: true, status: true, source: true },
+        orderBy: [{ subjectId: 'asc' }, { personId: 'asc' }, { source: 'asc' }],
+    })
+
+    test('upsertDecision with the held PDF and the corrected number', async () => {
+        await upsertDecision({ subjectId: s[2].id, pdfUrl: 'https://example.com/3.pdf', ada: 'ADA-3', decisionNumber: '32/2026' })
+        const afterCorrection = await attendanceRows()
+        await deriveAndPersist(cityId, meetingId)
+        expect(afterCorrection).toEqual(await attendanceRows())
+        expect(await statusOf(b.id, s[2].id)).toBe('ABSENT')
+        // The reading stays: the correction is the same document.
+        expect((await prisma.decision.findUnique({ where: { subjectId: s[2].id } }))?.extractorVersion).toBe('4')
+    })
+    test('upsertDecision that keeps the number and the document does not re-derive', async () => {
+        const derive = jest.spyOn(persist, 'deriveAndPersist')
+        await upsertDecision({ subjectId: s[2].id, pdfUrl: 'https://example.com/3.pdf', ada: 'ADA-3', decisionNumber: '35/2026', title: 'Νέος τίτλος' })
+        expect(derive).not.toHaveBeenCalled()
+        derive.mockRestore()
+    })
+    test('upsertDecision that replaces the document and its number re-derives once', async () => {
+        const derive = jest.spyOn(persist, 'deriveAndPersist')
+        await upsertDecision({ subjectId: s[2].id, pdfUrl: 'https://example.com/other.pdf', decisionNumber: '32/2026' }, { replace: true })
+        expect(derive).toHaveBeenCalledTimes(1)
+        derive.mockRestore()
     })
 })

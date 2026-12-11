@@ -77,17 +77,22 @@ export function clearDecisionDerivedFacts(tx: Prisma.TransactionClient, subjectI
     ];
 }
 
+const heldDocumentSelect = { ada: true, pdfUrl: true, decisionNumber: true } satisfies Prisma.DecisionSelect;
+type HeldDocument = Prisma.DecisionGetPayload<{ select: typeof heldDocumentSelect }>;
+
+const getHeldDocument = (subjectId: string): Promise<HeldDocument | null> =>
+    prisma.decision.findUnique({ where: { subjectId }, select: heldDocumentSelect });
+
+const pointsElsewhere = (held: HeldDocument | null, data: Pick<UpsertDecisionData, 'ada' | 'pdfUrl'>): boolean =>
+    held !== null && ((data.ada ?? null) !== held.ada || data.pdfUrl !== held.pdfUrl);
+
 /**
  * Whether a write would point the subject at another document than the one
  * it holds: another ΑΔΑ, or another PDF. A corrected number of the same
  * document is not another document.
  */
 export async function replacesLinkedDocument(data: Pick<UpsertDecisionData, 'subjectId' | 'ada' | 'pdfUrl'>): Promise<boolean> {
-    const existing = await prisma.decision.findUnique({
-        where: { subjectId: data.subjectId },
-        select: { ada: true, pdfUrl: true },
-    });
-    return existing !== null && ((data.ada ?? null) !== existing.ada || data.pdfUrl !== existing.pdfUrl);
+    return pointsElsewhere(await getHeldDocument(data.subjectId), data);
 }
 
 /**
@@ -99,13 +104,18 @@ export async function replacesLinkedDocument(data: Pick<UpsertDecisionData, 'sub
  * the page's own rule is that everything a row states comes from one document.
  * Re-pointing at the same document — the same ΑΔΑ submitted twice, a corrected
  * decision number — keeps them, because they still describe what is linked.
+ * A corrected number still re-derives the meeting: a range of decisions that
+ * a page names («στις με αρ. 31 – 33») can cover the subject under the new
+ * number and not under the old one.
  *
  * With `replace`, a new document gets a new Decision row instead of rewriting
  * the old one, in the same transaction. A candidate that backed the old row
  * then returns to its meeting, instead of backing a document it never was.
  */
 export async function upsertDecision(data: UpsertDecisionData, options: { replace?: boolean } = {}): Promise<Decision> {
-    const replacesDocument = await replacesLinkedDocument(data);
+    const held = await getHeldDocument(data.subjectId);
+    const replacesDocument = pointsElsewhere(held, data);
+    const changesNumber = held !== null && (data.decisionNumber ?? null) !== held.decisionNumber;
 
     const decision = await prisma.$transaction(async tx => {
         if (replacesDocument && options.replace) await removeDecisionInTx(tx, data.subjectId);
@@ -136,7 +146,7 @@ export async function upsertDecision(data: UpsertDecisionData, options: { replac
             },
         });
     });
-    if (replacesDocument) await rederiveMeetingsOfSubjects([data.subjectId]);
+    if (replacesDocument || changesNumber) await rederiveMeetingsOfSubjects([data.subjectId]);
     return decision;
 }
 
