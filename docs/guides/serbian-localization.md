@@ -92,6 +92,10 @@ Switch back with `?realm=greece`.
      (`sr-latn-catalog.test.ts`)
    - every message parses as ICU with English-matching arguments
      (`scripts/validate-sr-catalogs.ts`, run inside the test suite)
+   - every plural has the branches of its locale: `one`, `few` and `other` in
+     Serbian (`scripts/validate-plural-categories.ts`, run inside the test
+     suite). An `=1` branch does not replace `one`, because `one` also holds
+     21, 31 and so on
    - glossary bans/requirements (`sr-glossary.test.ts`) — extend as you decide terms
 3. The transliterator's word lists are also yours to extend as real content
    surfaces errors:

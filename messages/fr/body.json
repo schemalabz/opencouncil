@@ -55,7 +55,7 @@
   "importPlaceholder": "Président : Maria Neanidi\nVice-président : Giorgos Nearos\nMembres : ...",
   "importRead": "Lire la liste",
   "importBack": "Retour au texte",
-  "importConfirm": "{count, plural, =1 {Importer 1 membre} other {Importer # membres}}",
+  "importConfirm": "{count, plural, one {Importer # membre} other {Importer # membres}}",
   "importRemoveRow": "Retirer la ligne",
   "importChair": "président",
   "importParseFailed": "La liste n’a pas pu être lue",

@@ -16,7 +16,7 @@
   "noHotTopics": "Rien n'a encore été débattu lors des séances les plus récentes.",
   "viewSubject": "Voir le point",
   "discussionMinutes": "{minutes, number}′ de débat",
-  "speakerCount": "{count, plural, =1 {1 intervenant} other {# intervenants}}",
+  "speakerCount": "{count, plural, one {# intervenant} other {# intervenants}}",
   "recentMeetingsEyebrow": "Séances",
   "recentMeetingsTitle": "Séances récentes",
   "timelineTitle": "Séances récentes et à venir",
@@ -35,10 +35,10 @@
   "councilTitle": "Groupes et élus",
   "allParties": "Tous les groupes",
   "allPeople": "Tous les élus",
-  "peopleEyebrow": "{count, plural, =1 {1 membre} other {# membres}}",
+  "peopleEyebrow": "{count, plural, one {# membre} other {# membres}}",
   "seatsInCouncil": {
-    "municipality": "{count, plural, =1 {siège au conseil} other {sièges au conseil}}",
-    "region": "{count, plural, =1 {siège au conseil} other {sièges au conseil}}"
+    "municipality": "{count, plural, one {siège au conseil} other {sièges au conseil}}",
+    "region": "{count, plural, one {siège au conseil} other {sièges au conseil}}"
   },
   "inCommittees": {
     "municipality": "{count} en commission municipale",
