@@ -3,7 +3,8 @@ import { AuthorityType, MeetingKind, Realm } from '@prisma/client';
 import { meetingKindTitle } from '@opencouncil/ui/lib/meeting-title';
 import type { MEETING_RECORD_INPUT_KEYS } from '@/lib/meetingLifecycleRules';
 import { STARTABLE_MEETING_TASKS } from '@/lib/tasks/startableTasks';
-import { baseCityFields, cityIdSchema } from '@/lib/zod-schemas/city';
+import { baseCityFields, cityIdSchema, diavgeiaUidValue } from '@/lib/zod-schemas/city';
+import type { CitySettingsKey } from '@/lib/db/types/city';
 import { baseMeetingFields } from '@/lib/zod-schemas/meeting';
 import { isoZonedDateTime } from '@/lib/zod-schemas/dates';
 import { refuseDuplicateKeys, webUrl } from '@/lib/zod-schemas/primitives';
@@ -70,17 +71,42 @@ const meetingRecordInput = {
     place: baseMeetingFields.place.nullable().optional(),
 } satisfies Record<(typeof MEETING_RECORD_INPUT_KEYS)[number], z.ZodType>;
 
+// JSON Schema puts a description given before .nullable() inside the string branch, where a client does not show it.
+const clearable = <T extends z.ZodType>(field: T) => field.nullable().meta({ description: field.description });
+
+/** The settings of a city, with the rules of the city form, as create_city and update_city take them. */
+const citySettingFields = {
+    name: baseCityFields.name.meta({ description: 'City name in its own language, e.g. "Χανιά". For a region, the name of the region, e.g. "Κρήτη"' }),
+    name_en: baseCityFields.name_en.meta({ description: 'City name in English, e.g. "Chania". For a region, e.g. "Crete"' }),
+    name_municipality: baseCityFields.name_municipality
+        .meta({ description: 'Official name, e.g. "Δήμος Χανίων". For a region, e.g. "Περιφέρεια Κρήτης"' }),
+    name_municipality_en: baseCityFields.name_municipality_en
+        .meta({ description: 'Official name in English, e.g. "Municipality of Chania". For a region, e.g. "Region of Crete"' }),
+    timezone: baseCityFields.timezone.meta({ description: 'IANA time zone, e.g. "Europe/Athens"' }),
+    supportsNotifications: baseCityFields.supportsNotifications
+        .meta({ description: 'Whether readers can sign up for the notifications of the city' }),
+    consultationsEnabled: baseCityFields.consultationsEnabled
+        .meta({ description: 'Whether the city shows its public consultations' }),
+    highlightCreationPermission: baseCityFields.highlightCreationPermission
+        .meta({ description: 'Who may create highlights of its meetings: ADMINS_ONLY, or EVERYONE who is signed in' }),
+    diavgeiaUid: diavgeiaUidValue.meta({ description: 'Greece: the uid of the municipality or the region on Diavgeia, digits only, '
+        + 'e.g. "6314" for ΔΗΜΟΣ ΧΑΛΑΝΔΡΙΟΥ. Decision polling needs it. Take the organization of category MUNICIPALITY '
+        + 'or REGION, not an old entry of category LOCAL_AUTHORITY with the same name' }),
+} satisfies Record<CitySettingsKey, z.ZodType>;
+
 export const updateCityToolInput = z.object({
     cityId: cityIdSchema,
     status: z.literal('demo').optional().meta({ description: 'Publish a pending city as a public demo, or leave a demo unchanged. Supported cities are refused. Send separately from geojson.' }),
     geojson: z.string().min(1).optional().meta({ description: 'The complete verified municipal boundary GeoJSON text, not a URL. '
         + 'Use WGS84 [longitude, latitude] coordinates. Accepts Polygon, MultiPolygon, Feature or FeatureCollection; '
         + 'polygonal features are combined and non-polygonal features ignored. Replaces the existing boundary. Send separately from status.' }),
-}).strict().superRefine((args, ctx) => {
-    if (args.status === undefined && args.geojson === undefined) {
-        ctx.addIssue({ code: 'custom', message: 'Supply geojson or status: "demo".' });
+    ...z.object(citySettingFields).partial().shape,
+    diavgeiaUid: clearable(citySettingFields.diavgeiaUid).optional(),
+} satisfies Record<'cityId' | 'status' | 'geojson' | CitySettingsKey, z.ZodType>).strict().superRefine(({ cityId, ...changes }, ctx) => {
+    if (Object.values(changes).every(value => value === undefined)) {
+        ctx.addIssue({ code: 'custom', message: 'Supply geojson, status: "demo" or a setting to change.' });
     }
-    if (args.status !== undefined && args.geojson !== undefined) {
+    if (changes.status !== undefined && changes.geojson !== undefined) {
         ctx.addIssue({ code: 'custom', message: 'Send boundary and publication changes in separate calls.' });
     }
 });
@@ -183,19 +209,18 @@ export type StartTaskToolArgs = z.output<typeof startTaskToolInput>;
 
 export const createCityToolInput = z.object({
     id: cityIdSchema.meta({ description: 'URL slug: lowercase letters a-z and dashes only, e.g. "chania"' }),
-    name: baseCityFields.name.meta({ description: 'City name in its own language, e.g. "Χανιά". For a region, the name of the region, e.g. "Κρήτη"' }),
-    name_en: baseCityFields.name_en.meta({ description: 'City name in English, e.g. "Chania". For a region, e.g. "Crete"' }),
-    name_municipality: baseCityFields.name_municipality
-        .meta({ description: 'Official name, e.g. "Δήμος Χανίων". For a region, e.g. "Περιφέρεια Κρήτης"' }),
-    name_municipality_en: baseCityFields.name_municipality_en
-        .meta({ description: 'Official name in English, e.g. "Municipality of Chania". For a region, e.g. "Region of Crete"' }),
-    timezone: baseCityFields.timezone.meta({ description: 'IANA time zone, e.g. "Europe/Athens"' }),
+    name: citySettingFields.name,
+    name_en: citySettingFields.name_en,
+    name_municipality: citySettingFields.name_municipality,
+    name_municipality_en: citySettingFields.name_municipality_en,
+    timezone: citySettingFields.timezone,
     authorityType: baseCityFields.authorityType.default(AuthorityType.municipality)
         .meta({ description: 'municipality, or region for a regional authority (Περιφέρεια): its council and its committees' }),
     language: baseCityFields.language.optional()
         .meta({ description: 'The language the council speaks in its meetings. Omit for the default language of the realm; required in a realm whose UI is English' }),
     realm: z.enum(Realm).optional()
         .meta({ description: 'The realm (country) of the city. Omit for the realm of this domain' }),
+    diavgeiaUid: citySettingFields.diavgeiaUid.optional(),
 });
 export type CreateCityToolArgs = z.output<typeof createCityToolInput>;
 
@@ -253,9 +278,6 @@ export const createAdministrativeBodyToolInput = z.object({
     place: bodyFields.place.optional(),
 }).strict();
 export type CreateAdministrativeBodyToolArgs = z.output<typeof createAdministrativeBodyToolInput>;
-
-// JSON Schema puts a description given before .nullable() inside the string branch, where a client does not show it.
-const clearable = <T extends z.ZodType>(field: T) => field.nullable().meta({ description: field.description });
 
 export const updateAdministrativeBodyToolInput = z.object({
     cityId: z.string().min(1),

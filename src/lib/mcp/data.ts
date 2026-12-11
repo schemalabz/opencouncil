@@ -15,6 +15,7 @@ import { getPerson, listPeopleOfCity, type PersonWithRelations } from '@/lib/db/
 import { getPartiesForCity, getParty } from '@/lib/db/parties';
 import {
     getPublicAdministrativeBodiesForCity,
+    getEditableAdministrativeBodiesDirect,
     getAdministrativeBodiesWithPublicMeetings,
 } from '@/lib/db/administrativeBodies';
 import { getSubject, getDiscussionSecondsForSubjects, getHotSubjectsCached } from '@/lib/db/subject';
@@ -40,7 +41,8 @@ import { canSeeUnreleased, requirePublicTranscript, requireVisibleMeeting } from
 import { assertCitiesInRealm, requireCityBodies, requireRealmBodies, requireRealmCity } from './realmGuards';
 import { getRoleLabelAt } from '@/lib/utils/roles';
 import { getRoleTitles } from '@/i18n/roleTitles';
-import { publicAdministrativeBodyRelation, roleWithRelationsInclude } from '@/lib/db/types';
+import { CITY_SETTINGS_KEYS, publicAdministrativeBodyRelation, roleWithRelationsInclude } from '@/lib/db/types';
+import { pickFields } from '@/lib/utils/pickFields';
 import { getTranslations } from 'next-intl/server';
 import {
     renderOptionsFromRequestBody,
@@ -202,7 +204,9 @@ export async function mcpGetCity(cityId: string, identity: McpIdentity): Promise
 /** Shared projection for a read or the city snapshot captured by a write. */
 export async function projectCityProfile(city: CityWithCounts, boundary: CityBoundarySummary | null, identity: McpIdentity): Promise<CityProfile> {
     const cityId = city.id;
-    const [parties, includeUnreleased] = await Promise.all([
+    // canSeeUnreleased is true for the people who may edit the city: a
+    // superadmin or an admin of the city, not the admin of one body.
+    const [parties, canEdit] = await Promise.all([
         getPartiesForCity(cityId),
         canSeeUnreleased(identity, cityId),
     ]);
@@ -210,9 +214,13 @@ export async function projectCityProfile(city: CityWithCounts, boundary: CityBou
     // The bodies carry the ids list_meetings filters by, so a body whose
     // meetings are all drafts would be a dead filter option for anyone who
     // cannot see drafts — offer it only to the callers who can.
-    const administrativeBodies = includeUnreleased
+    const administrativeBodies = canEdit
         ? await getPublicAdministrativeBodiesForCity(cityId)
         : await getAdministrativeBodiesWithPublicMeetings(cityId);
+    // A caller reads every setting that it may change, and nobody else gets them.
+    const admin = canEdit
+        ? { settings: pickFields(city, CITY_SETTINGS_KEYS), administrativeBodies: await getEditableAdministrativeBodiesDirect(cityId) }
+        : undefined;
 
     return {
         id: city.id,
@@ -247,6 +255,7 @@ export async function projectCityProfile(city: CityWithCounts, boundary: CityBou
             url: urls.party(cityId, party.id),
         })),
         url: urls.city(city.id),
+        ...(admin && { admin }),
     };
 }
 

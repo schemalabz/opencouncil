@@ -10,8 +10,10 @@ import { upsertCityMessage, deleteCityMessage } from '@/lib/db/cityMessages'
 import { isUserAuthorizedToEdit, getCurrentUser } from '@/lib/auth'
 import { updateCityRequestFormDataSchema } from '@/lib/zod-schemas/city'
 import { parseFormData, readFormData } from '@/lib/api/form-data-parser'
-import { CityUpdateData } from '@/lib/db/types/city'
+import { CITY_SETTINGS_KEYS, CITY_SUPERADMIN_KEYS, type CityUpdateData } from '@/lib/db/types/city'
+import { definedFields } from '@/lib/utils/pickFields'
 import { handleApiError, notAuthorizedErrorResponse } from '@/lib/api/errors'
+import { revalidateAfterCityWrite } from '@/lib/cityWrites'
 
 export async function GET(request: Request, props: { params: Promise<{ cityId: string }> }) {
     const params = await props.params;
@@ -71,37 +73,16 @@ export async function PUT(request: Request, props: { params: Promise<{ cityId: s
             }
         }
 
-        // Build update data
+        // A city admin must not make a city a customer, or move it to another
+        // realm (tenant) or language: those fields are for a superadmin only.
         const updateData: CityUpdateData = {
-            ...(data.name !== undefined && { name: data.name }),
-            ...(data.name_en !== undefined && { name_en: data.name_en }),
-            ...(data.name_municipality !== undefined && { name_municipality: data.name_municipality }),
-            ...(data.name_municipality_en !== undefined && { name_municipality_en: data.name_municipality_en }),
-            ...(data.timezone !== undefined && { timezone: data.timezone }),
+            ...definedFields(data, CITY_SETTINGS_KEYS),
             ...(logoImageUrl !== undefined
                 ? { logoImage: logoImageUrl }
                 : removeLogoImage
                     ? { logoImage: null }
                     : {}),
-            ...(data.supportsNotifications !== undefined && { supportsNotifications: data.supportsNotifications }),
-            ...(data.consultationsEnabled !== undefined && { consultationsEnabled: data.consultationsEnabled }),
-            ...(data.highlightCreationPermission !== undefined && { highlightCreationPermission: data.highlightCreationPermission }),
-            ...(data.diavgeiaUid !== undefined && { diavgeiaUid: data.diavgeiaUid || null }),
-        }
-
-        // Only include admin-only fields if user is superadmin. Realm (tenant)
-        // and language are tenant-level like status, so a city-scoped admin must
-        // not be able to move a city to another realm — or make it a customer.
-        if (isSuperAdmin) {
-            if (data.status !== undefined) {
-                updateData.status = data.status
-            }
-            if (data.language !== undefined) {
-                updateData.language = data.language
-            }
-            if (data.realm !== undefined) {
-                updateData.realm = data.realm
-            }
+            ...(isSuperAdmin && definedFields(data, CITY_SUPERADMIN_KEYS)),
         }
 
         // Boundary paste: validate before touching anything so a bad polygon
@@ -114,7 +95,7 @@ export async function PUT(request: Request, props: { params: Promise<{ cityId: s
             }
         }
 
-        const city = await editCityDirect(params.cityId, updateData);
+        const { city, before } = await editCityDirect(params.cityId, updateData);
 
         if (boundary?.ok) {
             await updateCityGeometry(params.cityId, boundary.geometry);
@@ -147,9 +128,11 @@ export async function PUT(request: Request, props: { params: Promise<{ cityId: s
 
         // Revalidate cache after successful operations
         try {
-            revalidateTag(`city:${params.cityId}:basic`, 'max');
+            revalidateAfterCityWrite(city, {
+                discoveryChanged: Boolean(boundary?.ok) || city.status !== before.status || city.realm !== before.realm,
+                blocking: false,
+            });
             revalidateTag(`city:${params.cityId}:message`, 'max');
-            revalidateTag('cities:all', 'max');
             revalidatePath(`/${params.cityId}`, "layout");
         } catch (error) {
             console.error('Error revalidating cache:', error);

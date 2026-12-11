@@ -7,14 +7,15 @@ import { createCityDirect, applyCityUpdateDirect } from '@/lib/db/citiesAdmin';
 import { populateCity } from '@/lib/db/cityPopulate';
 import { createAdministrativeBodyDirect, editAdministrativeBodyDirect } from '@/lib/db/administrativeBodies';
 import { revalidateAfterBodyWrite } from '@/lib/administrativeBodyWrites';
-import type { AdministrativeBodyWithSettings, StoredAdministrativeBody } from '@/lib/db/types';
+import { revalidateAfterCityWrite } from '@/lib/cityWrites';
+import { CITY_SETTINGS_KEYS, type AdministrativeBodyWithSettings, type StoredAdministrativeBody } from '@/lib/db/types';
 import type { CityPopulationData } from '@/lib/zod-schemas/cityPopulation';
 import { createMeetingWithEffects, updateMeetingWithEffects, type MeetingDetailsEdit } from '@/lib/meetingWrites';
 import { pickRecordInput } from '@/lib/meetingLifecycleRules';
 import { startMeetingTask } from '@/lib/tasks/startMeetingTask';
 import { completeUpload, startUpload } from '@/lib/uploads';
 import { revalidateAfterResponse } from '@/lib/cache/afterResponse';
-import { CITY_DEFAULTS, cityLanguageSchema } from '@/lib/zod-schemas/city';
+import { cityLanguageSchema, newCityData } from '@/lib/zod-schemas/city';
 import { ALL_REALMS, REALMS, getRealmDisplayName } from '@/lib/realm';
 import { countCitiesByRealmAndStatus } from '@/lib/db/citiesAdmin';
 import { countActiveTopicsByRealm, createRealmTopicsDirect } from '@/lib/db/topicsAdmin';
@@ -41,7 +42,6 @@ import { meetingDisplayName, meetingLabel } from '@/lib/meetingName';
 import { setMeetingReleaseDirect } from '@/lib/db/meetings';
 import { getReleaseOutlook } from '@/lib/notifications/meetingNotifications';
 import { getCityTimezone } from '@/lib/db/cityTimezone';
-import { landingSubjectsTag } from '@/lib/db/subject';
 import { parseBoundaryInput } from '@/lib/utils/geojson';
 import { isNewsPhase } from '@/lib/notifications/freshness';
 import { projectCityProfile } from './data';
@@ -255,42 +255,39 @@ async function createCityOrConflict(data: Parameters<typeof createCityDirect>[0]
     }
 }
 
-function revalidateCityDiscovery(cityId: string, realm: City['realm']) {
-    revalidateAfterResponse({ blockingTags: ['city', 'cities:all', `city:${cityId}`, landingSubjectsTag(realm)] });
-}
-
-export async function mcpUpdateCity(identity: McpIdentity, args: UpdateCityToolArgs): Promise<UpdateCityResult> {
+export async function mcpUpdateCity(identity: McpIdentity, { cityId, status, geojson, ...settings }: UpdateCityToolArgs): Promise<UpdateCityResult> {
     await requireSuperadmin(identity);
-    const realm = await requireRealmCity(args.cityId);
+    const realm = await requireRealmCity(cityId);
     let geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon | undefined;
-    if (args.geojson !== undefined) {
-        const boundary = parseBoundaryInput(args.geojson);
+    if (geojson !== undefined) {
+        const boundary = parseBoundaryInput(geojson);
         if (!boundary.ok) throw new BadRequestError(`Invalid boundary GeoJSON: ${boundary.error}. Supply the municipality's WGS84 Polygon or MultiPolygon.`);
         geometry = boundary.geometry;
     }
     let outcome: Awaited<ReturnType<typeof applyCityUpdateDirect>>;
     try {
-        outcome = await applyCityUpdateDirect(args.cityId, geometry !== undefined ? { geometry } : { status: 'demo' });
+        outcome = await applyCityUpdateDirect(cityId, geometry !== undefined ? { geometry, settings } : status === 'demo' ? { status, settings } : { settings });
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-            throw new ConflictError('Only a pending or demo city can be published as a demo. Check list_cities with includePending before retrying.');
+            throw new ConflictError('Only a pending or demo city can be published as a demo. Check list_cities with includePending before retrying. Nothing was saved.');
         }
         throw error;
     }
-    rememberCityRealm(args.cityId, realm);
+    rememberCityRealm(cityId, realm);
+    const { before, after } = outcome;
     const changes: CityChanges = {};
-    if (outcome.changed) {
-        revalidateCityDiscovery(args.cityId, realm);
-        if (geometry !== undefined) {
-            revalidateAfterResponse({ blockingTags: [`city:${args.cityId}:geometry`] });
-            // A saved polygon always has a non-null summary.
-            if (!outcome.after.boundary) throw new Error('Missing boundary after successful write');
-            changes.boundary = { before: outcome.before.boundary, after: outcome.after.boundary };
-        } else {
-            changes.status = { before: outcome.before.status, after: 'demo' };
-        }
+    if (outcome.boundaryChanged) {
+        revalidateAfterResponse({ blockingTags: [`city:${cityId}:geometry`] });
+        // A saved polygon always has a non-null summary.
+        if (!after.boundary) throw new Error('Missing boundary after successful write');
+        changes.boundary = { before: before.boundary, after: after.boundary };
     }
-    return { city: await projectCityProfile(outcome.city, outcome.after.boundary, identity), changed: outcome.changed, changes };
+    if (after.status !== before.status) changes.status = { before: before.status, after: 'demo' };
+    for (const key of CITY_SETTINGS_KEYS) {
+        if (after.settings[key] !== before.settings[key]) Object.assign(changes, { [key]: { before: before.settings[key], after: after.settings[key] } });
+    }
+    if (outcome.changed) revalidateAfterCityWrite({ id: cityId, realm }, { discoveryChanged: Boolean(changes.boundary || changes.status), blocking: true });
+    return { city: await projectCityProfile(outcome.city, after.boundary, identity), changed: outcome.changed, changes };
 }
 
 export async function mcpCreateCity(identity: McpIdentity, args: CreateCityToolArgs) {
@@ -310,22 +307,7 @@ export async function mcpCreateCity(identity: McpIdentity, args: CreateCityToolA
             `The ${realm} realm has no default content language. Pass "language", the language the council meets in: one of ${Object.values(CityLanguage).join(', ')}. A council that meets in another language cannot be added yet.`,
         );
     }
-    const city = await createCityOrConflict({
-        ...CITY_DEFAULTS,
-        id: args.id,
-        name: args.name,
-        name_en: args.name_en,
-        name_municipality: args.name_municipality,
-        name_municipality_en: args.name_municipality_en,
-        timezone: args.timezone,
-        authorityType: args.authorityType,
-        language,
-        realm,
-        logoImage: null,
-        wikipediaId: null,
-        diavgeiaUid: null,
-        population: null,
-    });
+    const city = await createCityOrConflict(newCityData({ ...args, language, realm }));
 
     // The old id list is a 404 for the URL this answer carries, so the next
     // request must not be served from it.
@@ -377,8 +359,8 @@ export async function mcpCreateAdministrativeBody(identity: McpIdentity, { cityI
 }
 
 /**
- * The fields that a body update changed, with the stored value before it. get_city does not show the
- * settings of a body, so the previous value is the one place an assistant can read it, to report or restore it.
+ * The fields that a body update changed, with the stored value before it, so that an assistant can
+ * report the change or restore the value.
  */
 function bodyChanges(edit: Omit<UpdateAdministrativeBodyToolArgs, 'cityId' | 'bodyId'>, before: StoredAdministrativeBody, after: AdministrativeBodyWithSettings) {
     const keys = Object.keys(edit) as (keyof typeof edit)[];

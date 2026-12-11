@@ -1,4 +1,5 @@
 import type { AdministrativeBody, Prisma } from '@prisma/client';
+import { selectOf } from '@/lib/utils/pickFields';
 import type { DecisionConventions } from '@/lib/decisionConventions';
 
 /**
@@ -83,14 +84,27 @@ export const ADMINISTRATIVE_BODY_CONTACT_KEYS = [
 
 export type AdministrativeBodyContactsEdit = Partial<Pick<AdministrativeBody, (typeof ADMINISTRATIVE_BODY_CONTACT_KEYS)[number]>>;
 
+/** The fields that an editor may change, as a select and as a pick mask of a response schema. */
+export const administrativeBodyEditSelect = selectOf(ADMINISTRATIVE_BODY_EDIT_KEYS) satisfies Prisma.AdministrativeBodySelect;
+
 /** The city of a body and the fields that an editor may change, as stored before a write. */
 export const storedAdministrativeBodySelect = {
     cityId: true,
-    ...Object.fromEntries(ADMINISTRATIVE_BODY_EDIT_KEYS.map((key) => [key, true])) as Record<AdministrativeBodyEditKey, true>,
+    ...administrativeBodyEditSelect,
 } satisfies Prisma.AdministrativeBodySelect;
 
 export type StoredAdministrativeBody = Prisma.AdministrativeBodyGetPayload<{
     select: typeof storedAdministrativeBodySelect;
+}>;
+
+/** Each body of a city with the fields that an editor may change, for the editors of the city. */
+export const editableAdministrativeBodySelect = {
+    id: true,
+    ...administrativeBodyEditSelect,
+} satisfies Prisma.AdministrativeBodySelect;
+
+export type EditableAdministrativeBody = Prisma.AdministrativeBodyGetPayload<{
+    select: typeof editableAdministrativeBodySelect;
 }>;
 
 /**

@@ -39,6 +39,7 @@ jest.mock('../../db/administrativeBodies', () => ({
     editAdministrativeBodyDirect: jest.fn(),
 }));
 jest.mock('../../administrativeBodyWrites', () => ({ revalidateAfterBodyWrite: jest.fn() }));
+jest.mock('../../cityWrites', () => ({ revalidateAfterCityWrite: jest.fn() }));
 jest.mock('../realmGuards', () => ({
     assertCitiesInRealm: jest.fn(),
     requireRealmCity: jest.fn(),
@@ -79,7 +80,10 @@ import { completeUpload, startUpload } from '../../uploads';
 import * as cityPopulate from '../../db/cityPopulate';
 import { createAdministrativeBodyDirect, editAdministrativeBodyDirect } from '../../db/administrativeBodies';
 import { revalidateAfterBodyWrite } from '../../administrativeBodyWrites';
+import { revalidateAfterCityWrite } from '../../cityWrites';
 import { requireCityBodies } from '../realmGuards';
+
+const storedCitySettings = { name: 'Λάχολμ', diavgeiaUid: null, supportsNotifications: false };
 
 const ADMIN_TOKEN = { userId: 'u1' } as const;
 // The token of a superadmin account; the route resolved its access.
@@ -115,7 +119,7 @@ const MEETING = { cityId: 'argos', dateTime: '2026-10-05T18:00:00+03:00', proces
 
 beforeEach(() => {
     jest.clearAllMocks();
-    (applyCityUpdateDirect as jest.Mock).mockResolvedValue({ before: { status: 'pending', boundary: null }, after: { status: 'demo', boundary: { geometryType: 'Polygon', polygonCount: 1 } }, changed: true, city: { id: 'laholm' } });
+    (applyCityUpdateDirect as jest.Mock).mockResolvedValue({ before: { status: 'pending', boundary: null, settings: storedCitySettings }, after: { status: 'demo', boundary: null, settings: storedCitySettings }, changed: true, boundaryChanged: false, city: { id: 'laholm' } });
     (projectCityProfile as jest.Mock).mockResolvedValue(cityProfile);
     mockUserFindUnique.mockResolvedValue({ isSuperAdmin: false, administers: [] });
     mockPartyFindMany.mockResolvedValue([]);
@@ -298,8 +302,14 @@ describe('create_city', () => {
         (createCityDirect as jest.Mock).mockImplementation(async data => data);
         await inRealm(Realm.france, () => mcpCreateCity(SUPERADMIN_TOKEN, CITY));
         expect(createCityDirect).toHaveBeenCalledWith(expect.objectContaining({
-            id: 'lyon', realm: 'france', language: 'fr', status: 'pending', logoImage: null,
+            id: 'lyon', realm: 'france', language: 'fr', status: 'pending', logoImage: null, diavgeiaUid: null,
         }));
+    });
+
+    it('saves the Diavgeia uid it is given', async () => {
+        (createCityDirect as jest.Mock).mockImplementation(async data => data);
+        await inRealm(Realm.greece, () => mcpCreateCity(SUPERADMIN_TOKEN, { ...CITY, diavgeiaUid: '6314' }));
+        expect(createCityDirect).toHaveBeenCalledWith(expect.objectContaining({ realm: 'greece', diavgeiaUid: '6314' }));
     });
 
     it('asks for the language on a realm that serves the English UI', async () => {
@@ -351,16 +361,18 @@ describe('update_city realm guard', () => {
         await expect(mcpUpdateCity(SUPERADMIN_TOKEN, args)).rejects.toThrow(NotFoundError);
         expect(applyCityUpdateDirect).not.toHaveBeenCalled();
         expect(revalidateAfterResponse).not.toHaveBeenCalled();
+        expect(revalidateAfterCityWrite).not.toHaveBeenCalled();
     });
 });
 
 describe('update_city demo publication', () => {
     it('returns the current profile without invalidating caches for a no-op', async () => {
         asSuperadmin();
-        (applyCityUpdateDirect as jest.Mock).mockResolvedValue({ before: { status: 'demo', boundary: null }, after: { status: 'demo', boundary: null }, changed: false, city: { id: 'laholm' } });
+        (applyCityUpdateDirect as jest.Mock).mockResolvedValue({ before: { status: 'demo', boundary: null, settings: storedCitySettings }, after: { status: 'demo', boundary: null, settings: storedCitySettings }, changed: false, boundaryChanged: false, city: { id: 'laholm' } });
         expect(await mcpUpdateCity(SUPERADMIN_TOKEN, { cityId: 'laholm', status: 'demo' }))
             .toEqual({ city: cityProfile, changed: false, changes: {} });
         expect(revalidateAfterResponse).not.toHaveBeenCalled();
+        expect(revalidateAfterCityWrite).not.toHaveBeenCalled();
     });
 
     it('promotes across realms, invalidates discovery and returns the city realm URL', async () => {
@@ -368,9 +380,10 @@ describe('update_city demo publication', () => {
         (projectCityProfile as jest.Mock).mockResolvedValue({ ...cityProfile, id: 'mannheim', realm: 'germany', url: 'https://opencouncil.de/mannheim' });
         const result = await inRealm(Realm.greece, () => mcpUpdateCity(SUPERADMIN_TOKEN, { cityId: 'mannheim', status: 'demo' }));
         expect(requireRealmCity).toHaveBeenCalledWith('mannheim');
-        expect(applyCityUpdateDirect).toHaveBeenCalledWith('mannheim', { status: 'demo' });
+        expect(applyCityUpdateDirect).toHaveBeenCalledWith('mannheim', { status: 'demo', settings: {} });
         expect(result).toMatchObject({ city: { id: 'mannheim', status: 'demo', realm: 'germany', url: 'https://opencouncil.de/mannheim' }, changed: true, changes: { status: { before: 'pending', after: 'demo' } } });
-        expect(revalidateAfterResponse).toHaveBeenCalledWith({ blockingTags: ['city', 'cities:all', 'city:mannheim', 'realm:germany:landing-subjects'] });
+        expect(revalidateAfterCityWrite).toHaveBeenCalledWith({ id: 'mannheim', realm: 'germany' }, { discoveryChanged: true, blocking: true });
+        expect(revalidateAfterResponse).not.toHaveBeenCalled();
     });
 
     it.each([null, ADMIN_TOKEN])('refuses callers without superadmin rights before writing (%j)', async identity => {
@@ -381,7 +394,10 @@ describe('update_city demo publication', () => {
     it('reports a missing or ineligible city instead of changing official support', async () => {
         asSuperadmin();
         (applyCityUpdateDirect as jest.Mock).mockRejectedValue(new Prisma.PrismaClientKnownRequestError('no eligible city', { code: 'P2025', clientVersion: 'test' }));
-        await expect(mcpUpdateCity(SUPERADMIN_TOKEN, { cityId: 'mannheim', status: 'demo' })).rejects.toThrow(ConflictError);
+        const refusal = mcpUpdateCity(SUPERADMIN_TOKEN, { cityId: 'mannheim', status: 'demo', name: 'Μάνχαϊμ' });
+        await expect(refusal).rejects.toThrow(ConflictError);
+        // The transaction also rolls back the settings of the same call.
+        await expect(refusal).rejects.toThrow(/Nothing was saved\.$/);
     });
 
     it('passes the realm policy refusal through as the tool error, with nothing invalidated', async () => {
@@ -389,6 +405,25 @@ describe('update_city demo publication', () => {
         const refusal = new ConflictError('Cannot publish "trikala" as a demo: realm greece already has a supported city (Athens).');
         (applyCityUpdateDirect as jest.Mock).mockRejectedValue(refusal);
         await expect(mcpUpdateCity(SUPERADMIN_TOKEN, { cityId: 'trikala', status: 'demo' })).rejects.toBe(refusal);
+        expect(revalidateAfterResponse).not.toHaveBeenCalled();
+        expect(revalidateAfterCityWrite).not.toHaveBeenCalled();
+    });
+});
+
+describe('update_city settings', () => {
+    it('passes the settings to the locked write and reports each changed one', async () => {
+        asSuperadmin();
+        (requireRealmCity as jest.Mock).mockResolvedValue('greece');
+        (applyCityUpdateDirect as jest.Mock).mockResolvedValue({
+            before: { status: 'pending', boundary: null, settings: storedCitySettings },
+            after: { status: 'pending', boundary: null, settings: { ...storedCitySettings, diavgeiaUid: '6314' } },
+            changed: true, boundaryChanged: false, city: { id: 'chalandri' },
+        });
+        const result = await mcpUpdateCity(SUPERADMIN_TOKEN, { cityId: 'chalandri', name: 'Λάχολμ', diavgeiaUid: '6314' });
+        expect(applyCityUpdateDirect).toHaveBeenCalledWith('chalandri', { settings: { name: 'Λάχολμ', diavgeiaUid: '6314' } });
+        expect(result).toEqual({ city: cityProfile, changed: true, changes: { diavgeiaUid: { before: null, after: '6314' } } });
+        expect(revalidateAfterCityWrite).toHaveBeenCalledTimes(1);
+        expect(revalidateAfterCityWrite).toHaveBeenCalledWith({ id: 'chalandri', realm: 'greece' }, { discoveryChanged: false, blocking: true });
         expect(revalidateAfterResponse).not.toHaveBeenCalled();
     });
 });
@@ -398,14 +433,19 @@ describe('update_city boundary', () => {
 
     it('normalizes an exported collection through the existing parser and refreshes discovery', async () => {
         (requireRealmCity as jest.Mock).mockResolvedValue('bosnia');
+        (applyCityUpdateDirect as jest.Mock).mockResolvedValue({
+            before: { status: 'pending', boundary: null, settings: storedCitySettings },
+            after: { status: 'pending', boundary: { geometryType: 'Polygon', polygonCount: 1 }, settings: storedCitySettings },
+            changed: true, boundaryChanged: true, city: { id: 'sarajevo' },
+        });
         const result = await inRealm(Realm.greece, () => mcpUpdateCity(SUPERADMIN_TOKEN, {
             cityId: 'sarajevo', geojson: JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { source: 'official' }, geometry: polygon }] }),
         }));
         expect(applyCityUpdateDirect).toHaveBeenCalledWith('sarajevo', { geometry: {
             ...polygon, coordinates: [[[18.3, 43.8], [18.4, 43.8], [18.4, 43.9], [18.3, 43.8]]],
-        } });
-        expect(result).toMatchObject({ changed: true, changes: { boundary: { before: null, after: { geometryType: 'Polygon', polygonCount: 1 } } } });
-        expect(revalidateAfterResponse).toHaveBeenCalledWith({ blockingTags: ['city', 'cities:all', 'city:sarajevo', 'realm:bosnia:landing-subjects'] });
+        }, settings: {} });
+        expect(result).toEqual(expect.objectContaining({ changed: true, changes: { boundary: { before: null, after: { geometryType: 'Polygon', polygonCount: 1 } } } }));
+        expect(revalidateAfterCityWrite).toHaveBeenCalledWith({ id: 'sarajevo', realm: 'bosnia' }, { discoveryChanged: true, blocking: true });
         expect(revalidateAfterResponse).toHaveBeenCalledWith({ blockingTags: ['city:sarajevo:geometry'] });
     });
 
@@ -423,6 +463,7 @@ describe('update_city boundary', () => {
         (applyCityUpdateDirect as jest.Mock).mockRejectedValueOnce(new Error('Invalid geometry'));
         await expect(mcpUpdateCity(SUPERADMIN_TOKEN, { cityId: 'sarajevo', geojson: JSON.stringify(polygon) })).rejects.toThrow('Invalid geometry');
         expect(revalidateAfterResponse).not.toHaveBeenCalled();
+        expect(revalidateAfterCityWrite).not.toHaveBeenCalled();
     });
 });
 

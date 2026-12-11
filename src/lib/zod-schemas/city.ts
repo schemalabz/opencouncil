@@ -1,8 +1,10 @@
 import * as z from 'zod';
 import { isTimeZone } from '@/lib/formatters/time';
-import { AuthorityType, CityStatus, HighlightCreationPermission, CityLanguage, Realm } from '@prisma/client';
+import { AuthorityType, CityStatus, HighlightCreationPermission, CityLanguage, Realm, type City } from '@prisma/client';
 import { blankToNull, logoFile, queryFlag, stringBoolean, webUrl } from './primitives';
 import { vmsg } from './messages';
+import { CITY_SETTINGS_KEYS, CITY_SUPERADMIN_KEYS } from '@/lib/db/types/city';
+import { definedFields } from '@/lib/utils/pickFields';
 
 // Prisma enum schemas
 export const authorityTypeSchema = z.enum(AuthorityType);
@@ -40,6 +42,37 @@ export const CITY_DEFAULTS = {
   realm: 'greece' as Realm,
 } as const;
 
+type NewCityRow = Omit<City, 'createdAt' | 'updatedAt' | 'peopleOrdering'>;
+
+/**
+ * The columns that a caller may give a new city: its settings, the fields of
+ * a superadmin, and the fields that only a new city has.
+ */
+const NEW_CITY_KEYS = [
+  ...CITY_SETTINGS_KEYS, ...CITY_SUPERADMIN_KEYS, 'id', 'authorityType', 'logoImage', 'wikipediaId', 'population',
+] as const satisfies ReadonlyArray<keyof NewCityRow>;
+
+/** The fields that a new city must name. Every other field takes CITY_DEFAULTS, or null. */
+export type NewCity = Pick<City, 'id' | 'name' | 'name_en' | 'name_municipality' | 'name_municipality_en' | 'timezone'>
+  & Partial<Pick<City, (typeof NEW_CITY_KEYS)[number]>>;
+
+/**
+ * The row of a new city, for every writer of one: the form route and the
+ * create_city tool. A field that the caller leaves undefined takes its default.
+ * A key that is not in NEW_CITY_KEYS stays out: both callers spread a parsed
+ * request into it, and prisma.city.create refuses a key that is not a column.
+ */
+export function newCityData(city: NewCity): NewCityRow {
+  return {
+    ...CITY_DEFAULTS,
+    logoImage: null,
+    wikipediaId: null,
+    diavgeiaUid: null,
+    population: null,
+    ...definedFields(city, NEW_CITY_KEYS),
+  };
+}
+
 // The id is part of every URL of the city.
 export const cityIdSchema = z.string().min(2, {
   error: vmsg('cityIdMin2'),
@@ -76,10 +109,23 @@ export const baseCityFields = {
   realm: realmSchema,
 };
 
+/**
+ * The uid of an organization on Diavgeia, e.g. "6314" for ΔΗΜΟΣ ΧΑΛΑΝΔΡΙΟΥ.
+ * Every uid of its open data API (/opendata/organizations.json) is digits.
+ */
+export const diavgeiaUidValue = z.string().trim().regex(/^\d+$/, {
+  error: vmsg('diavgeiaUidFormat'),
+});
+
+// In a form, an empty field, or one of spaces only, means no uid.
+const diavgeiaUidOrBlank = z.string().trim().regex(/^\d*$/, {
+  error: vmsg('diavgeiaUidFormat'),
+});
+
 // Base schema for frontend forms (React Hook Form) — uses booleans directly
 export const baseCityFormSchema = z.object({
   ...baseCityFields,
-  diavgeiaUid: z.string().optional(),
+  diavgeiaUid: diavgeiaUidOrBlank.optional(),
 });
 
 // Base schema for FormData (backend API routes) — transforms strings to booleans
@@ -88,7 +134,7 @@ export const baseCityFormDataSchema = z.object({
   authorityType: authorityTypeSchema,
   supportsNotifications: stringBoolean,
   consultationsEnabled: stringBoolean,
-  diavgeiaUid: blankToNull(z.string()),
+  diavgeiaUid: blankToNull(diavgeiaUidOrBlank),
   // Pasted boundary GeoJSON, still as text: routes parse it with
   // parseBoundaryInput (shared with the form) and write via PostGIS.
   // Absent/empty = leave the stored geometry unchanged.

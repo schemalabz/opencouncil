@@ -1,5 +1,6 @@
 import type { AdministrativeBodyType, AuthorityType, CouncilMeeting, MeetingFormat, MeetingKind, MeetingScheduleStatus, Prisma, Realm } from '@prisma/client';
 import { authorityRequiresMeetingBody } from '@/lib/utils/authority';
+import { definedFields } from '@/lib/utils/pickFields';
 
 /** The columns of a meeting that the lifecycle rules read, as they will be after the write. */
 export interface MeetingRecordState {
@@ -100,16 +101,16 @@ export const MEETING_RECORD_INPUT_KEYS = [
 export type MeetingRecordInput = Partial<Pick<CouncilMeeting, (typeof MEETING_RECORD_INPUT_KEYS)[number]>>;
 
 /** The free-text facts: an empty value clears them, whichever writer sends it. */
-const FREE_TEXT_KEYS = new Set<string>(['place', 'scheduleStatusReason']);
+const FREE_TEXT_KEYS = ['place', 'scheduleStatusReason'] as const satisfies ReadonlyArray<(typeof MEETING_RECORD_INPUT_KEYS)[number]>;
 
 /** The record facts of a request, without the keys that it left out. */
 export function pickRecordInput(input: MeetingRecordInput): MeetingRecordInput {
-    return Object.fromEntries(
-        MEETING_RECORD_INPUT_KEYS.filter((key) => input[key] !== undefined).map((key) => {
-            const value = input[key];
-            return [key, FREE_TEXT_KEYS.has(key) && typeof value === 'string' ? value.trim() || null : value];
-        }),
-    ) as MeetingRecordInput;
+    const picked: MeetingRecordInput = definedFields(input, MEETING_RECORD_INPUT_KEYS);
+    for (const key of FREE_TEXT_KEYS) {
+        const value = picked[key];
+        if (typeof value === 'string') picked[key] = value.trim() || null;
+    }
+    return picked;
 }
 
 /**

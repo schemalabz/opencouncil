@@ -115,6 +115,12 @@ describe('update_city through the SDK', () => {
         expect(mcpUpdateCity).toHaveBeenCalledWith(null, { cityId: 'sarajevo', geojson });
     });
 
+    it('accepts a setting with a boundary, and null to clear the Diavgeia uid', async () => {
+        const result = await mcp.call('update_city', { cityId: 'sarajevo', geojson: '{}', name: 'Sarajevo', diavgeiaUid: null });
+        expect(result.isError).not.toBe(true);
+        expect(mcpUpdateCity).toHaveBeenCalledWith(null, { cityId: 'sarajevo', geojson: '{}', name: 'Sarajevo', diavgeiaUid: null });
+    });
+
     it('accepts demo publication', async () => {
         const result = await mcp.call('update_city', { cityId: 'mannheim', status: 'demo' });
         expect(result.isError).not.toBe(true);
@@ -128,8 +134,10 @@ describe('update_city through the SDK', () => {
         { cityId: 'sarajevo', status: 'pending' },
         { cityId: 'sarajevo', status: 'demo', released: true },
         { cityId: 'sarajevo', geojson: '{}', status: 'demo' },
-        { cityId: 'sarajevo', geojson: '{}', name: 'Other city' },
         { cityId: 'sarajevo', geojson: null },
+        { cityId: 'sarajevo', realm: 'poland' },
+        { cityId: 'sarajevo', language: 'en' },
+        { cityId: 'sarajevo', diavgeiaUid: 'ΔΗΜΟΣ ΣΑΡΑΓΙΕΒΟΥ' },
     ])('rejects empty, unsupported or mixed edits before the handler (%j)', async args => {
         expect((await mcp.call('update_city', args)).isError).toBe(true);
         expect(mcpUpdateCity).not.toHaveBeenCalled();

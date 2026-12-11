@@ -165,7 +165,8 @@ export function registerOpenCouncilServer(server: McpServer) {
             _meta: category('discovery'),
             description:
                 'Fetch the full content of a single record by id. Accepts a subject id (default), or ' +
-                'prefixed ids: "city:{cityId}", "person:{personId}", "party:{partyId}", "meeting:{cityId}/{meetingId}".',
+                'prefixed ids: "city:{cityId}", "person:{personId}", "party:{partyId}", "meeting:{cityId}/{meetingId}". ' +
+                '"city:{cityId}" returns the get_city profile, with its `admin` block for a superadmin or an admin of the city.',
             inputSchema: z.object({
                 id: z.string().min(1),
             }),
@@ -202,7 +203,8 @@ export function registerOpenCouncilServer(server: McpServer) {
                 'Each body carries the id that list_meetings and search filter by, and its tier. A secondary body ' +
                 '(every youth council, by default) shows its meetings only when you pass `tier` or its id; a body type narrows inside the tier. ' +
                 'Includes status, realm, language, timezone, ' +
-                'official names and compact boundary metadata; null boundary means no outline is stored.',
+                'official names and compact boundary metadata; null boundary means no outline is stored. ' +
+                'For a superadmin or an admin of the city, not for the admin of one body, `admin` holds the stored settings of the city and of each body.',
             inputSchema: getCityToolInput,
             outputSchema: cityProfileSchema,
         },

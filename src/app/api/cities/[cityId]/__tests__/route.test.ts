@@ -16,8 +16,9 @@ jest.mock('@/lib/db/cityMessages', () => ({
 }));
 jest.mock('@/lib/db/citiesAdmin', () => ({
     assertDemoChangeAllowed: jest.fn(),
-    editCityDirect: jest.fn().mockResolvedValue({ id: 'athens' }),
+    editCityDirect: jest.fn(),
 }));
+jest.mock('@/lib/cityWrites', () => ({ revalidateAfterCityWrite: jest.fn() }));
 jest.mock('@/lib/s3', () => ({ uploadFile: jest.fn().mockResolvedValue({ url: 'https://cdn.example.com/logo.png' }) }));
 const order: string[] = [];
 jest.mock('@/lib/db/voiceprintsDelete', () => ({
@@ -32,7 +33,15 @@ import { ConflictError } from '@/lib/api/errors';
 import { deleteVoiceDataWithoutConsent } from '@/lib/db/voiceprintsDelete';
 import { deleteCityMessage, upsertCityMessage } from '@/lib/db/cityMessages';
 import { uploadFile } from '@/lib/s3';
-import { revalidateTag } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { revalidateAfterCityWrite } from '@/lib/cityWrites';
+import type { City } from '@prisma/client';
+
+const STORED = { status: 'pending', realm: 'greece' } as const;
+// What editCityDirect returns: the row after the write, and its status and realm before it.
+function written(after: Partial<City> = {}) {
+    jest.mocked(editCityDirect).mockResolvedValue({ city: { id: 'athens', ...STORED, ...after } as City, before: STORED });
+}
 
 function put(fields: Record<string, string | File>) {
     const formData = new FormData();
@@ -56,7 +65,10 @@ const MESSAGE = {
 };
 
 describe('PUT /api/cities/[cityId]', () => {
-    beforeEach(() => jest.clearAllMocks());
+    beforeEach(() => {
+        jest.clearAllMocks();
+        written();
+    });
 
     it('answers 401 without a session and 403 to a signed-in user without the right', async () => {
         jest.mocked(isUserAuthorizedToEdit).mockResolvedValueOnce(false);
@@ -125,6 +137,47 @@ describe('PUT /api/cities/[cityId]', () => {
         expect(upsertCityMessage).not.toHaveBeenCalled();
     });
 
+    // What CityForm sends on an edit: every setting, the superadmin fields,
+    // the kind and the id, and an empty string for a blank uid.
+    const FORM = {
+        name: 'Αθήνα',
+        name_en: 'Athens',
+        name_municipality: 'Δήμος Αθηναίων',
+        name_municipality_en: 'Municipality of Athens',
+        timezone: 'Europe/Athens',
+        id: 'athens',
+        authorityType: 'municipality',
+        status: 'demo',
+        supportsNotifications: 'true',
+        consultationsEnabled: 'false',
+        highlightCreationPermission: 'EVERYONE',
+        diavgeiaUid: '',
+        language: 'fr',
+        realm: 'cyprus',
+    };
+    const SETTINGS = {
+        name: 'Αθήνα',
+        name_en: 'Athens',
+        name_municipality: 'Δήμος Αθηναίων',
+        name_municipality_en: 'Municipality of Athens',
+        timezone: 'Europe/Athens',
+        supportsNotifications: true,
+        consultationsEnabled: false,
+        highlightCreationPermission: 'EVERYONE',
+        diavgeiaUid: null,
+    };
+
+    it('writes every setting of the form for a city admin, and no superadmin field', async () => {
+        jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
+        expect((await put(FORM)).status).toBe(200);
+        expect(editCityDirect).toHaveBeenCalledWith('athens', SETTINGS);
+    });
+
+    it('writes every setting of the form and the superadmin fields for a superadmin', async () => {
+        expect((await put(FORM)).status).toBe(200);
+        expect(editCityDirect).toHaveBeenCalledWith('athens', { ...SETTINGS, status: 'demo', language: 'fr', realm: 'cyprus' });
+    });
+
     it('removes the logo on removeLogoImage=true', async () => {
         await put({ removeLogoImage: 'true' });
         expect(editCityDirect).toHaveBeenCalledWith('athens', { logoImage: null });
@@ -154,7 +207,10 @@ describe('PUT /api/cities/[cityId]', () => {
 });
 
 describe('PUT /api/cities/[cityId] demo policy', () => {
-    beforeEach(() => jest.clearAllMocks());
+    beforeEach(() => {
+        jest.clearAllMocks();
+        written();
+    });
 
     it('checks the demo rule before the upload, with the fields the form sent', async () => {
         const response = await put({ status: 'demo', realm: 'cyprus' });
@@ -184,6 +240,55 @@ describe('PUT /api/cities/[cityId] demo policy', () => {
         expect((await put({ status: 'demo' })).status).toBe(200);
         expect(assertDemoChangeAllowed).not.toHaveBeenCalled();
         expect(editCityDirect).toHaveBeenCalledWith('athens', {});
+    });
+});
+
+describe('PUT /api/cities/[cityId] cache refresh', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        written();
+    });
+
+    const square = JSON.stringify({ type: 'Polygon', coordinates: [[[23.7, 37.9], [23.8, 37.9], [23.8, 38.0], [23.7, 37.9]]] });
+
+    it('refreshes the city and its realm through the shared refresh, with the message and the layout of the city', async () => {
+        written({ name: 'Αθήνα' });
+        const response = await put({ name: 'Αθήνα' });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ id: 'athens', status: 'pending', realm: 'greece', name: 'Αθήνα' });
+        expect(revalidateAfterCityWrite).toHaveBeenCalledTimes(1);
+        expect(revalidateAfterCityWrite).toHaveBeenCalledWith(expect.objectContaining({ id: 'athens', realm: 'greece' }), { discoveryChanged: false, blocking: false });
+        expect(revalidateTag).toHaveBeenCalledWith('city:athens:message', 'max');
+        expect(revalidatePath).toHaveBeenCalledWith('/athens', 'layout');
+    });
+
+    it('refreshes the location map of the cities after a boundary paste', async () => {
+        expect((await put({ geometry: square })).status).toBe(200);
+        expect(revalidateAfterCityWrite).toHaveBeenCalledWith(expect.objectContaining({ id: 'athens' }), { discoveryChanged: true, blocking: false });
+    });
+
+    it('refreshes the location map of the cities after a status change', async () => {
+        written({ status: 'demo' });
+        expect((await put({ status: 'demo' })).status).toBe(200);
+        expect(revalidateAfterCityWrite).toHaveBeenCalledWith(expect.objectContaining({ id: 'athens' }), { discoveryChanged: true, blocking: false });
+    });
+
+    it('refreshes the realm of the city after the write, and the location map, after a realm change', async () => {
+        written({ realm: 'cyprus' });
+        expect((await put({ realm: 'cyprus' })).status).toBe(200);
+        expect(revalidateAfterCityWrite).toHaveBeenCalledWith(expect.objectContaining({ id: 'athens', realm: 'cyprus' }), { discoveryChanged: true, blocking: false });
+    });
+
+    it('leaves the location map when the form sends the stored status and realm', async () => {
+        expect((await put({ status: 'pending', realm: 'greece', name: 'Αθήνα' })).status).toBe(200);
+        expect(revalidateAfterCityWrite).toHaveBeenCalledWith(expect.objectContaining({ id: 'athens' }), { discoveryChanged: false, blocking: false });
+    });
+
+    it('refreshes nothing when the write fails', async () => {
+        jest.mocked(editCityDirect).mockRejectedValueOnce(new Error('connection lost'));
+        expect((await put({ name: 'Αθήνα' })).status).toBe(500);
+        expect(revalidateAfterCityWrite).not.toHaveBeenCalled();
+        expect(revalidatePath).not.toHaveBeenCalled();
     });
 });
 

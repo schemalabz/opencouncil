@@ -15,6 +15,7 @@
     "colorHex": "La couleur doit être un code hexadécimal, par exemple #1A73E8.",
     "cityIdMin2": "L'identifiant doit contenir au moins 2 caractères.",
     "cityIdFormat": "L'identifiant ne doit contenir que des lettres minuscules a-z et des tirets.",
+    "diavgeiaUidFormat": "L'UID Diavgeia ne doit contenir que des chiffres.",
     "cityNameMin2": "Le nom de la ville doit contenir au moins 2 caractères.",
     "cityNameEnMin2": "Le nom de la ville (en anglais) doit contenir au moins 2 caractères.",
     "municipalityNameMin2": "Le nom de la commune doit contenir au moins 2 caractères.",

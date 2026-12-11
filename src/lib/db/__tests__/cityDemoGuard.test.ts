@@ -5,6 +5,7 @@ import { applyCityUpdateDirect, assertDemoAllowed, assertDemoChangeAllowed, crea
 const mockFindFirst = jest.fn();
 const mockUpdate = jest.fn();
 const mockFindUnique = jest.fn();
+const mockFindSettings = jest.fn();
 const mockCreate = jest.fn();
 const mockQueryRaw = jest.fn();
 // Built inside the factory: jest hoists it above every `const` of this file,
@@ -15,6 +16,7 @@ jest.mock('../prisma', () => {
             findFirst: (...args: unknown[]) => mockFindFirst(...args),
             update: (...args: unknown[]) => mockUpdate(...args),
             findUnique: (...args: unknown[]) => mockFindUnique(...args),
+            findUniqueOrThrow: (...args: unknown[]) => mockFindSettings(...args),
             create: (...args: unknown[]) => mockCreate(...args),
         },
         $queryRaw: (...args: unknown[]) => mockQueryRaw(...args),
@@ -24,6 +26,9 @@ jest.mock('../prisma', () => {
 });
 
 beforeEach(() => jest.clearAllMocks());
+
+// The settings that the locked transaction reads before a write.
+const storedSettings = { name: 'Μάνχαϊμ', diavgeiaUid: null, supportsNotifications: false };
 
 describe('assertDemoAllowed', () => {
     it('refuses a realm that already has a supported city, and names it', async () => {
@@ -106,18 +111,27 @@ describe('assertDemoChangeAllowed', () => {
 
 describe('editCityDirect', () => {
     it('refuses before the write when the change publishes into a realm with a supported city', async () => {
-        mockFindUnique.mockResolvedValueOnce({ status: 'pending', realm: 'greece' });
+        mockFindUnique.mockResolvedValue({ status: 'pending', realm: 'greece' });
         mockFindFirst.mockResolvedValue({ id: 'athens', name_en: 'Athens' });
         await expect(editCityDirect('trikala', { status: 'demo' })).rejects.toBeInstanceOf(ConflictError);
         expect(mockUpdate).not.toHaveBeenCalled();
     });
 
-    it('writes when the rule allows the change', async () => {
-        mockFindUnique.mockResolvedValueOnce({ status: 'pending', realm: 'germany' });
+    it('writes when the rule allows the change, and returns the status and the realm before it', async () => {
+        mockFindUnique.mockResolvedValue({ status: 'pending', realm: 'germany' });
         mockFindFirst.mockResolvedValue(null);
-        mockUpdate.mockResolvedValue({ id: 'mannheim', status: 'demo' });
-        await expect(editCityDirect('mannheim', { status: 'demo', name: 'Mannheim' })).resolves.toMatchObject({ status: 'demo' });
+        mockUpdate.mockResolvedValue({ id: 'mannheim', status: 'demo', realm: 'germany' });
+        await expect(editCityDirect('mannheim', { status: 'demo', name: 'Mannheim' })).resolves.toEqual({
+            city: { id: 'mannheim', status: 'demo', realm: 'germany' },
+            before: { status: 'pending', realm: 'germany' },
+        });
         expect(mockUpdate).toHaveBeenCalledWith({ where: { id: 'mannheim' }, data: { status: 'demo', name: 'Mannheim' } });
+    });
+
+    it('refuses an unknown city with NotFoundError and writes nothing', async () => {
+        mockFindUnique.mockResolvedValue(null);
+        await expect(editCityDirect('missing', { name: 'x' })).rejects.toBeInstanceOf(NotFoundError);
+        expect(mockUpdate).not.toHaveBeenCalled();
     });
 });
 
@@ -169,5 +183,34 @@ describe('applyCityUpdateDirect with status demo', () => {
         await expect(applyCityUpdateDirect('mannheim', { status: 'demo' })).resolves.toMatchObject({ changed: false });
         expect(mockFindFirst).not.toHaveBeenCalled();
         expect(mockUpdate).not.toHaveBeenCalled();
+    });
+});
+
+describe('applyCityUpdateDirect with settings', () => {
+    beforeEach(() => {
+        mockQueryRaw
+            .mockResolvedValueOnce([{ status: 'pending', realm: 'greece' }])
+            .mockResolvedValueOnce([]);
+        mockFindSettings.mockResolvedValue(storedSettings);
+    });
+
+    it('writes only the settings that differ, and never publishes the city', async () => {
+        mockFindUnique.mockResolvedValue({ ...storedSettings, id: 'mannheim', status: 'pending', diavgeiaUid: '6314' });
+        const outcome = await applyCityUpdateDirect('mannheim', { settings: { name: 'Μάνχαϊμ', diavgeiaUid: '6314' } });
+        expect(mockUpdate).toHaveBeenCalledTimes(1);
+        expect(mockUpdate).toHaveBeenCalledWith({ where: { id: 'mannheim' }, data: { diavgeiaUid: '6314' } });
+        expect(mockFindFirst).not.toHaveBeenCalled();
+        expect(outcome).toMatchObject({
+            changed: true, boundaryChanged: false,
+            before: { status: 'pending', settings: { diavgeiaUid: null } },
+            after: { status: 'pending', settings: { diavgeiaUid: '6314' } },
+        });
+    });
+
+    it('writes nothing for a retry with the stored values', async () => {
+        mockFindUnique.mockResolvedValue({ ...storedSettings, id: 'mannheim', status: 'pending' });
+        const outcome = await applyCityUpdateDirect('mannheim', { settings: { name: 'Μάνχαϊμ', diavgeiaUid: null } });
+        expect(mockUpdate).not.toHaveBeenCalled();
+        expect(outcome.changed).toBe(false);
     });
 });

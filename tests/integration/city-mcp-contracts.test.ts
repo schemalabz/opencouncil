@@ -10,8 +10,10 @@ import { cityProfileSchema, updateCityResultSchema } from '@/lib/mcp/citySchemas
 import { parseBoundaryInput } from '@/lib/utils/geojson';
 import { Realm } from '@prisma/client';
 import { mcpRealmStore, requestContext } from '@/lib/mcp/realm-context';
+import { resolveAdminAccess } from '@/lib/mcp/adminAccess';
+import { citySettingsSelect } from '@/lib/db/types/city';
 import { resetDatabase } from '../helpers/test-db';
-import { createCity, createUser } from '../helpers/factories';
+import { createAdministrativeBody, createCity, createMeeting, createUser } from '../helpers/factories';
 
 const polygon: GeoJSON.Polygon = { type: 'Polygon', coordinates: [[[23, 38], [24, 38], [24, 39], [23, 38]]] };
 const reversed: GeoJSON.Polygon = { type: 'Polygon', coordinates: [[[23, 38], [24, 39], [24, 38], [23, 38]]] };
@@ -19,6 +21,12 @@ let identity: { userId: string };
 const asRequest = <T>(fn: () => Promise<T>) => mcpRealmStore.run(requestContext(Realm.greece, 'opencouncil.gr', identity, {
     adminAccess: { superadmin: true, cityIds: new Set(), bodyIds: new Set() },
 }), fn);
+// A read with the access that the route resolves for the caller.
+const readCity = async (cityId: string, caller: { userId: string }) => mcpRealmStore.run(
+    requestContext(Realm.greece, 'opencouncil.gr', caller, { adminAccess: await resolveAdminAccess(caller) }),
+    () => mcpGetCity(cityId, caller),
+);
+const bodyIds = (bodies: { id: string }[] | undefined) => bodies?.map(body => body.id);
 
 beforeEach(async () => {
     await resetDatabase(prisma);
@@ -93,4 +101,71 @@ it('normalizes an open ring before comparison and refuses invalid input without 
     expect((await applyCityUpdateDirect('contract-city', { geometry: polygon })).changed).toBe(false);
     await expect(asRequest(() => mcpUpdateCity(identity, { cityId: 'contract-city', geojson: '{' }))).rejects.toThrow('Invalid boundary GeoJSON');
     expect(await getCityBoundarySummary('contract-city')).toEqual({ geometryType: 'Polygon', polygonCount: 1 });
+});
+
+it('saves settings with a boundary, reports each change, and writes nothing on a retry', async () => {
+    const edit = { cityId: 'contract-city', geojson: JSON.stringify(polygon), name_en: 'Contract City', diavgeiaUid: '6314', supportsNotifications: true };
+    const first = updateCityResultSchema.parse(await asRequest(() => mcpUpdateCity(identity, edit)));
+    expect(first.changes).toMatchObject({
+        boundary: { before: null },
+        diavgeiaUid: { before: null, after: '6314' },
+        supportsNotifications: { before: false, after: true },
+    });
+    expect(first.city).toMatchObject({ status: 'pending', name_en: 'Contract City', admin: { settings: { diavgeiaUid: '6314', supportsNotifications: true } } });
+    const before = await prisma.city.findUniqueOrThrow({ where: { id: 'contract-city' } });
+    const retry = await asRequest(() => mcpUpdateCity(identity, edit));
+    expect(retry).toMatchObject({ changed: false, changes: {} });
+    expect((await prisma.city.findUniqueOrThrow({ where: { id: 'contract-city' } })).updatedAt).toEqual(before.updatedAt);
+    const cleared = await asRequest(() => mcpUpdateCity(identity, { cityId: 'contract-city', diavgeiaUid: null }));
+    expect(cleared.changes).toEqual({ diavgeiaUid: { before: '6314', after: null } });
+});
+
+it('saves every setting that update_city takes', async () => {
+    const settings = {
+        name: 'Πόλη', name_en: 'Contract Town', name_municipality: 'Δήμος Πόλης', name_municipality_en: 'Municipality of Contract Town',
+        timezone: 'Europe/Paris', supportsNotifications: true, consultationsEnabled: true, highlightCreationPermission: 'EVERYONE', diavgeiaUid: '6314',
+    } as const;
+    const result = updateCityResultSchema.parse(await asRequest(() => mcpUpdateCity(identity, { cityId: 'contract-city', ...settings })));
+    expect(Object.keys(result.changes).sort()).toEqual(Object.keys(settings).sort());
+    expect(result.city.admin?.settings).toEqual(settings);
+    expect(await prisma.city.findUniqueOrThrow({ where: { id: 'contract-city' }, select: citySettingsSelect })).toEqual(settings);
+});
+
+it('shows the admin block to an editor of the city only', async () => {
+    await prisma.administrativeBody.create({ data: { id: 'contract-council', cityId: 'contract-city', name: 'Δημοτικό Συμβούλιο', name_en: 'Council', type: 'council', tier: 'primary', diavgeiaUnitIds: ['12345'] } });
+    const editor = await asRequest(() => mcpGetCity('contract-city', identity));
+    expect(cityProfileSchema.parse(editor).admin).toMatchObject({
+        settings: { diavgeiaUid: null, timezone: 'Europe/Athens' },
+        administrativeBodies: [{ id: 'contract-council', diavgeiaUnitIds: ['12345'] }],
+    });
+    const reader = { userId: (await createUser('reader@test.example')).id };
+    expect(await asRequest(() => mcpGetCity('contract-city', reader))).not.toHaveProperty('admin');
+    expect(await asRequest(() => mcpGetCity('contract-city', null))).not.toHaveProperty('admin');
+});
+
+it('gives the admin block to the editors of the city, with the bodies of that city only', async () => {
+    await createCity({ id: 'other-city', status: 'pending' });
+    await createAdministrativeBody('contract-city', { id: 'contract-council', type: 'council' });
+    await createAdministrativeBody('contract-city', { id: 'contract-committee', type: 'committee' });
+    await createAdministrativeBody('other-city', { id: 'other-council', type: 'council' });
+    await createMeeting('contract-city', { id: 'contract-meeting', administrativeBodyId: 'contract-council', released: true });
+    await createMeeting('other-city', { id: 'other-meeting', administrativeBodyId: 'other-council', released: true });
+    const cityAdmin = { userId: (await createUser('city-admin@test.example', { administers: { create: { cityId: 'contract-city' } } })).id };
+    const bodyAdmin = { userId: (await createUser('body-admin@test.example', { administers: { create: { administrativeBodyId: 'contract-council' } } })).id };
+
+    for (const editor of [identity, cityAdmin]) {
+        const profile = cityProfileSchema.parse(await readCity('contract-city', editor));
+        expect(bodyIds(profile.admin?.administrativeBodies)).toEqual(['contract-council', 'contract-committee']);
+        expect(bodyIds(profile.administrativeBodies)).toEqual(['contract-council', 'contract-committee']);
+    }
+
+    // The admin of one body edits that body, not the city. Without the block,
+    // the bodies are the ones with a released meeting.
+    const ofBodyAdmin = await readCity('contract-city', bodyAdmin);
+    expect(ofBodyAdmin).not.toHaveProperty('admin');
+    expect(bodyIds(ofBodyAdmin.administrativeBodies)).toEqual(['contract-council']);
+
+    const ofOtherCity = await readCity('other-city', cityAdmin);
+    expect(ofOtherCity).not.toHaveProperty('admin');
+    expect(bodyIds(ofOtherCity.administrativeBodies)).toEqual(['other-council']);
 });
