@@ -97,6 +97,36 @@ describe('PlacePicker', () => {
         expect(onAdd).toHaveBeenCalledWith(located);
     });
 
+    it.each([
+        ['limitExceeded', 'locationSearchUnavailable'],
+        ['unavailable', 'places.locateFailed'],
+    ] as const)('shows the appropriate message for reverse geocoding failure %s', async (reason, message) => {
+        const onAdd = jest.fn();
+        render(<PlacePicker city={city} locations={[]} onAdd={onAdd} onRemove={jest.fn()} />);
+
+        fireEvent.click(await screen.findByRole('button', { name: 'places.locate' }));
+        await act(async () => {
+            resolveGeocode({ ok: false, reason });
+        });
+
+        expect(screen.getByRole('alert')).toHaveTextContent(message);
+        expect(onAdd).not.toHaveBeenCalled();
+    });
+
+    it('shows the generic message when the browser cannot determine the position', async () => {
+        const getCurrentPosition = jest.spyOn(navigator.geolocation, 'getCurrentPosition');
+        getCurrentPosition.mockImplementation((_success, failure) => {
+            failure?.({ code: 2, PERMISSION_DENIED: 1 } as GeolocationPositionError);
+        });
+        const onAdd = jest.fn();
+        render(<PlacePicker city={city} locations={[]} onAdd={onAdd} onRemove={jest.fn()} />);
+
+        fireEvent.click(await screen.findByRole('button', { name: 'places.locate' }));
+
+        expect(screen.getByRole('alert')).toHaveTextContent('places.locateFailed');
+        expect(onAdd).not.toHaveBeenCalled();
+    });
+
     it('moves through the suggestions with the arrow keys, wrapping at both ends, and picks with Enter', async () => {
         const onAdd = jest.fn();
         render(<PlacePicker city={city} locations={[]} onAdd={onAdd} onRemove={jest.fn()} />);
