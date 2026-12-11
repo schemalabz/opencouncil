@@ -5,6 +5,7 @@ import {
     createAdministrativeBodyToolInput,
     createMeetingToolInput,
     createTopicsToolInput,
+    linkDecisionToolInput,
     MAX_TOPICS_PER_CALL,
     startTaskToolInput,
     updateAdministrativeBodyToolInput,
@@ -114,6 +115,23 @@ describe('start_task', () => {
         expect(summarize.success).toBe(false);
         expect(summarize.error?.issues[0]).toMatchObject({ path: ['fast'], message: 'fast applies to transcribe only' });
     });
+
+    it('takes lookupAdas on pollDecisions only, and no force there', () => {
+        const base = { cityId: 'chania', meetingId: 'm1' };
+        expect(startTaskToolInput.parse({ ...base, type: 'pollDecisions' })).toMatchObject({ type: 'pollDecisions', force: false });
+        expect(startTaskToolInput.safeParse({ ...base, type: 'summarize', lookupAdas: ['ΨΡΩ4Ω9Ρ-ΛΞΛ'] }).error?.issues[0])
+            .toMatchObject({ path: ['lookupAdas'], message: 'lookupAdas applies to pollDecisions only' });
+        expect(startTaskToolInput.safeParse({ ...base, type: 'pollDecisions', force: true }).error?.issues[0])
+            .toMatchObject({ path: ['force'] });
+    });
+
+    it('brings a typed ΑΔΑ to Diavgeia\'s form and refuses a value that is not an ΑΔΑ', () => {
+        const base = { cityId: 'chania', meetingId: 'm1', type: 'pollDecisions' };
+        // Latin letters that look Greek, in lowercase, as a person types them.
+        expect(startTaskToolInput.parse({ ...base, lookupAdas: ['9ezpΩ9Ρ-9ΝΞ'] })).toMatchObject({ lookupAdas: ['9ΕΖΡΩ9Ρ-9ΝΞ'] });
+        expect(startTaskToolInput.safeParse({ ...base, lookupAdas: ['not an ada'] }).error?.issues[0].message).toMatch(/is not an ΑΔΑ/);
+        expect(startTaskToolInput.safeParse({ ...base, lookupAdas: [] }).success).toBe(false);
+    });
 });
 
 describe('the MCP body tools, the REST body routes and populate_city', () => {
@@ -161,3 +179,30 @@ describe('the MCP body tools, the REST body routes and populate_city', () => {
     });
 });
 
+describe('link_decision', () => {
+    const base = { cityId: 'vrilissia', meetingId: 'm1', subjectId: 's1' };
+
+    it('names the decision one way: a candidate, or a document', () => {
+        expect(linkDecisionToolInput.safeParse({ ...base, candidateId: 'c1' }).success).toBe(true);
+        expect(linkDecisionToolInput.safeParse({ ...base, pdfUrl: 'https://vrilissia.gr/116.pdf', decisionNumber: '116/2026' }).success).toBe(true);
+        expect(linkDecisionToolInput.safeParse(base).error?.issues[0].path).toEqual(['candidateId']);
+        expect(linkDecisionToolInput.safeParse({ ...base, candidateId: 'c1', pdfUrl: 'https://d/1' }).error?.issues[0])
+            .toMatchObject({ path: ['pdfUrl'], message: 'pdfUrl does not apply when candidateId is given' });
+    });
+
+    it('takes an http(s) link only', () => {
+        expect(linkDecisionToolInput.safeParse({ ...base, pdfUrl: 'javascript:alert(1)' }).success).toBe(false);
+    });
+
+    it('refuses an ΑΔΑ, and names the lookup and the candidate in its place', () => {
+        for (const input of [
+            { ...base, pdfUrl: 'https://d/1', ada: '9ΕΖΡΩ9Ρ-9ΝΞ' },
+            { ...base, pdfUrl: 'https://d/2', decisionNumber: '116/2026', ada: '9ΕΖΡΩ9Ρ-9ΝΞ', replace: true },
+            { ...base, candidateId: 'c1', ada: '9ΕΖΡΩ9Ρ-9ΝΞ' },
+        ]) {
+            const result = linkDecisionToolInput.safeParse(input);
+            expect(result.success).toBe(false);
+            expect(result.error?.issues.map(issue => issue.message).join('\n')).toMatch(/lookupAdas[\s\S]*candidateId/);
+        }
+    });
+});

@@ -9,7 +9,7 @@ import { readingStatesFacts } from "@/lib/derivation";
 import { startTask } from "./tasks";
 import { after } from "next/server";
 import prisma from "@/lib/db/prisma";
-import { Prisma } from "@prisma/client";
+import { Prisma, type TaskStatus } from "@prisma/client";
 import * as z from "zod";
 import { TAKES_PLACE_WHERE, takesPlace } from "@/lib/meetingLifecycleRules";
 
@@ -33,7 +33,9 @@ import { shouldSkipPolling, getBackoffState, TAKES_DECISIONS_WHERE, pendingPollT
 import { orderForPolling } from "./pollableMeetings";
 import { sendPollDecisionsBatchStartedAlert, sendPollDecisionsBatchCompletedAlert } from "@/lib/discord";
 import { agendaItemTitleOrName, isRecordSubject } from "@/lib/utils/subjects";
-import { normalizeAda } from "@/lib/utils/ada";
+import { diavgeiaAda } from "@/lib/zod-schemas/primitives";
+import { MAX_LOOKUP_ADAS } from "./startableTasks";
+import { BadRequestError, ForbiddenError, NotFoundError } from "@/lib/api/errors";
 import { sendReadyDocuments } from "@/lib/documents/automatic";
 
 /** A manual poll either starts, or finds one already running for the meeting. */
@@ -43,36 +45,46 @@ export type PollStart =
 
 // A Server Action has no runtime types. The ADAs reach the Diavgeia client on
 // the task server, so only a value in Diavgeia's own ADA form passes.
-const adaSchema = z.string().transform((value, ctx) => {
-    const ada = normalizeAda(value);
-    if (ada === null) {
-        ctx.addIssue({ code: 'custom', message: 'must be a Diavgeia ADA' });
-        return z.NEVER;
-    }
-    return ada;
-});
 const pollOptionsSchema = z.object({
     forceExtract: z.boolean().optional(),
-    lookupAdas: z.array(adaSchema).max(50).optional(),
+    lookupAdas: z.array(diavgeiaAda()).max(MAX_LOOKUP_ADAS).optional(),
 }).optional();
 
+export type PollOptions = { forceExtract?: boolean; lookupAdas?: string[] };
+
+/**
+ * The manual poll of the decisions page: the session must administer the
+ * city. The plain poll stays city-admin: a manual link starts extraction
+ * automatically through this path. Cache-busting re-extraction is a
+ * superadmin cost operation, matching the decisions-page UI tiering.
+ */
 export async function requestPollDecisions(
     cityId: string,
     councilMeetingId: string,
-    rawOptions?: { forceExtract?: boolean; lookupAdas?: string[] },
+    rawOptions?: PollOptions,
 ): Promise<PollStart> {
     await withUserAuthorizedToEdit({ cityId });
-    const options = pollOptionsSchema.parse(rawOptions);
-
-    // The plain poll stays city-admin: a manual link starts extraction
-    // automatically through this path. Cache-busting re-extraction is a
-    // superadmin cost operation, matching the decisions-page UI tiering.
-    if (options?.forceExtract) {
+    if (rawOptions?.forceExtract) {
         const user = await getCurrentUser();
         if (!user?.isSuperAdmin) {
-            throw new Error('Superadmin required for forced re-extraction');
+            throw new ForbiddenError('Superadmin required for forced re-extraction');
         }
     }
+    const start = await startDecisionPoll(cityId, councilMeetingId, rawOptions);
+    return start.status === 'started' ? { status: 'started', taskId: start.task.id } : start;
+}
+
+/**
+ * Start a poll of one meeting, or report the poll that already runs. Checks
+ * no rights: the caller does (requestPollDecisions for a session, the
+ * start_task tool for an MCP token). The options are untrusted input.
+ */
+export async function startDecisionPoll(
+    cityId: string,
+    councilMeetingId: string,
+    rawOptions?: PollOptions,
+): Promise<{ status: 'started'; task: TaskStatus } | Extract<PollStart, { status: 'alreadyRunning' }>> {
+    const options = pollOptionsSchema.parse(rawOptions);
 
     // Two polls of one meeting race on the same candidates and bill twice;
     // the running one reads anything this one would.
@@ -83,8 +95,7 @@ export async function requestPollDecisions(
     const runningId = pendingPollTaskId(openTasks);
     if (runningId) return { status: 'alreadyRunning', taskId: runningId };
 
-    const task = await pollDecisionsForMeeting(cityId, councilMeetingId, options);
-    return { status: 'started', taskId: task.id };
+    return { status: 'started', task: await pollDecisionsForMeeting(cityId, councilMeetingId, options) };
 }
 
 /**
@@ -142,25 +153,25 @@ export async function pollDecisionsForMeeting(
     });
 
     if (!councilMeeting) {
-        throw new Error("Council meeting not found");
+        throw new NotFoundError("Council meeting not found");
     }
 
     // The cron and the bulk dialog skip these meetings already; a direct call does not.
     if (!takesPlace(councilMeeting)) {
-        throw new Error("The meeting did not take place (postponed or cancelled), so it has no decisions to poll");
+        throw new BadRequestError("The meeting did not take place (postponed or cancelled), so it has no decisions to poll");
     }
     // Here every poll arrives: the cron, the follow-ups, the admin batch and
     // the subject page.
     if (takesNoDecisions(councilMeeting)) {
-        throw new Error("This meeting takes no decisions on Diavgeia");
+        throw new BadRequestError("This meeting takes no decisions on Diavgeia");
     }
 
     if (!councilMeeting.city.diavgeiaUid) {
-        throw new Error("City does not have a Diavgeia UID configured");
+        throw new BadRequestError("City does not have a Diavgeia UID configured");
     }
 
     if (councilMeeting.subjects.length === 0) {
-        throw new Error("No eligible subjects to poll (subjects must have agendaItemIndex or be outOfAgenda, and not be withdrawn)");
+        throw new BadRequestError("No eligible subjects to poll (subjects must have agendaItemIndex or be outOfAgenda, and not be withdrawn)");
     }
 
     // Fetch people for name matching during extraction

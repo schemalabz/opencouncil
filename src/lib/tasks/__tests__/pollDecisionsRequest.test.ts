@@ -11,6 +11,9 @@ const mockDecisionFindMany = jest.fn().mockResolvedValue([]);
 const mockDecisionCandidateFindMany = jest.fn().mockResolvedValue([]);
 const mockStartTask = jest.fn().mockResolvedValue({ id: 'task-1' });
 const mockGetPeopleForMeeting = jest.fn().mockResolvedValue([]);
+const mockTaskStatusFindMany = jest.fn().mockResolvedValue([]);
+const mockWithUserAuthorizedToEdit = jest.fn();
+const mockGetCurrentUser = jest.fn();
 
 jest.mock('@/lib/db/prisma', () => ({
     __esModule: true,
@@ -19,14 +22,17 @@ jest.mock('@/lib/db/prisma', () => ({
         utterance: { groupBy: (...args: unknown[]) => mockUtteranceGroupBy(...args) },
         decision: { findMany: (...args: unknown[]) => mockDecisionFindMany(...args) },
         decisionCandidate: { findMany: (...args: unknown[]) => mockDecisionCandidateFindMany(...args) },
-        taskStatus: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
+        taskStatus: { findUnique: jest.fn(), findMany: (...args: unknown[]) => mockTaskStatusFindMany(...args), create: jest.fn(), update: jest.fn() },
         subject: { findMany: jest.fn().mockResolvedValue([]), update: jest.fn(), updateMany: jest.fn() },
         $transaction: jest.fn(),
     },
 }));
 jest.mock('@/env.mjs', () => ({ env: { NEXTAUTH_URL: 'http://test', TASK_API_URL: 'http://test', TASK_API_KEY: 'key' } }));
 jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
-jest.mock('@/lib/auth', () => ({ withUserAuthorizedToEdit: jest.fn(), getCurrentUser: jest.fn() }));
+jest.mock('@/lib/auth', () => ({
+    withUserAuthorizedToEdit: (...args: unknown[]) => mockWithUserAuthorizedToEdit(...args),
+    getCurrentUser: (...args: unknown[]) => mockGetCurrentUser(...args),
+}));
 jest.mock('@/lib/discord', () => ({
     sendTaskAdminAlert: jest.fn(),
     sendPollDecisionsBatchStartedAlert: jest.fn(),
@@ -38,7 +44,8 @@ jest.mock('@/lib/documents/automatic', () => ({ sendReadyDocuments: jest.fn() })
 jest.mock('@/lib/tasks/tasks', () => ({ startTask: (...args: unknown[]) => mockStartTask(...args) }));
 jest.mock('@/lib/db/people', () => ({ getPeopleForMeeting: (...args: unknown[]) => mockGetPeopleForMeeting(...args) }));
 
-import { pollDecisionsForMeeting } from '@/lib/tasks/pollDecisions';
+import { pollDecisionsForMeeting, requestPollDecisions } from '@/lib/tasks/pollDecisions';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@/lib/api/errors';
 import type { PollDecisionsRequest } from '@/lib/apiTypes';
 import { dayBounds } from '@/lib/dates/dayBounds';
 import type { DecisionConventions } from '@/lib/decisionConventions';
@@ -269,5 +276,55 @@ describe('pollDecisionsForMeeting — stored candidates sent to the task', () =>
             { ada: 'ΑΔΑ-DISMISSED', meetingDate: '2026-03-04', readStatus: 'ok' },
             { ada: 'ΑΔΑ-OTHER', meetingDate: '2026-03-04', readStatus: 'ok' },
         ]);
+    });
+});
+
+describe('requestPollDecisions — forced re-extraction', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockStartTask.mockResolvedValue({ id: 'task-1' });
+        mockTaskStatusFindMany.mockResolvedValue([]);
+        mockCouncilMeetingFindUnique.mockResolvedValue(meetingWith([SUBJECT], CONVENTIONS));
+    });
+
+    it('refuses a city admin who is not a superadmin, and starts no task', async () => {
+        mockGetCurrentUser.mockResolvedValue({ id: 'u1', isSuperAdmin: false });
+
+        await expect(requestPollDecisions(CITY_ID, MEETING_ID, { forceExtract: true }))
+            .rejects.toThrow(ForbiddenError);
+        expect(mockWithUserAuthorizedToEdit).toHaveBeenCalledWith({ cityId: CITY_ID });
+        expect(mockStartTask).not.toHaveBeenCalled();
+    });
+
+    it('starts the forced poll for a superadmin', async () => {
+        mockGetCurrentUser.mockResolvedValue({ id: 'u1', isSuperAdmin: true });
+
+        await expect(requestPollDecisions(CITY_ID, MEETING_ID, { forceExtract: true }))
+            .resolves.toEqual({ status: 'started', taskId: 'task-1' });
+        expect(mockStartTask.mock.calls[0][1]).toMatchObject({ forceExtract: true });
+    });
+});
+
+// start_task shows the assistant the message of an ApiError only: any other
+// error is an internal error. The 400 for a meeting with no subject to poll
+// is in tests/integration/poll-decisions-lookups.test.ts.
+describe('pollDecisionsForMeeting — the HTTP status of a refusal', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+    });
+
+    it('answers a meeting that does not exist with 404', async () => {
+        mockCouncilMeetingFindUnique.mockResolvedValue(null);
+        await expect(pollDecisionsForMeeting(CITY_ID, MEETING_ID)).rejects.toThrow(NotFoundError);
+    });
+
+    it.each([
+        ['a meeting that did not take place', { scheduleStatus: 'postponed' }],
+        ['a meeting that takes no decisions', { kind: 'accountability' }],
+        ['a municipality with no Diavgeia id', { city: { diavgeiaUid: null, timezone: 'Europe/Athens' } }],
+    ])('answers %s with 400', async (_what, override) => {
+        mockCouncilMeetingFindUnique.mockResolvedValue({ ...meetingWith([SUBJECT], CONVENTIONS), ...override });
+        await expect(pollDecisionsForMeeting(CITY_ID, MEETING_ID)).rejects.toThrow(BadRequestError);
+        expect(mockStartTask).not.toHaveBeenCalled();
     });
 });

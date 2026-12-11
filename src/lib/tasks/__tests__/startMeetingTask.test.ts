@@ -13,6 +13,8 @@ jest.mock('../transcribeInternal', () => ({ requestTranscribeInternal: jest.fn()
 jest.mock('../fixTranscriptInternal', () => ({ requestFixTranscriptInternal: jest.fn() }));
 jest.mock('../fixFromMinutesInternal', () => ({ requestFixFromMinutesInternal: jest.fn() }));
 jest.mock('../summarizeInternal', () => ({ requestSummarizeInternal: jest.fn() }));
+// The poll's own tests cover it; its module reaches the session code.
+jest.mock('../pollDecisions', () => ({ startDecisionPoll: jest.fn() }));
 
 import { startMeetingTask } from '../startMeetingTask';
 import { requestFixFromMinutesInternal } from '../fixFromMinutesInternal';

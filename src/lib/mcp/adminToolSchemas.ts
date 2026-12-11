@@ -2,12 +2,12 @@ import * as z from 'zod';
 import { AuthorityType, MeetingKind, Realm } from '@prisma/client';
 import { meetingKindTitle } from '@opencouncil/ui/lib/meeting-title';
 import type { MEETING_RECORD_INPUT_KEYS } from '@/lib/meetingLifecycleRules';
-import { STARTABLE_MEETING_TASKS } from '@/lib/tasks/startableTasks';
+import { MAX_LOOKUP_ADAS, STARTABLE_MEETING_TASKS } from '@/lib/tasks/startableTasks';
 import { baseCityFields, cityIdSchema, diavgeiaUidValue } from '@/lib/zod-schemas/city';
 import type { CitySettingsKey } from '@/lib/db/types/city';
 import { baseMeetingFields } from '@/lib/zod-schemas/meeting';
 import { isoZonedDateTime } from '@/lib/zod-schemas/dates';
-import { refuseDuplicateKeys, webUrl } from '@/lib/zod-schemas/primitives';
+import { diavgeiaAda, refuseDuplicateKeys, webUrl } from '@/lib/zod-schemas/primitives';
 import { UPLOAD_FORMAT_NAMES, type UploadKind } from '@/types/upload';
 import { completeUploadRequestSchema, uploadSizeBytes } from '@/lib/zod-schemas/upload';
 import { createTopicSchema, topicLabelKeys } from '@/lib/zod-schemas/topic';
@@ -19,6 +19,7 @@ import {
     notificationBehaviorSchema,
     youtubeChannelUrlValue,
 } from '@/lib/zod-schemas/administrativeBody';
+import { decisionUpsertSchema } from '@/lib/zod-schemas/decision';
 
 /**
  * The input schemas of the admin tools. adminTools.ts registers them, and
@@ -157,23 +158,25 @@ export type UpdateMeetingToolArgs = z.output<typeof updateMeetingToolInput>;
 
 /**
  * The kinds of meeting file an assistant can upload: the ones that an MCP
- * tool then takes as a URL. A decision has no MCP tool that reads it yet.
+ * tool then takes as a URL. link_decision takes a decision.
  */
-export const MCP_UPLOAD_KINDS = ['agenda', 'recording', 'municipalMinutes'] as const satisfies readonly UploadKind[];
+export const MCP_UPLOAD_KINDS = ['agenda', 'recording', 'municipalMinutes', 'decision'] as const satisfies readonly UploadKind[];
 
 export const createUploadUrlToolInput = z.object({
     cityId: z.string().min(1),
     kind: z.enum(MCP_UPLOAD_KINDS)
         .meta({ description: 'What the file is: the agenda of a meeting, the recording (video or audio) of a meeting, '
-            + "or municipalMinutes, the municipality's own verbatim minutes (πρακτικά) of a meeting" }),
+            + "municipalMinutes, the municipality's own verbatim minutes (πρακτικά) of a meeting, "
+            + 'or a decision that is not on Diavgeia' }),
     identifier: z.string().regex(/^[a-z0-9-]{1,40}$/)
         .meta({ description: 'Names the file: the date of the meeting, e.g. "2026-10-15", or the date and the '
-            + 'body, e.g. "2026-10-15-oikonomiki". Lowercase letters a-z, digits and dashes only' }),
+            + 'body, e.g. "2026-10-15-oikonomiki"; for a decision, its number, e.g. "116-2026". '
+            + 'Lowercase letters a-z, digits and dashes only' }),
     meetingId: z.string().min(1).optional()
         .meta({ description: 'The meeting the file is for. Minutes need it, and then it names the file in place of '
             + 'identifier: the task server reads only the minutes that were uploaded for their meeting' }),
     format: z.enum(UPLOAD_FORMAT_NAMES)
-        .meta({ description: 'The format of the file: pdf or docx for an agenda or minutes; mp4, mov or mkv for a video recording, mp3, wav, m4a or aac for an audio one. '
+        .meta({ description: 'The format of the file: pdf or docx for an agenda or minutes; pdf for a decision; mp4, mov or mkv for a video recording, mp3, wav, m4a or aac for an audio one. '
             + 'The answer carries the matching Content-Type' }),
     sizeBytes: uploadSizeBytes
         .meta({ description: 'The exact size of the file in bytes, e.g. from `wc -c < <file>`. It decides '
@@ -209,14 +212,23 @@ export const startTaskToolInput = z.object({
             + 'A URL passed here is STORED on the meeting' }),
     additionalInstructions: z.string().min(1).optional()
         .meta({ description: 'summarize only: free-text guidance for the summary, e.g. what to pay attention to' }),
+    lookupAdas: z.array(diavgeiaAda()).min(1).max(MAX_LOOKUP_ADAS).optional()
+        .meta({ description: 'pollDecisions only: ΑΔΑ values to fetch from Diavgeia in addition to the poll, '
+            + 'for decisions that the municipality filed under a unit that the poll does not search' }),
 }).superRefine((args, ctx) => {
     // An option of another step would be dropped without a word,
     // and the caller would believe it was used.
-    const belongsTo = { videoUrl: 'transcribe', fast: 'transcribe', agendaUrl: 'processAgenda', municipalMinutesUrl: 'fixFromMinutes', additionalInstructions: 'summarize' } as const;
+    const belongsTo = {
+        videoUrl: 'transcribe', fast: 'transcribe', agendaUrl: 'processAgenda', municipalMinutesUrl: 'fixFromMinutes',
+        additionalInstructions: 'summarize', lookupAdas: 'pollDecisions',
+    } as const;
     for (const [option, step] of Object.entries(belongsTo)) {
         if (args[option as keyof typeof belongsTo] !== undefined && args.type !== step) {
             ctx.addIssue({ code: 'custom', path: [option], message: `${option} applies to ${step} only` });
         }
+    }
+    if (args.type === 'pollDecisions' && args.force) {
+        ctx.addIssue({ code: 'custom', path: ['force'], message: 'force does not apply to pollDecisions: a poll repeats without it' });
     }
 });
 export type StartTaskToolArgs = z.output<typeof startTaskToolInput>;
@@ -234,6 +246,75 @@ export const revertTranscriptEditToolInput = z.object({
     editId: z.string().min(1).meta({ description: 'The id of the edit, from list_transcript_edits' }),
 });
 export type RevertTranscriptEditToolArgs = z.output<typeof revertTranscriptEditToolInput>;
+
+export const meetingDecisionsToolInput = z.object({
+    cityId: z.string().min(1),
+    meetingId: z.string().min(1),
+});
+export type MeetingDecisionsToolArgs = z.output<typeof meetingDecisionsToolInput>;
+
+// The document fields of PUT …/decisions, so the tool and the route check a
+// link the same way. The ΑΔΑ is not one of them: see ADA_NOT_TAKEN_MESSAGE.
+const decisionDocument = decisionUpsertSchema.shape;
+const linkDocumentFields = {
+    pdfUrl: decisionDocument.pdfUrl.optional()
+        .meta({ description: 'The PDF of a decision from the municipality\'s site, or the PDF of the decision that the subject '
+            + 'holds, to correct its number. Link a Diavgeia decision by its candidateId' }),
+    decisionNumber: decisionDocument.decisionNumber.meta({ description: 'The number that the decision carries, e.g. "171/2025"' }),
+    protocolNumber: decisionDocument.protocolNumber,
+    title: decisionDocument.title,
+};
+
+export const NO_DECISION_GIVEN_MESSAGE = 'Give a candidateId, or a pdfUrl with the decision number';
+
+// A typed ΑΔΑ beside another PDF made a replace delete the decision and create
+// it again, so the candidate behind it came back unresolved. A Diavgeia
+// decision is linked through its candidate, which carries the ΑΔΑ.
+export const ADA_NOT_TAKEN_MESSAGE = 'link_decision takes no ada. For a Diavgeia decision, start_task with '
+    + 'pollDecisions and lookupAdas, read get_meeting_decisions when the poll ends, then link the candidate '
+    + 'with candidateId';
+
+// A strict object, so an ada is refused with the path to take, not stripped without a word.
+export const linkDecisionToolInput = z.strictObject({
+    cityId: z.string().min(1),
+    meetingId: z.string().min(1),
+    subjectId: z.string().min(1).meta({ description: 'The subject that takes the decision' }),
+    candidateId: z.string().min(1).optional()
+        .meta({ description: 'A candidate of the meeting, from get_meeting_decisions. This is how a Diavgeia decision is linked. '
+            + 'Leave it out to link a document by its URL' }),
+    ...linkDocumentFields,
+    replace: z.boolean().optional()
+        .meta({ description: 'Replace the decision that the subject already holds. Without it, a subject with another decision is refused' }),
+}, {
+    error: issue => (issue.code === 'unrecognized_keys' && issue.keys.includes('ada') ? ADA_NOT_TAKEN_MESSAGE : undefined),
+}).superRefine((args, ctx) => {
+    // A link names its decision one way: a candidate, or a document.
+    if (args.candidateId) {
+        for (const key of Object.keys(linkDocumentFields) as (keyof typeof linkDocumentFields)[]) {
+            if (args[key] !== undefined) {
+                ctx.addIssue({ code: 'custom', path: [key], message: `${key} does not apply when candidateId is given` });
+            }
+        }
+    } else if (!args.pdfUrl) {
+        ctx.addIssue({ code: 'custom', path: ['candidateId'], message: NO_DECISION_GIVEN_MESSAGE });
+    }
+});
+export type LinkDecisionToolArgs = z.output<typeof linkDecisionToolInput>;
+
+export const unlinkDecisionToolInput = z.object({
+    cityId: z.string().min(1),
+    meetingId: z.string().min(1),
+    subjectId: z.string().min(1),
+});
+export type UnlinkDecisionToolArgs = z.output<typeof unlinkDecisionToolInput>;
+
+export const dismissCandidateToolInput = z.object({
+    cityId: z.string().min(1),
+    meetingId: z.string().min(1),
+    candidateId: z.string().min(1).meta({ description: 'A candidate of the meeting, from get_meeting_decisions' }),
+    restore: z.boolean().optional().meta({ description: 'Bring back a dismissed candidate instead' }),
+});
+export type DismissCandidateToolArgs = z.output<typeof dismissCandidateToolInput>;
 
 export const createCityToolInput = z.object({
     id: cityIdSchema.meta({ description: 'URL slug: lowercase letters a-z and dashes only, e.g. "chania"' }),

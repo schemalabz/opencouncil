@@ -9,19 +9,12 @@ import { requestTranscribeInternal } from './transcribeInternal';
 import { requestFixTranscriptInternal } from './fixTranscriptInternal';
 import { requestFixFromMinutesInternal } from './fixFromMinutesInternal';
 import { requestSummarizeInternal } from './summarizeInternal';
+import { startDecisionPoll } from './pollDecisions';
 import { PipelineBusyError, TaskAlreadyExistsError } from './types';
 import type { MeetingTaskRequest } from './startableTasks';
 
 export type { MeetingTaskRequest, StartableMeetingTask } from './startableTasks';
 
-/**
- * Start one pipeline step for a meeting. The step's own core builds the
- * request, refuses what it cannot do, and calls the task server; startTask
- * admits it under the lock of the meeting. This function supplies the
- * defaults from the meeting row and turns the refusals into errors that
- * name what the caller can do: a running step is waited out, with or
- * without force; a succeeded step is repeated with force.
- */
 /**
  * A task the task server lost stays `pending` for good and blocks its step.
  * The admin page of the meeting can delete it; the error says so, or an
@@ -32,6 +25,15 @@ function stuckTaskHint(cityId: string, meetingId: string): string {
         + `/${cityId}/${meetingId}/admin and start the step again.`;
 }
 
+/**
+ * Start one pipeline step for a meeting. The step's own core builds the
+ * request, refuses what it cannot do, and calls the task server; startTask
+ * admits it under the lock of the meeting. This function supplies the
+ * defaults from the meeting row and turns the refusals into errors that
+ * name what the caller can do: a running step is waited out, with or
+ * without force; a succeeded step is repeated with force. A decisions poll
+ * is the exception: it takes no force, and it repeats without it.
+ */
 export async function startMeetingTask(
     cityId: string,
     meetingId: string,
@@ -81,6 +83,16 @@ export async function startMeetingTask(
             case 'summarize': {
                 if (!transcribed) throw new BadRequestError('The meeting has no transcript to summarize. Start transcribe first.');
                 return await requestSummarizeInternal(cityId, meetingId, [], request.additionalInstructions, { force });
+            }
+            case 'pollDecisions': {
+                const start = await startDecisionPoll(cityId, meetingId, { lookupAdas: request.lookupAdas });
+                if (start.status === 'alreadyRunning') {
+                    throw new ConflictError(
+                        `A pollDecisions task (${start.taskId}) is already running for this meeting. Wait for it: `
+                        + `it reads everything that a second poll would. ${stuckTaskHint(cityId, meetingId)}`
+                    );
+                }
+                return start.task;
             }
         }
     } catch (error) {

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { getCurrentUser, withUserAuthorizedToEdit } from '@/lib/auth';
-import { getDecisionsForMeeting, getExtractedDataForMeeting, upsertDecision, deleteDecision, clearExtractedDataForMeeting, resetExtractionForSubject } from '@/lib/db/decisions';
-import { getUnresolvedCandidatesForMeeting, assignCandidate, dismissCandidate, undismissCandidate, getBackedDecisionIds } from '@/lib/db/decisionCandidates';
-import { deriveAndPersist, explainMeeting } from '@/lib/derivation/persist';
-import prisma from '@/lib/db/prisma';
+import { clearExtractedDataForMeeting, resetExtractionForSubject } from '@/lib/db/decisions';
+import { linkCandidate, requireSubjectInMeeting, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks';
+import { dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
+import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
+import { deriveAndPersist } from '@/lib/derivation/persist';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 import { revalidateTag } from 'next/cache';
 import { decisionActionSchema, decisionUpsertSchema } from '@/lib/zod-schemas/decision';
@@ -17,24 +18,7 @@ export async function GET(
     const params = await props.params;
     try {
         await withUserAuthorizedToEdit({ cityId: params.cityId });
-
-        // The derivation is read-only and pure over rows already fetched for it, so
-        // the page gets the issues and the per-row origins with the decisions
-        // themselves rather than on a second round trip.
-        const [decisions, extractedData, candidates, derivation] = await Promise.all([
-            getDecisionsForMeeting(params.cityId, params.meetingId),
-            getExtractedDataForMeeting(params.cityId, params.meetingId),
-            getUnresolvedCandidatesForMeeting(params.cityId, params.meetingId),
-            explainMeeting(params.cityId, params.meetingId),
-        ]);
-
-        // Unlink is only reversible when a candidate row backs the decision
-        // (onDelete: SetNull returns it to the unplaced pool). The UI warns
-        // before unlinking the unbacked rest (legacy ADA-less decisions).
-        const backedIds = await getBackedDecisionIds(decisions.map((d) => d.id));
-        const decisionsWithBacking = decisions.map((d) => ({ ...d, candidateBacked: backedIds.has(d.id) }));
-
-        return NextResponse.json({ decisions: decisionsWithBacking, extractedData, candidates, derivation });
+        return NextResponse.json(await getMeetingDecisionsView(params.cityId, params.meetingId));
     } catch (error) {
         return handleApiError(error, 'Failed to fetch decisions');
     }
@@ -49,43 +33,9 @@ export async function PUT(
         await withUserAuthorizedToEdit({ cityId: params.cityId });
 
         const session = await auth();
-        const userId = session?.user?.id;
-
         const parsed = decisionUpsertSchema.parse(await request.json().catch(() => null));
 
-        // Decision.ada is unique: an ADA already linked to another subject must
-        // surface as a readable conflict, not a Prisma P2002 500.
-        if (parsed.ada) {
-            const holder = await prisma.decision.findUnique({ where: { ada: parsed.ada }, select: { subjectId: true } });
-            if (holder && holder.subjectId !== parsed.subjectId) {
-                return NextResponse.json(
-                    {
-                        error: 'This decision is already linked to another subject',
-                        code: 'adaLinkedElsewhere',
-                        subjectId: holder.subjectId,
-                    },
-                    { status: 409 },
-                );
-            }
-        }
-
-        // Verify the subject belongs to this city and meeting
-        const subject = await prisma.subject.findFirst({
-            where: {
-                id: parsed.subjectId,
-                cityId: params.cityId,
-                councilMeetingId: params.meetingId,
-            },
-        });
-
-        if (!subject) {
-            return NextResponse.json(
-                { error: 'Subject not found in this meeting' },
-                { status: 404 }
-            );
-        }
-
-        const decision = await upsertDecision({
+        const decision = await saveDecision(params.cityId, params.meetingId, {
             subjectId: parsed.subjectId,
             pdfUrl: parsed.pdfUrl,
             decisionNumber: parsed.decisionNumber,
@@ -93,12 +43,11 @@ export async function PUT(
             ada: parsed.ada,
             title: parsed.title,
             publishDate: parsed.publishDate ? new Date(parsed.publishDate) : undefined,
-            createdById: userId, // Track who manually added this decision
+            createdById: session?.user?.id, // Track who manually added this decision
         });
-        revalidateTag(`city:${params.cityId}:meetings`, 'max');
         return NextResponse.json(decision);
     } catch (error) {
-        return handleApiError(error, 'Failed to save decision');
+        return writeFailure(error, 'Failed to save decision');
     }
 }
 
@@ -110,45 +59,28 @@ export async function DELETE(
     try {
         await withUserAuthorizedToEdit({ cityId: params.cityId });
 
-        const { searchParams } = new URL(request.url);
-        const subjectId = searchParams.get('subjectId');
-
+        const subjectId = new URL(request.url).searchParams.get('subjectId');
         if (!subjectId) {
             return NextResponse.json({ error: 'subjectId is required' }, { status: 400 });
         }
 
-        // Verify the subject belongs to this city and meeting
-        const subject = await prisma.subject.findFirst({
-            where: {
-                id: subjectId,
-                cityId: params.cityId,
-                councilMeetingId: params.meetingId,
-            },
-        });
-
-        if (!subject) {
-            return NextResponse.json(
-                { error: 'Subject not found in this meeting' },
-                { status: 404 }
-            );
-        }
-
-        await deleteDecision(subjectId);
-        revalidateTag(`city:${params.cityId}:meetings`, 'max');
+        await unlinkDecision(params.cityId, params.meetingId, subjectId);
         return NextResponse.json({ success: true });
     } catch (error) {
-        return handleApiError(error, 'Failed to delete decision');
+        return writeFailure(error, 'Failed to delete decision');
     }
 }
 
 /**
- * A refused write answers 409 with its cause, so the page never has to read
- * the sentence. Any other error goes on to `handleApiError`, which logs it and
- * answers 500 without its message.
+ * A refused write answers with its cause, so the page never has to read the
+ * sentence: 404 for a subject or a candidate outside the meeting, 409 for
+ * every other refusal. Any other error goes on to `handleApiError`, which
+ * logs it and answers 500 without its message.
  */
-function writeFailure(error: unknown) {
-    if (!(error instanceof DecisionWriteError)) throw error;
-    return NextResponse.json({ error: error.message, ...error.writeCause }, { status: 409 });
+function writeFailure(error: unknown, fallback: string) {
+    if (!(error instanceof DecisionWriteError)) return handleApiError(error, fallback);
+    const notFound = error.writeCause.code === 'subjectNotFound' || error.writeCause.code === 'candidateNotFound';
+    return NextResponse.json({ error: error.message, ...error.writeCause }, { status: notFound ? 404 : 409 });
 }
 
 export async function POST(
@@ -170,74 +102,38 @@ export async function POST(
             }
         }
 
-        if (body.action === 'clearExtractedData') {
-            const result = await clearExtractedDataForMeeting(params.cityId, params.meetingId);
-            revalidateTag(`city:${params.cityId}:meetings`, 'max');
-            return NextResponse.json(result);
-        }
-
-        if (body.action === 'rederive') {
-            // Replaces the meeting's derived attendance and vote rows from the
-            // facts already stored: no poll, no extraction, nothing fetched.
-            return NextResponse.json(await deriveAndPersist(params.cityId, params.meetingId));
-        }
-
-        if (body.action === 'assignCandidate') {
-            // Verify the target subject belongs to this city and meeting
-            const subject = await prisma.subject.findFirst({
-                where: { id: body.subjectId, cityId: params.cityId, councilMeetingId: params.meetingId },
-            });
-            if (!subject) {
-                return NextResponse.json({ error: 'Subject not found in this meeting' }, { status: 404 });
+        switch (body.action) {
+            case 'clearExtractedData': {
+                const result = await clearExtractedDataForMeeting(params.cityId, params.meetingId);
+                revalidateTag(`city:${params.cityId}:meetings`, 'max');
+                return NextResponse.json(result);
             }
-            const session = await auth();
-            try {
-                await assignCandidate(params.cityId, params.meetingId, body.candidateId, body.subjectId, session?.user?.id);
-            } catch (e) {
-                return writeFailure(e);
+            case 'rederive':
+                // Replaces the meeting's derived attendance and vote rows from the
+                // facts already stored: no poll, no extraction, nothing fetched.
+                return NextResponse.json(await deriveAndPersist(params.cityId, params.meetingId));
+            case 'assignCandidate': {
+                const session = await auth();
+                await linkCandidate(
+                    params.cityId, params.meetingId,
+                    { candidateId: body.candidateId, subjectId: body.subjectId },
+                    { userId: session?.user?.id },
+                );
+                return NextResponse.json({ success: true });
             }
-            revalidateTag(`city:${params.cityId}:meetings`, 'max');
-            return NextResponse.json({ success: true });
-        }
-
-        if (body.action === 'dismissCandidate') {
-            try {
+            case 'dismissCandidate':
                 await dismissCandidate(params.cityId, params.meetingId, body.candidateId);
-            } catch (e) {
-                return writeFailure(e);
-            }
-            return NextResponse.json({ success: true });
-        }
-
-        if (body.action === 'undismissCandidate') {
-            try {
+                return NextResponse.json({ success: true });
+            case 'undismissCandidate':
                 await undismissCandidate(params.cityId, params.meetingId, body.candidateId);
-            } catch (e) {
-                return writeFailure(e);
-            }
-            return NextResponse.json({ success: true });
+                return NextResponse.json({ success: true });
+            case 'resetExtraction':
+                await requireSubjectInMeeting(params.cityId, params.meetingId, body.subjectId);
+                await resetExtractionForSubject(body.subjectId);
+                revalidateTag(`city:${params.cityId}:meetings`, 'max');
+                return NextResponse.json({ success: true });
         }
-
-        // action === 'resetExtraction'
-        const subject = await prisma.subject.findFirst({
-            where: {
-                id: body.subjectId,
-                cityId: params.cityId,
-                councilMeetingId: params.meetingId,
-            },
-        });
-
-        if (!subject) {
-            return NextResponse.json(
-                { error: 'Subject not found in this meeting' },
-                { status: 404 }
-            );
-        }
-
-        await resetExtractionForSubject(body.subjectId);
-        revalidateTag(`city:${params.cityId}:meetings`, 'max');
-        return NextResponse.json({ success: true });
     } catch (error) {
-        return handleApiError(error, 'Failed to run the decision action');
+        return writeFailure(error, 'Failed to run the decision action');
     }
 }

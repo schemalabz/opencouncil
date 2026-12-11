@@ -153,8 +153,17 @@ This returns per-decision data showing: when Diavgeia published it, when the cro
 **Key files:**
 - `src/app/api/cron/poll-decisions/route.ts` — Cron API route
 - `src/app/api/cron/poll-decisions-stats/route.ts` — Polling effectiveness stats
-- `src/lib/tasks/pollDecisions.ts` — `pollDecisionsForRecentMeetings()` (cron logic), `pollDecisionsForMeeting()` (core logic shared with admin UI and cron)
+- `src/lib/tasks/pollDecisions.ts` — `pollDecisionsForRecentMeetings()` (cron logic), `pollDecisionsForMeeting()` (core logic shared with admin UI and cron), `startDecisionPoll()` (the manual start of a poll for one meeting)
 - `src/lib/tasks/pollingStats.ts` — `getPollingStats()` (stats)
+
+**Manual polls and ΑΔΑ lookups:**
+A person can start a poll of one meeting in two ways. Each way calls `startDecisionPoll()`, which refuses a second poll while one is pending or processing for the same meeting:
+- The decisions page of the meeting, through the Server Action `requestPollDecisions` in `src/lib/actions/decisions.ts`. It checks the session.
+- The MCP tool `start_task` with `type: "pollDecisions"`. As on the page, only a city admin or a superadmin can start it. `start_task` checks the scope of the task type in `TASK_CONFIG`, and a poll has the scope `city`.
+
+The option `lookupAdas` takes up to 50 ΑΔΑ values. The poll fetches these decisions by ΑΔΑ, also when Diavgeia files them under a unit that the poll does not search. A poll takes no `force`.
+
+For superadmins, the MCP tool `get_meeting_decisions` gives the result of a lookup in `adaLookups`. It also gives the subjects, the linked decisions, the candidates and the issues of the meeting. The MCP tools `link_decision` and `unlink_decision` then fix the links, with the checks of the decisions route in `src/lib/db/decisionLinks.ts`. `link_decision` takes no ΑΔΑ. It links a Diavgeia decision by its candidate (`candidateId`). For an ΑΔΑ that is not a candidate of the meeting, an assistant starts a poll with `lookupAdas` first. It then links the candidate that the poll finds. A link by `pdfUrl` is for a document from the site of the municipality. With the PDF that the subject holds, it corrects the number of that decision. The MCP tool `dismiss_candidate` uses the writes of the page in `src/lib/db/decisionCandidates.ts`.
 
 **Prerequisites per city:**
 - City must be `supported` (`CUSTOMER_CITY_WHERE` in `src/lib/cityStatus.ts`)

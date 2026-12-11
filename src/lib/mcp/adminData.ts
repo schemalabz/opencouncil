@@ -13,6 +13,7 @@ import type { CityPopulationData } from '@/lib/zod-schemas/cityPopulation';
 import { createMeetingWithEffects, updateMeetingWithEffects, type MeetingDetailsEdit } from '@/lib/meetingWrites';
 import { pickRecordInput } from '@/lib/meetingLifecycleRules';
 import { startMeetingTask } from '@/lib/tasks/startMeetingTask';
+import { TASK_CONFIG, type TaskConfig } from '@/lib/tasks/types';
 import { completeUpload, startUpload } from '@/lib/uploads';
 import { listTranscriptEdits, revertTranscriptEdit } from '@/lib/db/utteranceEdits';
 import { revalidateAfterResponse } from '@/lib/cache/afterResponse';
@@ -30,12 +31,17 @@ import type {
     CreateUploadUrlToolArgs,
     ListTranscriptEditsToolArgs,
     RevertTranscriptEditToolArgs,
+    DismissCandidateToolArgs,
+    LinkDecisionToolArgs,
+    MeetingDecisionsToolArgs,
+    UnlinkDecisionToolArgs,
     StartTaskToolArgs,
     UpdateMeetingToolArgs,
     UpdateCityToolArgs,
     CreateAdministrativeBodyToolArgs,
     UpdateAdministrativeBodyToolArgs,
 } from './adminToolSchemas';
+import { NO_DECISION_GIVEN_MESSAGE } from './adminToolSchemas';
 import { requireAdminAccess, requireBodyAdmin, requireCityAdmin, requireMeetingAdmin, requireSuperadmin } from './adminAccess';
 import { requireVisibleMeeting } from './gate';
 import { mcpTaskSummary } from './taskSummary';
@@ -48,6 +54,15 @@ import { getCityTimezone } from '@/lib/db/cityTimezone';
 import { parseBoundaryInput } from '@/lib/utils/geojson';
 import { isNewsPhase } from '@/lib/notifications/freshness';
 import { projectCityProfile } from './data';
+import { getRecentAdaLookups } from '@/lib/db/adaLookups';
+import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
+import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision, type HeldDecision } from '@/lib/db/decisionLinks';
+import { dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
+import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
+import { readingStatesFacts } from '@/lib/derivation';
+import { localCalendarDate } from '@/lib/formatters/time';
+import { ISSUE_SEVERITY } from '@/lib/derivation/issueCatalogue';
+import { issueMessageEn } from '@/lib/derivation/issueTextEn';
 import type { CityChanges, UpdateCityResult } from './citySchemas';
 
 /**
@@ -182,9 +197,22 @@ export async function mcpUpdateMeeting(identity: McpIdentity, args: UpdateMeetin
 const TASK_NOTIFICATIONS_NOTE = 'processAgenda and summarize email the subscribers when they succeed, only for a released '
     + 'meeting that is still news. get_meeting\'s `notifications` says what they would do now.';
 
+/**
+ * The scope of the task type decides who starts it, as on the site: a body
+ * admin runs the steps of a meeting, but may not poll decisions. The switch
+ * has no default case, so a new scope does not compile until it has a case.
+ */
+function requireTaskStarter(identity: McpIdentity, scope: TaskConfig['scope'], cityId: string, meetingId: string): Promise<void> {
+    switch (scope) {
+        case 'meeting': return requireMeetingAdmin(identity, cityId, meetingId);
+        case 'city': return requireCityAdmin(identity, cityId);
+        case 'superadmin': return requireSuperadmin(identity);
+    }
+}
+
 export async function mcpStartTask(identity: McpIdentity, args: StartTaskToolArgs) {
     const { cityId, meetingId, ...request } = args;
-    await requireMeetingAdmin(identity, cityId, meetingId);
+    await requireTaskStarter(identity, TASK_CONFIG[request.type].scope, cityId, meetingId);
     await requireVisibleMeeting(cityId, meetingId, identity);
 
     const task = await startMeetingTask(cityId, meetingId, request);
@@ -202,8 +230,199 @@ export async function mcpStartTask(identity: McpIdentity, args: StartTaskToolArg
         // agent decides before it starts, from get_meeting's live `notifications`.
         ...(isNewsPhase(request.type) && { notifications: TASK_NOTIFICATIONS_NOTE }),
         next: 'The task runs on the task server and takes minutes. Poll get_meeting: its `tasks` list '
-            + 'carries the status, and a failed task carries the error.',
+            + 'carries the status, and a failed task carries the error.'
+            + (request.type === 'pollDecisions'
+                ? ' When it succeeds, a superadmin reads get_meeting_decisions for the new candidates and the lookups.'
+                : ''),
     };
+}
+
+/**
+ * A linked decision document, as get_meeting_decisions and link_decision both
+ * answer it. `publishDate` is the city's calendar date, as on the candidates.
+ */
+function projectDecisionDocument(decision: Omit<HeldDecision, 'id'>, timeZone: string) {
+    return {
+        ada: decision.ada,
+        decisionNumber: decision.decisionNumber,
+        protocolNumber: decision.protocolNumber,
+        title: decision.title,
+        pdfUrl: decision.pdfUrl,
+        publishDate: decision.publishDate ? localCalendarDate(decision.publishDate, timeZone) : null,
+        // A decision without a usable reading adds no attendance or votes.
+        read: readingStatesFacts(decision),
+        candidateBacked: decision.candidateBacked,
+    };
+}
+
+/**
+ * The decisions of one meeting, as a superadmin audits and fixes them: each
+ * subject that takes a decision with the one linked to it, the candidates not
+ * linked yet, what the recent ΑΔΑ lookups found, and the issues that the
+ * decisions page shows. The same view as the decisions route, without the
+ * extracted facts and the derived rows, which only the page draws.
+ */
+export async function mcpGetMeetingDecisions(identity: McpIdentity, args: MeetingDecisionsToolArgs) {
+    const { cityId, meetingId } = args;
+    await requireSuperadmin(identity);
+    await requireVisibleMeeting(cityId, meetingId, identity);
+
+    const [view, adaLookups, timeZone] = await Promise.all([
+        getMeetingDecisionsView(cityId, meetingId),
+        getRecentAdaLookups(cityId, meetingId),
+        getCityTimezone(cityId),
+    ]);
+    const decisionBySubject = new Map(view.decisions.map(d => [d.subjectId, d]));
+
+    return {
+        cityId,
+        meetingId,
+        url: `${meetingUrl(cityId, meetingId)}/decisions`,
+        subjects: view.subjects.map(s => {
+            const decision = decisionBySubject.get(s.id);
+            return {
+                subjectId: s.id,
+                agendaItemIndex: s.agendaItemIndex,
+                outOfAgenda: s.nonAgendaReason === 'outOfAgenda',
+                name: s.name,
+                decision: decision ? {
+                    ...projectDecisionDocument(decision, timeZone),
+                    linkedBy: decision.createdBy ? 'person' as const : 'poll' as const,
+                } : null,
+            };
+        }),
+        candidates: view.candidates.map(c => ({
+            candidateId: c.id,
+            ada: c.ada,
+            decisionNumber: c.decisionNumber,
+            title: c.title,
+            pdfUrl: c.pdfUrl,
+            publishDate: c.publishDate,
+            proposedSubjectId: c.subjectId,
+            confidence: c.confidence,
+            linkedElsewhere: c.conflict,
+        })),
+        adaLookups: adaLookups.map(l => ({
+            ada: l.ada,
+            taskId: l.taskId,
+            requestedAt: l.requestedAt.toISOString(),
+            outcome: l.outcome,
+        })),
+        issues: view.derivation.issues.map(issue => ({
+            severity: ISSUE_SEVERITY[issue.code],
+            code: issue.code,
+            subjectId: issue.subjectId ?? null,
+            message: issueMessageEn(issue),
+        })),
+    };
+}
+
+/** A refused link as an error that tells the assistant what to do next. */
+function linkRefusal(error: unknown): never {
+    if (!(error instanceof DecisionWriteError)) throw error;
+    const { code, subjectId } = error.writeCause;
+    if (code === 'subjectNotFound' || code === 'candidateNotFound') throw new NotFoundError(error.message);
+    if (code === 'subjectHasDecision') {
+        throw new ConflictError('The subject already holds another decision. To correct the number of that '
+            + 'decision, pass its pdfUrl as get_meeting_decisions gives it. To swap it for another document, '
+            + 'confirm with the user, then pass replace. A decision that has an ΑΔΑ is linked by its candidateId, '
+            + 'not by a URL.');
+    }
+    const holder = subjectId ? ` The subject that holds it: ${subjectId}. Unlink it there first, or link another document.` : '';
+    throw new ConflictError(`${error.message}.${holder}`);
+}
+
+/**
+ * Link a decision to a subject: a candidate of the meeting, or a document by
+ * its URL. A subject that holds another decision is refused unless the
+ * caller passes replace: an assistant never overwrites a link it did not see.
+ */
+export async function mcpLinkDecision(identity: McpIdentity, args: LinkDecisionToolArgs) {
+    const { cityId, meetingId, subjectId, candidateId, replace } = args;
+    await requireSuperadmin(identity);
+    await requireVisibleMeeting(cityId, meetingId, identity);
+    const userId = identity?.userId;
+
+    try {
+        if (candidateId) {
+            await linkCandidate(cityId, meetingId, { candidateId, subjectId }, { userId, replace });
+        } else {
+            // The schema asks for one of the two; this keeps the type narrow.
+            if (!args.pdfUrl) throw new BadRequestError(`${NO_DECISION_GIVEN_MESSAGE}.`);
+            // A write with the PDF that the subject holds corrects that decision.
+            // The fields that the caller leaves out stay as they are, so a new
+            // number does not erase the title or the publication date. The ΑΔΑ
+            // always stays: the tool takes none, and another one is another document.
+            const held = await getHeldDecision(subjectId);
+            const kept = held?.pdfUrl === args.pdfUrl ? held : null;
+            await saveDecision(cityId, meetingId, {
+                subjectId,
+                pdfUrl: args.pdfUrl,
+                decisionNumber: args.decisionNumber ?? kept?.decisionNumber ?? undefined,
+                protocolNumber: args.protocolNumber ?? kept?.protocolNumber ?? undefined,
+                ada: kept?.ada ?? undefined,
+                title: args.title ?? kept?.title ?? undefined,
+                publishDate: kept?.publishDate ?? undefined,
+                createdById: userId,
+            }, replace ? 'replace' : 'refuse');
+        }
+    } catch (error) {
+        linkRefusal(error);
+    }
+
+    const [held, timeZone] = await Promise.all([getHeldDecision(subjectId), getCityTimezone(cityId)]);
+    const decision = held && projectDecisionDocument(held, timeZone);
+    return {
+        cityId,
+        meetingId,
+        subjectId,
+        decision,
+        url: `${meetingUrl(cityId, meetingId)}/decisions`,
+        next: decision?.read
+            ? 'The decision keeps its reading, so its attendance and votes still count. No poll is needed.'
+            : 'The linked document is not read yet. Start pollDecisions with start_task to read its '
+                + 'attendance and votes, which the minutes need.',
+    };
+}
+
+/** Remove the decision of a subject. A candidate that backed it returns to the meeting. */
+export async function mcpUnlinkDecision(identity: McpIdentity, args: UnlinkDecisionToolArgs) {
+    const { cityId, meetingId, subjectId } = args;
+    await requireSuperadmin(identity);
+    await requireVisibleMeeting(cityId, meetingId, identity);
+
+    let unlinked: { candidateReturned: boolean };
+    try {
+        unlinked = await unlinkDecision(cityId, meetingId, subjectId);
+    } catch (error) {
+        linkRefusal(error);
+    }
+    return {
+        cityId,
+        meetingId,
+        subjectId,
+        decision: null,
+        candidateReturned: unlinked.candidateReturned,
+        url: `${meetingUrl(cityId, meetingId)}/decisions`,
+    };
+}
+
+/**
+ * Dismiss a candidate that belongs to no subject of the meeting, or restore
+ * one dismissed by mistake. A dismissed candidate stays dismissed through
+ * later polls.
+ */
+export async function mcpDismissCandidate(identity: McpIdentity, args: DismissCandidateToolArgs) {
+    const { cityId, meetingId, candidateId, restore } = args;
+    await requireSuperadmin(identity);
+    await requireVisibleMeeting(cityId, meetingId, identity);
+
+    try {
+        await (restore ? undismissCandidate : dismissCandidate)(cityId, meetingId, candidateId);
+    } catch (error) {
+        linkRefusal(error);
+    }
+    return { cityId, meetingId, candidateId, dismissed: !restore, url: `${meetingUrl(cityId, meetingId)}/decisions` };
 }
 
 /** Where an uploaded file goes next, per kind. */
@@ -214,6 +433,7 @@ const UPLOAD_NEXT_STEP: Record<CreateUploadUrlToolArgs['kind'], string> = {
     municipalMinutes: 'pass publicUrl as municipalMinutesUrl to update_meeting of the same meeting, '
         + 'or to start_task with type fixFromMinutes. The file stays private: nobody can read it at publicUrl, '
         + 'and the task server gets a signed URL for this meeting only.',
+    decision: 'pass publicUrl as pdfUrl, with the decision number, to link_decision (superadmin only).',
 };
 
 /**

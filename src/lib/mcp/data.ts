@@ -58,6 +58,7 @@ import { getCityTimezone } from '@/lib/db/cityTimezone';
 import { originalScheduledDate, originalScheduledDates } from '@/lib/db/meetingLifecycle';
 import { publicRecordFields } from '@/lib/meetingPublic';
 import { topicLabelKey } from '@/lib/zod-schemas/topic';
+import { SUBJECT_AGENDA_ORDER } from '@/lib/db/subjectOrder';
 
 /** Built per request: the hint must point at the host the caller is using. */
 function authHint(): string {
@@ -459,7 +460,7 @@ export async function mcpGetMeeting(cityId: string, meetingId: string, identity:
             administrativeBody: publicAdministrativeBodyRelation,
             city: { select: { timezone: true } },
             subjects: {
-                orderBy: [{ agendaSectionIndex: { sort: 'asc', nulls: 'first' } }, { agendaItemIndex: 'asc' }, { name: 'asc' }],
+                orderBy: [...SUBJECT_AGENDA_ORDER],
                 include: { topic: true, location: true, _count: { select: { contributions: true } } },
             },
         },

@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { ALLOWED_LOGO_CONTENT_TYPES } from '@/types/upload';
 import { MAX_IMAGE_BYTES } from '@/lib/utils/imageUpload';
+import { normalizeAda } from '@/lib/utils/ada';
 import { vmsg } from './messages';
 
 /**
@@ -82,3 +83,17 @@ export function refuseDuplicateKeys<E>(ctx: z.RefinementCtx, entries: E[], optio
         keys.forEach(key => firstIndex.set(key, index));
     });
 }
+
+/**
+ * A Diavgeia ΑΔΑ that a person typed, brought to Diavgeia's own form
+ * (normalizeAda). The value reaches the Diavgeia client on the task server,
+ * so a value that is not an ΑΔΑ fails here.
+ */
+export const diavgeiaAda = () => z.string().transform((value, ctx) => {
+    const ada = normalizeAda(value);
+    if (ada === null) {
+        ctx.addIssue({ code: 'custom', message: `${value} is not an ΑΔΑ` });
+        return z.NEVER;
+    }
+    return ada;
+});

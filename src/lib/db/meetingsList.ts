@@ -7,6 +7,7 @@ import { unreleasedMeetingWhere, type UnreleasedScope } from '@/lib/unreleased';
 import { bodyScopeWhere, type BodyScope } from '@/lib/utils/bodyTier';
 import { Prisma } from '@prisma/client';
 import prisma from "./prisma";
+import { SUBJECT_AGENDA_ORDER } from "./subjectOrder";
 import { TAKES_PLACE_WHERE } from "@/lib/meetingLifecycleRules";
 import { DECISION_KIND_SELECT } from "@/lib/tasks/pollDecisionsBackoff";
 import { publicAdministrativeBodyRelation } from "./types/administrativeBody";
@@ -16,11 +17,7 @@ import { meetingNameSelect } from "./types/meeting";
 
 const meetingWithSubjectsInclude = {
     subjects: {
-        orderBy: [
-            { agendaSectionIndex: { sort: 'asc' as const, nulls: 'first' as const } },
-            { agendaItemIndex: 'asc' as const },
-            { name: 'asc' as const },
-        ],
+        orderBy: [...SUBJECT_AGENDA_ORDER],
         include: {
             topic: true,
             _count: { select: { contributions: true } },
@@ -45,11 +42,7 @@ const meetingWithSubjectPreviewInclude = {
         // for a nested take — so both bought three full-table aggregates and read
         // every row anyway. The app already re-sorts by importance, so ordering
         // here only has to match the projection this replaced.
-        orderBy: [
-            { agendaSectionIndex: { sort: 'asc' as const, nulls: 'first' as const } },
-            { agendaItemIndex: 'asc' as const },
-            { name: 'asc' as const },
-        ],
+        orderBy: [...SUBJECT_AGENDA_ORDER],
         select: {
             id: true,
             name: true,

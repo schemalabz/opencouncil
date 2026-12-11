@@ -9,6 +9,10 @@ import {
     mcpCreateMeeting,
     mcpCreateTopics,
     mcpCreateUploadUrl,
+    mcpDismissCandidate,
+    mcpGetMeetingDecisions,
+    mcpLinkDecision,
+    mcpUnlinkDecision,
     mcpListRealms,
     mcpListTranscriptEdits,
     mcpPopulateCity,
@@ -29,6 +33,10 @@ import {
     createUploadUrlToolInput,
     listTranscriptEditsToolInput,
     revertTranscriptEditToolInput,
+    dismissCandidateToolInput,
+    linkDecisionToolInput,
+    meetingDecisionsToolInput,
+    unlinkDecisionToolInput,
     startTaskToolInput,
     updateMeetingToolInput,
     updateCityToolInput,
@@ -50,7 +58,91 @@ export function registerAdminTools(server: McpServer, access: McpAdminAccess) {
     registerTaskAdminTools(server);
     if (access.superadmin) {
         registerCityAdminTools(server);
+        registerDecisionAdminTools(server);
     }
+}
+
+/**
+ * The tools that audit and fix the Diavgeia decisions of a meeting. Superadmin
+ * only: they serve the team's audits of a city, not the city administrators,
+ * who use the decisions page.
+ */
+function registerDecisionAdminTools(server: McpServer) {
+    server.registerTool(
+        'get_meeting_decisions',
+        {
+            title: 'Get the decisions of a meeting',
+            annotations: { readOnlyHint: true, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Every subject of a meeting that takes a decision, in agenda order, with the '
+                + 'Diavgeia decision linked to it or null. A linked decision gives its numbers and its publication date, '
+                + 'and says whether we read its text (`read`), whether a candidate backs it (`candidateBacked`: an '
+                + 'unlink returns that candidate to the meeting) and whether a person or the poll linked it. Also the candidate decisions that are '
+                + 'not linked yet (each with the subject that the matcher proposes), the outcome of the recent '
+                + 'ΑΔΑ lookups started with start_task (pollDecisions with lookupAdas), and the issues that the '
+                + 'decisions page shows. A lookup that found its ΑΔΑ shows the candidate to link, or the subject '
+                + 'that already holds it. Read this before you change a link, and again when a poll ends.',
+            inputSchema: meetingDecisionsToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpGetMeetingDecisions(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'link_decision',
+        {
+            title: 'Link a decision to a subject',
+            annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Link a decision to a subject of a meeting, as the decisions page does. Name '
+                + 'the decision one way: `candidateId`, a candidate from get_meeting_decisions; or `pdfUrl` with '
+                + '`decisionNumber`, for a document from the municipality\'s site, or to correct the number of '
+                + 'the decision that the subject already holds. The tool takes no ΑΔΑ: link a Diavgeia decision by '
+                + 'its candidate. When it is not among the candidates, start_task with pollDecisions and `lookupAdas` '
+                + 'first, and read get_meeting_decisions when the poll ends. A subject that holds another decision is refused: '
+                + 'confirm with the user, then pass `replace`, which swaps it in one step and returns a candidate '
+                + 'behind the old one to the meeting. A candidate links only to a subject of its own meeting; to '
+                + 'move one, unlink it, then look its ΑΔΑ up on the other meeting with start_task. Read '
+                + 'get_meeting_decisions first, and show the user each link before you make it. The answer gives the '
+                + 'decision that the subject holds after the link, with the document fields of get_meeting_decisions '
+                + 'and `read`.',
+            inputSchema: linkDecisionToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpLinkDecision(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'unlink_decision',
+        {
+            title: 'Unlink the decision of a subject',
+            annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Remove the decision linked to a subject, for a link that is wrong. A candidate '
+                + 'that backed it returns to its meeting, so it can be linked again. A decision linked by URL is '
+                + 'gone for good. get_meeting_decisions says which case applies (`candidateBacked`), and the answer '
+                + 'says whether a candidate returned (`candidateReturned`). Confirm with the user before you call.',
+            inputSchema: unlinkDecisionToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpUnlinkDecision(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'dismiss_candidate',
+        {
+            title: 'Dismiss a candidate decision',
+            annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Dismiss a candidate decision of a meeting that belongs to no subject of it, e.g. '
+                + 'a decision of another body or of another session. A dismissed candidate leaves the list of '
+                + 'get_meeting_decisions, and a later poll does not propose it again. Pass restore to bring back '
+                + 'a candidate that was dismissed by mistake. Confirm with the user before you call.',
+            inputSchema: dismissCandidateToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpDismissCandidate(identityFromContext(ctx), args))
+    );
 }
 
 function registerMeetingAdminTools(server: McpServer) {
@@ -110,14 +202,16 @@ function registerMeetingAdminTools(server: McpServer) {
             _meta: category('admin'),
             description:
                 'Get short-lived URLs to upload the agenda, the recording (video or audio) or the municipality\'s own '
-                + 'verbatim minutes (πρακτικά) of a meeting to the file storage of OpenCouncil, in a municipality that '
-                + 'you administer. Use it when the file has no public URL that the task server can read: an email '
-                + 'attachment, a download link that expires, a video joined from parts or downloaded from a player. '
-                + 'An agenda or minutes is a PDF or a .docx, at most 20 MiB; '
+                + 'verbatim minutes (πρακτικά) of a meeting, or a decision that is not on Diavgeia, to the file storage '
+                + 'of OpenCouncil, in a municipality that you administer. Use it when the file has no public URL that '
+                + 'the task server can read: an email attachment, a download link that expires, a video joined from '
+                + 'parts or downloaded from a player. Use it also for a decision that a municipality '
+                + 'publishes on its own site, so that the link does not depend on that site. '
+                + 'An agenda or minutes is a PDF or a .docx, at most 20 MiB; a decision is a PDF, at most 20 MiB; '
                 + 'a recording is a video (.mp4, .mov, .mkv) or an audio file (.mp3, .wav, .m4a, .aac), at most 40 GiB. A file of up '
                 + 'to partSize bytes goes up in one PUT, and `completion` is null. A bigger file goes up in parts, '
                 + 'one PUT per part, and complete_upload then joins them. The answer\'s `next` gives the steps. An '
-                + 'agenda or a recording is then public at `publicUrl`. Minutes stay private, and need the meetingId '
+                + 'agenda, a recording or a decision is then public at `publicUrl`. Minutes stay private, and need the meetingId '
                 + 'of an existing meeting: the task server reads them for that meeting only.',
             inputSchema: createUploadUrlToolInput,
         },
@@ -203,10 +297,14 @@ function registerTaskAdminTools(server: McpServer) {
                 + 'on its own when it finishes); `fixTranscript` corrects the transcript; `fixFromMinutes` corrects it '
                 + "from the municipality's own minutes and starts summarize on its own (it runs by itself after "
                 + 'fixTranscript when the meeting has municipalMinutesUrl); `summarize` writes the '
-                + 'subjects and summaries from the transcript. Each step spends real money on the task server and '
+                + 'subjects and summaries from the transcript. `pollDecisions` searches Diavgeia for the decisions '
+                + 'of the meeting, as the decisions page does. Pass `lookupAdas` to also fetch decisions that the '
+                + 'municipality filed under a unit that the poll does not search. A poll also reads again each '
+                + 'linked decision that has no reading. Each step spends real money on the task server and '
                 + 'takes minutes: confirm with the user before you call, and read get_meeting first — its `tasks` '
                 + 'list shows what ran, what is running and what failed. A step that is running is refused: wait '
-                + 'for it. A step that already succeeded is refused unless `force` is passed. `force` on '
+                + 'for it. A step that already succeeded is refused unless `force` is passed; a poll repeats '
+                + 'without `force`, and refuses it. `force` on '
                 + 'transcribe DELETES the existing transcript and its highlights: say so to the user and get an '
                 + 'explicit confirmation. processAgenda and summarize email the subscribers when they succeed, '
                 + 'but only for a released meeting that is still news, and an AUTO body sends at once. For an '

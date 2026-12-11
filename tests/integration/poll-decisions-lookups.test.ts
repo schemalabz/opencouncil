@@ -18,6 +18,8 @@ jest.mock('@/lib/tasks/tasks', () => ({
 
 import prisma from '@/lib/db/prisma'
 import { handlePollDecisionsResult, requestPollDecisions } from '@/lib/tasks/pollDecisions'
+import { startMeetingTask } from '@/lib/tasks/startMeetingTask'
+import { ConflictError } from '@/lib/api/errors'
 import { getAdaLookupOutcome } from '@/lib/db/adaLookups'
 import { ADA_LOOKUP_SETTLE_MS } from '@/lib/db/types/adaLookups'
 import { startTask } from '@/lib/tasks/tasks'
@@ -73,6 +75,30 @@ describe('requestPollDecisions', () => {
 
         expect(start).toEqual({ status: 'alreadyRunning', taskId: running.id })
         expect(mockStartTask).not.toHaveBeenCalled()
+    })
+
+    it('starts through startMeetingTask, the core of start_task, and returns the task', async () => {
+        await createSubject('m1', cityId, { name: 'Open', agendaItemIndex: 1 })
+
+        const task = await startMeetingTask(cityId, 'm1', { type: 'pollDecisions', lookupAdas: ['9ΩΡΤΩΞ1-0ΥΣ'] })
+
+        expect(task).toMatchObject({ type: 'pollDecisions', councilMeetingId: 'm1', cityId })
+        expect(mockStartTask.mock.calls[0][1].lookupAdas).toEqual(['9ΩΡΤΩΞ1-0ΥΣ'])
+    })
+
+    it('answers a second start through startMeetingTask with a conflict that names the running poll', async () => {
+        await createSubject('m1', cityId, { name: 'Open', agendaItemIndex: 1 })
+        const running = await createTaskStatus('m1', cityId, { type: 'pollDecisions', status: 'pending' })
+
+        const start = startMeetingTask(cityId, 'm1', { type: 'pollDecisions' })
+
+        await expect(start).rejects.toThrow(ConflictError)
+        await expect(start).rejects.toThrow(running.id)
+        expect(mockStartTask).not.toHaveBeenCalled()
+    })
+
+    it('refuses a meeting without eligible subjects with a 400, not an internal error', async () => {
+        await expect(startMeetingTask(cityId, 'm1', { type: 'pollDecisions' })).rejects.toMatchObject({ statusCode: 400 })
     })
 })
 

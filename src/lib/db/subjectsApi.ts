@@ -8,6 +8,7 @@ import prisma from '@/lib/db/prisma';
 import { publicMeetingWhere } from '@/lib/cityStatus';
 import { ALL_SCOPE } from '@/lib/utils/bodyTier';
 import { DEFAULT_SUBJECT_LIMIT, MAX_SUBJECT_LIMIT } from '@/lib/zod-schemas/subject';
+import { SUBJECT_AGENDA_ORDER } from './subjectOrder';
 import { meetingLabelInCity } from '@/lib/meetingName';
 import { meetingNameSelect } from '@/lib/db/types';
 
@@ -198,9 +199,7 @@ export async function getApiSubjects(
         select: apiSubjectSelect,
         orderBy: [
             { councilMeeting: { dateTime: 'desc' } },
-            { agendaSectionIndex: { sort: 'asc', nulls: 'first' } },
-            { agendaItemIndex: 'asc' },
-            { name: 'asc' },
+            ...SUBJECT_AGENDA_ORDER,
         ],
         take: Math.min(filters.limit ?? DEFAULT_SUBJECT_LIMIT, MAX_SUBJECT_LIMIT),
     });

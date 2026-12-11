@@ -1,8 +1,8 @@
 import prisma from "./prisma";
 import { localCalendarDate } from "@/lib/formatters/time";
 import { shapeCandidates, type MeetingCandidate } from "./decisionCandidateShape";
-import { DecisionWriteError } from "@/lib/utils/decisionWriteCause";
-import { clearDecisionDerivedFacts } from "./decisions";
+import { DecisionWriteError, SUBJECT_HAS_DECISION_MESSAGE } from "@/lib/utils/decisionWriteCause";
+import { clearDecisionDerivedFacts, removeDecisionInTx } from "./decisions";
 import { rederiveMeetingsOfSubjects } from "@/lib/derivation/rederive";
 
 export { shapeCandidates, type MeetingCandidate, type AdaHolder } from "./decisionCandidateShape";
@@ -67,10 +67,18 @@ export async function getUnresolvedCandidatesForMeeting(cityId: string, meetingI
  * Assign an unresolved candidate to a subject: creates the Decision and links
  * the candidate to it. Throws a DecisionWriteError naming the cause when the
  * subject already has a decision or the ADA is held elsewhere — the row panel
- * turns that cause into the sentence it shows.
+ * turns that cause into the sentence it shows. With `replace`, a decision the
+ * subject already has is swapped out in the same transaction instead.
  */
-export async function assignCandidate(cityId: string, meetingId: string, candidateId: string, subjectId: string, userId?: string): Promise<void> {
-    await prisma.$transaction(async (tx) => {
+export async function assignCandidate(
+    cityId: string,
+    meetingId: string,
+    candidateId: string,
+    subjectId: string,
+    userId?: string,
+    options: { replace?: boolean } = {},
+): Promise<void> {
+    const replaced = await prisma.$transaction(async (tx) => {
         const candidate = await tx.decisionCandidate.findUnique({ where: { id: candidateId } });
         if (!candidate || candidate.cityId !== cityId || candidate.councilMeetingId !== meetingId) {
             throw new DecisionWriteError({ code: 'candidateNotFound' }, 'Candidate not found');
@@ -80,9 +88,13 @@ export async function assignCandidate(cityId: string, meetingId: string, candida
         }
 
         const subjectTaken = await tx.decision.findUnique({ where: { subjectId }, select: { id: true } });
-        if (subjectTaken) {
-            throw new DecisionWriteError({ code: 'subjectHasDecision' }, 'Subject already has a decision — remove it first');
+        if (subjectTaken && !options.replace) {
+            throw new DecisionWriteError({ code: 'subjectHasDecision' }, SUBJECT_HAS_DECISION_MESSAGE);
         }
+        // A replace drops the old decision in the transaction that links the
+        // new one, so the subject is never seen without a decision. A
+        // candidate that backed the old one returns to its meeting.
+        if (subjectTaken) await removeDecisionInTx(tx, subjectId);
 
         const adaHolder = await tx.decision.findUnique({ where: { ada: candidate.ada }, select: { subjectId: true } });
         // The holder travels with the failure: a page that only says "linked
@@ -120,7 +132,10 @@ export async function assignCandidate(cityId: string, meetingId: string, candida
             },
         });
         if (linked.count === 0) throw new DecisionWriteError({ code: 'candidateResolved' }, 'Candidate is already resolved');
+        return subjectTaken !== null;
     });
+    // The new document is not read yet; the meeting drops what the old one stated.
+    if (replaced) await rederiveMeetingsOfSubjects([subjectId]);
 }
 
 export async function dismissCandidate(cityId: string, meetingId: string, candidateId: string): Promise<void> {
