@@ -7,16 +7,16 @@
     "municipality": "Претражите {count, number} тачака у граду {qualifier}",
     "region": "Претражите {count, number} тачака у региону {qualifier}"
   },
-  "statMeetings": "{count, plural, =0 {Нема седница} =1 {<n>1</n> седница} few {<n>#</n> седнице} other {<n>#</n> седница}}",
-  "statPeople": "{count, plural, =0 {Нема особа} =1 {<n>1</n> особа} few {<n>#</n> особе} other {<n>#</n> особа}}",
-  "statParties": "{count, plural, =0 {Нема група} =1 {<n>1</n> група} few {<n>#</n> групе} other {<n>#</n> група}}",
+  "statMeetings": "{count, plural, =0 {Нема седница} one {<n>#</n> седница} few {<n>#</n> седнице} other {<n>#</n> седница}}",
+  "statPeople": "{count, plural, =0 {Нема особа} one {<n>#</n> особа} few {<n>#</n> особе} other {<n>#</n> особа}}",
+  "statParties": "{count, plural, =0 {Нема група} one {<n>#</n> група} few {<n>#</n> групе} other {<n>#</n> група}}",
   "hotTopicsEyebrow": "Теме",
   "hotTopicsTitle": "Недавно највише расправљано",
   "hotTopicsExplainer": "Рангирано према трајању расправе, актуелности и телу које ју је водило.",
   "noHotTopics": "На најновијим седницама још ништа није расправљано.",
   "viewSubject": "Погледајте тачку",
   "discussionMinutes": "{minutes, number}′ расправе",
-  "speakerCount": "{count, plural, =1 {1 говорник} few {# говорника} other {# говорника}}",
+  "speakerCount": "{count, plural, one {# говорник} few {# говорника} other {# говорника}}",
   "recentMeetingsEyebrow": "Седнице",
   "recentMeetingsTitle": "Недавне седнице",
   "timelineTitle": "Недавне и предстојеће седнице",
@@ -35,10 +35,10 @@
   "councilTitle": "Одборничке групе и људи",
   "allParties": "Све групе",
   "allPeople": "Сви људи",
-  "peopleEyebrow": "{count, plural, =1 {1 члан} other {# чланова}}",
+  "peopleEyebrow": "{count, plural, one {# члан} few {# члана} other {# чланова}}",
   "seatsInCouncil": {
-    "municipality": "{count, plural, =1 {место у скупштини} other {места у скупштини}}",
-    "region": "{count, plural, =1 {место у скупштини} other {места у скупштини}}"
+    "municipality": "{count, plural, one {место у скупштини} few {места у скупштини} other {места у скупштини}}",
+    "region": "{count, plural, one {место у скупштини} few {места у скупштини} other {места у скупштини}}"
   },
   "inCommittees": {
     "municipality": "{count} у одбору",
