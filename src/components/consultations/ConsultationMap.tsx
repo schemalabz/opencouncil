@@ -283,6 +283,16 @@ export default function ConsultationMap({
                         label
                     }
                 });
+
+                // Lines that only carry the arrows: no stroke and no fill, so a click reaches the geometry under them.
+                geometry.arrows?.forEach((arrow, arrowIndex) => {
+                    features.push({
+                        id: `${geometry.id}-arrow-${arrowIndex}`,
+                        geometry: { type: 'LineString', coordinates: arrow.coordinates },
+                        properties: { arrow: arrow.bothWays ? '↔' : '→' },
+                        style: { strokeWidth: 0, strokeOpacity: 0, fillOpacity: 0 }
+                    });
+                });
             });
         });
 

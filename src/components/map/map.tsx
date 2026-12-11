@@ -535,12 +535,37 @@ const Map = memo(function Map({
                 }
             });
 
+            // Direction arrows: a line feature with an `arrow` property repeats that character along itself.
+            // The character points along the coordinate order, so it must not be kept upright.
+            map.current?.addLayer({
+                'id': 'feature-arrows',
+                'type': 'symbol',
+                'source': 'features',
+                'filter': ['all', ['==', ['geometry-type'], 'LineString'], ['has', 'arrow']],
+                'minzoom': 13,
+                'layout': {
+                    'symbol-placement': 'line',
+                    'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 13, 40, 17, 90],
+                    'text-field': ['get', 'arrow'],
+                    'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
+                    'text-size': ['interpolate', ['linear'], ['zoom'], 13, 13, 17, 22],
+                    'text-keep-upright': false,
+                    'text-allow-overlap': true,
+                    'text-ignore-placement': true
+                },
+                'paint': {
+                    'text-color': '#ffffff',
+                    'text-halo-color': 'rgba(0, 0, 0, 0.55)',
+                    'text-halo-width': 1.2
+                }
+            });
+
             // Polygon labels (e.g. community names)
             map.current?.addLayer({
                 'id': 'feature-labels',
                 'type': 'symbol',
                 'source': 'features',
-                'filter': ['!=', ['geometry-type'], 'Point'],
+                'filter': ['all', ['!=', ['geometry-type'], 'Point'], ['!', ['has', 'arrow']]],
                 'layout': {
                     'text-field': ['get', 'label'],
                     'text-size': 12,
