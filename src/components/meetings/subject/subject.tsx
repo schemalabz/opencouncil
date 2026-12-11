@@ -17,6 +17,7 @@ import { cn, sortSubjectsByAgendaIndex, subjectToMapFeature } from "@/lib/utils"
 import { categorizeSubjects } from "@/lib/utils/subjects";
 import { hasExplainPage } from "@/lib/explain/availability";
 import { takesNoDecisions } from "@/lib/tasks/pollDecisionsBackoff";
+import { takesPlace } from "@/lib/meetingLifecycleRules";
 import { notFound } from "next/navigation";
 import { SubjectContext } from "./context";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -238,8 +239,9 @@ export default function Subject({ subjectId, highlightedContributionId, related,
     // city with no Diavgeia organisation before it dispatches — so both belong
     // here, or the card offers a button whose only outcome is a refusal.
     // A meeting that takes no decisions (a secondary body's among them, #829): no card, no button.
+    // A meeting that did not take place (postponed or cancelled) has no decisions either: no button.
     const noDecisions = takesNoDecisions(meeting);
-    const canPoll = isRecordSubject(subject) && !subject.withdrawn && !!city.diavgeiaUid && !noDecisions;
+    const canPoll = isRecordSubject(subject) && !subject.withdrawn && !!city.diavgeiaUid && !noDecisions && takesPlace(meeting);
 
     // Fetch last poll time on mount when there's no decision
     useEffect(() => {
