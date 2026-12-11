@@ -24,6 +24,7 @@ import { PrismaClient } from '@prisma/client';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { ensureTestUsers, listTestUsers, type TestUserState } from '@/lib/db/testUsers';
+import { ensureBikeNetworkConsultationFixture } from '@/lib/db/bikeNetworkConsultationFixture';
 import { ensureSerbianFixture } from '@/lib/db/serbianFixture';
 import { ensureRegionFixture } from '@/lib/db/regionFixture';
 import { ArtifactUnavailableError, DEFAULT_ARTIFACT_URL, defaultCacheDir, fetchArtifact } from '@opencouncil/seed-pipeline/fetch';
@@ -62,6 +63,7 @@ function fetchFrom(from: string, full: boolean): Promise<string> {
 async function ensureFixtures(db: PrismaClient): Promise<TestUserState[]> {
     await ensureSerbianFixture(db, log);
     await ensureRegionFixture(db, log);
+    await ensureBikeNetworkConsultationFixture(db, log);
     return ensureTestUsers(db);
 }
 
