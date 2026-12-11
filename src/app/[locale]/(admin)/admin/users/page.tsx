@@ -6,8 +6,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Pagination } from "@/components/ui/pagination"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { PlusIcon, Search } from "lucide-react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { UserDialog } from "@/components/admin/users/user-dialog"
 import { toast } from "@/hooks/use-toast"
 import { UserStats } from "@/components/admin/users/user-stats"
@@ -29,6 +30,8 @@ export default function UsersPage() {
     const [deleting, setDeleting] = useState(false)
     const [resendingInvite, setResendingInvite] = useState<string | null>(null)
     const [searchQuery, setSearchQuery] = useState("")
+    const [cityId, setCityId] = useState<string | null>(null)
+    const [kind, setKind] = useState<"either" | "petitions" | "signups">("either")
     const [page, setPage] = useState(1)
 
     // Calculate enhanced stats
@@ -47,13 +50,33 @@ export default function UsersPage() {
     const newUsersThisWeek = users.filter(user => new Date(user.createdAt) >= weekAgo).length
     const newUsersThisMonth = users.filter(user => new Date(user.createdAt) >= monthAgo).length
 
+    // The stats and the Cities card read every user. The table reads the
+    // city filtered list when a city filter stands, and the search then
+    // narrows that list, so both conditions hold at once. The city filter
+    // runs on the loaded list, which already carries each petition city
+    // and each notification preference city.
+    const hasCityFilter = cityId !== null
+    const listedUsers = cityId
+        ? users.filter(user =>
+            (kind !== "signups" && user.petitions.some(p => p.city.id === cityId)) ||
+            (kind !== "petitions" && user.notificationPreferences.some(p => p.city.id === cityId)))
+        : users
+    const cities = useMemo(() => {
+        const byId = new Map<string, { id: string; name: string }>()
+        users.forEach(user => {
+            user.petitions.forEach(petition => byId.set(petition.city.id, { id: petition.city.id, name: petition.city.name }))
+            user.notificationPreferences.forEach(preference => byId.set(preference.city.id, { id: preference.city.id, name: preference.city.name }))
+        })
+        return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+    }, [users])
+
     // Search + client-side pagination for the users table
     const query = searchQuery.trim().toLowerCase()
     const filteredUsers = query
-        ? users.filter(user =>
+        ? listedUsers.filter(user =>
             user.name?.toLowerCase().includes(query) ||
             user.email.toLowerCase().includes(query))
-        : users
+        : listedUsers
     const totalPages = totalPagesOf(filteredUsers.length, PAGE_SIZE)
     // Clamp instead of resetting via effect so deletions and narrowing
     // searches can't leave us on a page that no longer exists.
@@ -216,6 +239,36 @@ export default function UsersPage() {
                             />
                         </div>
                     </div>
+                    <div className="flex flex-wrap items-center gap-2 pt-4">
+                        <Select value={cityId ?? "all"} onValueChange={(value) => { setCityId(value === "all" ? null : value); setPage(1) }}>
+                            <SelectTrigger className="w-full sm:w-56" aria-label="City">
+                                <SelectValue placeholder="City" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All cities</SelectItem>
+                                {cities.map((city) => (
+                                    <SelectItem key={city.id} value={city.id}>{city.name}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <div role="group" aria-label="User kind" className="flex flex-wrap gap-2">
+                            {([
+                                ["either", "Either"],
+                                ["petitions", "Petitions"],
+                                ["signups", "Signups"],
+                            ] as const).map(([value, label]) => (
+                                <Button
+                                    key={value}
+                                    type="button"
+                                    variant={kind === value ? "secondary" : "outline"}
+                                    aria-pressed={kind === value}
+                                    onClick={() => { setKind(value); setPage(1) }}
+                                >
+                                    {label}
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -234,7 +287,7 @@ export default function UsersPage() {
                             {pagedUsers.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                                        {query ? "No users match your search." : "No users yet."}
+                                        {query ? "No users match your search." : hasCityFilter ? "No users match the city filters." : "No users yet."}
                                     </TableCell>
                                 </TableRow>
                             ) : (
