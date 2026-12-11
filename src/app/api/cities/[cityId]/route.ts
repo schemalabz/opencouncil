@@ -13,6 +13,7 @@ import { parseFormData, readFormData } from '@/lib/api/form-data-parser'
 import { CITY_SETTINGS_KEYS, CITY_SUPERADMIN_KEYS, type CityUpdateData } from '@/lib/db/types/city'
 import { definedFields } from '@/lib/utils/pickFields'
 import { handleApiError, notAuthorizedErrorResponse } from '@/lib/api/errors'
+import { revalidateAfterCityWrite } from '@/lib/cityWrites'
 
 export async function GET(request: Request, props: { params: Promise<{ cityId: string }> }) {
     const params = await props.params;
@@ -94,7 +95,7 @@ export async function PUT(request: Request, props: { params: Promise<{ cityId: s
             }
         }
 
-        const city = await editCityDirect(params.cityId, updateData);
+        const { city, before } = await editCityDirect(params.cityId, updateData);
 
         if (boundary?.ok) {
             await updateCityGeometry(params.cityId, boundary.geometry);
@@ -127,9 +128,11 @@ export async function PUT(request: Request, props: { params: Promise<{ cityId: s
 
         // Revalidate cache after successful operations
         try {
-            revalidateTag(`city:${params.cityId}:basic`, 'max');
+            revalidateAfterCityWrite(city, {
+                discoveryChanged: Boolean(boundary?.ok) || city.status !== before.status || city.realm !== before.realm,
+                blocking: false,
+            });
             revalidateTag(`city:${params.cityId}:message`, 'max');
-            revalidateTag('cities:all', 'max');
             revalidatePath(`/${params.cityId}`, "layout");
         } catch (error) {
             console.error('Error revalidating cache:', error);

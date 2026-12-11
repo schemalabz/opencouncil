@@ -7,6 +7,7 @@ import { createCityDirect, applyCityUpdateDirect } from '@/lib/db/citiesAdmin';
 import { populateCity } from '@/lib/db/cityPopulate';
 import { createAdministrativeBodyDirect, editAdministrativeBodyDirect } from '@/lib/db/administrativeBodies';
 import { revalidateAfterBodyWrite } from '@/lib/administrativeBodyWrites';
+import { revalidateAfterCityWrite } from '@/lib/cityWrites';
 import { CITY_SETTINGS_KEYS, type AdministrativeBodyWithSettings, type StoredAdministrativeBody } from '@/lib/db/types';
 import type { CityPopulationData } from '@/lib/zod-schemas/cityPopulation';
 import { createMeetingWithEffects, updateMeetingWithEffects, type MeetingDetailsEdit } from '@/lib/meetingWrites';
@@ -41,7 +42,6 @@ import { meetingDisplayName, meetingLabel } from '@/lib/meetingName';
 import { setMeetingReleaseDirect } from '@/lib/db/meetings';
 import { getReleaseOutlook } from '@/lib/notifications/meetingNotifications';
 import { getCityTimezone } from '@/lib/db/cityTimezone';
-import { landingSubjectsTag } from '@/lib/db/subject';
 import { parseBoundaryInput } from '@/lib/utils/geojson';
 import { isNewsPhase } from '@/lib/notifications/freshness';
 import { projectCityProfile } from './data';
@@ -255,19 +255,6 @@ async function createCityOrConflict(data: Parameters<typeof createCityDirect>[0]
     }
 }
 
-function revalidateCityDiscovery(cityId: string, realm: City['realm']) {
-    revalidateAfterResponse({ blockingTags: ['city', 'cities:all', `city:${cityId}`, landingSubjectsTag(realm)] });
-}
-
-/**
- * A setting changes what the pages of the city and the lists of cities show.
- * The tag `city` alone also holds the map from a location to its city, which
- * only a boundary or a publication changes.
- */
-function revalidateCitySettings(cityId: string, realm: City['realm']) {
-    revalidateAfterResponse({ blockingTags: ['cities:all', `city:${cityId}`, landingSubjectsTag(realm)] });
-}
-
 export async function mcpUpdateCity(identity: McpIdentity, { cityId, status, geojson, ...settings }: UpdateCityToolArgs): Promise<UpdateCityResult> {
     await requireSuperadmin(identity);
     const realm = await requireRealmCity(cityId);
@@ -299,8 +286,7 @@ export async function mcpUpdateCity(identity: McpIdentity, { cityId, status, geo
     for (const key of CITY_SETTINGS_KEYS) {
         if (after.settings[key] !== before.settings[key]) Object.assign(changes, { [key]: { before: before.settings[key], after: after.settings[key] } });
     }
-    if (changes.boundary || changes.status) revalidateCityDiscovery(cityId, realm);
-    else if (outcome.changed) revalidateCitySettings(cityId, realm);
+    if (outcome.changed) revalidateAfterCityWrite({ id: cityId, realm }, { discoveryChanged: Boolean(changes.boundary || changes.status), blocking: true });
     return { city: await projectCityProfile(outcome.city, after.boundary, identity), changed: outcome.changed, changes };
 }
 

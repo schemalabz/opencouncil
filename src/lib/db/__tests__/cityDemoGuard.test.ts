@@ -111,18 +111,27 @@ describe('assertDemoChangeAllowed', () => {
 
 describe('editCityDirect', () => {
     it('refuses before the write when the change publishes into a realm with a supported city', async () => {
-        mockFindUnique.mockResolvedValueOnce({ status: 'pending', realm: 'greece' });
+        mockFindUnique.mockResolvedValue({ status: 'pending', realm: 'greece' });
         mockFindFirst.mockResolvedValue({ id: 'athens', name_en: 'Athens' });
         await expect(editCityDirect('trikala', { status: 'demo' })).rejects.toBeInstanceOf(ConflictError);
         expect(mockUpdate).not.toHaveBeenCalled();
     });
 
-    it('writes when the rule allows the change', async () => {
-        mockFindUnique.mockResolvedValueOnce({ status: 'pending', realm: 'germany' });
+    it('writes when the rule allows the change, and returns the status and the realm before it', async () => {
+        mockFindUnique.mockResolvedValue({ status: 'pending', realm: 'germany' });
         mockFindFirst.mockResolvedValue(null);
-        mockUpdate.mockResolvedValue({ id: 'mannheim', status: 'demo' });
-        await expect(editCityDirect('mannheim', { status: 'demo', name: 'Mannheim' })).resolves.toMatchObject({ status: 'demo' });
+        mockUpdate.mockResolvedValue({ id: 'mannheim', status: 'demo', realm: 'germany' });
+        await expect(editCityDirect('mannheim', { status: 'demo', name: 'Mannheim' })).resolves.toEqual({
+            city: { id: 'mannheim', status: 'demo', realm: 'germany' },
+            before: { status: 'pending', realm: 'germany' },
+        });
         expect(mockUpdate).toHaveBeenCalledWith({ where: { id: 'mannheim' }, data: { status: 'demo', name: 'Mannheim' } });
+    });
+
+    it('refuses an unknown city with NotFoundError and writes nothing', async () => {
+        mockFindUnique.mockResolvedValue(null);
+        await expect(editCityDirect('missing', { name: 'x' })).rejects.toBeInstanceOf(NotFoundError);
+        expect(mockUpdate).not.toHaveBeenCalled();
     });
 });
 

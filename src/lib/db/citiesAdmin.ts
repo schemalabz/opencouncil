@@ -46,11 +46,17 @@ export async function createCityDirect(cityData: Omit<City, 'createdAt' | 'updat
  * The demo rule and the write run in one transaction. The row is not locked,
  * so a concurrent customer upgrade in the same realm can still pass: the
  * guard is against a mistaken write, not a race.
+ *
+ * Returns the status and the realm before the write with the row, because the
+ * form sends both on every save of a superadmin, and only a change of one
+ * moves the city on the map of the cities.
  */
-export async function editCityDirect(id: string, cityData: CityUpdateData): Promise<City> {
+export async function editCityDirect(id: string, cityData: CityUpdateData): Promise<{ city: City; before: Pick<City, 'status' | 'realm'> }> {
     return prisma.$transaction(async db => {
+        const before = await db.city.findUnique({ where: { id }, select: { status: true, realm: true } });
+        if (!before) throw new NotFoundError('City not found');
         await assertDemoChangeAllowed(id, cityData, db);
-        return db.city.update({ where: { id }, data: cityData });
+        return { city: await db.city.update({ where: { id }, data: cityData }), before };
     });
 }
 
