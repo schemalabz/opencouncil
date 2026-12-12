@@ -4,12 +4,14 @@
 import {
     createAdministrativeBodyToolInput,
     createMeetingToolInput,
+    createOfferToolInput,
     createTopicsToolInput,
     linkDecisionToolInput,
     MAX_TOPICS_PER_CALL,
     startTaskToolInput,
     updateAdministrativeBodyToolInput,
     updateMeetingToolInput,
+    updateOfferToolInput,
 } from '@/lib/mcp/adminToolSchemas';
 import * as z from 'zod';
 import { administrativeBodySchema } from '@/lib/zod-schemas/administrativeBody';
@@ -204,5 +206,40 @@ describe('link_decision', () => {
             expect(result.success).toBe(false);
             expect(result.error?.issues.map(issue => issue.message).join('\n')).toMatch(/lookupAdas[\s\S]*candidateId/);
         }
+    });
+});
+
+describe('the offer write tools', () => {
+    const terms = { cityId: 'sample-city', startDate: '2027-01-01', endDate: '2027-12-31', platformPrice: 300, ingestionPerHourPrice: 9, hoursToIngest: 100 };
+
+    it('create_offer needs the period, the prices, the ceiling, and a city or a recipient', () => {
+        expect(createOfferToolInput.safeParse(terms).success).toBe(true);
+        expect(createOfferToolInput.safeParse({ ...terms, cityId: undefined, recipientName: 'Δήμος Δείγματος' }).success).toBe(true);
+        expect(createOfferToolInput.safeParse({ ...terms, cityId: undefined }).success).toBe(false);
+        expect(createOfferToolInput.safeParse({ ...terms, platformPrice: undefined }).success).toBe(false);
+    });
+
+    it('applies the limits of the offer form and the format of the ΑΔΑΜ', () => {
+        const refused = (field: object) => expect(createOfferToolInput.safeParse({ ...terms, ...field }).success).toBe(false);
+        refused({ platformPrice: -1 });
+        refused({ hoursToIngest: 0 });
+        refused({ discountPercentage: 101 });
+        refused({ startDate: '2027-02-31' });
+        refused({ adam: 'not-an-adam' });
+        refused({ respondToEmail: 'not-an-email' });
+        refused({ unknownTerm: 1 });
+        expect(createOfferToolInput.safeParse({ ...terms, adam: '27SYMV000000001' }).success).toBe(true);
+    });
+
+    it('update_offer needs the offer and at least one term, and takes null for an optional term', () => {
+        expect(updateOfferToolInput.safeParse({ offerId: 'o1' }).success).toBe(false);
+        expect(updateOfferToolInput.safeParse({ offerId: 'o1', adam: null, extendedUntil: null }).success).toBe(true);
+        expect(updateOfferToolInput.safeParse({ offerId: 'o1', platformPrice: null }).success).toBe(false);
+    });
+
+    it('describes each term to the caller', () => {
+        const properties = z.toJSONSchema(updateOfferToolInput, { io: 'input' }).properties as Record<string, { description?: string }>;
+        const undescribed = Object.entries(properties).filter(([, property]) => !property.description).map(([name]) => name);
+        expect(undescribed).toEqual([]);
     });
 });
