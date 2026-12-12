@@ -23,7 +23,8 @@
  *    - party role per member; the leader gets "Επικεφαλής"/"Leader" with isHead. The mayor
  *      leads the majority and is not a council member; a minority leader must also be listed
  *      in that faction's members.
- *    - mayor: city role "Δήμαρχος"/"Mayor" isHead.
+ *    - mayor: city role "Δήμαρχος"/"Mayor" isHead. With `"region": true` (a Περιφέρεια), the
+ *      `mayor` entry holds the Περιφερειάρχης: city role "Περιφερειάρχης"/"Regional Governor".
  *    Any officer (president, vicePresident, secretary, chair) may be a name or
  *    {"name", "startDate", "endDate"} when its dates differ from the body's. So may each
  *    committee member: a member who left gets an endDate and keeps the place; a person may be
@@ -56,6 +57,7 @@ type Officer = string | { name: string; startDate?: string | null; endDate?: str
 type CityRole = { person?: string; name: string; name_en: string; isHead?: boolean; startDate?: string | null; endDate?: string | null };
 export type GreekRoster = {
     cityId: string;
+    region?: boolean;
     seats?: number;
     parties: Party[];
     council: Body;
@@ -168,7 +170,8 @@ export function buildGreek(spec: GreekRoster): Built {
     const m = spec.mayor;
     if (!partyNames.includes(m.party)) errors.push(`mayor party not in parties: ${m.party}`);
     const mayor = person(m.name, m.name_en);
-    mayor.roles.push({ type: 'city', name: 'Δήμαρχος', name_en: 'Mayor', isHead: true },
+    const head = spec.region ? { name: 'Περιφερειάρχης', name_en: 'Regional Governor' } : { name: 'Δήμαρχος', name_en: 'Mayor' };
+    mayor.roles.push({ type: 'city', ...head, isHead: true },
                      { type: 'party', partyName: m.party, name: 'Επικεφαλής', name_en: 'Leader', isHead: true });
     people.set(m.name, mayor);
 
