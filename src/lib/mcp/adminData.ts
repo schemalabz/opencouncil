@@ -30,6 +30,9 @@ import type {
     CreateTopicsToolArgs,
     CreateUploadUrlToolArgs,
     ContractUsageToolArgs,
+    CreateOfferToolArgs,
+    ListOffersToolArgs,
+    UpdateOfferToolArgs,
     ListTranscriptEditsToolArgs,
     RevertTranscriptEditToolArgs,
     DismissCandidateToolArgs,
@@ -60,8 +63,10 @@ import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
 import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision, type HeldDecision } from '@/lib/db/decisionLinks';
 import { dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
 import { getContract, getContractCities, getContracts } from '@/lib/db/contracts';
+import { createOfferDirect, getOfferResponder, getOfferTerms, getOfferTermsList, updateOfferDirect, type OfferTerms } from '@/lib/db/offerTerms';
 import { getReportMeetings } from '@/lib/db/reportMeetings';
-import { contractPeriod, describeContract, describeContractUsage } from '@/lib/offers/contractView';
+import { contractPeriod, describeContract, describeContractUsage, describeOffer, offerTimeZone } from '@/lib/offers/contractView';
+import { changedOfferTerms, OfferTermsError, resolveOfferTerms, type OfferTermsData, type OfferTermsInput } from '@/lib/offers/offerWrite';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 import { readingStatesFacts } from '@/lib/derivation';
 import { localCalendarDate } from '@/lib/formatters/time';
@@ -773,4 +778,97 @@ export async function mcpGetContractUsage(identity: McpIdentity, args: ContractU
     if (period.from > period.to) throw new BadRequestError(`The period ends before it starts: ${period.from} to ${period.to}.`);
 
     return describeContractUsage(contract, city, period, await getReportMeetings(city, period.from, period.to));
+}
+
+/**
+ * Every offer, signed or not, with the terms that a write tool sets. The
+ * contact details of an offer stay out (see offerTermsSelect).
+ */
+export async function mcpListOffers(identity: McpIdentity, args: ListOffersToolArgs) {
+    await requireSuperadmin(identity);
+    const offers = await getOfferTermsList(args.cityId);
+    const cities = await getContractCities([...new Set(offers.flatMap(offer => offer.cityId ?? []))]);
+    const byCity = Map.groupBy(offers, offer => offer.cityId);
+    return {
+        offers: offers.map(offer => describeOffer(offer, cities.get(offer.cityId ?? ''), byCity.get(offer.cityId) ?? [], currentBaseUrl())),
+        next: 'Amounts are in EUR without VAT. An offer with state pending or superseded is not a contract. '
+            + 'To change the terms of an offer, call update_offer with its id.',
+    };
+}
+
+/** The city of an offer, or a refusal: an offer never names a city that the site does not have. */
+async function offerCity(cityId: string | null) {
+    if (!cityId) return undefined;
+    const city = (await getContractCities([cityId])).get(cityId);
+    if (!city) throw new BadRequestError(`City ${cityId} does not exist. Read list_cities for the ids.`);
+    return city;
+}
+
+function resolveTerms(current: OfferTermsData | null, input: OfferTermsInput, timeZone: string): OfferTermsData {
+    try {
+        return resolveOfferTerms(current, input, timeZone);
+    } catch (error) {
+        if (error instanceof OfferTermsError) throw new BadRequestError(error.message);
+        throw error;
+    }
+}
+
+async function describeStoredOffer(offer: OfferTerms, city: Awaited<ReturnType<typeof offerCity>>) {
+    const cityOffers = offer.cityId ? await getOfferTermsList(offer.cityId) : [];
+    return describeOffer(offer, city, cityOffers, currentBaseUrl());
+}
+
+/**
+ * A new offer, at the current pricing version. The contact of the offer
+ * letter is the account of the caller unless the call names one, as the
+ * offer form fills it.
+ */
+export async function mcpCreateOffer(identity: McpIdentity, args: CreateOfferToolArgs) {
+    await requireSuperadmin(identity);
+    const { respondToName, respondToEmail, respondToPhone, ...terms } = args;
+    const city = await offerCity(terms.cityId ?? null);
+    const data = resolveTerms(null, { ...terms, recipientName: terms.recipientName ?? city?.name_municipality }, offerTimeZone(city));
+
+    const responder = respondToName && respondToEmail && respondToPhone ? null : await getOfferResponder(identity!.userId);
+    const contact = {
+        respondToName: respondToName ?? responder?.name,
+        respondToEmail: respondToEmail ?? responder?.email,
+        respondToPhone: respondToPhone ?? responder?.phone,
+    };
+    const missing = Object.entries(contact).flatMap(([field, value]) => value ? [] : [field]);
+    if (missing.length > 0) {
+        throw new BadRequestError(`Your account has no value for ${missing.join(', ')}, and the offer letter needs it. Pass it in the call.`);
+    }
+
+    const offer = await createOfferDirect({
+        ...data,
+        respondToName: contact.respondToName!,
+        respondToEmail: contact.respondToEmail!,
+        respondToPhone: contact.respondToPhone!,
+    });
+    return { offer: await describeStoredOffer(offer, city) };
+}
+
+/**
+ * Change the terms of an offer. Only the terms that the call holds change,
+ * and the offer keeps its pricing version, as on the offer form: a change
+ * such as a new ΑΔΑΜ must not price a contract again.
+ */
+export async function mcpUpdateOffer(identity: McpIdentity, args: UpdateOfferToolArgs) {
+    await requireSuperadmin(identity);
+    const { offerId, respondToName, respondToEmail, respondToPhone, ...terms } = args;
+    const current = await getOfferTerms(offerId);
+    if (!current) throw new NotFoundError('Offer not found. Read list_offers for the ids.');
+
+    // Only a city that the call names must exist: an old offer can name a city that the site no longer has.
+    const city = terms.cityId !== undefined
+        ? await offerCity(terms.cityId)
+        : current.cityId ? (await getContractCities([current.cityId])).get(current.cityId) : undefined;
+    const changes = changedOfferTerms(current, resolveTerms(current, terms, offerTimeZone(city)));
+    const contact = Object.fromEntries(
+        Object.entries({ respondToName, respondToEmail, respondToPhone }).filter(([, value]) => value !== undefined));
+    const changed = [...Object.keys(changes), ...Object.keys(contact)];
+
+    const offer = changed.length > 0 ? await updateOfferDirect(offerId, { ...changes, ...contact }) : current;
+    return { offer: await describeStoredOffer(offer, city), changed };
 }

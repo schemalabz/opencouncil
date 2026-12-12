@@ -52,6 +52,9 @@ jest.mock('../../db/meetingDecisionsView', () => ({ getMeetingDecisionsView: jes
 jest.mock('../../db/decisionLinks', () => ({ getHeldDecision: jest.fn(), linkCandidate: jest.fn(), saveDecision: jest.fn(), unlinkDecision: jest.fn() }));
 jest.mock('../../db/decisionCandidates', () => ({ dismissCandidate: jest.fn(), undismissCandidate: jest.fn() }));
 jest.mock('../../db/contracts', () => ({ getContract: jest.fn(), getContractCities: jest.fn(), getContracts: jest.fn() }));
+jest.mock('../../db/offerTerms', () => ({
+    createOfferDirect: jest.fn(), getOfferResponder: jest.fn(), getOfferTerms: jest.fn(), getOfferTermsList: jest.fn(), updateOfferDirect: jest.fn(),
+}));
 jest.mock('../../db/reportMeetings', () => ({ getReportMeetings: jest.fn() }));
 jest.mock('../../tasks/startMeetingTask', () => ({ startMeetingTask: jest.fn() }));
 // The upload service signs against the bucket; its own tests cover it.
@@ -65,9 +68,10 @@ import { Prisma, Realm } from '@prisma/client';
 import {
     mcpInspectMedia, mcpCompleteUpload, mcpCreateCity, mcpCreateMeeting, mcpCreateTopics, mcpCreateUploadUrl, mcpListRealms, mcpPopulateCity, mcpUpdateCity, mcpStartTask,
     mcpUpdateMeeting, mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody, mcpGetMeetingDecisions, mcpLinkDecision, mcpUnlinkDecision, mcpDismissCandidate,
-    mcpGetContractUsage, mcpListContracts,
+    mcpGetContractUsage, mcpListContracts, mcpCreateOffer, mcpListOffers, mcpUpdateOffer,
 } from '../adminData';
 import { getContract, getContractCities, getContracts, type Contract, type ContractCity } from '../../db/contracts';
+import { createOfferDirect, getOfferResponder, getOfferTerms, getOfferTermsList, updateOfferDirect, type OfferTerms } from '../../db/offerTerms';
 import { getReportMeetings } from '../../db/reportMeetings';
 import { dismissCandidate, undismissCandidate } from '../../db/decisionCandidates';
 import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision } from '../../db/decisionLinks';
@@ -1282,5 +1286,99 @@ describe('the contract tools', () => {
         await expect(mcpGetContractUsage(ADMIN_TOKEN, { contractId: 'c1' })).rejects.toThrow(ForbiddenError);
         expect(getContracts).not.toHaveBeenCalled();
         expect(getContract).not.toHaveBeenCalled();
+    });
+});
+
+describe('the offer tools', () => {
+    const city: ContractCity = { id: 'sample-city', name_municipality: 'Δήμος Δείγματος', timezone: 'Europe/Athens' };
+    // The year 2026 in Athens: the dates are stored as the local midnight.
+    const offer: OfferTerms = {
+        id: 'o1', createdAt: new Date('2025-12-01T10:00:00Z'), type: 'pilot', version: 3,
+        startDate: new Date('2025-12-31T22:00:00Z'), endDate: new Date('2026-12-30T22:00:00Z'),
+        recipientName: 'Δήμος Δείγματος', platformPrice: 300, ingestionPerHourPrice: 9, hoursToIngest: 100, discountPercentage: 0,
+        meetingsToIngest: null, hoursToGuarantee: null, cityId: 'sample-city', correctnessGuarantee: false,
+        equipmentRentalPrice: null, equipmentRentalName: null, equipmentRentalDescription: null,
+        physicalPresenceHours: null, physicalPresenceMinimumCharge: false,
+        agreed: false, adam: null, extendedUntil: null, extensionAdam: null,
+    };
+    const terms = { cityId: 'sample-city', startDate: '2027-01-01', endDate: '2027-12-31', platformPrice: 300, ingestionPerHourPrice: 9, hoursToIngest: 100 };
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        asSuperadmin();
+        (getContractCities as jest.Mock).mockResolvedValue(new Map([[city.id, city]]));
+        (getOfferTermsList as jest.Mock).mockResolvedValue([offer]);
+        (getOfferTerms as jest.Mock).mockResolvedValue(offer);
+        (getOfferResponder as jest.Mock).mockResolvedValue({ name: 'Sample Person', email: 'person@example.com', phone: '+302100000000' });
+        (createOfferDirect as jest.Mock).mockImplementation(async data => ({ ...offer, ...data, id: 'o2' }));
+        (updateOfferDirect as jest.Mock).mockImplementation(async (_id, data) => ({ ...offer, ...data }));
+    });
+
+    it('lists pending offers too, with the address of the letter and no contact detail', async () => {
+        const { offers } = await mcpListOffers(SUPERADMIN_TOKEN, { cityId: 'sample-city' });
+        expect(getOfferTermsList).toHaveBeenCalledWith('sample-city');
+        expect(offers).toHaveLength(1);
+        expect(offers[0]).toMatchObject({ id: 'o1', state: 'pending', city: 'Δήμος Δείγματος', startDate: '2026-01-01', endDate: '2026-12-31' });
+        expect(offers[0].url).toMatch(/\/offer-letter\/o1$/);
+        expect(JSON.stringify(offers)).not.toMatch(/respondTo|example\.com/);
+    });
+
+    it('creates an offer for the city, with the name of the city and the contact of the caller', async () => {
+        const { offer: created } = await mcpCreateOffer(SUPERADMIN_TOKEN, terms);
+        expect(getOfferResponder).toHaveBeenCalledWith('bot');
+        expect(createOfferDirect).toHaveBeenCalledWith(expect.objectContaining({
+            cityId: 'sample-city', recipientName: 'Δήμος Δείγματος',
+            startDate: new Date('2026-12-31T22:00:00Z'), endDate: new Date('2027-12-30T22:00:00Z'),
+            respondToName: 'Sample Person', respondToEmail: 'person@example.com', respondToPhone: '+302100000000',
+        }));
+        expect(created).toMatchObject({ id: 'o2', startDate: '2027-01-01', endDate: '2027-12-31', ceiling: { months: 12, total: 4500 } });
+    });
+
+    it('takes the contact of the call, and reads no account when the call gives all of it', async () => {
+        await mcpCreateOffer(SUPERADMIN_TOKEN, { ...terms, respondToName: 'Other Person', respondToEmail: 'other@example.com', respondToPhone: '+302100000001' });
+        expect(getOfferResponder).not.toHaveBeenCalled();
+        expect(createOfferDirect).toHaveBeenCalledWith(expect.objectContaining({ respondToName: 'Other Person' }));
+    });
+
+    it('refuses a new offer when the account lacks a contact detail, a city that does not exist, and terms that contradict', async () => {
+        (getOfferResponder as jest.Mock).mockResolvedValueOnce({ name: 'Sample Person', email: 'person@example.com', phone: null });
+        await expect(mcpCreateOffer(SUPERADMIN_TOKEN, terms)).rejects.toThrow(/respondToPhone/);
+        await expect(mcpCreateOffer(SUPERADMIN_TOKEN, { ...terms, cityId: 'nowhere' })).rejects.toThrow(BadRequestError);
+        await expect(mcpCreateOffer(SUPERADMIN_TOKEN, { ...terms, endDate: '2026-06-30' })).rejects.toThrow(BadRequestError);
+        expect(createOfferDirect).not.toHaveBeenCalled();
+    });
+
+    it('writes only the terms that change, and names them', async () => {
+        const result = await mcpUpdateOffer(SUPERADMIN_TOKEN, { offerId: 'o1', adam: '26SYMV000000001', platformPrice: 300 });
+        expect(updateOfferDirect).toHaveBeenCalledWith('o1', { adam: '26SYMV000000001' });
+        expect(result).toMatchObject({ changed: ['adam'], offer: { adam: '26SYMV000000001', signed: true } });
+    });
+
+    it('writes nothing when the call repeats the stored terms', async () => {
+        const result = await mcpUpdateOffer(SUPERADMIN_TOKEN, { offerId: 'o1', endDate: '2026-12-31' });
+        expect(updateOfferDirect).not.toHaveBeenCalled();
+        expect(result.changed).toEqual([]);
+    });
+
+    it('updates an offer whose city the site no longer has, and refuses to move an offer to such a city', async () => {
+        (getContractCities as jest.Mock).mockResolvedValue(new Map());
+        await expect(mcpUpdateOffer(SUPERADMIN_TOKEN, { offerId: 'o1', agreed: true })).resolves.toMatchObject({ changed: ['agreed'] });
+        await expect(mcpUpdateOffer(SUPERADMIN_TOKEN, { offerId: 'o1', cityId: 'nowhere' })).rejects.toThrow(BadRequestError);
+    });
+
+    it('answers an unknown offer with not found', async () => {
+        (getOfferTerms as jest.Mock).mockResolvedValueOnce(null);
+        await expect(mcpUpdateOffer(SUPERADMIN_TOKEN, { offerId: 'x', agreed: true })).rejects.toThrow(NotFoundError);
+    });
+
+    it('is refused to a city administrator, before it reads or writes an offer', async () => {
+        asCityAdmin('sample-city');
+        await expect(mcpListOffers(ADMIN_TOKEN, {})).rejects.toThrow(ForbiddenError);
+        await expect(mcpCreateOffer(ADMIN_TOKEN, terms)).rejects.toThrow(ForbiddenError);
+        await expect(mcpUpdateOffer(ADMIN_TOKEN, { offerId: 'o1', agreed: true })).rejects.toThrow(ForbiddenError);
+        expect(getOfferTermsList).not.toHaveBeenCalled();
+        expect(getOfferTerms).not.toHaveBeenCalled();
+        expect(createOfferDirect).not.toHaveBeenCalled();
+        expect(updateOfferDirect).not.toHaveBeenCalled();
     });
 });

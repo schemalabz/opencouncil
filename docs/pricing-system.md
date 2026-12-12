@@ -266,6 +266,7 @@ A contract states a ceiling. The municipality pays the fixed prices for each mon
 - `calculateUsagePricing()` prices a number of months and a use with the prices of the offer.
 - The progress report (`src/lib/export/report-docx.ts`) uses these functions. The MCP tools `list_contracts` and `get_contract_usage` use them too (`src/lib/offers/contractView.ts`), so a report and a tool call for the same period give the same amount.
 - The two MCP tools are for superadmins only. They return no contact detail of an offer: `contractSelect` in `src/lib/db/contracts.ts` lists the fields.
+- The MCP tools `list_offers`, `create_offer` and `update_offer` read and write the terms of every offer, signed or not. They are for superadmins only. `resolveOfferTerms()` in `src/lib/offers/offerWrite.ts` applies the rules of the offer form: a new offer gets the current pricing version, and an update keeps the version of the offer. A read returns no contact detail: `offerTermsSelect` in `src/lib/db/offerTerms.ts` lists the fields.
 
 ### Public API (`index.ts`)
 

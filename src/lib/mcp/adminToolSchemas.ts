@@ -20,6 +20,7 @@ import {
     youtubeChannelUrlValue,
 } from '@/lib/zod-schemas/administrativeBody';
 import { decisionUpsertSchema } from '@/lib/zod-schemas/decision';
+import { ADAM_FORMAT_MESSAGE, ADAM_REGEX, offerFormSchema } from '@/lib/zod-schemas/offer';
 
 /**
  * The input schemas of the admin tools. adminTools.ts registers them, and
@@ -255,6 +256,76 @@ export const contractUsageToolInput = z.object({
         .meta({ description: 'Last day of the period, YYYY-MM-DD. Default: the last day of the contract' }),
 });
 export type ContractUsageToolArgs = z.output<typeof contractUsageToolInput>;
+
+export const listOffersToolInput = z.object({
+    cityId: z.string().min(1).optional().meta({ description: 'Only the offers of this city. Default: every offer' }),
+});
+export type ListOffersToolArgs = z.output<typeof listOffersToolInput>;
+
+const offerForm = offerFormSchema.shape;
+const adamField = z.string().regex(ADAM_REGEX, { error: ADAM_FORMAT_MESSAGE });
+const offerDayRule = 'YYYY-MM-DD, a calendar day in the time zone of the city (Europe/Athens for an offer with no city)';
+
+/**
+ * The terms of an offer that a tool may write. The limits of each term are
+ * those of the offer form (offerFormSchema). Each tool makes them optional:
+ * create_offer needs some of them, and update_offer changes only the ones
+ * that the call holds.
+ */
+const offerTermsShape = {
+    cityId: z.string().min(1).nullable().meta({ description: 'The city of the offer, from list_cities. null: an offer for no city on the site' }),
+    recipientName: offerForm.recipientName.meta({ description: 'The name that the offer letter addresses, for example "Δήμος Δείγματος". Default on a new offer: the official name of the city' }),
+    type: z.string().min(1).meta({ description: 'Default on a new offer: pilot' }),
+    startDate: z.iso.date().meta({ description: `First day of the period, ${offerDayRule}` }),
+    endDate: z.iso.date().meta({ description: `Last day of the period, ${offerDayRule}` }),
+    platformPrice: offerForm.platformPrice.meta({ description: 'Price of the platform per month, EUR without VAT' }),
+    ingestionPerHourPrice: offerForm.ingestionPerHourPrice.meta({ description: 'Price per hour of meeting, EUR without VAT' }),
+    hoursToIngest: offerForm.hoursToIngest.meta({ description: 'The ceiling: the most hours of meetings that the offer covers' }),
+    discountPercentage: offerForm.discountPercentage.meta({ description: '0 to 100, on the whole offer. Default on a new offer: 0' }),
+    correctnessGuarantee: z.boolean().meta({ description: 'Whether a human reviews the transcripts, at the fixed price of the pricing version. Default on a new offer: false' }),
+    hoursToGuarantee: offerForm.hoursToGuarantee.unwrap()
+        .meta({ description: 'The hours that a human reviews; at most hoursToIngest. Default when the review starts: hoursToIngest' }),
+    equipmentRentalPrice: offerForm.equipmentRentalPrice.unwrap().nullable()
+        .meta({ description: 'Price of the equipment rental per month, EUR without VAT. null removes it' }),
+    equipmentRentalName: z.string().min(1).nullable().meta({ description: 'Short name of the equipment. null removes it' }),
+    equipmentRentalDescription: z.string().min(1).nullable().meta({ description: 'Description of the equipment. null removes it' }),
+    physicalPresenceHours: offerForm.physicalPresenceHours.unwrap().nullable()
+        .meta({ description: 'The ceiling of hours of an operator at the meetings, at the fixed price of the pricing version. null or 0 removes it' }),
+    physicalPresenceMinimumCharge: z.boolean().meta({ description: 'A meeting with an operator that lasts less than one hour is charged as one hour. Needs physicalPresenceHours' }),
+    agreed: z.boolean().meta({ description: 'The municipality accepted the offer, with no ΑΔΑΜ yet. true makes the offer a contract' }),
+    adam: adamField.nullable().meta({ description: 'The ΑΔΑΜ of the contract in ΚΗΜΔΗΣ, for example 26SYMV000000001. A value makes the offer a signed contract. null removes it' }),
+    extendedUntil: z.iso.date().nullable()
+        .meta({ description: `Last day of the extension (παράταση) of the contract, after endDate, ${offerDayRule}. null removes it` }),
+    extensionAdam: adamField.nullable().meta({ description: 'The ΑΔΑΜ of the extension. null removes it' }),
+};
+
+/** The contact that the offer letter names. A read of an offer does not return it. */
+const offerContactShape = {
+    respondToName: offerForm.respondToName.meta({ description: 'Default on a new offer: the name of your account' }),
+    respondToEmail: offerForm.respondToEmail.meta({ description: 'Default on a new offer: the email of your account' }),
+    respondToPhone: offerForm.respondToPhone.meta({ description: 'Default on a new offer: the phone of your account' }),
+};
+
+const offerWriteFields = z.object({ ...offerTermsShape, ...offerContactShape }).partial();
+
+export const createOfferToolInput = offerWriteFields
+    .required({ startDate: true, endDate: true, platformPrice: true, ingestionPerHourPrice: true, hoursToIngest: true })
+    .strict()
+    .superRefine((args, ctx) => {
+        if (!args.cityId && !args.recipientName) {
+            ctx.addIssue({ code: 'custom', path: ['recipientName'], message: 'Pass cityId, recipientName or both' });
+        }
+    });
+export type CreateOfferToolArgs = z.output<typeof createOfferToolInput>;
+
+export const updateOfferToolInput = offerWriteFields.extend({
+    offerId: z.string().min(1).meta({ description: 'The id of the offer, from list_offers or list_contracts' }),
+}).strict().superRefine(({ offerId: _offerId, ...changes }, ctx) => {
+    if (Object.values(changes).every(value => value === undefined)) {
+        ctx.addIssue({ code: 'custom', message: 'Pass at least one term to change' });
+    }
+});
+export type UpdateOfferToolArgs = z.output<typeof updateOfferToolInput>;
 
 export const meetingDecisionsToolInput = z.object({
     cityId: z.string().min(1),

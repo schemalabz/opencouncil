@@ -13,6 +13,9 @@ import {
     mcpGetMeetingDecisions,
     mcpGetContractUsage,
     mcpListContracts,
+    mcpListOffers,
+    mcpCreateOffer,
+    mcpUpdateOffer,
     mcpLinkDecision,
     mcpUnlinkDecision,
     mcpListRealms,
@@ -34,6 +37,9 @@ import {
     MAX_TOPICS_PER_CALL,
     createUploadUrlToolInput,
     contractUsageToolInput,
+    listOffersToolInput,
+    createOfferToolInput,
+    updateOfferToolInput,
     listTranscriptEditsToolInput,
     revertTranscriptEditToolInput,
     dismissCandidateToolInput,
@@ -67,8 +73,9 @@ export function registerAdminTools(server: McpServer, access: McpAdminAccess) {
 }
 
 /**
- * The tools that read the contracts with the municipalities. Superadmin only:
- * they serve the finance of the team. Both only read.
+ * The tools that read the contracts with the municipalities, and the tools
+ * that read and write the offers behind them. Superadmin only: they serve the
+ * finance and the sales of the team.
  */
 function registerContractAdminTools(server: McpServer) {
     server.registerTool(
@@ -105,6 +112,67 @@ function registerContractAdminTools(server: McpServer) {
             inputSchema: contractUsageToolInput,
         },
         (args, ctx: ServerContext) => run(() => mcpGetContractUsage(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'list_offers',
+        {
+            title: 'List offers',
+            annotations: { readOnlyHint: true, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Every offer to a municipality, signed or not, or the offers of one city: the '
+                + 'period, the prices, the ceiling, the ΑΔΑΜ, the state and the address of the offer letter. State '
+                + 'pending is an offer that the municipality did not accept yet. State superseded is a pending offer '
+                + 'that a newer or a signed offer of the same city and period replaced: its letter redirects to that '
+                + 'offer. The other states are contracts, which list_contracts also gives. Amounts are in EUR '
+                + 'without VAT. The answer holds no contact detail.',
+            inputSchema: listOffersToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpListOffers(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'create_offer',
+        {
+            title: 'Create an offer',
+            annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Create an offer to a municipality at the current pricing version: the period, the '
+                + 'price of the platform per month, the price per hour of meeting and the ceiling of hours, with an '
+                + 'optional discount, human review, equipment rental and physical presence. The prices per hour of '
+                + 'the human review and of the physical presence are fixed by the pricing version. The offer is '
+                + 'pending until agreed is true or it has an ΑΔΑΜ. Its letter is public at the address in the '
+                + 'answer for anyone who has that address. A new pending offer supersedes an older pending offer '
+                + 'of the same city for a period that overlaps, and a signed offer of the city supersedes a new offer '
+                + 'for a period that overlaps its own: start a renewal after the last day of the contract. '
+                + 'Call list_offers for the city first: a second call '
+                + 'creates a second offer. The contact of the letter is your account unless you pass one. Returns '
+                + 'the offer as list_offers gives it, with the total in ceiling.',
+            inputSchema: createOfferToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpCreateOffer(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'update_offer',
+        {
+            title: 'Update an offer',
+            annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Change terms of one offer: the prices, the ceiling, the period, the discount, the '
+                + 'ΑΔΑΜ, agreed, or the extension. A term that you omit stays as it is; null removes an optional '
+                + 'term. The offer keeps its pricing version. To record a signature, pass adam. To record an '
+                + 'extension (παράταση), pass extendedUntil and extensionAdam: an extension adds time and no charge. '
+                + 'The offer may be a signed contract: a change to its prices, ceiling or period changes the amounts '
+                + 'that list_contracts and get_contract_usage give, so make it only to correct the record. Read the '
+                + 'offer with list_offers first. Returns the offer after the change and the names of the terms '
+                + 'that changed.',
+            inputSchema: updateOfferToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpUpdateOffer(identityFromContext(ctx), args))
     );
 }
 

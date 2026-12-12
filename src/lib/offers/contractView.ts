@@ -1,5 +1,6 @@
 import { formatInTimeZone } from 'date-fns-tz';
 import type { Contract, ContractCity } from '@/lib/db/contracts';
+import type { OfferTerms } from '@/lib/db/offerTerms';
 import { calculateOfferTotals } from '@/lib/pricing/calculations';
 import { getCorrectnessPricing, getPhysicalPresencePricing } from '@/lib/pricing/config';
 import {
@@ -14,7 +15,7 @@ import { dayBounds } from '@/lib/dates/dayBounds';
 import { DEFAULT_TIMEZONE } from '@/lib/formatters/time';
 import { monthsBetween } from '@/lib/utils';
 import { offerHasPhysicalPresence, offerHasPresenceMinimumCharge } from './display';
-import { getOfferState } from './state';
+import { getOfferState, getSupersedingOffer, isSigned } from './state';
 
 /**
  * A contract and its real use, as the contract tools of the MCP server give
@@ -98,6 +99,36 @@ export function describeContract(contract: Contract, city: ContractCity | undefi
                 total: totals.total,
             }),
         },
+    };
+}
+
+/**
+ * An offer, signed or not, as the offer tools of the MCP server give it: the
+ * view of a contract, plus the terms that only an offer letter states.
+ * `cityOffers` are the offers of the same city: they decide whether a pending
+ * offer is superseded, as on the admin page.
+ */
+export function describeOffer(
+    offer: OfferTerms,
+    city: ContractCity | undefined,
+    cityOffers: OfferTerms[],
+    baseUrl: string,
+    now: Date = new Date(),
+) {
+    const superseder = offer.cityId ? getSupersedingOffer(offer, cityOffers) : null;
+    return {
+        ...describeContract(offer, city, now),
+        state: superseder ? 'superseded' as const : getOfferState(offer, now),
+        supersededBy: superseder?.id ?? null,
+        signed: isSigned(offer),
+        recipientName: offer.recipientName,
+        pricingVersion: offer.version || 1,
+        correctnessGuarantee: offer.correctnessGuarantee,
+        hoursToGuarantee: offer.hoursToGuarantee,
+        meetingsToGuarantee: offer.meetingsToIngest,
+        equipmentRentalName: offer.equipmentRentalName,
+        equipmentRentalDescription: offer.equipmentRentalDescription,
+        url: `${baseUrl}/offer-letter/${offer.id}`,
     };
 }
 
