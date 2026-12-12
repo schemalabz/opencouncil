@@ -101,23 +101,23 @@ export function ConfirmSheet({ open, onOpenChange, action, decisionTitle, decisi
                         <button
                             type="button"
                             onClick={() => setPane('document')}
-                            className={`pb-2 -mb-px ${pane === 'document' ? 'font-semibold border-b-2 border-[hsl(var(--orange-deep))]' : 'text-muted-foreground'}`}
+                            className={`pb-2 -mb-px ${pane === 'document' ? 'font-semibold border-b-2 border-orange-deep' : 'text-muted-foreground'}`}
                         >
                             {t('tabDocument')}
                         </button>
                         <button
                             type="button"
                             onClick={() => setPane('extraction')}
-                            className={`pb-2 -mb-px ${pane === 'extraction' ? 'font-semibold border-b-2 border-[hsl(var(--orange-deep))]' : 'text-muted-foreground'}`}
+                            className={`pb-2 -mb-px ${pane === 'extraction' ? 'font-semibold border-b-2 border-orange-deep' : 'text-muted-foreground'}`}
                         >
                             {t('tabExtraction')}
                         </button>
                     </div>
                 )}
                 {extraContent && pane === 'extraction' ? (
-                    <div className="h-[60vh] min-h-[320px] shrink-0 overflow-y-auto rounded border p-3">{extraContent}</div>
+                    <div className="h-[60vh] min-h-[320px] shrink-0 overflow-y-auto rounded-[4px] border p-3">{extraContent}</div>
                 ) : (
-                    <iframe title={t('documentTitle')} src={inlinePdfUrl(pdfUrl)} className="h-[60vh] min-h-[320px] w-full shrink-0 rounded border" />
+                    <iframe title={t('documentTitle')} src={inlinePdfUrl(pdfUrl)} className="h-[60vh] min-h-[320px] w-full shrink-0 rounded-[4px] border" />
                 )}
                 {action !== 'view' && (
                     <div className="rounded-lg bg-muted/60 px-3 py-2.5 text-sm">

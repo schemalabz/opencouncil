@@ -116,7 +116,7 @@ function SearchOptionRow({
                 <span
                     className={cn(
                         'flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
-                        accent ? 'bg-[hsl(var(--orange))]/10 text-[hsl(var(--orange))]' : 'bg-muted text-foreground/70',
+                        accent ? 'bg-orange/10 text-orange' : 'bg-muted text-foreground/70',
                     )}
                 >
                     {icon}

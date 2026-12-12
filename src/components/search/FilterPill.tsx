@@ -94,9 +94,9 @@ export default function FilterPill({
     const pill = (
         <div
             className={cn(
-                "inline-flex shrink-0 grow items-center rounded-full border shadow-sm transition-colors",
+                "inline-flex shrink-0 grow items-center rounded-full border shadow-xs transition-colors",
                 isActive
-                    ? "border-[hsl(var(--orange))]/40 bg-[hsl(var(--orange))]/5 text-foreground"
+                    ? "border-orange/40 bg-orange/5 text-foreground"
                     : "border-input bg-background text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                 disabled && "opacity-50",
                 widthClassName
@@ -112,7 +112,7 @@ export default function FilterPill({
                     // what the button does, and reads the glyph aloud as
                     // "multiplication x".
                     aria-label={clear.label}
-                    className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>

@@ -13,7 +13,7 @@ const FILL: Record<PresentationKey, { fraction: number; arc: string; dashed?: bo
     upcoming: { fraction: 0, arc: '', dashed: true },
     live: { fraction: 0, arc: '' },
     waiting: { fraction: 0.25, arc: 'stroke-current' },
-    transcribing: { fraction: 0.5, arc: 'stroke-[hsl(var(--orange))]', spin: true },
+    transcribing: { fraction: 0.5, arc: 'stroke-orange', spin: true },
     review: { fraction: 0.75, arc: 'stroke-yellow-600' },
     complete: { fraction: 1, arc: 'stroke-green-600' },
     archive: { fraction: 0, arc: '' },
@@ -53,7 +53,7 @@ export function StageRing({ stage, size = 14, className }: { stage: Presentation
                 strokeDasharray={dashed ? '2.3 2' : undefined}
             />
             {fraction > 0 && (
-                <g className={spin ? 'origin-center [transform-box:view-box] motion-safe:animate-[spin_3.2s_linear_infinite]' : undefined}>
+                <g className={spin ? 'origin-center transform-view motion-safe:animate-[spin_3.2s_linear_infinite]' : undefined}>
                     <circle
                         cx="7" cy="7" r="5" fill="none" strokeWidth="2"
                         className={arc}

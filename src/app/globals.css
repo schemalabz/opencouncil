@@ -1,31 +1,89 @@
-@import '../../packages/ui/src/styles/tokens.css';
+@import '../../packages/ui/src/styles/tokens.css' layer(base);
+@import 'tailwindcss' source(none);
+@import '../../packages/ui/src/styles/theme.css';
+
+/* Keep typography on the shared v3 palette, including modern color paths. */
+@plugin "@tailwindcss/typography";
+
+@utility prose {
+  --tw-prose-body: var(--color-gray-700);
+  --tw-prose-headings: var(--color-gray-900);
+  --tw-prose-lead: var(--color-gray-600);
+  --tw-prose-links: var(--color-gray-900);
+  --tw-prose-bold: var(--color-gray-900);
+  --tw-prose-counters: var(--color-gray-500);
+  --tw-prose-bullets: var(--color-gray-300);
+  --tw-prose-hr: var(--color-gray-200);
+  --tw-prose-quotes: var(--color-gray-900);
+  --tw-prose-quote-borders: var(--color-gray-200);
+  --tw-prose-captions: var(--color-gray-500);
+  --tw-prose-kbd: var(--color-gray-900);
+  --tw-prose-kbd-shadows: #1118271a;
+  --tw-prose-code: var(--color-gray-900);
+  --tw-prose-pre-code: var(--color-gray-200);
+  --tw-prose-pre-bg: var(--color-gray-800);
+  --tw-prose-th-borders: var(--color-gray-300);
+  --tw-prose-td-borders: var(--color-gray-200);
+  --tw-prose-invert-body: var(--color-gray-300);
+  --tw-prose-invert-lead: var(--color-gray-400);
+  --tw-prose-invert-counters: var(--color-gray-400);
+  --tw-prose-invert-bullets: var(--color-gray-600);
+  --tw-prose-invert-hr: var(--color-gray-700);
+  --tw-prose-invert-quotes: var(--color-gray-100);
+  --tw-prose-invert-quote-borders: var(--color-gray-700);
+  --tw-prose-invert-captions: var(--color-gray-400);
+  --tw-prose-invert-pre-code: var(--color-gray-300);
+  --tw-prose-invert-th-borders: var(--color-gray-600);
+  --tw-prose-invert-td-borders: var(--color-gray-700);
+}
+
+@utility prose-neutral {
+  --tw-prose-body: var(--color-neutral-700);
+  --tw-prose-headings: var(--color-neutral-900);
+  --tw-prose-lead: var(--color-neutral-600);
+  --tw-prose-links: var(--color-neutral-900);
+  --tw-prose-bold: var(--color-neutral-900);
+  --tw-prose-counters: var(--color-neutral-500);
+  --tw-prose-bullets: var(--color-neutral-300);
+  --tw-prose-hr: var(--color-neutral-200);
+  --tw-prose-quotes: var(--color-neutral-900);
+  --tw-prose-quote-borders: var(--color-neutral-200);
+  --tw-prose-captions: var(--color-neutral-500);
+  --tw-prose-kbd: var(--color-neutral-900);
+  --tw-prose-kbd-shadows: #1717171a;
+  --tw-prose-code: var(--color-neutral-900);
+  --tw-prose-pre-code: var(--color-neutral-200);
+  --tw-prose-pre-bg: var(--color-neutral-800);
+  --tw-prose-th-borders: var(--color-neutral-300);
+  --tw-prose-td-borders: var(--color-neutral-200);
+  --tw-prose-invert-body: var(--color-neutral-300);
+  --tw-prose-invert-lead: var(--color-neutral-400);
+  --tw-prose-invert-counters: var(--color-neutral-400);
+  --tw-prose-invert-bullets: var(--color-neutral-600);
+  --tw-prose-invert-hr: var(--color-neutral-700);
+  --tw-prose-invert-quotes: var(--color-neutral-100);
+  --tw-prose-invert-quote-borders: var(--color-neutral-700);
+  --tw-prose-invert-captions: var(--color-neutral-400);
+  --tw-prose-invert-pre-code: var(--color-neutral-300);
+  --tw-prose-invert-th-borders: var(--color-neutral-600);
+  --tw-prose-invert-td-borders: var(--color-neutral-700);
+}
+
+@source '../**/*.{ts,tsx}';
+@source '../../packages/ui/src/**/*.{ts,tsx}';
 
 /* 
  * Local fonts are loaded via next/font/local in src/lib/fonts.ts
  * and applied to the body via CSS variables:
- * - --font-sans: Inter (primary UI font)
+ * - --font-inter: Inter (primary UI font)
  * - --font-roboto: Roboto (transcript text)
  * - --font-roboto-mono: Roboto Mono (monospace/timestamps)
  */
 
-@font-face {
-  font-family: 'Relative Book Pro';
-  src: url('/fonts/relative-book-pro.woff2') format('woff2');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-@layer utilities {
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  .scrollbar-hide::-webkit-scrollbar {
+@utility scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
     display: none;
   }
 }
@@ -51,26 +109,13 @@ blue: 164, 192, 225
     }
   }
 
+/* In @layer base so that a utility on an <em> still wins, as it did in v3. */
 @layer base {
-  * {
-    @apply border-border;
+  em {
+    font-style: normal;
+    color: hsl(var(--gradient-orange));
+    white-space: nowrap;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
-}
-
-.promo a, .support a, .link {
-  @apply text-primary;
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
-em {
-  font-style: normal;
-  color: hsl(var(--gradient-orange));
-  white-space: nowrap;
 }
 
 .prose em {
@@ -79,35 +124,11 @@ em {
   white-space: normal;
 }
 
+/* The line height is explicit: @apply text-2xl alone would yield to a leading-* on the
+   heading (it reads --tw-leading), where Tailwind 3 kept 2rem for every heading. */
 h2:not(.prose h2) {
   @apply text-2xl font-normal text-center;
-}
-
-.sound-wave {
-  margin: 0 auto;
-}
-
-.animate-typing {
-  overflow-x: hidden; /* Ensures the content is not revealed until the animation */
-  border-right: .15em solid hsl(var(--primary)); /* The typwriter cursor */
-  white-space: nowrap; /* Keeps the content on a single line */
-  margin: 0 auto; /* Gives that scrolling effect as the typing happens */
-  letter-spacing: .15em; /* Adjust as needed */
-  animation: 
-    typing 1s steps(10, end),
-    blink-caret .75s step-end infinite;
-}
-
-/* The typing effect */
-@keyframes typing {
-  from { width: 0 }
-  to { width: 100% }
-}
-
-/* The typewriter cursor effect */
-@keyframes blink-caret {
-  from, to { border-color: transparent }
-  50% { border-color: hsl(var(--primary)); }
+  line-height: 2rem;
 }
 
 /* HowItWorks flow animations */
@@ -195,30 +216,25 @@ h2:not(.prose h2) {
 
 /* Allow the browser to skip rendering for off-screen speaker segments.
    This provides native virtualization without any DOM swapping or layout shifts. */
-.content-visibility-auto {
+@utility content-visibility-auto {
   content-visibility: auto;
   contain-intrinsic-size: auto 300px;
 }
 
 /* Monospace font utility */
-.font-mono-roboto {
+@utility font-mono-roboto {
   font-family: var(--font-roboto-mono), 'Roboto Mono', monospace;
 }
 
-.largevideo {
-  width: 100%;
-
-  & > video {
-    width: 100%;
+/* In @layer base so that `hover:no-underline` on a link still wins, as it did in v3. */
+@layer base {
+  a:hover {
+    text-decoration: underline;
   }
-}
 
-a:hover {
-  text-decoration: underline;
-}
-
-a:hover.unstyled {
-  text-decoration: none;
+  a:hover.unstyled {
+    text-decoration: none;
+  }
 }
 
 
@@ -269,41 +285,24 @@ a:hover.unstyled {
     z-index: 1500;
 }
 
-/* Gradient animation */
-@keyframes gradientFlow {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-/* Add button gradient animation properties */
-.animate-gradientFlow {
-  background-size: 200% 200%;
-  animation: gradientFlow 3s ease infinite;
-}
-
-/* Custom scrollbar styling for horizontal scrolling */
-.scrollbar-thin::-webkit-scrollbar {
-  height: 6px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.scrollbar-thin::-webkit-scrollbar-thumb {
-  background-color: rgba(156, 163, 175, 0.3);
-  border-radius: 20px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(156, 163, 175, 0.5);
-}
-
-/* Hide scrollbar for Firefox */
-.scrollbar-thin {
+/* Thin scrollbar: the standard properties, plus the WebKit pseudo-elements for Safari. */
+@utility scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: rgba(156, 163, 175, 0.3) transparent;
+
+  &::-webkit-scrollbar {
+    height: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: rgba(156, 163, 175, 0.3);
+    border-radius: 20px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(156, 163, 175, 0.5);
+  }
 }
 
 /* For mobile devices, make sure horizontal scrolling is smooth */

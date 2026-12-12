@@ -53,7 +53,7 @@ export function CityBodyFollowCard({ city, bodies, following, locale }: CityBody
             {following ? (
                 <div className="flex flex-col gap-2 px-4 pb-4 pt-3">
                     <p className="text-sm leading-snug text-muted-foreground">{t('bodyFollowFollowing', { count: bodies.length })}</p>
-                    <Link href={href} className="text-xs font-semibold text-[hsl(var(--orange))]">
+                    <Link href={href} className="text-xs font-semibold text-orange">
                         {t('changePreferences')}
                     </Link>
                 </div>

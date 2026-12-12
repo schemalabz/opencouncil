@@ -28,7 +28,7 @@ export default function ProofSection() {
                         <blockquote className="relative m-0 pl-1 pt-[30px]">
                             <span
                                 aria-hidden
-                                className="pointer-events-none absolute -left-1 -top-0.5 select-none text-[72px] leading-none text-[hsl(var(--orange))]/40"
+                                className="pointer-events-none absolute -left-1 -top-0.5 select-none text-[72px] leading-none text-orange/40"
                                 style={recordFont}
                             >
                                 &ldquo;

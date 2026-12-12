@@ -68,9 +68,9 @@ export default function EditingToolsPanel({
     const showApplyButton = isPointGeometry && lastSearchedLocation && onApplyLocationToGeometry;
 
     return (
-        <div className="fixed inset-0 z-50 bg-white flex flex-col overflow-hidden md:absolute md:top-4 md:right-4 md:inset-auto md:w-80 md:max-w-[calc(100vw-2rem)] md:max-h-[calc(100vh-2rem)] md:shadow-lg md:bg-white/95 md:backdrop-blur-sm md:rounded-lg md:border md:border-gray-200 md:z-30">
+        <div className="fixed inset-0 z-50 bg-white flex flex-col overflow-hidden md:absolute md:top-4 md:right-4 md:inset-auto md:w-80 md:max-w-[calc(100vw-2rem)] md:max-h-[calc(100vh-2rem)] md:shadow-lg md:bg-white/95 md:backdrop-blur-xs md:rounded-lg md:border md:border-gray-200 md:z-30">
             {/* Header */}
-            <div className="p-3 bg-blue-600 text-white flex-shrink-0">
+            <div className="p-3 bg-blue-600 text-white shrink-0">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <div className="text-sm font-semibold">

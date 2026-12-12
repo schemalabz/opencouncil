@@ -72,7 +72,7 @@ export function MunicipalitySearch({ value, onChange }: { value: string; onChang
                 onChange={(e) => onChange(e.target.value)}
                 placeholder={t('municipality.searchPlaceholder')}
                 aria-label={t('municipality.searchPlaceholder')}
-                className="min-w-0 flex-1 bg-transparent placeholder:text-muted-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                className="min-w-0 flex-1 bg-transparent placeholder:text-muted-foreground focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
             />
             {value && (
                 <button
@@ -117,7 +117,7 @@ export function PetitionedRow({
                 'flex items-center text-left transition-colors',
                 dense
                     ? 'gap-1.5 rounded-lg px-1 py-0.5 hover:enabled:bg-muted'
-                    : 'gap-2.5 rounded-xl border border-black/20 bg-card px-3 py-2 shadow-sm hover:enabled:border-black/50',
+                    : 'gap-2.5 rounded-xl border border-black/20 bg-card px-3 py-2 shadow-xs hover:enabled:border-black/50',
                 !focusable && 'cursor-default',
             )}
         >
@@ -212,9 +212,9 @@ export function MunicipalityCard({
             data-city-id={city.id}
             className={cn(
                 'group relative flex shrink-0 flex-col rounded-2xl border bg-card transition-colors',
-                strip ? 'h-full w-[280px] p-3 shadow-md' : 'p-4 shadow-sm',
+                strip ? 'h-full w-[280px] p-3 shadow-md' : 'p-4 shadow-xs',
                 selected
-                    ? 'border-[hsl(var(--orange))] ring-1 ring-[hsl(var(--orange))]'
+                    ? 'border-orange ring-1 ring-orange'
                     : strip
                       ? 'border-black/20 hover:border-black/40'
                       : 'border-black/40 hover:border-black/70',
@@ -231,7 +231,7 @@ export function MunicipalityCard({
                 <span className={cn('min-w-0 flex-1 truncate font-bold tracking-tight text-foreground', strip ? 'text-[15px]' : 'text-lg')}>
                     {city.name}
                 </span>
-                <ArrowRight className="h-5 w-5 shrink-0 text-[hsl(var(--orange))] transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className="h-5 w-5 shrink-0 text-orange transition-transform group-hover:translate-x-0.5" />
             </Link>
 
             {/* the numbers — one line of their own at full width, so the avatar and the arrow do not
@@ -260,7 +260,7 @@ export function MunicipalityCard({
                     onClick={() => captureLandingAction('notify_cta', { surface: 'municipalities_list', city_id: city.id })}
                     className={cn(chipClass(strip), 'no-underline hover:no-underline')}
                 >
-                    <Bell className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--orange))]" />
+                    <Bell className="h-3.5 w-3.5 shrink-0 text-orange" />
                     {t('municipality.notifications')}
                 </Link>
                 <button
@@ -270,7 +270,7 @@ export function MunicipalityCard({
                     className={cn(
                         chipClass(strip),
                         selected &&
-                            'border-[hsl(var(--orange))] bg-[hsl(24,100%,96%)] text-[hsl(var(--orange))] hover:border-[hsl(var(--orange))] hover:text-[hsl(var(--orange))]',
+                            'border-orange bg-orange-wash text-orange hover:border-orange hover:text-orange',
                     )}
                 >
                     <MapPin className="h-3.5 w-3.5 shrink-0" />

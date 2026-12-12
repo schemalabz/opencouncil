@@ -77,15 +77,15 @@ export function EditingGuideDialog({ children, onOpenChange }: EditingGuideDialo
                             </CardHeader>
                             <CardContent className="space-y-3">
                                 <div className="flex gap-3">
-                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0">1</Badge>
+                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center shrink-0">1</Badge>
                                     <p className="text-sm">{t('quickStart.workflow.step1')}</p>
                                 </div>
                                 <div className="flex gap-3">
-                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0">2</Badge>
+                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center shrink-0">2</Badge>
                                     <p className="text-sm">{t('quickStart.workflow.step2')}</p>
                                 </div>
                                 <div className="flex gap-3">
-                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0">3</Badge>
+                                    <Badge variant="outline" className="h-6 w-6 rounded-full flex items-center justify-center shrink-0">3</Badge>
                                     <p className="text-sm">{t('quickStart.workflow.step3')}</p>
                                 </div>
                             </CardContent>
@@ -299,7 +299,7 @@ export function EditingGuideDialog({ children, onOpenChange }: EditingGuideDialo
                                 <p className="text-sm text-muted-foreground">
                                     {t('visual.userEdited.description')}
                                 </p>
-                                <div className="mt-3 p-3 bg-slate-50 rounded border">
+                                <div className="mt-3 p-3 bg-slate-50 rounded-[4px] border">
                                     <span className="underline decoration-green-500 decoration-2">
                                         {t('visual.userEdited.example')}
                                     </span>
@@ -318,7 +318,7 @@ export function EditingGuideDialog({ children, onOpenChange }: EditingGuideDialo
                                 <p className="text-sm text-muted-foreground">
                                     {t('visual.aiCorrected.description')}
                                 </p>
-                                <div className="mt-3 p-3 bg-slate-50 rounded border">
+                                <div className="mt-3 p-3 bg-slate-50 rounded-[4px] border">
                                     <span className="underline decoration-blue-500 decoration-2">
                                         {t('visual.aiCorrected.example')}
                                     </span>
@@ -337,7 +337,7 @@ export function EditingGuideDialog({ children, onOpenChange }: EditingGuideDialo
                                 <p className="text-sm text-muted-foreground">
                                     {t('visual.selected.description')}
                                 </p>
-                                <div className="mt-3 p-3 bg-slate-50 rounded border">
+                                <div className="mt-3 p-3 bg-slate-50 rounded-[4px] border">
                                     <span className="font-semibold">
                                         {t('visual.selected.example')}
                                     </span>

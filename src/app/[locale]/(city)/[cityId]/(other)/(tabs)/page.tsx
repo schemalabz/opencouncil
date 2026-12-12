@@ -190,13 +190,13 @@ export default async function CityOverviewPage(
                             <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground">
                                 {t('recentMeetingsEyebrow')}
                             </span>
-                            <h2 className="mt-2.5 !text-left tracking-tight">
+                            <h2 className="mt-2.5 text-left! tracking-tight">
                                 {meetingsAsTimeline ? t('timelineTitle') : t('recentMeetingsTitle')}
                             </h2>
                         </div>
                         <Link
                             href={`/${cityId}/meetings`}
-                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[hsl(var(--orange))]"
+                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-orange"
                         >
                             {t('allMeetings')}
                             <ArrowRight className="h-4 w-4" aria-hidden />

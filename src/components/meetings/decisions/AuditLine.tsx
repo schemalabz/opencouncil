@@ -76,7 +76,7 @@ export function AuditLine({ signal, open, onOpen, controls }: {
     return (
         <div
             aria-label={t('audit.lineLabel')}
-            className="mt-1 inline-flex max-w-full rounded-[7px] border border-[hsl(var(--orange))]/20 px-2 py-0.5 text-[12px] leading-snug"
+            className="mt-1 inline-flex max-w-full rounded-[7px] border border-orange/20 px-2 py-0.5 text-[12px] leading-snug"
         >
             <div className="flex items-start gap-1.5">
                 <SeverityDot severity={signal.severity} className="mt-[5px]" />

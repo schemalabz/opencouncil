@@ -81,9 +81,9 @@ export function CityMeetingsModule({ all, council, cityId, authorityType, timezo
                 Orange is the one thing that says which of them is still ahead. */}
             {scoped.next && (
                 <>
-                    <div className="flex items-center gap-2 border-b border-[hsl(var(--orange))]/25 bg-[hsl(var(--orange))]/[0.07] px-4 py-2">
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-[hsl(var(--orange))]" aria-hidden />
-                        <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[hsl(var(--orange-deep))]">
+                    <div className="flex items-center gap-2 border-b border-orange/25 bg-orange/[0.07] px-4 py-2">
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-orange" aria-hidden />
+                        <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-orange-deep">
                             {t('nextMeeting')}
                         </span>
                     </div>
@@ -172,7 +172,7 @@ export function MeetingRow({
             onClick={() => captureEvent('meeting_opened', { surface: 'city_rail', city_id: cityId, meeting_id: meeting.id, upcoming })}
             aria-label={ariaLabel}
             className={cn(
-                'group/row flex items-center gap-3 px-4 py-3 transition-colors hover:bg-foreground/[0.02] hover:no-underline',
+                'group/row flex items-center gap-3 px-4 py-3 transition-colors hover:bg-foreground/2 hover:no-underline',
                 className,
             )}
         >
@@ -181,7 +181,7 @@ export function MeetingRow({
                 count, and the stage. The column is about 230px, so the name gives up
                 a size to fit on one line more often than not. */}
             <span className="min-w-0 flex-1">
-                <span className="block text-base leading-snug transition-colors group-hover/row:text-[hsl(var(--orange))]">
+                <span className="block text-base leading-snug transition-colors group-hover/row:text-orange">
                     {meetingDisplayName(meeting, locale, timezone)}
                 </span>
                 <span className="mt-1 flex min-w-0 items-center gap-x-2 text-xs text-muted-foreground">
@@ -209,7 +209,7 @@ function DateStamp({ date, timezone, locale, upcoming = false }: { date: Date | 
     const { day, monthYear } = formatDateStamp(date, timezone, locale);
     return (
         <div className="shrink-0 border-r border-border pr-3 text-center tabular-nums">
-            <div className={cn('text-3xl leading-none tracking-tight', upcoming && 'text-[hsl(var(--orange))]')}>{day}</div>
+            <div className={cn('text-3xl leading-none tracking-tight', upcoming && 'text-orange')}>{day}</div>
             <div className="mt-1.5 text-[10px] font-extrabold tracking-[0.14em] text-muted-foreground">{monthYear}</div>
             <div className="mt-1 text-[11px] leading-none text-muted-foreground">{formatClockTime(date, timezone, locale)}</div>
         </div>

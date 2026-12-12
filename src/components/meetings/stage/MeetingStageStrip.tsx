@@ -20,13 +20,13 @@ type StripStage = Exclude<PresentationKey, 'complete'>;
 
 /** The strip's wash. Review shares the transcript banner's yellow: it is the same promise. */
 const TINT: Record<StripStage, string> = {
-    upcoming: 'border-[hsl(var(--orange))]/25 bg-[hsl(var(--orange))]/[0.06] text-[hsl(var(--orange-deep))]',
+    upcoming: 'border-orange/25 bg-orange/6 text-orange-deep',
     live: 'border-red-600/25 bg-red-600/5 text-red-700',
     waiting: 'border-border bg-muted/70 text-muted-foreground',
     transcribing: 'border-border bg-muted/70 text-muted-foreground',
     review: 'border-yellow-500/50 bg-yellow-50 text-yellow-800',
     archive: 'border-border bg-card text-muted-foreground',
-    postponed: 'border-[hsl(var(--orange))]/25 bg-[hsl(var(--orange))]/[0.06] text-[hsl(var(--orange-deep))]',
+    postponed: 'border-orange/25 bg-orange/[0.06] text-orange-deep',
     cancelled: 'border-destructive/25 bg-destructive/5 text-destructive',
     noRecording: 'border-border bg-card text-muted-foreground',
 };

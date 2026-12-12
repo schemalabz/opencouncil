@@ -232,7 +232,7 @@ export function AiLiteracySection() {
             <div className="not-prose mt-4">
                 <RegistryDownloadButton />
             </div>
-            <dl className="not-prose mt-5 divide-y divide-border rounded-xl border border-border">
+            <dl className="not-prose mt-5 siblings:border-t siblings:border-b-0 siblings:border-border rounded-xl border border-border">
                 {REGISTRY_ITEMS.map((item) => (
                     <div key={item.letter} className="grid gap-2 p-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-6">
                         <dt className="font-semibold leading-snug text-foreground">

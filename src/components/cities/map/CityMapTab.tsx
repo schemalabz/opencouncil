@@ -182,13 +182,13 @@ export function CityMapTab({
             <Link
                 href={moreHref}
                 onClick={() => captureEvent('map_handoff', { from: 'city_map', city_id: cityId })}
-                className="group flex shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-3 no-underline transition-colors hover:bg-[hsl(var(--orange-deep))]/[0.07] hover:no-underline"
+                className="group flex shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/40 px-4 py-3 no-underline transition-colors hover:bg-orange-deep/[0.07] hover:no-underline"
             >
-                <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[hsl(var(--orange-deep))]">
+                <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-orange-deep">
                     <Globe className="h-4 w-4 shrink-0" />
                     <span className="truncate">{tc('mapOpenFullMap')}</span>
                 </span>
-                <ArrowUpRight className="h-4 w-4 shrink-0 text-[hsl(var(--orange-deep))] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-orange-deep transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </Link>
 
             <div className="flex min-h-0 flex-1">
@@ -270,7 +270,7 @@ export function CityMapTab({
                                 }}
                             />
                         ) : (
-                            <div className="absolute inset-x-0 bottom-3 z-[9]">
+                            <div className="absolute inset-x-0 bottom-3 z-9">
                                 <SubjectStrip
                                     subjects={listSubjects}
                                     previewId={previewId}
@@ -310,7 +310,7 @@ function NoneInViewCard({ onReset }: { onReset: () => void }) {
             <button
                 type="button"
                 onClick={onReset}
-                className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-[hsl(var(--orange-deep))] hover:underline"
+                className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-orange-deep hover:underline"
             >
                 <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {tc('mapResetView')}

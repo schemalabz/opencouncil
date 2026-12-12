@@ -19,9 +19,9 @@ export function CityComboboxItem({ item }: { item: CityMinimalWithCounts }) {
                 {/* Important, because Combobox sizes every icon in a row to h-5/w-5,
                     which would fill the chip and hide the colour behind it. */}
                 {item.supportsNotifications ? (
-                    <Bell className="!h-3 !w-3" />
+                    <Bell className="h-3! w-3!" />
                 ) : (
-                    <MapPin className="!h-3 !w-3" />
+                    <MapPin className="h-3! w-3!" />
                 )}
             </div>
             <div className="min-w-0">

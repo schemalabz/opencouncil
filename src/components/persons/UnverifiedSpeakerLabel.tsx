@@ -11,7 +11,7 @@ export function UnverifiedSpeakerLabel({ className }: { className?: string }) {
         <span
             title={t('description')}
             className={cn(
-                "inline-flex h-[18px] shrink-0 items-center rounded border border-yellow-500/50 bg-yellow-50 px-1.5 align-middle text-[10px] font-medium leading-none text-yellow-900 dark:bg-yellow-950/20 dark:text-yellow-100",
+                "inline-flex h-[18px] shrink-0 items-center rounded-[4px] border border-yellow-500/50 bg-yellow-50 px-1.5 align-middle text-[10px] font-medium leading-none text-yellow-900 dark:bg-yellow-950/20 dark:text-yellow-100",
                 className,
             )}
         >

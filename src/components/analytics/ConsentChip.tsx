@@ -62,7 +62,7 @@ export default function ConsentChip() {
     return (
         <aside
             aria-label={t("title")}
-            className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:left-4 sm:max-w-sm z-50 rounded-xl border bg-background/90 backdrop-blur shadow-lg p-4 animate-in slide-in-from-bottom-4 fade-in duration-500"
+            className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:left-4 sm:max-w-sm z-50 rounded-xl border bg-background/90 backdrop-blur-sm shadow-lg p-4 animate-in slide-in-from-bottom-4 fade-in duration-500"
         >
             <div className="flex items-start gap-3">
                 <Cookie className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />

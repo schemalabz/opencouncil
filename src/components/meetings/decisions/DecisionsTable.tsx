@@ -39,7 +39,7 @@ const ROW_GRID = 'md:grid md:grid-cols-[44px_minmax(0,1fr)_150px_210px] md:gap-4
  * led by its agenda number from inside its own text, and the decision number
  * opposite the result on the second. The cells keep their
  * document order, so the `order-*` utilities on them move nothing at `md`,
- * where `md:order-none` hands placement back to the grid.
+ * where `md:order-0` hands placement back to the grid.
  */
 const ROW_STACK = 'flex flex-wrap gap-x-2 gap-y-1';
 
@@ -244,17 +244,17 @@ function ProposalLine({
     // of them is off at `md`, where document order stands again.
     return (
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-            <span className="order-1 md:order-none">{t('table.foundLikely')}</span>
+            <span className="order-1 md:order-0">{t('table.foundLikely')}</span>
             <StackBreak order="order-3" />
-            <Chip className="order-4 md:order-none">{proposal.number}</Chip>
+            <Chip className="order-4 md:order-0">{proposal.number}</Chip>
             {/* Capped, so a long title cannot stretch the row's only tall cell;
                 the native tooltip is where the rest of it stays readable. */}
             {proposal.title && (
-                <span className="order-5 max-w-[300px] truncate md:order-none" title={proposal.title}>{proposal.title}</span>
+                <span className="order-5 max-w-[300px] truncate md:order-0" title={proposal.title}>{proposal.title}</span>
             )}
             <StackBreak order="order-6" />
-            {proposal.likely && <span className="order-2 font-semibold text-green-700 md:order-none">{t('attention.likelyMatch')}</span>}
-            <QuietButton className="order-7 md:order-none" onClick={() => onOpenProposalDocument(proposal.candidateId, subjectId)}>{t('table.openDocument')}</QuietButton>
+            {proposal.likely && <span className="order-2 font-semibold text-green-700 md:order-0">{t('attention.likelyMatch')}</span>}
+            <QuietButton className="order-7 md:order-0" onClick={() => onOpenProposalDocument(proposal.candidateId, subjectId)}>{t('table.openDocument')}</QuietButton>
         </div>
     );
 }
@@ -646,10 +646,10 @@ export function DecisionsTable({
                                     )}
                                 </div>
                                 <StackBreak />
-                                <div role="cell" className="order-4 text-right md:order-none md:text-left">
+                                <div role="cell" className="order-4 text-right md:order-0 md:text-left">
                                     <ResultCell row={row} tResult={tResult} tSubject={tSubject} />
                                 </div>
-                                <div role="cell" className="order-3 flex grow justify-start md:order-none md:justify-end">
+                                <div role="cell" className="order-3 flex grow justify-start md:order-0 md:justify-end">
                                     <NumberCell
                                         row={row}
                                         busy={busy}

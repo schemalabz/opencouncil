@@ -35,7 +35,7 @@ export function SubjectEmbedDialog({ open, onOpenChange, target }: { open: boole
     return <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent align="start" className="justify-items-stretch rounded-2xl border-foreground/15 text-left [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center max-h-[92dvh] w-[calc(100%-2rem)] gap-0 overflow-y-auto p-0 sm:max-w-[680px] sm:rounded-2xl">
             <DialogHeader className="w-full px-6 pb-5 pt-7 text-left sm:px-8">
-                <DialogTitle className="pr-6 !text-left !text-xl !font-semibold tracking-tight">{t('embedSubject')}</DialogTitle>
+                <DialogTitle className="pr-6 text-left! text-xl! font-semibold! tracking-tight">{t('embedSubject')}</DialogTitle>
                 <DialogDescription className="pt-1 leading-relaxed">{t('embedDescription')}</DialogDescription>
             </DialogHeader>
             <div className="w-full border-y bg-muted/30 px-4 py-5 sm:px-8">
@@ -52,7 +52,7 @@ export function SubjectEmbedDialog({ open, onOpenChange, target }: { open: boole
             <div className="w-full space-y-4 px-6 py-6 sm:px-8">
                 <div className="space-y-2">
                     <label htmlFor={fieldId} className="text-xs font-medium text-muted-foreground">{t('embedCode')}</label>
-                    <textarea id={fieldId} value={snippet} readOnly onFocus={event => event.target.select()} rows={3} className="w-full resize-none rounded-lg border bg-background p-3 font-mono text-xs leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                    <textarea id={fieldId} value={snippet} readOnly onFocus={event => event.target.select()} rows={3} className="w-full resize-none rounded-lg border bg-background p-3 font-mono text-xs leading-5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
                 </div>
                 <Button className="min-h-11 w-full gap-2 rounded-full bg-foreground font-semibold text-background hover:bg-foreground/90" onClick={copy} disabled={!snippet || status === 'pending'}>
                     {status === 'pending' ? <Loader2 className="size-4 animate-spin" /> : status === 'copied' ? <Check className="size-4" /> : <Copy className="size-4" />}{t(status === 'copied' ? 'embedCopied' : 'copyEmbed')}

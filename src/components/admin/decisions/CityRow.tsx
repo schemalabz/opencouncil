@@ -24,10 +24,10 @@ import { QueueBadges } from './QueueBadges';
 import { ROW_GRID } from './rowLayout';
 
 const STATE_STYLE: Record<CityState, string> = {
-    blocked: 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400',
-    needsTriage: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-500',
-    draining: 'bg-orange-50 text-[#fc550a] dark:bg-orange-950/40',
-    drained: 'bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-400',
+    blocked: 'bg-red-50 text-red-700',
+    needsTriage: 'bg-amber-50 text-amber-700',
+    draining: 'bg-orange-50 text-[#fc550a]',
+    drained: 'bg-green-50 text-green-700',
     notStarted: 'bg-muted text-muted-foreground',
     outOfScope: 'bg-muted text-muted-foreground',
 };
@@ -154,7 +154,7 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                         {label}
                     </button>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className={`w-fit rounded px-1.5 py-px text-[10px] font-semibold ${STATE_STYLE[state]}`}>{t(`state.${state}`)}</span>
+                        <span className={`w-fit rounded-[4px] px-1.5 py-px text-[10px] font-semibold ${STATE_STYLE[state]}`}>{t(`state.${state}`)}</span>
                         {city.diavgeiaUid && (
                             <a href={diavgeiaSearchUrl(city.diavgeiaUid)} target="_blank" rel="noopener noreferrer"
                                 title={t('bodies.openInDiavgeia')} onClick={e => e.stopPropagation()}
@@ -235,8 +235,8 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                         return (
                             <div>
                                 {shown.failedMeetings.length > 0 && (
-                                    <div className="mb-2 rounded border border-red-200 bg-red-50/50 px-2 py-1.5 text-xs dark:border-red-900 dark:bg-red-950/20">
-                                        <span className="mr-1 font-semibold text-red-700 dark:text-red-400">{t('row.stuck', { count: shown.failedMeetings.length })}:</span>
+                                    <div className="mb-2 rounded-[4px] border border-red-200 bg-red-50/50 px-2 py-1.5 text-xs">
+                                        <span className="mr-1 font-semibold text-red-700">{t('row.stuck', { count: shown.failedMeetings.length })}:</span>
                                         {shown.failedMeetings.map((m, i) => (
                                             <span key={m.id}>
                                                 {i > 0 && ' · '}
@@ -284,11 +284,11 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                                                                         meetingId: r.cf.claimingSubject.councilMeetingId,
                                                                         holderMeetingId: r.cf.existingDecision?.currentSubject.councilMeetingId,
                                                                     })}
-                                                                    className="flex w-full items-baseline gap-2 bg-amber-50/40 px-1 py-1 text-left text-xs hover:bg-amber-50 dark:bg-amber-950/20 dark:hover:bg-amber-950/40">
-                                                                    <Swords className="h-3.5 w-3.5 shrink-0 self-center text-amber-700 dark:text-amber-500" aria-hidden />
+                                                                    className="flex w-full items-baseline gap-2 bg-amber-50/40 px-1 py-1 text-left text-xs hover:bg-amber-50">
+                                                                    <Swords className="h-3.5 w-3.5 shrink-0 self-center text-amber-700" aria-hidden />
                                                                     <span className="shrink-0 font-mono">{r.cf.ada}</span>
                                                                     <span className="min-w-0 flex-1 truncate">{r.cf.existingDecision?.title}</span>
-                                                                    <span className="shrink-0 text-amber-700 dark:text-amber-500">{t('conflict.claims', { subject: r.cf.claimingSubject.name })}</span>
+                                                                    <span className="shrink-0 text-amber-700">{t('conflict.claims', { subject: r.cf.claimingSubject.name })}</span>
                                                                 </button>
                                                             </li>
                                                         ) : r.kind === 'unplaced' ? (

@@ -16,7 +16,7 @@ export default function MeetingInfoSlide({ meeting, city, agendaCount }: Meeting
 
     return (
         <div className="flex flex-col items-center justify-center h-full w-full px-[6vw] text-center gap-[4vh]">
-            <div className="text-[6vw] font-bold leading-[1] max-w-[90%]">
+            <div className="text-[6vw] font-bold leading-none max-w-[90%]">
                 {/* The slide stands alone: the body names the meeting, the line below dates it. */}
                 {meetingLabel(meeting, locale, city.timezone, { date: false })}
             </div>

@@ -18,7 +18,7 @@ export const ANSWER_ROW = 'flex flex-wrap justify-between gap-x-4 gap-y-2';
  * sentence stops sharing its line: without it a long sentence takes the whole
  * line on its own and pushes the control below it at every width.
  */
-export const ANSWER_ROW_TEXT = 'min-w-0 flex-1 basis-[22rem]';
+export const ANSWER_ROW_TEXT = 'min-w-0 flex-1 basis-88';
 
 /**
  * The shell both picker panels open in: a strip under the thing it answers

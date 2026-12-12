@@ -72,7 +72,7 @@ export default function ServicesSection({ realm, shots }: { realm: Realm; shots:
                                         <div className="flex flex-wrap items-center gap-2.5">
                                             <h3 className="text-[17px] font-semibold leading-tight text-foreground">{t(`features.${feature.id}.title`)}</h3>
                                             {feature.status === 'upcoming' && (
-                                                <span className="inline-flex h-[22px] items-center rounded-full bg-[hsl(24,100%,96%)] px-2.5 text-[11px] font-bold tracking-[0.02em] text-[hsl(var(--orange-deep))]">
+                                                <span className="inline-flex h-[22px] items-center rounded-full bg-orange-wash px-2.5 text-[11px] font-bold tracking-[0.02em] text-orange-deep">
                                                     {t(`features.${feature.id}.badge`)}
                                                 </span>
                                             )}
@@ -88,10 +88,10 @@ export default function ServicesSection({ realm, shots }: { realm: Realm; shots:
 
                 <motion.div
                     {...reveal}
-                    className="mt-9 flex items-center gap-[18px] rounded-2xl bg-[hsl(24,100%,96%)] px-[22px] py-[22px] md:mt-14 md:px-9 md:py-7"
+                    className="mt-9 flex items-center gap-[18px] rounded-2xl bg-orange-wash px-[22px] py-[22px] md:mt-14 md:px-9 md:py-7"
                 >
-                    <Sparkles className="h-6 w-6 shrink-0 text-[hsl(var(--orange-deep))]" strokeWidth={1.6} aria-hidden />
-                    <p className="text-base leading-snug text-foreground text-pretty md:text-xl">{t('punchline')}</p>
+                    <Sparkles className="h-6 w-6 shrink-0 text-orange-deep" strokeWidth={1.6} aria-hidden />
+                    <p className="text-base leading-snug text-foreground text-pretty md:text-xl md:leading-7">{t('punchline')}</p>
                 </motion.div>
             </Container>
         </section>

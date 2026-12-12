@@ -6,7 +6,7 @@ import Logo from '@/components/layout/Logo';
 function SharePageShell({ children }: { children: React.ReactNode }) {
     return <main id="main-content" className="min-h-[80vh] bg-background px-5 pb-16 pt-5 sm:px-8 sm:pt-8">
         <div className="mx-auto max-w-[720px]">
-            <Logo className="mb-8 min-h-11 w-fit sm:mb-10" imageClassName="dark:invert" textClassName="font-normal text-foreground" />
+            <Logo className="mb-8 min-h-11 w-fit sm:mb-10" textClassName="font-normal text-foreground" />
             {children}
         </div>
     </main>;

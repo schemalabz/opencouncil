@@ -160,7 +160,7 @@ export function HighlightPreviewDialog() {
               <Button variant="outline" size="icon" onClick={goToPreviousHighlight} aria-label={t('common.previousClip')}>
                 <ChevronLeft className="h-5 w-5" />
               </Button>
-              <span className="min-w-[7rem] text-center text-sm font-medium" aria-live="polite">
+              <span className="min-w-28 text-center text-sm font-medium" aria-live="polite">
                 {t('previewDialog.clip', { current: currentHighlightIndex + 1, total: totalHighlights })}
               </span>
               <Button variant="outline" size="icon" onClick={goToNextHighlight} aria-label={t('common.nextClip')}>
@@ -171,7 +171,7 @@ export function HighlightPreviewDialog() {
         </div>
 
         {/* Selected content: matches the video's height on desktop, scrolls internally */}
-        <div className="relative min-h-[10rem] lg:col-span-2">
+        <div className="relative min-h-40 lg:col-span-2">
           <HighlightPreview
             title={t('previewDialog.contentPreview')}
             maxHeight="max-h-72 lg:max-h-none"
@@ -194,7 +194,7 @@ export function HighlightPreviewDialog() {
                 value="default"
                 checked={!isSocial}
                 onChange={() => setAspectRatio('default')}
-                className="h-4 w-4 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-4 w-4 accent-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               />
               <Monitor className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <span className={cn(!isSocial && "font-medium")}>{t('previewDialog.aspectDesktop')}</span>
@@ -206,7 +206,7 @@ export function HighlightPreviewDialog() {
                 value="social-9x16"
                 checked={isSocial}
                 onChange={() => setAspectRatio('social-9x16')}
-                className="h-4 w-4 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-4 w-4 accent-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               />
               <Smartphone className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <span className={cn(isSocial && "font-medium")}>{t('previewDialog.aspectMobile')}</span>
@@ -230,7 +230,7 @@ export function HighlightPreviewDialog() {
               <p
                 className={cn(
                   "flex items-start gap-1.5 pl-[26px] pb-1 text-xs leading-snug",
-                  isTranscriptVerified ? "text-green-700 dark:text-green-400" : "text-yellow-700 dark:text-yellow-500"
+                  isTranscriptVerified ? "text-green-700" : "text-yellow-700"
                 )}
               >
                 {isTranscriptVerified

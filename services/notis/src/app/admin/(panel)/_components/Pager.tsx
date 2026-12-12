@@ -17,8 +17,8 @@ export function Pager({
   hrefFor: (page: number) => string;
 }) {
   if (pages <= 1) return null;
-  const linkCls = "rounded border px-2 py-1 text-xs transition-colors hover:text-foreground";
-  const disabledCls = "rounded border px-2 py-1 text-xs text-muted-foreground/40";
+  const linkCls = "rounded-[4px] border px-2 py-1 text-xs transition-colors hover:text-foreground";
+  const disabledCls = "rounded-[4px] border px-2 py-1 text-xs text-muted-foreground/40";
   return (
     <div className="flex items-center justify-between border-t pt-3 text-xs text-muted-foreground">
       <span className="tabular-nums">

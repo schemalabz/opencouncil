@@ -28,7 +28,7 @@ export default function PlaceView({ display, commentCount, explainingCard, href,
         <div className="flex flex-col gap-2.5">
             <div className="flex items-center gap-2.5">
                 <Dot color={display.color} className="h-3.5 w-3.5" />
-                <h2 className={cn(headingClass, "!text-xl")}>{display.what}</h2>
+                <h2 className={cn(headingClass, "text-xl!")}>{display.what}</h2>
             </div>
             {display.where && (
                 <p className="text-[17px] leading-snug text-stone-800">

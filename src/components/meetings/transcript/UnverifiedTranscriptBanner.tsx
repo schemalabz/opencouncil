@@ -55,8 +55,8 @@ export function UnverifiedTranscriptBanner({ isScrolled, onBannerHeightChange }:
     return (
         <div 
             className={cn(
-                "sticky top-0 z-40 mb-6 rounded-lg border border-yellow-500/50 bg-yellow-50 dark:bg-yellow-950/20 transition-all duration-200 group",
-                showFullBanner ? "p-4" : "p-2 cursor-pointer hover:bg-yellow-100 dark:hover:bg-yellow-950/30"
+                "sticky top-0 z-40 mb-6 rounded-lg border border-yellow-500/50 bg-yellow-50 transition-all duration-200 group",
+                showFullBanner ? "p-4" : "p-2 cursor-pointer hover:bg-yellow-100"
             )}
             onClick={(e) => {
                 // Only expand if clicking the banner itself, not the X button
@@ -79,23 +79,23 @@ export function UnverifiedTranscriptBanner({ isScrolled, onBannerHeightChange }:
                 showFullBanner ? "items-start" : "items-center"
             )}>
                 <Bot className={cn(
-                    "text-yellow-600 dark:text-yellow-500 flex-shrink-0",
+                    "text-yellow-600 shrink-0",
                     showFullBanner ? "h-5 w-5 mt-0.5" : "h-4 w-4"
                 )} />
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
                         <p className={cn(
-                            "font-medium text-yellow-900 dark:text-yellow-100",
+                            "font-medium text-yellow-900",
                             showFullBanner ? "text-sm mb-1" : "text-xs leading-none"
                         )}>
                             {tTranscript('unverifiedBanner.title')}
                         </p>
                         {!showFullBanner && (
-                            <ChevronDown className="h-3 w-3 text-yellow-600 dark:text-yellow-500 flex-shrink-0" />
+                            <ChevronDown className="h-3 w-3 text-yellow-600 shrink-0" />
                         )}
                     </div>
                     {showFullBanner && (
-                        <p className="text-sm text-yellow-800 dark:text-yellow-200">
+                        <p className="text-sm text-yellow-800">
                             {description}
                         </p>
                     )}
@@ -105,11 +105,11 @@ export function UnverifiedTranscriptBanner({ isScrolled, onBannerHeightChange }:
                         e.stopPropagation();
                         setIsBannerDismissed(true);
                     }}
-                    className="p-1 rounded hover:bg-yellow-200 dark:hover:bg-yellow-900/50 transition-colors flex-shrink-0"
+                    className="p-1 rounded-[4px] hover:bg-yellow-200 transition-colors shrink-0"
                     aria-label="Dismiss banner"
                 >
                     <X className={cn(
-                        "text-yellow-600 dark:text-yellow-500",
+                        "text-yellow-600",
                         showFullBanner ? "h-4 w-4" : "h-3.5 w-3.5"
                     )} />
                 </button>

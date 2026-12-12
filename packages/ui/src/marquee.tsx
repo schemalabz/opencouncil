@@ -52,7 +52,7 @@ export default function Marquee({
       <div
         {...props}
         className={cn(
-          "group relative flex overflow-hidden p-2 [--duration:40s] [--gap:1rem] [gap:var(--gap)]",
+          "group relative flex overflow-hidden p-2 [--duration:40s] [--gap:1rem] gap-(--gap)",
           {
             "flex-row": !vertical,
             "flex-col": vertical,
@@ -71,11 +71,11 @@ export default function Marquee({
               // tab through it as many times, so the duplicates are inert and
               // hidden from the accessibility tree.
               {...(i > 0 ? { "aria-hidden": true, inert: true } : {})}
-              className={cn("flex shrink-0 [gap:var(--gap)]", {
+              className={cn("flex shrink-0 gap-(--gap)", {
                 "animate-marquee flex-row items-center": !vertical,
                 "animate-marquee-vertical flex-col items-center": vertical,
-                "group-hover:[animation-play-state:paused]": pauseOnHover,
-                "[animation-direction:reverse]": reverse,
+                "group-hover:paused": pauseOnHover,
+                "direction-reverse": reverse,
               })}
               style={{
                 // Ensure each copy starts in the correct position for seamless looping

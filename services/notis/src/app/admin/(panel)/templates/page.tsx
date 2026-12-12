@@ -29,7 +29,7 @@ export default async function TemplatesPage() {
               <div className="flex items-center gap-2">
                 <p className="font-mono text-sm font-medium">{t.name}</p>
                 <span
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
+                  className={`rounded-[4px] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
                     t.category === "marketing"
                       ? "bg-orange/10 text-orange"
                       : "bg-muted text-muted-foreground"
@@ -41,7 +41,7 @@ export default async function TemplatesPage() {
               <div className="mt-3 rounded-md bg-muted/40 p-3 text-sm leading-relaxed">
                 <span className="whitespace-pre-wrap">{t.bodyPrefix}</span>
                 {t.hasVariable && (
-                  <span className="mx-0.5 rounded bg-orange/15 px-1 font-mono text-xs text-orange">
+                  <span className="mx-0.5 rounded-[4px] bg-orange/15 px-1 font-mono text-xs text-orange">
                     {"{{demos_text}}"}
                   </span>
                 )}

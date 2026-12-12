@@ -65,7 +65,7 @@ const STATUS_LABEL: Record<string, string> = {
 function LaneBadge({ lane }: { lane: "live" | "batch" }) {
   return (
     <span
-      className={`inline-flex w-14 shrink-0 justify-center rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
+      className={`inline-flex w-14 shrink-0 justify-center rounded-[4px] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
         lane === "live" ? "bg-orange/10 text-orange" : "bg-muted text-muted-foreground"
       }`}
     >
@@ -77,7 +77,7 @@ function LaneBadge({ lane }: { lane: "live" | "batch" }) {
 function OriginBadge({ origin }: { origin: "reply" | "proactive" }) {
   return (
     <span
-      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+      className={`rounded-[4px] px-1.5 py-0.5 text-[10px] font-medium ${
         origin === "reply" ? "bg-sky-600/10 text-sky-700" : "bg-muted text-muted-foreground"
       }`}
     >
@@ -108,7 +108,7 @@ function ScoreBars({ scores }: { scores: Record<string, number> }) {
             key={key}
             className="group/bar relative flex cursor-default flex-col items-center gap-0.5"
           >
-            <span className="pointer-events-none absolute -top-6 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-1.5 py-0.5 text-[10px] font-medium text-background opacity-0 shadow-sm transition-opacity duration-100 group-hover/bar:opacity-100">
+            <span className="pointer-events-none absolute -top-6 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-[4px] bg-foreground px-1.5 py-0.5 text-[10px] font-medium text-background opacity-0 shadow-xs transition-opacity duration-100 group-hover/bar:opacity-100">
               {label} {value}/5
             </span>
             <span className="relative h-10 w-2 overflow-hidden rounded-sm bg-muted/60">
@@ -251,11 +251,11 @@ export default async function SystemPage(props: {
               </p>
               <div className="mt-2 flex items-center gap-2">
                 {snap.settings.paused ? (
-                  <span className="flex items-center gap-1 rounded bg-destructive/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-destructive">
+                  <span className="flex items-center gap-1 rounded-[4px] bg-destructive/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-destructive">
                     <OctagonAlert className="h-3 w-3" /> παύση
                   </span>
                 ) : (
-                  <span className="rounded bg-green-600/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-green-700">
+                  <span className="rounded-[4px] bg-green-600/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-green-700">
                     ενεργό
                   </span>
                 )}
@@ -324,7 +324,7 @@ export default async function SystemPage(props: {
                 Άδεια — κάθε εισερχόμενο και κάθε γεγονός συνεδρίασης περνά από εδώ.
               </p>
             ) : (
-              <ul className="divide-y">
+              <ul className="siblings:border-t siblings:border-b-0">
                 {snap.queue.items.map((item) => (
                   <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
                     <span
@@ -410,7 +410,7 @@ export default async function SystemPage(props: {
                 εμφανίζεται εδώ.
               </p>
             ) : (
-              <ul className="divide-y">
+              <ul className="siblings:border-t siblings:border-b-0">
                 {snap.scheduled.items.map((item) => (
                   <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
                     <Link
@@ -458,7 +458,7 @@ export default async function SystemPage(props: {
                 ξυπνήσει συνδρομητές.
               </p>
             ) : (
-              <ul className="divide-y">
+              <ul className="siblings:border-t siblings:border-b-0">
                 {snap.digested.items.map((item) => (
                   <li key={item.id}>
                     <details className="group">
@@ -469,7 +469,7 @@ export default async function SystemPage(props: {
                           }`}
                         />
                         <span
-                          className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
+                          className={`shrink-0 rounded-[4px] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
                             item.type === "processAgenda"
                               ? "bg-sky-600/10 text-sky-700"
                               : "bg-orange/10 text-orange"
@@ -522,7 +522,7 @@ export default async function SystemPage(props: {
                               {item.headline}
                             </p>
                           )}
-                          <ol className="divide-y divide-border/60">
+                          <ol className="siblings:border-t siblings:border-b-0 siblings:border-border/60">
                             {item.brief.subjects.map((s, rank) => (
                               <li
                                 key={s.subjectId}

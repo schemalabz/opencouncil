@@ -45,7 +45,7 @@ export function CityMessage({ message, className }: CityMessageProps) {
         }}
       >
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex-shrink-0">
+          <div className="mt-0.5 shrink-0">
             <Icon name={message.emoji || "info"} color="rgb(59, 130, 246)" size={16} />
           </div>
           <div className="flex-1 min-w-0">

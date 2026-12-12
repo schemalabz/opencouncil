@@ -100,7 +100,7 @@ export function BodyAdminsCard({ cityId, authorityType, bodyId, canRemoveLast }:
             {admins === null ? (
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label={t('loading')} />
             ) : (
-                <ul className="divide-y divide-border rounded-lg border">
+                <ul className="siblings:border-t siblings:border-b-0 siblings:border-border rounded-lg border">
                     {admins.map(admin => (
                         <li key={admin.userId} className="flex items-center justify-between gap-3 px-3 py-2">
                             <div className="min-w-0">

@@ -88,7 +88,7 @@ export default function PartyCard({ item: party, columns, authorityType, analyti
                             />
                         </span>
                     )}
-                    <span className="min-w-0 flex-1 text-[17px] leading-snug transition-colors group-hover:text-[hsl(var(--orange))]">
+                    <span className="min-w-0 flex-1 text-[17px] leading-snug transition-colors group-hover:text-orange">
                         {getLocalizedName(party, locale)}
                     </span>
                 </span>

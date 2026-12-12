@@ -43,7 +43,7 @@ export function PetitionComplete({
 
             <MeanwhileLinks className="mt-7 lg:hidden" eyebrow={t('meanwhileEyebrow')} items={useMeanwhile()} />
 
-            <p className="mt-4 pb-8 text-[11px] leading-[1.45] text-muted-foreground lg:mt-6 lg:text-xs">
+            <p className="mt-4 pb-8 text-[11px] leading-[1.45] text-muted-foreground lg:mt-6 lg:text-xs lg:leading-4">
                 {!signedIn && <>{ts('doneMagicLink')} </>}
                 {t('consent')}
             </p>

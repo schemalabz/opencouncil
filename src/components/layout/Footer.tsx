@@ -60,14 +60,14 @@ export default function Footer({ className, realm }: FooterProps) {
         // The flame rule is the footer's whole top border. It reads as the end of
         // the page rather than as one more hairline among the many the content
         // above already draws.
-        <footer className={cn("w-full border-t-[3px] border-[hsl(var(--orange))] bg-background print:hidden", className)}>
+        <footer className={cn("w-full border-t-[3px] border-orange bg-background print:hidden", className)}>
             <div className="px-4 pt-10 sm:px-8 sm:pt-11">
                 {/* The masthead. The tagline is set as a statement rather than as
                     fine print: it is the only sentence here that says what the
                     project is for, and at 12px nobody read it. */}
                 <div className="flex flex-col items-start gap-6 pb-8 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
                     <Logo
-                        className="flex-shrink-0"
+                        className="shrink-0"
                         imageClassName="w-[57px] h-12 sm:w-[76px] sm:h-16"
                         textClassName="text-[22px] sm:text-[29px]"
                     />

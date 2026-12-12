@@ -114,7 +114,7 @@ export function MachineAccountSection({ account, mcpBaseUrl, onEdit }: {
             {created && (
                 <div role="region" aria-labelledby={`reveal-${account.id}`} className="m-4 flex flex-col gap-3 border-2 border-accent bg-accent/10 p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p id={`reveal-${account.id}`} ref={revealTitle} tabIndex={-1} className="font-medium outline-none">{t("reveal.title")}</p>
+                        <p id={`reveal-${account.id}`} ref={revealTitle} tabIndex={-1} className="font-medium outline-hidden">{t("reveal.title")}</p>
                         <p className="text-xs text-muted-foreground">{t("reveal.keep")}</p>
                     </div>
                     <div className="flex flex-col gap-1.5">

@@ -75,7 +75,7 @@ export function SubjectImageAdminControls({ subjectId, onChanged, className, chi
         <>
             <AdminStrip
                 className={cn(
-                    "pointer-events-none absolute right-3 top-3 z-10 bg-card/95 opacity-0 shadow-sm backdrop-blur transition-opacity",
+                    "pointer-events-none absolute right-3 top-3 z-10 bg-card/95 opacity-0 shadow-xs backdrop-blur-sm transition-opacity",
                     "focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100",
                     className,
                 )}

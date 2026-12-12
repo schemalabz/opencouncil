@@ -9,7 +9,7 @@ export default function KeyHint({ children }: { children: ReactNode }) {
     return (
         <kbd
             aria-hidden
-            className="ml-2.5 inline-flex items-center rounded border border-current px-1.5 py-0.5 font-sans text-[0.6em] font-medium leading-none opacity-50"
+            className="ml-2.5 inline-flex items-center rounded-[4px] border border-current px-1.5 py-0.5 font-sans text-[0.6em] font-medium leading-none opacity-50"
         >
             {children}
         </kbd>

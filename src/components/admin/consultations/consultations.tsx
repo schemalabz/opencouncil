@@ -214,7 +214,7 @@ export default function Consultations({ initialConsultations, initialCities }: C
                 <CardContent>
                     <form onSubmit={handleCreate} className="space-y-4">
                         <div className="flex gap-4 items-end flex-wrap">
-                            <div className="flex flex-col gap-2 flex-1 min-w-[12rem]">
+                            <div className="flex flex-col gap-2 flex-1 min-w-48">
                                 <Label htmlFor="name">Name</Label>
                                 <Input
                                     id="name"
@@ -287,7 +287,7 @@ export default function Consultations({ initialConsultations, initialCities }: C
                         </div>
                     </form>
                     {error && (
-                        <div className="mt-4 text-sm text-destructive bg-destructive/10 border border-destructive rounded px-3 py-2">
+                        <div className="mt-4 text-sm text-destructive bg-destructive/10 border border-destructive rounded-[4px] px-3 py-2">
                             {error}
                         </div>
                     )}

@@ -173,7 +173,7 @@ function LinkPreview({ url }: { url: string }) {
       {og.image && (
         // OG images are 1200x630 — render at their natural aspect so the
         // whole image shows instead of a cropped strip.
-        <img src={og.image} alt="" className="aspect-[1200/630] w-full bg-muted object-cover" />
+        <img src={og.image} alt="" className="aspect-1200/630 w-full bg-muted object-cover" />
       )}
       <div className="px-2.5 py-1.5">
         {og.title && (
@@ -300,7 +300,7 @@ function Bubble({
           <p className="mb-0.5 text-[11px] font-medium text-[#e5651a]">{caption}</p>
         )}
         {url && <LinkPreview url={url} />}
-        <span className="whitespace-pre-wrap break-words">
+        <span className="whitespace-pre-wrap wrap-break-word">
           <Linkified text={text} />
         </span>
         {failed && (
@@ -355,7 +355,7 @@ function TemplateBubble({
         {first && <Tail side="in" />}
         <div className="px-3">
           {url && <LinkPreview url={url} />}
-          <span className="whitespace-pre-wrap break-words">
+          <span className="whitespace-pre-wrap wrap-break-word">
             <Linkified text={rendered.body} />
           </span>
           <p className="mt-1.5 text-[12px] text-[#8696a0]">{rendered.footer}</p>
@@ -404,7 +404,7 @@ function NoteChip({
   return (
     <div className="flex justify-center px-4 pt-1">
       <div
-        className={`flex max-w-[85%] items-center gap-2.5 rounded-full border py-1.5 pl-3 pr-4 shadow-sm ${
+        className={`flex max-w-[85%] items-center gap-2.5 rounded-full border py-1.5 pl-3 pr-4 shadow-xs ${
           live ? "border-[#e6e0d4] bg-[#fdf6ee]" : "border-[#e9e9e4] bg-[#f4f4f1] opacity-60"
         }`}
       >
@@ -424,7 +424,7 @@ function SilenceChip({ item, selected, onClick }: { item: WakeRecord; selected: 
       <button
         onClick={onClick}
         title={item.outcome?.rationale}
-        className={`max-w-[85%] truncate rounded-md bg-[#ffffffcc] px-3 py-1 text-[11px] text-[#54656f] shadow-sm ${
+        className={`max-w-[85%] truncate rounded-md bg-[#ffffffcc] px-3 py-1 text-[11px] text-[#54656f] shadow-xs ${
           selected ? "ring-2 ring-orange" : ""
         }`}
       >
@@ -455,13 +455,13 @@ function Composer({ disabled, onSend }: { disabled: boolean; onSend(text: string
         onChange={(e) => setDraft(e.target.value)}
         placeholder="Γράψε ένα μήνυμα"
         disabled={disabled}
-        className="h-10 flex-1 rounded-full bg-white px-4 text-sm text-[#111b21] placeholder:text-[#8696a0] focus:outline-none"
+        className="h-10 flex-1 rounded-full bg-white px-4 text-sm text-[#111b21] placeholder:text-[#8696a0] focus:outline-hidden"
       />
       <button
         type="submit"
         disabled={disabled || !draft.trim()}
         aria-label="Στείλε"
-        className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25d366] text-white shadow disabled:opacity-40"
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-[#25d366] text-white shadow-sm disabled:opacity-40"
       >
         <Send className="h-4 w-4" />
       </button>
@@ -531,7 +531,7 @@ export function WhatsAppChat({
     <div className="mx-auto flex h-full w-full max-w-[720px] flex-col overflow-hidden rounded-none shadow-xl md:rounded-xl">
       {/* header */}
       <header className="flex items-center gap-3 bg-[#f0f2f5] px-4 py-2.5">
-        <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm">
+        <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white shadow-xs">
           <img src="/logo.png" alt="" className="h-7 w-7 object-contain" />
         </div>
         <div className="leading-tight">
@@ -554,7 +554,7 @@ export function WhatsAppChat({
         {intro && (
           <>
             <div className="flex justify-center px-4 py-1">
-              <span className="rounded-md bg-[#ffffffcc] px-3 py-1 text-[11px] font-medium text-[#54656f] shadow-sm">
+              <span className="rounded-md bg-[#ffffffcc] px-3 py-1 text-[11px] font-medium text-[#54656f] shadow-xs">
                 {fmtDateChip(introAt)}
               </span>
             </div>
@@ -606,7 +606,7 @@ export function WhatsAppChat({
             <div key={item.id} className="space-y-1.5">
               {chip && (
                 <div className="flex justify-center px-4 py-1">
-                  <span className="rounded-md bg-[#ffffffcc] px-3 py-1 text-[11px] font-medium text-[#54656f] shadow-sm">
+                  <span className="rounded-md bg-[#ffffffcc] px-3 py-1 text-[11px] font-medium text-[#54656f] shadow-xs">
                     {day}
                   </span>
                 </div>
@@ -650,7 +650,7 @@ export function WhatsAppChat({
               )}
               {item.status === "skipped" && (
                 <div className="flex justify-center px-4">
-                  <span className="rounded-md bg-[#ffffff99] px-3 py-1 text-[11px] text-[#8696a0] shadow-sm">
+                  <span className="rounded-md bg-[#ffffff99] px-3 py-1 text-[11px] text-[#8696a0] shadow-xs">
                     {eventCaption(item)} — παραλείφθηκε
                   </span>
                 </div>
@@ -658,7 +658,7 @@ export function WhatsAppChat({
               {item.queue && (
                 <div className="flex flex-col items-center gap-1 px-4">
                   <span
-                    className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-[11px] shadow-sm ${
+                    className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-[11px] shadow-xs ${
                       item.queue.state === "failed"
                         ? "bg-[#ffffffcc] font-medium text-red-700"
                         : "bg-[#ffffff99] text-[#8696a0]"
@@ -694,7 +694,7 @@ export function WhatsAppChat({
                   </span>
                   {item.queue.lastError && item.queue.attempts > 0 && (
                     <span
-                      className="max-w-[420px] truncate rounded-md bg-[#ffffff99] px-3 py-1 font-mono text-[10px] text-red-700/80 shadow-sm"
+                      className="max-w-[420px] truncate rounded-md bg-[#ffffff99] px-3 py-1 font-mono text-[10px] text-red-700/80 shadow-xs"
                       title={item.queue.lastError}
                     >
                       {item.queue.lastError}
@@ -710,7 +710,7 @@ export function WhatsAppChat({
                   <button
                     onClick={() => onSelect(item.id)}
                     title={item.outcome.unsubscribe.reason}
-                    className={`rounded-md bg-[#fde8e8] px-3 py-1 text-[11px] font-medium text-[#b42318] shadow-sm ${
+                    className={`rounded-md bg-[#fde8e8] px-3 py-1 text-[11px] font-medium text-[#b42318] shadow-xs ${
                       selected ? "ring-2 ring-orange" : ""
                     }`}
                   >
@@ -723,7 +723,7 @@ export function WhatsAppChat({
                   <button
                     onClick={() => onSelect(item.id)}
                     title={item.outcome.supportRequest.open.summary}
-                    className={`rounded-md bg-[#fdf6ee] px-3 py-1 text-[11px] font-medium text-[#b45309] shadow-sm ${
+                    className={`rounded-md bg-[#fdf6ee] px-3 py-1 text-[11px] font-medium text-[#b45309] shadow-xs ${
                       selected ? "ring-2 ring-orange" : ""
                     }`}
                   >
@@ -737,7 +737,7 @@ export function WhatsAppChat({
                   <button
                     onClick={() => onSelect(item.id)}
                     title={item.outcome.supportRequest.withdraw.reason}
-                    className={`rounded-md bg-[#f4f4f1] px-3 py-1 text-[11px] font-medium text-[#54656f] shadow-sm ${
+                    className={`rounded-md bg-[#f4f4f1] px-3 py-1 text-[11px] font-medium text-[#54656f] shadow-xs ${
                       selected ? "ring-2 ring-orange" : ""
                     }`}
                   >
@@ -792,7 +792,7 @@ export function WhatsAppChat({
         {/* The agent's future: un-fired scheduled wakes, as system chips. */}
         {upcoming?.map((note) => (
           <div key={note.id} className="flex justify-center px-4 pt-1">
-            <div className="flex max-w-[85%] items-center gap-2.5 rounded-full border border-[#e6e0d4] bg-[#fdf6ee] py-1.5 pl-3 pr-4 shadow-sm">
+            <div className="flex max-w-[85%] items-center gap-2.5 rounded-full border border-[#e6e0d4] bg-[#fdf6ee] py-1.5 pl-3 pr-4 shadow-xs">
               <AlarmClock className="h-3.5 w-3.5 shrink-0 text-orange" />
               <span className="min-w-0 truncate text-[11.5px] text-[#54656f]">
                 {note.origin === "reply" ? "θα επανέλθει" : "θα το ξαναδεί"} · «{note.reason}»

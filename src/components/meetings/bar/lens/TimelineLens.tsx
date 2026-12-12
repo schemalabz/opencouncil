@@ -125,28 +125,28 @@ export const TimelineLens = forwardRef<LensHandle, TimelineLensProps>(function T
                 data-fine={fine ? '' : undefined}
                 className={cn(
                     'relative origin-bottom overflow-hidden rounded-[10px] border-2 border-white/80 ring-1 ring-border/70',
-                    'bg-card/85 supports-[backdrop-filter]:bg-white/30 supports-[backdrop-filter]:backdrop-saturate-[1.4]',
-                    compact ? 'supports-[backdrop-filter]:backdrop-blur-md' : 'supports-[backdrop-filter]:backdrop-blur-lg',
+                    'bg-card/85 supports-backdrop-filter:bg-white/30 supports-backdrop-filter:backdrop-saturate-[1.4]',
+                    compact ? 'supports-backdrop-filter:backdrop-blur-md' : 'supports-backdrop-filter:backdrop-blur-lg',
                     'shadow-[0_18px_40px_-12px_rgba(0,0,0,0.35),0_2px_6px_-2px_rgba(0,0,0,0.15),inset_0_1px_0_0_rgba(255,255,255,0.95),inset_0_-1px_0_0_rgba(255,255,255,0.35)]',
                     'motion-safe:animate-[bar-lens-in_200ms_cubic-bezier(0.34,1.56,0.64,1)_both]',
-                    'data-[fine]:border-[hsl(var(--orange-deep))]',
+                    'data-fine:border-orange-deep',
                 )}
                 style={{ height }}
             >
-                <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/60 via-white/15 to-white/5" />
+                <div aria-hidden className="pointer-events-none absolute inset-0 bg-linear-to-b/srgb from-white/60 via-white/15 to-white/5" />
                 <div className="relative flex items-center gap-2.5 px-3" style={{ height: headerHeight }}>
                     <span ref={timeRef} className={cn('shrink-0 font-black tabular-nums tracking-tight', compact ? 'text-[13px]' : 'text-[15px]')} />
                     {hovered && <span className="h-3.5 w-px shrink-0 bg-border" aria-hidden />}
                     <HoverBandDetails band={hovered} inline />
                 </div>
                 <div
-                    className="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]"
+                    className="relative overflow-hidden mask-[linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]"
                     style={{ height: viewportHeight }}
                 >
                     <LensTrack ref={trackRef} open={open} bands={bands} chapters={chapters} mode={mode} duration={duration} lensWidth={lensWidth} rulerHeight={rulerHeight} />
                     {/* The frame writes this element's transform, so the centring translate sits on the child. */}
                     <div ref={markerRef} className="pointer-events-none absolute inset-y-0 left-0" style={{ zIndex: 3 }}>
-                        <div className="h-full w-[2px] -translate-x-1/2 bg-[hsl(var(--orange-deep))]" />
+                        <div className="h-full w-[2px] -translate-x-1/2 bg-orange-deep" />
                     </div>
                     {showHint && (
                         <div className="pointer-events-none absolute inset-x-0 bottom-1.5 flex justify-center" style={{ zIndex: 4 }}>

@@ -181,7 +181,7 @@ export function PhoneCodeForm({
     return (
         <div role="group" aria-label={t('title')} className={cn('flex flex-col gap-4', className)}>
             {/* The production wording in development too: the dashed note says what differs. */}
-            {leadText && <p className="text-[14px] leading-[1.5] text-muted-foreground">{leadText}</p>}
+            {leadText && <p className="text-[14px] leading-normal text-muted-foreground">{leadText}</p>}
 
             {channel ? (
                 <div className="flex flex-col gap-2">
@@ -205,7 +205,7 @@ export function PhoneCodeForm({
                     )}
                 </div>
             ) : isLimited ? (
-                <p className="text-[14px] leading-[1.5] text-muted-foreground" role="status">
+                <p className="text-[14px] leading-normal text-muted-foreground" role="status">
                     {t('limited', { time: formatTime(cooldown) })}
                 </p>
             ) : (
@@ -310,7 +310,7 @@ function CodeBoxes({
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
                 onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
-                className="absolute inset-0 h-full w-full cursor-text bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent"
+                className="absolute inset-0 h-full w-full cursor-text bg-transparent text-transparent caret-transparent outline-hidden selection:bg-transparent"
             />
         </div>
     );

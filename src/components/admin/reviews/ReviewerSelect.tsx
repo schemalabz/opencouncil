@@ -59,7 +59,7 @@ export function ReviewerSelect({ review, superAdmins }: ReviewerSelectProps) {
   };
 
   const triggerTone = warn
-    ? 'border-amber-500 font-medium text-amber-700 dark:border-amber-600 dark:text-amber-500'
+    ? 'border-amber-500 font-medium text-amber-700'
     : assignedReviewer
       ? 'font-medium'
       : 'text-muted-foreground';
@@ -71,9 +71,9 @@ export function ReviewerSelect({ review, superAdmins }: ReviewerSelectProps) {
       disabled={isPending}
     >
       <SelectTrigger className={`h-8 w-full text-sm ${triggerTone}`}>
-        {/* !flex: the trigger's [&>span]:line-clamp-1 would stack the icon over the name.
+        {/* flex!: the trigger's [&>span]:line-clamp-1 would stack the icon over the name.
             SelectValue drops className, so the truncation targets its span from here. */}
-        <span className="!flex min-w-0 items-center gap-1.5 [&>span]:truncate">
+        <span className="flex! min-w-0 items-center gap-1.5 [&>span]:truncate">
           {warn && <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-label="Others also edited" />}
           <SelectValue>
             {assignedReviewer

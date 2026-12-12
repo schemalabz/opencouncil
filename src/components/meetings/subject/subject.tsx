@@ -307,17 +307,17 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                 `group` + `relative` is what the admin overlay hangs off. */}
             <header className="group relative h-56 w-full overflow-hidden bg-muted md:h-72 lg:h-80 xl:h-96">
                 <SubjectImage subjectId={subject.id} alt="" topic={topic} version={imageVersion} loading="eager" className="absolute inset-0" />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent pt-20 text-white">
+                <div className="absolute inset-x-0 bottom-0 bg-linear-to-t/srgb from-black/85 via-black/50 to-transparent pt-20 text-white">
                     <div className="relative mx-auto max-w-6xl px-3 pb-5 pr-12 md:px-6 md:pb-6 md:pr-16">
                         {topic && (
                             <TopicPill label={getLocalizedName(topic, locale)} icon={topic.icon} colorHex={topic.colorHex} />
                         )}
-                        <h1 className="mt-3 text-balance text-2xl font-bold leading-tight tracking-tight text-white md:text-3xl">
+                        <h1 className="mt-3 text-balance text-2xl font-bold leading-tight tracking-tight text-white md:text-3xl md:leading-9">
                             {localize(name)}
                         </h1>
                         <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                             {agendaLabel !== null && (
-                                <span className="inline-flex h-5 items-center rounded bg-white/20 px-2 text-[10.5px] font-bold text-white">
+                                <span className="inline-flex h-5 items-center rounded-[4px] bg-white/20 px-2 text-[10.5px] font-bold text-white">
                                     {agendaLabel}
                                 </span>
                             )}
@@ -442,7 +442,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                                                 : "noStatementsNotRecorded",
                                     )}</p>
                             ) : (
-                                <div className="divide-y divide-border">
+                                <div className="siblings:border-t siblings:border-b-0 siblings:border-border">
                                     {contributions.map(contribution => (
                                         <ContributionCard
                                             roleCity={city}
@@ -504,7 +504,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                                                 <Link
                                                     href="/explain#domi-synedriasis"
                                                     onClick={() => captureSubjectAction('why_no_decision')}
-                                                    className="font-semibold text-[hsl(var(--orange-deep))] hover:underline"
+                                                    className="font-semibold text-orange-deep hover:underline"
                                                 >
                                                     {t("learnWhy")}
                                                 </Link>
@@ -628,7 +628,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
 function SectionHead({ title, count, aiNotice = true }: { title: string; count?: number; aiNotice?: boolean }) {
     return (
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <h2 className="!m-0 !text-left tracking-[.01em]">
+            <h2 className="m-0! text-left! tracking-[.01em]">
                 {title}
                 {count !== undefined && <span className="ml-1.5 font-normal text-muted-foreground">({count})</span>}
             </h2>

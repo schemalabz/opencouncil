@@ -172,7 +172,7 @@ export function PlacePicker({
                                 key={`${location.text}-${index}`}
                                 className={cn(surfaceCardClass, 'flex items-center gap-3 py-1.5 pl-3.5 pr-1.5')}
                             >
-                                <MapPin className="h-5 w-5 shrink-0 text-[hsl(var(--orange))]" aria-hidden />
+                                <MapPin className="h-5 w-5 shrink-0 text-orange" aria-hidden />
                                 <span className="min-w-0 flex-1">
                                     <span className="block truncate text-[15px] leading-tight">{primary}</span>
                                     {secondary && (
@@ -224,12 +224,12 @@ export function PlacePicker({
                             aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
                             disabled={search.isSelecting}
                             aria-describedby={searchError ? errorId : undefined}
-                            className="h-[52px] w-full rounded-xl border border-foreground/20 bg-card pl-11 pr-12 text-base outline-none placeholder:text-muted-foreground focus-visible:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                            className="h-[52px] w-full rounded-xl border border-foreground/20 bg-card pl-11 pr-12 text-base outline-hidden placeholder:text-muted-foreground focus-visible:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                         />
                         <span className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center">
                             {search.busy ? (
                                 <span className="flex h-11 w-11 items-center justify-center">
-                                    <Loader2 className="h-5 w-5 animate-spin text-[hsl(var(--orange))]" aria-hidden />
+                                    <Loader2 className="h-5 w-5 animate-spin text-orange" aria-hidden />
                                 </span>
                             ) : search.inputValue ? (
                                 <button
@@ -268,7 +268,7 @@ export function PlacePicker({
                                                 search.isSelecting && 'cursor-not-allowed opacity-50',
                                             )}
                                         >
-                                            <MapPin className="h-4 w-4 shrink-0 text-[hsl(var(--orange))]" aria-hidden />
+                                            <MapPin className="h-4 w-4 shrink-0 text-orange" aria-hidden />
                                             <span className="min-w-0 flex-1">
                                                 <span className="block truncate text-[15px] leading-tight">{primary}</span>
                                                 {secondary && (
@@ -315,7 +315,7 @@ export function PlacePicker({
                         // Revealing the field is a deliberate tap, so the keyboard may open with it.
                         setTimeout(() => inputRef.current?.focus(), 0);
                     }}
-                    className="mt-1 inline-flex min-h-11 items-center gap-2 px-1 text-sm text-[hsl(var(--orange-deep))] hover:underline"
+                    className="mt-1 inline-flex min-h-11 items-center gap-2 px-1 text-sm text-orange-deep hover:underline"
                 >
                     <Plus className="h-4 w-4" aria-hidden />
                     {t('places.addAnother')}

@@ -69,7 +69,7 @@ export default function OfferLetter({ offer }: { offer: Offer }) {
                     <p className="text-sm text-neutral-600">
                         Ενημέρωση για οικονομική προσφορά για {G.articleAcc}
                     </p>
-                    <h1 className="text-4xl sm:text-5xl tracking-tight text-orange leading-tight">
+                    <h1 className="text-4xl sm:text-5xl sm:leading-none tracking-tight text-orange leading-tight">
                         {offer.recipientName}
                     </h1>
                     <div className="flex items-center gap-3">
@@ -267,7 +267,7 @@ export default function OfferLetter({ offer }: { offer: Offer }) {
 
 function ActionBar({ offer }: { offer: Offer }) {
     return (
-        <div className="sticky top-0 z-10 bg-white/80 backdrop-blur border-b border-neutral-200">
+        <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-sm border-b border-neutral-200">
             <div className="max-w-4xl mx-auto px-4 sm:px-8 py-3 flex items-center justify-between gap-2">
                 <a href="/" className="flex items-center gap-2 text-neutral-900">
                     <Image src="/logo.png" alt="OpenCouncil" width={28} height={28} />
@@ -287,7 +287,7 @@ function HeroSummary({ offer }: { offer: Offer }) {
     const totals = calculateOfferTotals(offer);
     return (
         <div className="rounded-xl border border-neutral-200 bg-white">
-            <div className="grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200">
+            <div className="grid sm:grid-cols-2 siblings:border-t siblings:border-b-0 sm:siblings:border-t-0 sm:siblings:border-b-0 sm:siblings:border-l sm:siblings:border-r-0 siblings:border-neutral-200">
                 <div className="p-6">
                     <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">
                         Συνολικό κόστος

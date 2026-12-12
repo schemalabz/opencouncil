@@ -61,7 +61,7 @@ export function HotTopicLead({ card, rank, cityId, timezone, locale }: HotTopicL
                                 colorHex={subject.topic.colorHex}
                             />
                         )}
-                        <h3 className="!text-left text-lg leading-tight text-white sm:text-xl">
+                        <h3 className="text-left! text-lg leading-tight text-white sm:text-xl sm:leading-7">
                             <Link href={href} prefetch={false} onClick={captureOpen} className="text-white hover:no-underline">
                                 {localizeText(subject.name, locale)}
                             </Link>
@@ -80,7 +80,7 @@ export function HotTopicLead({ card, rank, cityId, timezone, locale }: HotTopicL
                                 href={href}
                                 prefetch={false}
                                 onClick={captureOpen}
-                                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-[hsl(var(--orange))]"
+                                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-orange"
                             >
                                 {t('viewSubject')}
                                 <ArrowRight className="h-3.5 w-3.5" aria-hidden />

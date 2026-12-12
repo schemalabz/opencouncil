@@ -18,10 +18,10 @@ export default function SlideHeader({ city }: SlideHeaderProps) {
                 <img
                     src={city.logoImage}
                     alt={cityName}
-                    className="h-[12vh] w-auto max-w-[240px] object-contain flex-shrink-0"
+                    className="h-[12vh] w-auto max-w-[240px] object-contain shrink-0"
                 />
             ) : (
-                <Building2 className="h-[12vh] w-[12vh] text-muted-foreground flex-shrink-0" />
+                <Building2 className="h-[12vh] w-[12vh] text-muted-foreground shrink-0" />
             )}
             <div className="text-[4vh] font-semibold truncate">{cityName}</div>
         </div>

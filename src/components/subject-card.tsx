@@ -108,7 +108,7 @@ export function SubjectCard({ subject, city, meeting, parties, persons, fullWidt
                 ) : undefined}
                 footer={footer}
                 overlay={isLoading ? (
-                    <div className="absolute inset-0 flex items-center justify-center bg-background/90 backdrop-blur-sm z-20 rounded-lg">
+                    <div className="absolute inset-0 flex items-center justify-center bg-background/90 backdrop-blur-xs z-20 rounded-lg">
                         <Loader2 className="w-6 h-6 animate-spin text-primary" />
                     </div>
                 ) : undefined}

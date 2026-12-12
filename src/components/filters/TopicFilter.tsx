@@ -64,7 +64,7 @@ export function TopicFilter({
         return (
             <div className="space-y-3">
                 <div className="p-3 bg-red-50 border border-red-200 rounded-md text-sm flex items-center gap-2 text-red-600">
-                    <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                    <AlertCircle className="h-4 w-4 shrink-0" />
                     <p>{error}</p>
                 </div>
             </div>
@@ -117,7 +117,7 @@ export function TopicFilter({
                                     "w-full justify-start gap-2 overflow-hidden p-3 h-auto relative",
                                     "transition-all duration-200",
                                     isSelected && "ring-2 ring-offset-1",
-                                    "hover:shadow-sm"
+                                    "hover:shadow-xs"
                                 )}
                                 style={{
                                     borderColor: s.border,

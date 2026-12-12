@@ -52,7 +52,7 @@ export function ExplainFeatures({
             {/* The public stages a meeting passes through. The chips on the
                 meeting pages and on every card deep-link to oc-stage-<stage>. */}
             <div id="oc-stages" className="scroll-mt-24">
-                <h3 className="!text-left text-xl font-normal !leading-none text-foreground sm:text-2xl">
+                <h3 className="text-left! text-xl font-normal leading-none! text-foreground sm:text-2xl">
                     <HeadingAnchor id="oc-stages">Η πορεία μιας συνεδρίασης</HeadingAnchor>
                 </h3>
                 <p className="mt-3 leading-relaxed text-muted-foreground">
@@ -83,7 +83,7 @@ export function ExplainFeatures({
 
             {/* per-city × body-type coverage table */}
             <div id="oc-coverage" className="scroll-mt-24">
-                <h3 className="!text-left text-xl font-normal !leading-none text-foreground sm:text-2xl">
+                <h3 className="text-left! text-xl font-normal leading-none! text-foreground sm:text-2xl">
                     <HeadingAnchor id="oc-coverage">Κάλυψη</HeadingAnchor>
                 </h3>
                 <p className="mt-3 leading-relaxed text-muted-foreground">
@@ -100,7 +100,7 @@ export function ExplainFeatures({
 
             {/* pricing / who pays */}
             <div id="oc-pricing" className="scroll-mt-24">
-                <h3 className="!text-left text-xl font-normal !leading-none text-foreground sm:text-2xl">
+                <h3 className="text-left! text-xl font-normal leading-none! text-foreground sm:text-2xl">
                     <HeadingAnchor id="oc-pricing">Ποιος πληρώνει για το OpenCouncil;</HeadingAnchor>
                 </h3>
                 <p className="mt-3 leading-relaxed text-muted-foreground">
@@ -146,7 +146,7 @@ export function ExplainFeatures({
 
             {/* CTA — bring OpenCouncil to your municipality */}
             <div id="oc-cta" className="not-prose scroll-mt-24 rounded-2xl bg-[#14110D] p-6 text-white sm:p-8">
-                <h3 className="!text-left text-xl font-normal !leading-none sm:text-2xl">
+                <h3 className="text-left! text-xl font-normal leading-none! sm:text-2xl">
                     <HeadingAnchor id="oc-cta">Φέρτε το OpenCouncil στον δήμο σας</HeadingAnchor>
                 </h3>
                 <div className="mt-6 grid gap-4 sm:grid-cols-2">

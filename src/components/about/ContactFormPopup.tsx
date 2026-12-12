@@ -118,20 +118,20 @@ export default function ContactFormPopup({ isOpen, onClose, calculatedPrice, rea
             <DialogContent
                 ref={contentRef}
                 onOpenAutoFocus={onOpenAutoFocus}
-                className="flex max-h-[100dvh] flex-col gap-0 overflow-hidden p-0 sm:max-h-[90dvh] sm:max-w-[480px] sm:rounded-2xl [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full [&>button]:bg-background/90"
+                className="flex max-h-dvh flex-col gap-0 overflow-hidden p-0 sm:max-h-[90dvh] sm:max-w-[480px] sm:rounded-2xl [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full [&>button]:bg-background/90"
             >
                 <div className="min-h-0 overflow-y-auto overscroll-contain">
                     {status === 'form' || status === 'sending' ? (
                         <div className="p-6 sm:p-8">
                             <DialogHeader className="space-y-1.5 text-left">
                                 {/* Radix renders the title as an h2, which the global h2 rule centres and shrinks: override all three. */}
-                                <DialogTitle className="!text-left !text-[22px] !font-normal leading-tight tracking-[-0.01em] text-foreground">{t('title')}</DialogTitle>
+                                <DialogTitle className="text-left! text-[22px]! font-normal! leading-tight tracking-[-0.01em] text-foreground">{t('title')}</DialogTitle>
                                 <DialogDescription className="text-sm leading-relaxed text-muted-foreground">{t('subtitle')}</DialogDescription>
                             </DialogHeader>
 
                             {calculatedPrice != null && (
-                                <div className="mt-5 flex items-baseline justify-between gap-4 rounded-xl bg-[hsl(24,100%,96%)] px-4 py-3.5">
-                                    <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[hsl(var(--orange-deep))]">{t('estimatedCost')}</span>
+                                <div className="mt-5 flex items-baseline justify-between gap-4 rounded-xl bg-orange-wash px-4 py-3.5">
+                                    <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-orange-deep">{t('estimatedCost')}</span>
                                     <span className="whitespace-nowrap">
                                         <span className="text-[24px] font-semibold tabular-nums text-foreground" style={recordFont}>{formatCurrency(calculatedPrice)}</span>{' '}
                                         <span className="text-sm text-muted-foreground">{t('vatSuffix')}</span>
@@ -183,7 +183,7 @@ export default function ContactFormPopup({ isOpen, onClose, calculatedPrice, rea
                                 initial={{ scale: 0 }}
                                 animate={{ scale: 1 }}
                                 transition={{ delay: 0.15, type: 'spring', stiffness: 220, damping: 16 }}
-                                className="mb-1 flex h-14 w-14 items-center justify-center rounded-full bg-[hsl(24,100%,96%)] text-[hsl(var(--orange-deep))]"
+                                className="mb-1 flex h-14 w-14 items-center justify-center rounded-full bg-orange-wash text-orange-deep"
                             >
                                 <CheckCircle2 className="h-7 w-7" strokeWidth={1.8} aria-hidden />
                             </motion.span>,

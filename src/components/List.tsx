@@ -19,6 +19,11 @@ export interface BaseListProps {
     carouselGap?: number;
 }
 
+// Literal class names, so the Tailwind scanner sees every one of them.
+const SM_COLUMNS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' };
+const MD_COLUMNS: Record<number, string> = { 1: 'md:grid-cols-1', 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4' };
+const LG_COLUMNS: Record<number, string> = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' };
+
 interface ListProps<T, P = {}, F = string | undefined, FP = Record<string, unknown>> extends BaseListProps {
     /** What to draw. A source hook fills it: useLocalCollection or useServerCollection. */
     state: CollectionState<T, F>;
@@ -138,19 +143,11 @@ export default function List<T extends { id: string }, P = {}, F = string | unde
         layout === 'carousel' ? "flex gap-4 overflow-x-auto pb-4 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent snap-x snap-mandatory" :
             layout === 'list' ? "flex flex-col gap-4" :
                 "grid gap-4 sm:gap-6",
-        layout === 'grid' && (
-            cn(
-                smColumns === 1 ? "grid-cols-1" : `grid-cols-${smColumns}`,
-                mdColumns === 1 ? "md:grid-cols-1" : `md:grid-cols-${mdColumns}`,
-                lgColumns === 1 ? "lg:grid-cols-1" : `lg:grid-cols-${lgColumns}`
-            )
-        )
+        layout === 'grid' && cn(SM_COLUMNS[smColumns], MD_COLUMNS[mdColumns], LG_COLUMNS[lgColumns])
     );
 
-    const carouselItemClasses = cn(
-        "flex-shrink-0 snap-start",
-        layout === 'carousel' && `w-[${carouselItemWidth}px]`
-    );
+    // The carousel item's width comes from its inline style (renderItem).
+    const carouselItemClasses = "shrink-0 snap-start";
 
     const countVisible = showCount ?? search !== null;
     const mainRows = trailing ? state.rows.filter(item => !trailing.matches(item)) : state.rows;

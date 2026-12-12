@@ -513,7 +513,7 @@ export default function ConsultationMap({
                                             onClick={() => toggleFilter(filter.members)}
                                             title={on ? `Απόκρυψη: ${filter.label}` : `Εμφάνιση: ${filter.label}`}
                                             className={cn(
-                                                "inline-flex h-9 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold shadow-sm transition-colors",
+                                                "inline-flex h-9 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold shadow-xs transition-colors",
                                                 on ? "bg-white text-stone-900" : "bg-white/70 text-stone-500 line-through decoration-stone-400"
                                             )}
                                         >

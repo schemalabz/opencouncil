@@ -64,15 +64,15 @@ function adminBodyTag(item: WakeRecord): "ΔΣ" | "ΔΕ" | "ΔΚ" | null {
 function circleClasses(item: WakeRecord, isNext: boolean, isSelected: boolean, isBusy: boolean): string {
   const base =
     "flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-2 bg-background transition-all";
-  const ring = isSelected ? " ring-2 ring-orange ring-offset-2 ring-offset-background" : "";
-  if (isBusy) return `${base} animate-pulse border-orange${ring}`;
-  if (item.status === "failed") return `${base} border-red-600/60${ring}`;
-  if (item.status === "skipped") return `${base} border-dashed border-muted-foreground/40${ring}`;
+  const ring = isSelected ? "ring-2 ring-orange ring-offset-2 ring-offset-background" : "";
+  if (isBusy) return `${base} animate-pulse border-orange ${ring}`;
+  if (item.status === "failed") return `${base} border-red-600/60 ${ring}`;
+  if (item.status === "skipped") return `${base} border-dashed border-muted-foreground/40 ${ring}`;
   if (item.status === "done" && item.outcome?.decision === "send")
-    return `${base} border-orange${ring}`;
-  if (item.status === "done") return `${base} border-muted-foreground/40${ring}`;
-  if (isNext) return `${base} animate-pulse border-orange${ring}`;
-  return `${base} border-muted-foreground/20${ring}`;
+    return `${base} border-orange ${ring}`;
+  if (item.status === "done") return `${base} border-muted-foreground/40 ${ring}`;
+  if (isNext) return `${base} animate-pulse border-orange ${ring}`;
+  return `${base} border-muted-foreground/20 ${ring}`;
 }
 
 /**
@@ -198,7 +198,7 @@ export function Timeline({ records, cityMeta, selectedId, busyItemId, onSelect }
                 </span>
                 {/* event-type glyph, WhatsApp-status-badge style */}
                 {logo && (
-                  <span className="absolute -bottom-1 -right-1 flex h-[22px] w-[22px] items-center justify-center rounded-full border bg-background shadow-sm">
+                  <span className="absolute -bottom-1 -right-1 flex h-[22px] w-[22px] items-center justify-center rounded-full border bg-background shadow-xs">
                     {item.event.type === "agenda_processed" ? (
                       <ListTodo className="h-3 w-3 text-muted-foreground" />
                     ) : (
@@ -209,7 +209,7 @@ export function Timeline({ records, cityMeta, selectedId, busyItemId, onSelect }
                 {/* administrative-body tag: ΔΣ council / ΔΕ committee / ΔΚ community */}
                 {bodyTag && (
                   <span
-                    className={`absolute -bottom-1 -left-1 flex h-[22px] w-[22px] items-center justify-center rounded-full border bg-background text-[9px] font-bold leading-none shadow-sm ${
+                    className={`absolute -bottom-1 -left-1 flex h-[22px] w-[22px] items-center justify-center rounded-full border bg-background text-[9px] font-bold leading-none shadow-xs ${
                       bodyTag === "ΔΣ" ? "text-orange" : "text-muted-foreground"
                     }`}
                   >

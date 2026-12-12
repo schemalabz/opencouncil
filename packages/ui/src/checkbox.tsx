@@ -16,7 +16,7 @@ const Checkbox = React.forwardRef<
       // Checked is the brand orange, so a tick reads as a choice made, not a
       // form filled; the tick pops in for the same reason. A partial selection
       // ("indeterminate") has the same fill with a dash instead of the tick.
-      "group/checkbox peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-[hsl(var(--orange-deep))] data-[state=checked]:bg-[hsl(var(--orange-deep))] data-[state=checked]:text-white data-[state=indeterminate]:border-[hsl(var(--orange-deep))] data-[state=indeterminate]:bg-[hsl(var(--orange-deep))] data-[state=indeterminate]:text-white",
+      "group/checkbox peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-orange-deep data-[state=checked]:bg-orange-deep data-[state=checked]:text-white data-[state=indeterminate]:border-orange-deep data-[state=indeterminate]:bg-orange-deep data-[state=indeterminate]:text-white",
       className
     )}
     {...props}

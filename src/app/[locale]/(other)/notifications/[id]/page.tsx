@@ -61,7 +61,7 @@ export default async function NotificationPage(props: { params: Promise<{ id: st
                     {notification.deliveries.length > 0 ? (
                         <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 sm:gap-x-2 sm:gap-y-1.5">
                             {notification.deliveries.map((delivery, idx) => (
-                                <div key={delivery.id} className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted/30">
+                                <div key={delivery.id} className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-[4px] bg-muted/30">
                                     {delivery.messageSentVia === 'whatsapp' ? (
                                         <MessageSquare className="w-2.5 h-2.5 shrink-0" />
                                     ) : delivery.messageSentVia === 'sms' ? (
@@ -100,11 +100,11 @@ export default async function NotificationPage(props: { params: Promise<{ id: st
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 place-items-center">
                         <div className="flex items-center gap-2">
                             <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
-                            <span className="font-medium text-sm break-words">{meeting.administrativeBody?.name || 'Συνεδρίαση'}</span>
+                            <span className="font-medium text-sm wrap-break-word">{meeting.administrativeBody?.name || 'Συνεδρίαση'}</span>
                         </div>
                         <div className="flex items-center gap-2">
                             <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
-                            <span className="text-sm break-words">{city.name_municipality}</span>
+                            <span className="text-sm wrap-break-word">{city.name_municipality}</span>
                         </div>
                         <div className="flex items-center gap-2">
                             <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -168,7 +168,7 @@ export default async function NotificationPage(props: { params: Promise<{ id: st
                                         </CardHeader>
                                         {subject.description && (
                                             <CardContent className="pt-0">
-                                                <p className="text-[10px] sm:text-xs text-muted-foreground leading-relaxed group-hover:text-muted-foreground/80 transition-colors duration-300">
+                                                <p className="text-[10px] sm:text-xs sm:leading-4 text-muted-foreground leading-relaxed group-hover:text-muted-foreground/80 transition-colors duration-300">
                                                     {stripMarkdown(subject.description)}
                                                 </p>
                                             </CardContent>
@@ -229,7 +229,7 @@ export default async function NotificationPage(props: { params: Promise<{ id: st
                     {notification.type === 'beforeMeeting' && (
                         <Card className="bg-muted/30">
                             <CardContent className="pt-4 pb-4">
-                                <p className="text-center text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                                <p className="text-center text-xs sm:text-sm sm:leading-5 text-muted-foreground leading-relaxed">
                                     {noRecordingReason(meeting) === 'byCirculation' ? (
                                         <>Αυτή η συνεδρίαση θα γίνει δια περιφοράς, με γραπτή ψηφοφορία, στις {formatDate(meetingDate)}. Οι αποφάσεις θα εμφανιστούν στο OpenCouncil μόλις δημοσιευτούν στη Διαύγεια.</>
                                     ) : noRecordingReason(meeting) === 'notRecorded' ? (

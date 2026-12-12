@@ -266,7 +266,7 @@ function NowBubble() {
     const time = useLiveTime(currentTimeRef, isPlaying);
     return (
         <div
-            className="pointer-events-none absolute -top-9 left-0 flex h-8 items-center justify-center gap-1 rounded-[10px] border-2 border-border bg-card px-3 shadow-sm text-[11px] tabular-nums"
+            className="pointer-events-none absolute -top-9 left-0 flex h-8 items-center justify-center gap-1 rounded-[10px] border-2 border-border bg-card px-3 shadow-xs text-[11px] tabular-nums"
             style={{ width: DOCK_ROW + DOCK_GAP + MINI_VIDEO_WIDTH }}
         >
             <span className="font-extrabold">{formatTimestamp(time)}</span>
@@ -287,11 +287,11 @@ function ClipNav() {
                 onClick={goToPreviousHighlight}
                 aria-label={t('previousClip')}
                 title={t('previousClip')}
-                className="flex h-6 w-6 items-center justify-center rounded border border-border bg-card hover:bg-muted"
+                className="flex h-6 w-6 items-center justify-center rounded-[4px] border border-border bg-card hover:bg-muted"
             >
                 <ChevronLeft className="h-4 w-4" aria-hidden />
             </button>
-            <div className="rounded border border-amber-200 bg-amber-100 px-2 py-1 text-xs text-amber-900">
+            <div className="rounded-[4px] border border-amber-200 bg-amber-100 px-2 py-1 text-xs text-amber-900">
                 {t('clip', { current: currentHighlightIndex + 1, total: highlightUtterances.length })}
             </div>
             <button
@@ -299,7 +299,7 @@ function ClipNav() {
                 onClick={goToNextHighlight}
                 aria-label={t('nextClip')}
                 title={t('nextClip')}
-                className="flex h-6 w-6 items-center justify-center rounded border border-border bg-card hover:bg-muted"
+                className="flex h-6 w-6 items-center justify-center rounded-[4px] border border-border bg-card hover:bg-muted"
             >
                 <ChevronRight className="h-4 w-4" aria-hidden />
             </button>

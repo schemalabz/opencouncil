@@ -39,8 +39,8 @@ export default function Hero({ realm, stage, shots, onContactClick }: HeroProps)
                 <div className="flex flex-col items-start gap-[18px] md:gap-6">
                     <motion.div {...rise(0)}>
                         {pending ? (
-                            <div className="inline-flex items-start gap-2 rounded-2xl bg-[hsl(24,100%,96%)] py-[7px] pl-2.5 pr-3 text-[12.5px] font-semibold leading-snug text-[hsl(var(--orange-deep))]">
-                                <span aria-hidden className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full bg-[hsl(var(--orange))]" />
+                            <div className="inline-flex items-start gap-2 rounded-2xl bg-orange-wash py-[7px] pl-2.5 pr-3 text-[12.5px] font-semibold leading-snug text-orange-deep">
+                                <span aria-hidden className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full bg-orange" />
                                 <span>{t.has(`pilot.${realm}`) ? t(`pilot.${realm}`) : t('pilot.default')}</span>
                             </div>
                         ) : (
@@ -50,15 +50,15 @@ export default function Hero({ realm, stage, shots, onContactClick }: HeroProps)
 
                     <motion.h1
                         {...rise(0.08)}
-                        className="text-[34px] font-normal leading-[1.08] tracking-[-0.025em] text-foreground text-balance sm:text-[44px] lg:text-[54px]"
+                        className="text-[34px] font-normal leading-[1.08] tracking-tight text-foreground text-balance sm:text-[44px] lg:text-[54px]"
                     >
                         {t('title')} <em>{t('titleHighlight')}</em>
                     </motion.h1>
 
-                    <motion.ul {...rise(0.16)} className="m-0 flex list-none flex-col gap-2.5 p-0 text-base leading-relaxed text-muted-foreground md:gap-3 md:text-lg">
+                    <motion.ul {...rise(0.16)} className="m-0 flex list-none flex-col gap-2.5 p-0 text-base leading-relaxed text-muted-foreground md:gap-3 md:text-lg md:leading-7">
                         {HERO_AUDIENCES.map(({ id, icon: Icon }) => (
                             <li key={id} className="flex items-start gap-3">
-                                <Icon className="mt-[5px] h-[18px] w-[18px] shrink-0 text-[hsl(var(--orange-deep))]" strokeWidth={1.8} aria-hidden />
+                                <Icon className="mt-[5px] h-[18px] w-[18px] shrink-0 text-orange-deep" strokeWidth={1.8} aria-hidden />
                                 <span className="text-pretty">
                                     <span className="font-semibold text-foreground">{t(`audiences.${id}.lead`)}</span> {t(`audiences.${id}.text`)}
                                 </span>
@@ -89,7 +89,7 @@ export default function Hero({ realm, stage, shots, onContactClick }: HeroProps)
                     transition={{ duration: 0.8, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
                 >
                     <div className="animate-float">
-                        <div className="[transform:perspective(1400px)_rotateY(-6deg)_rotateX(2deg)] transition-transform duration-700 ease-out hover:[transform:none]">
+                        <div className="transform-[perspective(1400px)_rotateY(-6deg)_rotateX(2deg)] transition-transform duration-700 ease-out hover:transform-none">
                             <BrowserFrame url={frameUrl} className="shadow-[0_30px_60px_-28px_rgba(12,10,9,0.35),0_1px_2px_rgba(12,10,9,0.06)]">
                                 <Image
                                     src={heroShot.src}

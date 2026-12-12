@@ -64,7 +64,7 @@ export default function MunicipalityStrip({ citiesWithLogos, stats, stage }: Mun
                 }}
             >
                 <Marquee
-                    className="p-0 [--duration:36s] [--gap:1.75rem] sm:[--gap:2.25rem] md:[--gap:2.75rem] motion-reduce:[&>div]:[animation-play-state:paused]"
+                    className="p-0 [--duration:36s] [--gap:1.75rem] sm:[--gap:2.25rem] md:[--gap:2.75rem] motion-reduce:[&>div]:paused"
                     pauseOnHover
                     repeat={5}
                 >

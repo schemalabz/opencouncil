@@ -77,18 +77,18 @@ export function StorySharePanel({ imageUrl, url, analytics }: { imageUrl: string
         finally { setPending(null); }
     }
 
-    const primaryClass = 'border-transparent bg-[hsl(var(--orange-deep))] text-white hover:bg-[color-mix(in_srgb,hsl(var(--orange-deep)),black_8%)] hover:text-white hover:opacity-100';
+    const primaryClass = 'border-transparent bg-orange-deep text-white hover:bg-[color-mix(in_srgb,hsl(var(--orange-deep)),black_8%)] hover:text-white hover:opacity-100';
     const actionClass = 'min-h-12 w-full gap-2 rounded-full px-4 font-semibold shadow-none';
     const saveImage = ready && <a href={ready.preview} download={ready.file.name} onClick={() => track('sharing_download_clicked', { mode: 'story', file_sharing_supported: ready.canShare })}><Download className="size-4" aria-hidden />{t('storySave')}</a>;
     const downloadOnly = !!ready && !ready.canShare;
     return <div className="grid w-full border-t sm:grid-cols-[1fr_1fr]">
         <div className="flex min-w-0 flex-col items-center justify-center gap-2 bg-muted/30 px-6 py-4 sm:p-7">
-            <div className="relative flex aspect-[9/16] w-[min(48vw,18dvh)] items-center justify-center overflow-hidden rounded-md bg-[#faf8f5] shadow-sm ring-1 ring-black/10 sm:w-full sm:max-w-[min(300px,33dvh)]">
-                {ready ? <a href={ready.preview} onClick={() => track('sharing_action_started', { action: 'preview_image', mode: 'story' })} target="_blank" rel="noopener noreferrer" aria-label={t('storyViewImage')} className="group block h-full w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[hsl(var(--orange-deep))]">
+            <div className="relative flex aspect-9/16 w-[min(48vw,18dvh)] items-center justify-center overflow-hidden rounded-md bg-[#faf8f5] shadow-xs ring-1 ring-black/10 sm:w-full sm:max-w-[min(300px,33dvh)]">
+                {ready ? <a href={ready.preview} onClick={() => track('sharing_action_started', { action: 'preview_image', mode: 'story' })} target="_blank" rel="noopener noreferrer" aria-label={t('storyViewImage')} className="group block h-full w-full focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-orange-deep">
                     {/* The preview and the shared file are the same generated PNG. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={ready.preview} alt={t('storyPreviewAlt')} width={1080} height={1920} className="block h-full w-full object-contain" />
-                    <span className="absolute bottom-2 right-2 flex size-8 items-center justify-center rounded-full bg-background/95 text-foreground shadow-sm transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100"><Maximize2 className="size-3.5" aria-hidden /></span>
+                    <span className="absolute bottom-2 right-2 flex size-8 items-center justify-center rounded-full bg-background/95 text-foreground shadow-xs transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100"><Maximize2 className="size-3.5" aria-hidden /></span>
                 </a> : <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-5 text-center text-[#70665c]" role="status">
                     {imageError ? <ImageIcon className="size-6" aria-hidden /> : <Loader2 className="size-6 animate-spin" aria-hidden />}
                     <p className="text-sm leading-5">{t(imageError === 'source-changed' ? 'sourceChangedTitle' : imageError === 'unavailable' ? 'unavailableTitle' : imageError ? 'storyImageError' : 'storyPreparing')}</p>
@@ -100,7 +100,7 @@ export function StorySharePanel({ imageUrl, url, analytics }: { imageUrl: string
         <div className="flex min-w-0 flex-col justify-center gap-4 px-5 py-5 sm:gap-5 sm:px-7 sm:py-8">
             <ol className="space-y-5 sm:space-y-7">
                 <li className="space-y-2.5">
-                    <div className="flex items-center gap-2.5 text-sm font-semibold"><span aria-hidden className={cn('flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs text-muted-foreground', copied && 'bg-[hsl(var(--orange)/0.1)] text-[hsl(var(--orange-deep))] dark:text-[hsl(var(--orange))]')}>{copied ? <Check className="size-3.5" /> : '1'}</span>{t('storyStepLink')}</div>
+                    <div className="flex items-center gap-2.5 text-sm font-semibold"><span aria-hidden className={cn('flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs text-muted-foreground', copied && 'bg-[hsl(var(--orange)/0.1)] text-orange-deep')}>{copied ? <Check className="size-3.5" /> : '1'}</span>{t('storyStepLink')}</div>
                     <Button variant="outline" className={cn(actionClass, !copied && primaryClass)} disabled={!url || pending !== null} onClick={copyLink}>
                         {pending === 'copy' ? <Loader2 className="size-4 animate-spin" /> : copied ? <Check className="size-4" /> : <Link2 className="size-4" />}{t(copied ? 'storyLinkCopied' : 'copyLink')}
                     </Button>

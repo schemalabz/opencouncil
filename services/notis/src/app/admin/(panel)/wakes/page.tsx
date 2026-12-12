@@ -58,7 +58,7 @@ function FilterChip({
   return (
     <Link
       href={href}
-      className={`rounded px-2 py-1 text-xs transition-colors ${
+      className={`rounded-[4px] px-2 py-1 text-xs transition-colors ${
         active
           ? "bg-foreground font-medium text-background"
           : "text-muted-foreground hover:text-foreground"
@@ -73,20 +73,20 @@ function FilterChip({
 function DecisionBadge({ wake }: { wake: WakeFeedEntry }) {
   if (wake.decision === "error") {
     return (
-      <span className="rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-700">
+      <span className="rounded-[4px] bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-700">
         σφάλμα
       </span>
     );
   }
   if (wake.decision === "send") {
     return (
-      <span className="rounded bg-orange/10 px-1.5 py-0.5 text-[11px] font-medium text-orange">
+      <span className="rounded-[4px] bg-orange/10 px-1.5 py-0.5 text-[11px] font-medium text-orange">
         απάντησε{wake.messageCount > 1 ? ` ×${wake.messageCount}` : ""}
       </span>
     );
   }
   return (
-    <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+    <span className="rounded-[4px] bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
       σιωπή
     </span>
   );
@@ -101,7 +101,7 @@ function HealthMarks({ wake }: { wake: WakeFeedEntry }) {
   if (wake.finishWakeMissing) marks.push("χωρίς finish");
   if (marks.length === 0) return null;
   return (
-    <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">
+    <span className="rounded-[4px] bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">
       {marks.join(" · ")}
     </span>
   );

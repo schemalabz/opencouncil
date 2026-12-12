@@ -76,7 +76,7 @@ function EntryContext({ date, body, current }: { date: string; body: string | nu
     return (
         <div className={cn(
             "flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold",
-            current ? "text-[hsl(var(--orange))]" : "text-muted-foreground",
+            current ? "text-orange" : "text-muted-foreground",
         )}>
             <span>{date}</span>
             {body && (
@@ -86,7 +86,7 @@ function EntryContext({ date, body, current }: { date: string; body: string | nu
                 </>
             )}
             {current && (
-                <span className="rounded bg-[hsl(var(--orange))]/10 px-1.5 py-0.5 text-[10.5px] font-extrabold tracking-[.04em]">
+                <span className="rounded-[4px] bg-orange/10 px-1.5 py-0.5 text-[10.5px] font-extrabold tracking-[.04em]">
                     {t("relatedCurrent")}
                 </span>
             )}
@@ -134,7 +134,7 @@ function RelatedTimeline({ level, current, currentName, onOpen }: {
                         if (entry.kind === 'current') {
                             return (
                                 <li key="current" className="relative flex gap-5 pb-6 last:pb-0">
-                                    <span aria-hidden="true" className="relative z-[1] mt-[3px] h-3.5 w-3.5 shrink-0 rounded-full bg-[hsl(var(--orange))] ring-2 ring-[hsl(var(--orange))]/35 ring-offset-[3px] ring-offset-background" />
+                                    <span aria-hidden="true" className="relative z-1 mt-[3px] h-3.5 w-3.5 shrink-0 rounded-full bg-orange ring-2 ring-orange/35 ring-offset-[3px] ring-offset-background" />
                                     <div className="flex min-w-0 flex-col gap-1">
                                         <EntryContext
                                             date={formatDate(entry.date, current.timezone, locale)}
@@ -150,7 +150,7 @@ function RelatedTimeline({ level, current, currentName, onOpen }: {
                         const body = subject.councilMeeting.administrativeBody;
                         return (
                             <li key={subject.id} className="relative flex gap-5 pb-6 last:pb-0">
-                                <span aria-hidden="true" className="relative z-[1] mt-[3px] h-3.5 w-3.5 shrink-0 rounded-full border-2 border-foreground/30 bg-background" />
+                                <span aria-hidden="true" className="relative z-1 mt-[3px] h-3.5 w-3.5 shrink-0 rounded-full border-2 border-foreground/30 bg-background" />
                                 <div className="flex min-w-0 flex-1 items-start justify-between gap-4">
                                     <div className="flex min-w-0 flex-col gap-1">
                                         <EntryContext
@@ -161,7 +161,7 @@ function RelatedTimeline({ level, current, currentName, onOpen }: {
                                             href={subjectHref(subject)}
                                             prefetch={false}
                                             onClick={onOpen(subject, 'city', rank)}
-                                            className="text-[15px] font-semibold leading-snug transition-colors hover:text-[hsl(var(--orange))] hover:no-underline"
+                                            className="text-[15px] font-semibold leading-snug transition-colors hover:text-orange hover:no-underline"
                                         >
                                             {subjectTitle(subject, localize)}
                                         </Link>
@@ -225,7 +225,7 @@ function RelatedElsewhere({ level, authorityType, onOpen }: { level: RelatedLeve
                                             </>
                                         )}
                                     </div>
-                                    <div className="line-clamp-2 text-sm font-semibold leading-snug transition-colors group-hover/row:text-[hsl(var(--orange))]">
+                                    <div className="line-clamp-2 text-sm font-semibold leading-snug transition-colors group-hover/row:text-orange">
                                         {subjectTitle(subject, localize)}
                                     </div>
                                     <RowStats statistics={subject.statistics} fallbackSpeakerCount={subject.contributions?.length} />
@@ -303,7 +303,7 @@ export function RelatedSubjects({ subjectId, subjectName, cityId, current, city,
 
     return (
         <section ref={sectionRef}>
-            <h2 className="!m-0 !text-left tracking-[.01em]">{t("relatedSubjects")}</h2>
+            <h2 className="m-0! text-left! tracking-[.01em]">{t("relatedSubjects")}</h2>
             {city && <RelatedTimeline level={city} current={current} currentName={localize(subjectName)} onOpen={onOpen} />}
             {other && <RelatedElsewhere level={other} authorityType={current.authorityType} onOpen={onOpen} />}
             <div className="mt-4 flex justify-end">

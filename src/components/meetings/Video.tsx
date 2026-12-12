@@ -177,7 +177,7 @@ export const Video: React.FC<{ className?: string, expandable?: boolean, /** a s
                     {renderVideoElement()}
                     <button
                         onClick={toggleExpand}
-                        className="absolute top-2 right-2 p-1 bg-black bg-opacity-50 rounded-full z-10"
+                        className="absolute top-2 right-2 p-1 bg-black/50 rounded-full z-10"
                     >
                         <ArrowDownLeft className="w-4 h-4 text-white" />
                     </button>
@@ -185,7 +185,7 @@ export const Video: React.FC<{ className?: string, expandable?: boolean, /** a s
                         <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center"
+                            className="absolute inset-0 bg-black/50 flex items-center justify-center"
                         >
                             <Move className="w-6 h-6 text-white" />
                         </motion.div>
@@ -195,7 +195,7 @@ export const Video: React.FC<{ className?: string, expandable?: boolean, /** a s
                     onMouseDown={handleResizeStart}
                     initial={{ opacity: 1 }}
                     whileHover={{ opacity: 1 }}
-                    className="fixed w-12 h-12 cursor-sw-resize z-[51] overflow-hidden"
+                    className="fixed w-12 h-12 cursor-sw-resize z-51 overflow-hidden"
                     style={{
                         left: `${containerRef.current?.getBoundingClientRect().left || 0}px`,
                         top: `${(containerRef.current?.getBoundingClientRect().bottom || 0) - 48}px`,
@@ -227,7 +227,7 @@ export const Video: React.FC<{ className?: string, expandable?: boolean, /** a s
                     type="button"
                     onClick={toggleExpand}
                     aria-label={t('expandVideo')}
-                    className="absolute bottom-[3px] right-[3px] z-10 flex h-[18px] w-[18px] items-center justify-center rounded bg-black/70 text-white hover:bg-black/85"
+                    className="absolute bottom-[3px] right-[3px] z-10 flex h-[18px] w-[18px] items-center justify-center rounded-[4px] bg-black/70 text-white hover:bg-black/85"
                 >
                     <ArrowUpRight className="h-3 w-3" aria-hidden />
                 </button>

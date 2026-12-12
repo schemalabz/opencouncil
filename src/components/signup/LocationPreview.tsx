@@ -120,11 +120,11 @@ export function LocationPreview({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={src} alt="" className="h-full w-full object-cover" />
                 {emptyLabel && points.length === 0 && (
-                    <span className="absolute left-2.5 top-2.5 max-w-[calc(100%-1.25rem)] rounded-[10px] border border-border bg-card/95 px-2.5 py-1.5 text-left text-xs leading-snug text-foreground shadow-sm">
+                    <span className="absolute left-2.5 top-2.5 max-w-[calc(100%-1.25rem)] rounded-[10px] border border-border bg-card/95 px-2.5 py-1.5 text-left text-xs leading-snug text-foreground shadow-xs">
                         {emptyLabel}
                     </span>
                 )}
-                <span className="absolute bottom-2 right-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs text-foreground shadow-sm">
+                <span className="absolute bottom-2 right-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs text-foreground shadow-xs">
                     <Maximize2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                     {t('map.open')}
                 </span>

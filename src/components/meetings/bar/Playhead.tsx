@@ -69,7 +69,7 @@ export function Playhead({ playerRef, currentTimeRef, duration, barRef, isPlayin
     return (
         <div ref={headRef} aria-hidden className="pointer-events-none absolute left-0 top-0 h-full" style={{ zIndex: 11 }}>
             <div className="h-full w-[2px] -translate-x-1/2 bg-slate-700" />
-            <div className="absolute left-0 top-[1px] h-[9px] w-[9px] -translate-x-1/2 rounded-full bg-slate-700" />
+            <div className="absolute left-0 top-px h-[9px] w-[9px] -translate-x-1/2 rounded-full bg-slate-700" />
         </div>
     );
 }
