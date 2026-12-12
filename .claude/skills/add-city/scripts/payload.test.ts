@@ -143,6 +143,14 @@ describe('the Greek conventions on roster.example.json', () => {
         expect(p.roles.find(r => r.name === spec.cityRoles![0].name)).toMatchObject({ type: 'city', isHead: true });
     });
 
+    it('titles the head of a region «Περιφερειάρχης»', () => {
+        const spec = example();
+        const headOf = (s: GreekRoster) => buildGreek(s).payload.people.find(x => x.name === s.mayor.name)!.roles.filter(r => r.type === 'city');
+        expect(headOf(spec)).toEqual([{ type: 'city', name: 'Δήμαρχος', name_en: 'Mayor', isHead: true }]);
+        spec.region = true;
+        expect(headOf(spec)).toEqual([{ type: 'city', name: 'Περιφερειάρχης', name_en: 'Regional Governor', isHead: true }]);
+    });
+
     it('gives party roles, and none to an independent', () => {
         const party = (name: string) => {
             const p = built.payload.people.find(x => x.name === name)!;
