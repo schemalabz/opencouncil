@@ -10,8 +10,8 @@
     "./decode": "./src/decode.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1177.0",
-    "@google/genai": "^3.6.1",
+    "@aws-sdk/client-s3": "^3.1186.0",
+    "@google/genai": "^3.8.0",
     "sharp": "^0.35.5"
   }
 }
