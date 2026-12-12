@@ -11,6 +11,7 @@ import {
     type UsagePricing,
 } from '@/lib/pricing/usage';
 import { dayBounds } from '@/lib/dates/dayBounds';
+import { DEFAULT_TIMEZONE } from '@/lib/formatters/time';
 import { monthsBetween } from '@/lib/utils';
 import { offerHasPhysicalPresence, offerHasPresenceMinimumCharge } from './display';
 import { getOfferState } from './state';
@@ -26,6 +27,15 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000;
 /** A stored date of an offer as a calendar day in the zone of its city. */
 function contractDay(date: Date, timeZone: string): string {
     return formatInTimeZone(date, timeZone, 'yyyy-MM-dd');
+}
+
+/**
+ * The zone that holds the days of an offer: the zone of its city. An offer
+ * with no city on the site reads in DEFAULT_TIMEZONE, the zone of the
+ * administrators who save such offers with the offer form.
+ */
+export function offerTimeZone(city: Pick<ContractCity, 'timezone'> | undefined): string {
+    return city?.timezone ?? DEFAULT_TIMEZONE;
 }
 
 function usageView(usage: MeetingUsage) {
@@ -46,7 +56,7 @@ function amountView(pricing: UsagePricing) {
 }
 
 export function describeContract(contract: Contract, city: ContractCity | undefined, now: Date = new Date()) {
-    const timeZone = city?.timezone ?? 'UTC';
+    const timeZone = offerTimeZone(city);
     const version = contract.version || 1;
     const totals = calculateOfferTotals(contract);
     const correctness = contract.correctnessGuarantee ? getCorrectnessPricing(version) : null;

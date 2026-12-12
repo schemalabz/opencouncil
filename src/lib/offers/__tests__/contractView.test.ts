@@ -120,3 +120,9 @@ describe('describeContractUsage', () => {
         expect(describeContractUsage(contract, city, period, []).period.months).toBe(12);
     });
 });
+
+describe('describeContract, for an offer with no city on the site', () => {
+    it('reads the days in the zone of the offer form, not in UTC', () => {
+        expect(describeContract({ ...contract, cityId: null }, undefined)).toMatchObject({ city: null, startDate: '2026-01-01', endDate: '2026-12-31' });
+    });
+});
