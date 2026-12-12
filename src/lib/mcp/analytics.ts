@@ -95,7 +95,7 @@ export function instrumentMcpAnalytics(server: McpServer): void {
     instrument(server, posthog, {
         context: true,
         reportMissing: true,
-        enableConversationId: true,
+        enableConversationId: false,
         // No $exception sibling events: they carry error messages and stack
         // traces that beforeSend cannot attribute to a caller (they skip the
         // custom properties, so the mcp_authenticated mark never reaches
