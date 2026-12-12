@@ -9,14 +9,15 @@ jest.mock('@/lib/db/machineAccounts', () => ({ createMachineAccount: jest.fn() }
 jest.mock('@/lib/discord', () => ({ sendUserOnboardedAdminAlert: jest.fn() }));
 jest.mock('@/lib/auth/invite', () => ({ sendInviteEmail: jest.fn() }));
 
-import { POST } from '../route';
+import { GET, POST } from '../route';
 import { withUserAuthorizedToEdit } from '@/lib/auth';
 import { ForbiddenError } from '@/lib/api/errors';
-import { createUser } from '@/lib/db/users';
+import { createUser, getUsers } from '@/lib/db/users';
 import { createMachineAccount } from '@/lib/db/machineAccounts';
 import { sendInviteEmail } from '@/lib/auth/invite';
 import { sendUserOnboardedAdminAlert } from '@/lib/discord';
 
+const mockGetUsers = getUsers as jest.MockedFunction<typeof getUsers>;
 const mockCreateMachine = createMachineAccount as jest.MockedFunction<typeof createMachineAccount>;
 const mockCreateUser = createUser as jest.MockedFunction<typeof createUser>;
 const mockInvite = sendInviteEmail as jest.MockedFunction<typeof sendInviteEmail>;
@@ -79,5 +80,30 @@ describe('POST /api/admin/users', () => {
         expect(response.status).toBe(200);
         expect(mockInvite).toHaveBeenCalledWith('reader@example.com', 'reader@example.com', expect.any(Request));
         expect(mockCreateMachine).not.toHaveBeenCalled();
+    });
+});
+
+describe('GET /api/admin/users', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockGetUsers.mockResolvedValue([]);
+    });
+
+    it('lists every user with no filter argument', async () => {
+        const response = await GET();
+
+        expect(response.status).toBe(200);
+        expect(mockGetUsers).toHaveBeenCalledTimes(1);
+        expect(mockGetUsers).toHaveBeenCalledWith();
+    });
+
+    it('refuses a caller who is not a superadmin before it lists users', async () => {
+        (withUserAuthorizedToEdit as jest.Mock).mockRejectedValueOnce(new ForbiddenError());
+
+        const response = await GET();
+
+        expect(response.status).toBe(403);
+        expect(withUserAuthorizedToEdit).toHaveBeenCalledWith({});
+        expect(mockGetUsers).not.toHaveBeenCalled();
     });
 });
