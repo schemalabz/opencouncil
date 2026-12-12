@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/db/prisma';
 import { withUserAuthorizedToEdit } from '@/lib/auth';
 import { handleApiError } from '@/lib/api/errors';
-import { calculateMeetingDurationMs } from '@/lib/db/utils/meetingDuration';
+import { getMeetingDurationsMs } from '@/lib/db/utils/meetingDuration';
 import { startOfWeek, subWeeks, format } from 'date-fns';
 import { CUSTOMER_CITY_WHERE } from '@/lib/cityStatus';
 
@@ -21,7 +21,8 @@ export async function GET() {
     const currentWeekStart = startOfWeek(now, { weekStartsOn: 1 }); // Monday
     const twelveWeeksAgo = subWeeks(currentWeekStart, 11); // 12 weeks including current week
 
-    // Get all meetings from the past 12 weeks with their task statuses and duration
+    // The meetings of the past 12 weeks with their task statuses. The duration
+    // comes from the database: 12 weeks of utterances are gigabytes in the app.
     const meetings = await prisma.councilMeeting.findMany({
       where: {
         dateTime: {
@@ -29,7 +30,10 @@ export async function GET() {
         },
         city: CUSTOMER_CITY_WHERE
       },
-      include: {
+      select: {
+        id: true,
+        cityId: true,
+        dateTime: true,
         taskStatuses: {
           where: {
             type: { in: ['transcribe', 'fixTranscript', 'humanReview'] },
@@ -39,19 +43,10 @@ export async function GET() {
           // fixTranscript rows carry the serialized transcript in their
           // responseBody; 12 weeks of full rows is the #303 overflow again.
           select: { type: true, status: true }
-        },
-        speakerSegments: {
-          include: {
-            utterances: {
-              select: {
-                startTimestamp: true,
-                endTimestamp: true
-              }
-            }
-          }
         }
       }
     });
+    const durationOf = await getMeetingDurationsMs(meetings);
 
     // Calculate meeting duration and categorize
     const meetingsByWeek = new Map<string, { reviewed: number; needsReview: number }>();
@@ -64,8 +59,7 @@ export async function GET() {
     }
 
     for (const meeting of meetings) {
-      // Calculate meeting duration from utterances using shared utility
-      const meetingDurationMs = calculateMeetingDurationMs(meeting);
+      const meetingDurationMs = durationOf(meeting) ?? 0;
 
       if (meetingDurationMs === 0) {
         continue; // Skip meetings without duration
