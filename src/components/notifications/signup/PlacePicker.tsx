@@ -7,7 +7,7 @@ import { authorityKey } from '@/lib/utils/authority';
 import { useLocationSearch } from '@/components/onboarding/selectors/useLocationSearch';
 import { ErrorLine } from '@/components/ui/error-line';
 import { surfaceCardClass } from '@/components/ui/surface-card';
-import { reverseGeocodePlace } from '@/lib/actions/signupPlaces';
+import { reverseGeocodePlace, type ReverseGeocodeResult } from '@/lib/actions/signupPlaces';
 import { captureEvent } from '@/lib/analytics/capture';
 import type { CityWithGeometry } from '@/lib/db/cities';
 import { getMunicipalityQualifier } from '@/lib/formatters/name';
@@ -16,11 +16,11 @@ import type { Location } from '@/lib/types/onboarding';
 import { cn } from '@/lib/utils';
 import { splitPlaceText } from '@/lib/utils/placeLabel';
 
-type LocateState = 'idle' | 'locating' | 'denied' | 'failed' | 'outside';
+type LocateState = 'idle' | 'locating' | 'denied' | 'failed' | 'outside' | 'limitExceeded';
 
 /** How long a reader must stay on an empty result before it counts as a search that found nothing. */
 const EMPTY_SEARCH_SETTLE_MS = 2000;
-type LocateFailure = 'denied' | 'unavailable' | 'outside' | 'not_found';
+type LocateFailure = 'denied' | Extract<ReverseGeocodeResult, { ok: false }>['reason'];
 
 /**
  * The reader's places, and the search that adds one. With no place yet the
@@ -43,6 +43,7 @@ export function PlacePicker({
     className?: string;
 }) {
     const t = useTranslations('notificationSignup');
+    const common = useTranslations('Common');
     const locale = useLocale();
     const qualifier = getMunicipalityQualifier(city, locale);
     const search = useLocationSearch(city);
@@ -127,7 +128,7 @@ export function PlacePicker({
         setLocate('locating');
         const fail = (reason: LocateFailure) => {
             if (request !== locateRequest.current) return;
-            setLocate(reason === 'denied' ? 'denied' : reason === 'outside' ? 'outside' : 'failed');
+            setLocate(reason === 'unavailable' || reason === 'not_found' ? 'failed' : reason);
             captureEvent('notification_signup_locate_failed', { city_id: city.id, reason });
         };
         navigator.geolocation.getCurrentPosition(
@@ -159,7 +160,9 @@ export function PlacePicker({
               ? t('places.locateFailed')
               : locate === 'outside'
                 ? t(authorityKey('places.locateOutside', city), { qualifier })
-                : null;
+                : locate === 'limitExceeded'
+                  ? common('locationSearchUnavailable')
+                  : null;
 
     return (
         <div className={className}>

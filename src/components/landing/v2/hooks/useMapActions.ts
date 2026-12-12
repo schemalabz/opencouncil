@@ -1,6 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import type { Map as MapboxMap } from 'mapbox-gl';
 import { DEFAULT_MAP_STYLE, SATELLITE_MAP_STYLE } from '@/components/map/map';
+import { toast } from '@/hooks/use-toast';
+import { isRefusedLookup, refusedLookup } from '@/lib/google/placesShape';
 import { captureLanding, captureLandingAction } from '@/lib/landing/analytics';
 import { EXPLAIN_LNGLAT, SUBJECT_FOCUS_ZOOM, type FlyTarget } from '@/lib/landing/landingCore';
 import { isValidLngLat } from '@/lib/landing/landingData';
@@ -21,6 +24,7 @@ type Args = {
  * preserved camera.
  */
 export function useMapActions({ mapInstance, isMobile, defaultView }: Args) {
+    const t = useTranslations('Common');
     // Browser-geolocation dot (from the "locate me" control).
     const [geo, setGeo] = useState<LatLng | null>(null);
     // The last "locate me" attempt failed (denied permission / timeout) → drives an error tooltip.
@@ -96,10 +100,16 @@ export function useMapActions({ mapInstance, isMobile, defaultView }: Args) {
     const locateAddress = (q: string) => {
         if (!q.trim()) return;
         fetch(`/api/geocode?q=${encodeURIComponent(q.trim())}`)
-            .then((r) => (r.ok ? r.json() : null))
+            .then((r) => {
+                if (r.status === 429) return refusedLookup();
+                return r.ok ? r.json() : null;
+            })
             .catch(() => null)
-            .then((res: { lng?: number; lat?: number } | null) => {
-                if (res && res.lng != null && res.lat != null && isValidLngLat(res.lng, res.lat)) {
+            .then((res: { status?: string; lng?: number; lat?: number } | null) => {
+                if (!res) return;
+                if (isRefusedLookup(res)) {
+                    toast({ title: t('locationSearchUnavailable'), variant: 'destructive' });
+                } else if (res.lng != null && res.lat != null && isValidLngLat(res.lng, res.lat)) {
                     setAddressPoint({ lat: res.lat, lng: res.lng });
                     flyToAddress(res.lng, res.lat);
                 }

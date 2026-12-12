@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { MapPin, X, Loader2 } from 'lucide-react';
 import { getPlaceSuggestions, getPlaceDetails, type PlaceSuggestion } from '@/lib/google-maps';
+import { isRefusedLookup } from '@/lib/google/placesShape';
 import { useDebounce } from '@/hooks/use-debounce';
 import { encodeGeohash } from '@/lib/geo';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { ErrorLine } from '@/components/ui/error-line';
 
 export interface EmbedLocation {
     /** geohash-6 of the chosen address — the only thing that lands in the embed URL. */
@@ -30,15 +32,19 @@ interface EmbedLocationInputProps {
  */
 export function EmbedLocationInput({ cityName, value, onChange }: EmbedLocationInputProps) {
     const t = useTranslations('EmbedConfigurator');
+    const common = useTranslations('Common');
+    const errorId = useId();
     const [input, setInput] = useState('');
     const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
     const [loading, setLoading] = useState(false);
     const [open, setOpen] = useState(false);
+    const [selecting, setSelecting] = useState(false);
+    const [error, setError] = useState<'locationSearchUnavailable' | 'locationSearchGenericError' | 'locationDetailsUnavailable' | null>(null);
     const debounced = useDebounce(input, 300);
 
     useEffect(() => {
         let active = true;
-        if (debounced.trim().length < 2) {
+        if (input !== debounced || debounced.trim().length < 2) {
             setSuggestions([]);
             setLoading(false);
             return;
@@ -47,27 +53,40 @@ export function EmbedLocationInput({ cityName, value, onChange }: EmbedLocationI
         getPlaceSuggestions(debounced, cityName)
             .then(res => {
                 if (!active) return;
-                setSuggestions(res.data ?? []);
-                setOpen(true);
+                setSuggestions(res.data);
+                setOpen(!res.error);
+                if (isRefusedLookup(res.error)) setError('locationSearchUnavailable');
+                else setError(res.error ? 'locationSearchGenericError' : null);
             })
-            .catch(() => {
+            .catch((error) => {
+                console.error('Error fetching embed address suggestions:', error);
                 if (!active) return;
                 setSuggestions([]);
                 setOpen(false);
+                setError('locationSearchGenericError');
             })
             .finally(() => {
                 if (active) setLoading(false);
             });
         return () => { active = false; };
-    }, [debounced, cityName]);
+    }, [debounced, input, cityName]);
 
     const select = async (suggestion: PlaceSuggestion) => {
         setOpen(false);
         setInput('');
         setSuggestions([]);
-        const details = await getPlaceDetails(suggestion.placeId);
-        if (!details.ok) return;
-        onChange({ geohash: encodeGeohash(details.place.coordinates, 6), address: details.place.text });
+        setError(null);
+        setSelecting(true);
+        try {
+            const details = await getPlaceDetails(suggestion.placeId);
+            if (!details.ok) {
+                setError(details.reason === 'limitExceeded' ? 'locationSearchUnavailable' : 'locationDetailsUnavailable');
+                return;
+            }
+            onChange({ geohash: encodeGeohash(details.place.coordinates, 6), address: details.place.text });
+        } finally {
+            setSelecting(false);
+        }
     };
 
     if (value) {
@@ -88,8 +107,13 @@ export function EmbedLocationInput({ cityName, value, onChange }: EmbedLocationI
         <div className="relative">
             <Input
                 value={input}
-                onChange={e => setInput(e.target.value)}
+                onChange={e => {
+                    setInput(e.target.value);
+                    setError(null);
+                }}
                 placeholder={t('addressPlaceholder')}
+                aria-describedby={error ? errorId : undefined}
+                disabled={selecting}
                 onFocus={() => suggestions.length > 0 && setOpen(true)}
                 onBlur={() => setTimeout(() => setOpen(false), 150)}
             />
@@ -112,6 +136,7 @@ export function EmbedLocationInput({ cityName, value, onChange }: EmbedLocationI
                     ))}
                 </ul>
             )}
+            {error && <ErrorLine id={errorId} className="mt-2">{common(error)}</ErrorLine>}
         </div>
     );
 }

@@ -1,10 +1,13 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import AddressSearchBar from "@/components/consultations/views/AddressSearchBar";
+import { LocationSelector } from "../LocationSelector";
 import type { CityWithGeometry } from "@/lib/db/cities";
 
 // No debounce in tests: the search runs on the next render.
 jest.mock("@/hooks/use-debounce", () => ({ useDebounce: <T,>(value: T) => value }));
 jest.mock("@/lib/realm", () => ({ getRealmGeocoding: () => ({ country: "GR", language: "el" }) }));
 jest.mock("@/lib/google-maps", () => ({ getPlaceSuggestions: jest.fn(), getPlaceDetails: jest.fn() }));
+jest.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
 
 import { getPlaceDetails, getPlaceSuggestions } from "@/lib/google-maps";
 import { refusedLookup, suggestionsFrom } from "@/lib/google/placesShape";
@@ -16,6 +19,16 @@ const city = { name: "Παπάγος - Χολαργός", realm: "greece", geome
 const voutsina = { id: "s1", placeId: "p1", text: "Βουτσινά 41, Χολαργός" };
 
 beforeEach(() => jest.clearAllMocks());
+
+it.each([
+    ["onboarding", <LocationSelector key="onboarding" city={city} selectedLocations={[]} onSelect={jest.fn()} onRemove={jest.fn()} />, "textbox", "locationSearchLimitExceeded"],
+    ["consultation map", <AddressSearchBar key="consultation" city={city} address={null} onAddress={jest.fn()} />, "combobox", "Δοκιμάστε ξανά σε λίγο."],
+] as const)("shows the retry message in the %s address field", async (_screenName, field, role, message) => {
+    suggestions.mockResolvedValue(suggestionsFrom(refusedLookup()));
+    render(field);
+    fireEvent.change(screen.getByRole(role), { target: { value: "Βουτσινά" } });
+    expect(await screen.findByText(message, { exact: false })).toBeVisible();
+});
 
 describe("useLocationSearch", () => {
     it("searches from the third character and exposes the suggestions", async () => {
