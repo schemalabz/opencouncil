@@ -41,6 +41,8 @@ export async function getDocumentSendSetting(
  * A document that is switched on now gets enabledAt = now, so the switch
  * never emails the archive; a document that stays on keeps its enabledAt, and
  * a document that is switched off keeps it too, for the record.
+ * The caller checks who may set the template and the days
+ * (withSuperadminForDocumentFields).
  */
 export async function replaceDocumentSendSettings(
     tx: Prisma.TransactionClient,
@@ -53,12 +55,14 @@ export async function replaceDocumentSendSettings(
         select: { kind: true, enabled: true },
     });
     const wasEnabled = new Map(existing.map(row => [row.kind, row.enabled]));
-    for (const { kind, enabled, recipientEmails } of settings) {
+    for (const { kind, enabled, recipientEmails, templateId, maxWaitDays } of settings) {
         const switchedOn = enabled && !wasEnabled.get(kind);
+        // An input without the template or the days leaves them as they are:
+        // the save of a city admin never clears what a superadmin set.
         await tx.documentSendSetting.upsert({
             where: { administrativeBodyId_kind: { administrativeBodyId, kind } },
-            create: { administrativeBodyId, kind, enabled, recipientEmails, enabledAt: now },
-            update: { enabled, recipientEmails, ...(switchedOn ? { enabledAt: now } : {}) },
+            create: { administrativeBodyId, kind, enabled, recipientEmails, enabledAt: now, templateId, maxWaitDays },
+            update: { enabled, recipientEmails, templateId, maxWaitDays, ...(switchedOn ? { enabledAt: now } : {}) },
         });
     }
 }

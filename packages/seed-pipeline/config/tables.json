@@ -8,7 +8,7 @@
         "SubjectAttendance", "SubjectVote", "MeetingAttendance", "SpeakerSegment",
         "SpeakerContribution", "Utterance", "Word", "TopicLabel", "Summary", "Highlight",
         "HighlightedUtterance", "CityMessage", "Consultation", "TaskStatus",
-        "AttendanceEvent", "SpeakerIdentification", "UtteranceEdit"
+        "AttendanceEvent", "SpeakerIdentification", "UtteranceEdit", "DocumentTemplate"
       ],
       "private": [
         "User", "Account", "Session", "VerificationToken", "Authenticator", "Administers",

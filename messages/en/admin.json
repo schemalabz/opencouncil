@@ -1133,5 +1133,144 @@
       "notHeld": "The meeting did not take place.",
       "laterPart": "A later part of a continued meeting has no minutes of its own."
     }
+  },
+  "documentTemplates": {
+    "title": "Document templates",
+    "lead": "A template sets what the document of a body contains (minutes or transcript), and in which order.",
+    "howTitle": "How it works",
+    "how": {
+      "create": "Make a template. You can start from a default document or from an empty template.",
+      "build": "Choose the blocks, put them in the order that you want, and test the result with a real meeting.",
+      "assign": "Give the template to the body: in the form of the body, in the section \"Document Sending\", select it in the field \"Document template\"."
+    },
+    "createBlank": "New empty template",
+    "newFrom": "New template from this one",
+    "newFromNamed": "New template from this one: {name}",
+    "copyName": "{name} (copy)",
+    "blocksCount": "{count, plural, one {# block} other {# blocks}}",
+    "contains": "Contains:",
+    "unknownBlock": "{type} (does not exist any more)",
+    "usedBy": "Used by:",
+    "noUses": "No body uses it.",
+    "use": "{city} · {body} ({kind})",
+    "edit": "Edit",
+    "editNamed": "Edit: {name}",
+    "delete": "Delete",
+    "deleteNamed": "Delete: {name}",
+    "deleteBlocked": "You cannot delete it while a body uses it.",
+    "updated": "Last change: {date}",
+    "defaultBadge": "Default",
+    "deleteTitle": "Delete the template",
+    "deleteDescription": "The delete is permanent. No body uses this template.",
+    "deleted": "The template is deleted.",
+    "failed": "The action did not complete. Try again.",
+    "builtIn": {
+      "title": "Default documents",
+      "lead": "A body with no template of its own gets one of these two documents. They do not change, but you can make your own template from one of them."
+    },
+    "stored": {
+      "title": "Your templates",
+      "empty": "You have no template yet. Start from a default document below, or select \"New empty template\"."
+    },
+    "kinds": {
+      "transcript": "Transcript",
+      "minutes": "Minutes"
+    },
+    "layouts": {
+      "plain": "No page header",
+      "book": "Book page header"
+    },
+    "layoutDescriptions": {
+      "plain": "The pages have no header.",
+      "book": "Each page after the first has a header, as in a printed book: a right page shows the meeting, a left page shows the municipality, and each one shows the page number."
+    },
+    "editor": {
+      "newTitle": "New template",
+      "editTitle": "Edit the template",
+      "back": "Back to the templates",
+      "basedOn": "It starts with the blocks of the document «{name}». «{name}» does not change.",
+      "inUse": "Some bodies use this template already. After you save, their next documents print with your changes.",
+      "name": "Template name",
+      "namePlaceholder": "Πρακτικά Δημοτικής Επιτροπής",
+      "nameDescription": "You find the template by this name in the form of the body. The properties of the Word file also hold it.",
+      "layout": "Page layout",
+      "blocksLead": "The document prints the blocks in the order that you see, from top to bottom. To change the order, drag a block by the handle on the left, or use the arrows.",
+      "blocksEmpty": "The document has no block yet. Add the first one from the available blocks below.",
+      "drag": "Drag to move the block: {name}",
+      "dragHint": "Drag to change the position of the block",
+      "moveUp": "Move up one position: {name}",
+      "moveUpHint": "Move up one position",
+      "moveDown": "Move down one position: {name}",
+      "moveDownHint": "Move down one position",
+      "remove": "Remove",
+      "removeNamed": "Remove: {name}",
+      "unknownBlock": "This block does not exist on the platform any more. Remove it before you save.",
+      "available": "Available blocks",
+      "availableLead": "\"Add\" puts the block at the end of the document. Then you can move it.",
+      "full": "The template is at its limit of {max} blocks. Remove one to add another.",
+      "add": "Add",
+      "addNamed": "Add: {name}",
+      "alreadyIn": "Already in the document.",
+      "needsHint": "It also needs the block «{needed}».",
+      "saveNew": "Save the new template",
+      "saveChanges": "Save the changes",
+      "saving": "Saving…",
+      "saved": "The template is saved.",
+      "cancel": "Close without saving",
+      "discardConfirm": "Your changes are not saved. Close the template without saving?",
+      "steps": {
+        "basics": "1. Name and page layout",
+        "blocks": "2. Blocks of the document",
+        "save": "4. Save"
+      }
+    },
+    "problems": {
+      "title": "You cannot save the template yet:",
+      "name": "Give a name of 2 characters or more.",
+      "empty": "Add one block or more.",
+      "unknown": "The block «{type}» does not exist any more. Remove it.",
+      "needs": "The block «{block}» also needs the block «{needed}» in the same document."
+    },
+    "refusals": {
+      "invalid": "The template cannot be saved. {detail}",
+      "nameTaken": "Another template has this name. Give a different name.",
+      "inUse": "A body uses this template. Give the body another template first.",
+      "notFound": "The template does not exist any more."
+    },
+    "preview": {
+      "title": "3. Test with a real meeting (optional)",
+      "lead": "See the document of a meeting as the template prints it now, before you save. The test does not save the template and sends nothing to the municipality.",
+      "city": "Municipality",
+      "cityPlaceholder": "Select a municipality",
+      "meeting": "Meeting",
+      "meetingPlaceholder": "Select a meeting",
+      "noMeetings": "The municipality has no meeting",
+      "loading": "Loading…",
+      "meetingsFailed": "The meetings of the municipality did not load. Select the municipality again.",
+      "show": "Show the document",
+      "download": "Download for Word (.docx)",
+      "pagesLabel": "The test document",
+      "pagesNote": "This view is approximate. The page breaks and the page numbers can be different in Word.",
+      "tryAgain": "Try again",
+      "rendering": "Making the document…",
+      "failed": "The test document was not made. Try again.",
+      "fileName": "Test document",
+      "blocked": "First correct what step 4 names.",
+      "chooseMeeting": "First select a municipality and a meeting."
+    }
+  },
+  "MinutesFixedSentences": {
+    "title": "The fixed sentences of the minutes print without:",
+    "values": {
+      "invitationProtocol": "the protocol number and the date of the invitation",
+      "presidentName": "the name of the president of the body",
+      "presidingPerson": "the name of the person who presided",
+      "bodyName": "the name of the body",
+      "municipalityName": "the name of the municipality",
+      "meetingKind": "the kind of the meeting",
+      "sessionNumber": "the number of the meeting",
+      "meetingFormat": "the format of the meeting",
+      "place": "the place of the meeting"
+    }
   }
 }

@@ -10,7 +10,7 @@ import { DiscussionOrderCard } from '@/components/meetings/decisions/rail/Discus
 import { MinutesCard } from '@/components/meetings/decisions/rail/MinutesCard';
 import { DecisionsTableCard } from '@/components/meetings/decisions/rail/DecisionsTableCard';
 import { minutesReadiness, type Timeline } from '@/components/meetings/decisions/timeline';
-import type { MinutesData } from '@/lib/minutes/types';
+import type { MinutesData, MissingValue } from '@/lib/minutes/types';
 import type { AuthorityType } from '@prisma/client';
 import { IssuesCard } from '@/components/meetings/decisions/rail/IssuesCard';
 import { ConventionsSection, type ConventionsPanel } from '@/components/meetings/decisions/rail/ConventionsSection';
@@ -39,6 +39,7 @@ import type { Issue } from '@/lib/derivation/types';
  */
 export function DecisionsRail({
     minutes,
+    missingMinutesValues,
     timeline,
     isSuperAdmin,
     auditMode,
@@ -69,6 +70,8 @@ export function DecisionsRail({
     /** Null while the minutes have not loaded (or failed to): the presence,
      * attendance-changes and discussion-order cards render nothing then. */
     minutes: MinutesData | null;
+    /** The values that the fixed sentences of the minutes of this body print without. */
+    missingMinutesValues?: MissingValue[];
     timeline: Timeline | null;
     isSuperAdmin: boolean;
     auditMode: boolean;
@@ -126,6 +129,7 @@ export function DecisionsRail({
                 onExport={onExportDocx}
                 previewDisabled={previewDisabled}
                 readiness={minutes && minutesReadiness(minutes)}
+                missingValues={missingMinutesValues}
                 onRederive={onRederive}
                 isRederiving={isRederiving}
                 showRederive={isSuperAdmin && auditMode}

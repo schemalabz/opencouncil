@@ -1094,6 +1094,14 @@
       "cc": "Copie (CC)",
       "ccPlaceholder": "email1@municipality.gr, email2@municipality.gr",
       "ccDescription": "Adresses supplémentaires, séparées par des virgules.",
+      "template": "Modèle de document",
+      "templateDescription": "Il définit ce que contient le document de l'organe, au téléchargement depuis la plateforme et par e-mail. Les modèles se créent sur la page « Document templates » de l'administration.",
+      "builtInTemplate": {
+        "transcript": "Transcription (par défaut)",
+        "minutes": "Procès-verbal (par défaut)"
+      },
+      "maxWaitDays": "Attente maximale (jours)",
+      "maxWaitDaysDescription": "Combien de jours après la séance le procès-verbal attend les décisions avant d'être envoyé incomplet. Vide : {days} jours.",
       "documents": {
         "transcript": {
           "name": "Transcription",

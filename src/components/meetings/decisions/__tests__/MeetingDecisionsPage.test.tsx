@@ -7,7 +7,7 @@ import { readAdaLookup } from '@/lib/actions/adaLookups';
 import admin from '../../../../../messages/el/admin.json';
 import decisionsTable from '../../../../../messages/el/decisionsTable.json';
 import el from '../../../../../messages/el.json';
-import type { MinutesData, MinutesMember } from '@/lib/minutes/types';
+import type { MinutesData, MinutesJson, MinutesMember } from '@/lib/minutes/types';
 import type { DerivationOutput, Issue } from '@/lib/derivation/types';
 import type { DocumentState } from '@/lib/documents/status';
 import type { AuthorityType } from '@prisma/client';
@@ -89,7 +89,7 @@ interface Store {
     /** When set, every write answers with this instead of succeeding. */
     failWrite: { status: number; body: unknown } | null;
     /** What the minutes route answers; null answers 404, as when the minutes do not load. */
-    minutes: MinutesData | null;
+    minutes: MinutesData | MinutesJson | null;
     /** What the derivation says about the meeting, as the route sends it to a superadmin. */
     derivation?: DerivationOutput;
 }
@@ -231,6 +231,27 @@ describe('MeetingDecisionsPage — the minutes of a region (#993)', () => {
 
         expect(screen.getByText(admin.decisionsPage.rail.regionMinutes)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: admin.decisionsPage.previewMinutes })).not.toBeInTheDocument();
+    });
+});
+
+describe('MeetingDecisionsPage — the values that the fixed sentences of the minutes print without (#1036)', () => {
+    const sentences = admin.MinutesFixedSentences;
+
+    it('names on the minutes card each value that the route says is missing', async () => {
+        store.minutes = { ...committeeWithSubstitute(), missingFixedValues: ['invitationProtocol', 'sessionNumber'] };
+        await renderPage();
+
+        const list = (await screen.findByText(sentences.title)).parentElement!;
+        expect(within(list).getAllByRole('listitem').map(item => item.textContent))
+            .toEqual([sentences.values.invitationProtocol, sentences.values.sessionNumber]);
+    });
+
+    it('says nothing when the document of the body prints each value', async () => {
+        store.minutes = { ...committeeWithSubstitute(), missingFixedValues: [] };
+        await renderPage();
+
+        await screen.findByText('Παρουσίες');
+        expect(screen.queryByText(sentences.title)).not.toBeInTheDocument();
     });
 });
 

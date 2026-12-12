@@ -71,6 +71,24 @@ describe('MinutesCard', () => {
         expect(screen.queryByText(/rail\.minutesUndecided/)).not.toBeInTheDocument();
     });
 
+    it('names each value that the fixed sentences of the document print without (#1036)', () => {
+        renderCard({ missingValues: ['invitationProtocol', 'sessionNumber'] });
+        expect(screen.getByText('title')).toBeInTheDocument();
+        expect(screen.getAllByRole('listitem').map(item => item.textContent))
+            .toEqual(['values.invitationProtocol', 'values.sessionNumber']);
+    });
+
+    it('says nothing about the fixed sentences when no value is missing', () => {
+        renderCard();
+        expect(screen.queryByText('title')).not.toBeInTheDocument();
+        expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    });
+
+    it('names no missing value for an authority that gets no minutes', () => {
+        renderCard({ available: false, missingValues: ['invitationProtocol'] });
+        expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    });
+
     it('offers no document for an authority that gets no minutes, and says so (#993)', () => {
         renderCard({ available: false, showRederive: true, send: <span>send line</span> });
         expect(screen.getByText('rail.regionMinutes')).toBeInTheDocument();
