@@ -51,15 +51,15 @@ if (isMainThread) {
 
 function start(token) {
     const { hostname } = require('node:os');
-    const { context, diag, DiagLogLevel, trace } = require('@opentelemetry/api');
-    const { logs, SeverityNumber } = require('@opentelemetry/api-logs');
+    const { context, diag, DiagLogLevel, logs, SeverityNumber, trace } = require('@opentelemetry/api');
+    const { AsyncLocalStorageContextManager } = require('@opentelemetry/context-async-hooks');
     const { OTLPLogExporter } = require('@opentelemetry/exporter-logs-otlp-http');
     const { registerInstrumentations } = require('@opentelemetry/instrumentation');
     const { ConsoleInstrumentation } = require('@opentelemetry/instrumentation-console');
     const { HttpInstrumentation } = require('@opentelemetry/instrumentation-http');
     const { resourceFromAttributes } = require('@opentelemetry/resources');
     const { BatchLogRecordProcessor, LoggerProvider } = require('@opentelemetry/sdk-logs');
-    const { NodeTracerProvider } = require('@opentelemetry/sdk-trace-node');
+    const { TracerProvider } = require('@opentelemetry/sdk-trace');
     const { logSafePath } = require('./src/lib/utils/logSafePath.cjs');
     const { POSTHOG_EU_INGEST } = require('./src/lib/utils/posthogHosts.cjs');
     const { defaultDeploymentEnv } = require('./src/lib/utils/deploymentEnv.cjs');
@@ -106,7 +106,7 @@ function start(token) {
 
     const requests = loggerProvider.getLogger('opencouncil.requests');
     const requestCounts = { started: 0, ended: 0 };
-    const tracerProvider = new NodeTracerProvider({
+    const tracerProvider = new TracerProvider({
         spanProcessors: [{
             onStart: () => {},
             onEnd: span => recordRequest(span),
@@ -116,7 +116,8 @@ function start(token) {
     });
     // No propagator: incoming trace headers are client input and must not pick the
     // trace id, or keep a request out of the log by marking it unsampled.
-    tracerProvider.register({ propagator: null });
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+    trace.setGlobalTracerProvider(tracerProvider);
 
     registerInstrumentations({
         tracerProvider,
