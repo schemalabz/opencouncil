@@ -1256,10 +1256,16 @@ describe('the contract tools', () => {
         expect(usage.amount).toMatchObject({ platform: 1800, total: 1818 });
     });
 
-    it('refuses a period that does not end after it starts', async () => {
-        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2026-07-01' , to: '2026-07-01' }))
+    it('refuses a period that ends before it starts', async () => {
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2026-07-02', to: '2026-07-01' }))
             .rejects.toThrow(BadRequestError);
         expect(getReportMeetings).not.toHaveBeenCalled();
+    });
+
+    it('reads a period of one day', async () => {
+        const usage = await mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2026-02-10', to: '2026-02-10' });
+        expect(getReportMeetings).toHaveBeenCalledWith(city, '2026-02-10', '2026-02-10');
+        expect(usage).toMatchObject({ period: { months: 0 }, usage: { meetings: 1, hours: 2 }, amount: { platform: 0, total: 18 } });
     });
 
     it('answers an unknown contract with not found, and a contract with no city with a bad request', async () => {
