@@ -3,5 +3,6 @@
     "schemalabz": {
       "source": { "source": "github", "repo": "schemalabz/claude-plugins" }
     }
-  }
+  },
+  "enabledPlugins": { "workflow@schemalabz": true }
 }
