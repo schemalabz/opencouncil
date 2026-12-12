@@ -1,5 +1,6 @@
 import type { Contract, ContractCity } from '@/lib/db/contracts';
-import { contractPeriod, describeContract, describeContractUsage } from '@/lib/offers/contractView';
+import type { OfferTerms } from '@/lib/db/offerTerms';
+import { contractPeriod, describeContract, describeContractUsage, describeOffer } from '@/lib/offers/contractView';
 import type { UsageMeeting } from '@/lib/pricing/usage';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -118,5 +119,37 @@ describe('describeContractUsage', () => {
         const period = contractPeriod(contract, city);
         expect(period).toEqual({ from: '2026-01-01', to: '2026-12-31' });
         expect(describeContractUsage(contract, city, period, []).period.months).toBe(12);
+    });
+});
+
+describe('describeContract, for an offer with no city on the site', () => {
+    it('reads the days in the zone of the offer form, not in UTC', () => {
+        expect(describeContract({ ...contract, cityId: null }, undefined)).toMatchObject({ city: null, startDate: '2026-01-01', endDate: '2026-12-31' });
+    });
+});
+
+describe('describeOffer', () => {
+    const now = new Date('2026-06-01T12:00:00Z');
+    const signed: OfferTerms = { ...contract, recipientName: 'Δήμος Δείγματος', equipmentRentalDescription: null };
+    const pending: OfferTerms = { ...signed, id: 'p1', adam: null, createdAt: new Date('2025-11-01T10:00:00Z') };
+
+    it('adds the terms of the offer letter and its address to the view of the contract', () => {
+        expect(describeOffer(signed, city, [signed, pending], 'https://site.test', now)).toMatchObject({
+            ...describeContract(contract, city, now),
+            signed: true,
+            supersededBy: null,
+            recipientName: 'Δήμος Δείγματος',
+            pricingVersion: 3,
+            correctnessGuarantee: true,
+            hoursToGuarantee: 100,
+            url: 'https://site.test/offer-letter/c1',
+        });
+    });
+
+    it('marks a pending offer that a signed offer of the same period replaced', () => {
+        expect(describeOffer(pending, city, [signed, pending], 'https://site.test', now))
+            .toMatchObject({ state: 'superseded', supersededBy: 'c1', signed: false });
+        expect(describeOffer(pending, city, [pending], 'https://site.test', now))
+            .toMatchObject({ state: 'pending', supersededBy: null });
     });
 });
