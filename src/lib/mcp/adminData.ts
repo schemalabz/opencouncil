@@ -29,6 +29,7 @@ import type {
     CreateMeetingToolArgs,
     CreateTopicsToolArgs,
     CreateUploadUrlToolArgs,
+    ContractUsageToolArgs,
     ListTranscriptEditsToolArgs,
     RevertTranscriptEditToolArgs,
     DismissCandidateToolArgs,
@@ -58,6 +59,9 @@ import { getRecentAdaLookups } from '@/lib/db/adaLookups';
 import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
 import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision, type HeldDecision } from '@/lib/db/decisionLinks';
 import { dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
+import { getContract, getContractCities, getContracts } from '@/lib/db/contracts';
+import { getReportMeetings } from '@/lib/db/reportMeetings';
+import { contractPeriod, describeContract, describeContractUsage } from '@/lib/offers/contractView';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 import { readingStatesFacts } from '@/lib/derivation';
 import { localCalendarDate } from '@/lib/formatters/time';
@@ -733,4 +737,39 @@ export async function mcpPopulateCity(
 export async function mcpInspectMedia(identity: McpIdentity, args: InspectMediaToolArgs) {
     await requireAdminAccess(identity);
     return inspectMedia(args);
+}
+
+/**
+ * Every contract with a municipality, for the finance of the team: the
+ * period, the prices and the ceiling. The contact details of an offer stay
+ * out (see contractSelect).
+ */
+export async function mcpListContracts(identity: McpIdentity) {
+    await requireSuperadmin(identity);
+    const contracts = await getContracts();
+    const cities = await getContractCities(contracts.flatMap(contract => contract.cityId ?? []));
+    return {
+        contracts: contracts.map(contract => describeContract(contract, cities.get(contract.cityId ?? ''))),
+        next: 'Amounts are in EUR without VAT. `ceiling` is the value of the contract when the municipality uses every hour. '
+            + 'The prices per month are fixed; the hours are charged on real use: read get_contract_usage for the use '
+            + 'and the amount of a period.',
+    };
+}
+
+/**
+ * The real use of one contract in a period, priced as the progress report
+ * prices it: the same meetings (getReportMeetings) and the same functions.
+ */
+export async function mcpGetContractUsage(identity: McpIdentity, args: ContractUsageToolArgs) {
+    await requireSuperadmin(identity);
+    const contract = await getContract(args.contractId);
+    if (!contract) throw new NotFoundError('Contract not found. Read list_contracts for the ids.');
+    const city = contract.cityId ? (await getContractCities([contract.cityId])).get(contract.cityId) : undefined;
+    if (!city) throw new BadRequestError('This contract has no city, so it has no meetings.');
+
+    const whole = contractPeriod(contract, city);
+    const period = { from: args.from ?? whole.from, to: args.to ?? whole.to };
+    if (period.from >= period.to) throw new BadRequestError(`The period must end after it starts: ${period.from} to ${period.to}.`);
+
+    return describeContractUsage(contract, city, period, await getReportMeetings(city, period.from, period.to));
 }

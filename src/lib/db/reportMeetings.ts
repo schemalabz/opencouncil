@@ -8,7 +8,9 @@ import type { ReportMeeting } from '@/lib/export/report-docx';
 
 /**
  * The meetings that a contract of the city is charged for in a period of
- * calendar days (`YYYY-MM-DD`), oldest first.
+ * calendar days (`YYYY-MM-DD`), oldest first. The progress report and the
+ * contract tools of the MCP server both read this list, so they count the
+ * same meetings and the same hours.
  *
  * The query reads the days in the city's zone, where a meeting at local
  * midnight belongs. The contract covers the municipality's own bodies. A

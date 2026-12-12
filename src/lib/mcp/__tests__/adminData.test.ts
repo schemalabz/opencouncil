@@ -51,6 +51,8 @@ jest.mock('../../db/adaLookups', () => ({ getRecentAdaLookups: jest.fn() }));
 jest.mock('../../db/meetingDecisionsView', () => ({ getMeetingDecisionsView: jest.fn() }));
 jest.mock('../../db/decisionLinks', () => ({ getHeldDecision: jest.fn(), linkCandidate: jest.fn(), saveDecision: jest.fn(), unlinkDecision: jest.fn() }));
 jest.mock('../../db/decisionCandidates', () => ({ dismissCandidate: jest.fn(), undismissCandidate: jest.fn() }));
+jest.mock('../../db/contracts', () => ({ getContract: jest.fn(), getContractCities: jest.fn(), getContracts: jest.fn() }));
+jest.mock('../../db/reportMeetings', () => ({ getReportMeetings: jest.fn() }));
 jest.mock('../../tasks/startMeetingTask', () => ({ startMeetingTask: jest.fn() }));
 // The upload service signs against the bucket; its own tests cover it.
 jest.mock('../../uploads', () => ({ startUpload: jest.fn(), completeUpload: jest.fn() }));
@@ -63,7 +65,10 @@ import { Prisma, Realm } from '@prisma/client';
 import {
     mcpInspectMedia, mcpCompleteUpload, mcpCreateCity, mcpCreateMeeting, mcpCreateTopics, mcpCreateUploadUrl, mcpListRealms, mcpPopulateCity, mcpUpdateCity, mcpStartTask,
     mcpUpdateMeeting, mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody, mcpGetMeetingDecisions, mcpLinkDecision, mcpUnlinkDecision, mcpDismissCandidate,
+    mcpGetContractUsage, mcpListContracts,
 } from '../adminData';
+import { getContract, getContractCities, getContracts, type Contract, type ContractCity } from '../../db/contracts';
+import { getReportMeetings } from '../../db/reportMeetings';
 import { dismissCandidate, undismissCandidate } from '../../db/decisionCandidates';
 import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision } from '../../db/decisionLinks';
 import { DecisionWriteError } from '../../utils/decisionWriteCause';
@@ -1198,5 +1203,78 @@ describe('dismiss_candidate', () => {
 
         (dismissCandidate as jest.Mock).mockRejectedValueOnce(new DecisionWriteError({ code: 'candidateResolved' }, 'Candidate is already resolved'));
         await expect(mcpDismissCandidate(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', candidateId: 'c1' })).rejects.toThrow(ConflictError);
+    });
+});
+
+describe('the contract tools', () => {
+    const city: ContractCity = { id: 'sample-city', name_municipality: 'Δήμος Δείγματος', timezone: 'Europe/Athens' };
+    // The year 2026 in Athens: the dates are stored as the local midnight.
+    const contract: Contract = {
+        id: 'c1', createdAt: new Date('2025-12-01T10:00:00Z'), type: 'yearly', version: 3,
+        startDate: new Date('2025-12-31T22:00:00Z'), endDate: new Date('2026-12-30T22:00:00Z'),
+        platformPrice: 300, ingestionPerHourPrice: 9, hoursToIngest: 100, discountPercentage: 0,
+        meetingsToIngest: null, hoursToGuarantee: null, cityId: 'sample-city', correctnessGuarantee: false,
+        equipmentRentalPrice: null, equipmentRentalName: null, physicalPresenceHours: null, physicalPresenceMinimumCharge: false,
+        agreed: false, adam: '26SYMV000000001', extendedUntil: null, extensionAdam: null,
+    };
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        asSuperadmin();
+        (getContracts as jest.Mock).mockResolvedValue([contract]);
+        (getContract as jest.Mock).mockResolvedValue(contract);
+        (getContractCities as jest.Mock).mockResolvedValue(new Map([[city.id, city]]));
+        (getReportMeetings as jest.Mock).mockResolvedValue([
+            { id: 'm1', cityId: city.id, name: 'Δημοτικό Συμβούλιο', dateTime: new Date('2026-02-10T16:00:00Z'), durationMs: 2 * 60 * 60 * 1000, operatorName: null },
+        ]);
+    });
+
+    it('lists each contract with its city, and looks up the cities of the contracts', async () => {
+        const { contracts } = await mcpListContracts(SUPERADMIN_TOKEN);
+        expect(getContractCities).toHaveBeenCalledWith(['sample-city']);
+        expect(contracts).toHaveLength(1);
+        expect(contracts[0]).toMatchObject({
+            id: 'c1', city: 'Δήμος Δείγματος', adam: '26SYMV000000001', startDate: '2026-01-01', endDate: '2026-12-31',
+            ceiling: { months: 12, platform: 3600, meetingHours: 900, total: 4500 },
+        });
+    });
+
+    it('prices the period of the contract when the call gives no period', async () => {
+        const usage = await mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1' });
+        expect(getReportMeetings).toHaveBeenCalledWith(city, '2026-01-01', '2026-12-31');
+        expect(usage).toMatchObject({
+            period: { from: '2026-01-01', to: '2026-12-31', months: 12 },
+            usage: { meetings: 1, hours: 2 },
+            amount: { platform: 3600, meetingHours: 18, total: 3618 },
+            byMonth: [{ month: '2026-02', meetings: 1, hours: 2, usageAmount: 18 }],
+        });
+    });
+
+    it('reads the meetings of the period that the call gives', async () => {
+        const usage = await mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2026-01-01', to: '2026-06-30' });
+        expect(getReportMeetings).toHaveBeenCalledWith(city, '2026-01-01', '2026-06-30');
+        expect(usage.amount).toMatchObject({ platform: 1800, total: 1818 });
+    });
+
+    it('refuses a period that does not end after it starts', async () => {
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2026-07-01' , to: '2026-07-01' }))
+            .rejects.toThrow(BadRequestError);
+        expect(getReportMeetings).not.toHaveBeenCalled();
+    });
+
+    it('answers an unknown contract with not found, and a contract with no city with a bad request', async () => {
+        (getContract as jest.Mock).mockResolvedValueOnce(null);
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'x' })).rejects.toThrow(NotFoundError);
+
+        (getContract as jest.Mock).mockResolvedValueOnce({ ...contract, cityId: null });
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1' })).rejects.toThrow(BadRequestError);
+    });
+
+    it('is refused to a city administrator, before it reads a contract', async () => {
+        asCityAdmin('sample-city');
+        await expect(mcpListContracts(ADMIN_TOKEN)).rejects.toThrow(ForbiddenError);
+        await expect(mcpGetContractUsage(ADMIN_TOKEN, { contractId: 'c1' })).rejects.toThrow(ForbiddenError);
+        expect(getContracts).not.toHaveBeenCalled();
+        expect(getContract).not.toHaveBeenCalled();
     });
 });

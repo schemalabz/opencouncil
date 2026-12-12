@@ -1,6 +1,7 @@
 import {
     calculateUsagePricing,
     measureUsage,
+    measureUsageByMonth,
     type UsageMeeting,
     type UsagePricingOffer,
 } from '@/lib/pricing/usage';
@@ -36,6 +37,21 @@ describe('measureUsage', () => {
         const meetings = [meeting('2026-01-15T16:00:00Z', 0.5, 'Operator')];
         expect(measureUsage(meetings, true).operatorHours).toBe(1);
         expect(measureUsage(meetings, false).operatorHours).toBe(0.5);
+    });
+});
+
+describe('measureUsageByMonth', () => {
+    it('puts a meeting in the month of its day in the zone of the city', () => {
+        // 22:30 UTC on 31 January is 00:30 on 1 February in Athens.
+        const byMonth = measureUsageByMonth(
+            [meeting('2026-01-15T16:00:00Z', 2), meeting('2026-01-31T22:30:00Z', 1.5)],
+            'Europe/Athens',
+            false,
+        );
+        expect([...byMonth]).toEqual([
+            ['2026-01', { meetings: 1, hours: 2, operatorHours: 0 }],
+            ['2026-02', { meetings: 1, hours: 1.5, operatorHours: 0 }],
+        ]);
     });
 });
 

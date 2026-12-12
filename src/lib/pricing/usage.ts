@@ -1,10 +1,12 @@
 /**
  * The price of the real use of a contract in a period: the meetings that the
- * period holds, at the prices of the offer. The progress report reads these
- * functions.
+ * period holds, at the prices of the offer. The progress report and the
+ * contract tools of the MCP server both read these functions, so the amount on
+ * a report is the amount that the tools give.
  */
 
 import type { Offer } from '@prisma/client';
+import { formatInTimeZone } from 'date-fns-tz';
 import { getCorrectnessPricing, getPhysicalPresencePricing } from './config';
 import { chargedPresenceMs } from './calculations';
 
@@ -71,6 +73,23 @@ export function measureUsage(
         hours: meetings.reduce((sum, m) => sum + (m.durationMs || 0), 0) / HOUR_MS,
         operatorHours: meetings.reduce((sum, m) => sum + meetingPresenceChargeMs(m, presenceMinimumCharge), 0) / HOUR_MS,
     };
+}
+
+/**
+ * The use of each calendar month that has a meeting, keyed `yyyy-MM`. The
+ * month of a meeting is the month of its day in `timeZone`.
+ */
+export function measureUsageByMonth(
+    meetings: UsageMeeting[],
+    timeZone: string,
+    presenceMinimumCharge: boolean,
+): Map<string, MeetingUsage> {
+    const byMonth = new Map<string, UsageMeeting[]>();
+    for (const meeting of meetings) {
+        const month = formatInTimeZone(meeting.dateTime, timeZone, 'yyyy-MM');
+        byMonth.set(month, [...(byMonth.get(month) ?? []), meeting]);
+    }
+    return new Map([...byMonth].map(([month, ofMonth]) => [month, measureUsage(ofMonth, presenceMinimumCharge)]));
 }
 
 /**
