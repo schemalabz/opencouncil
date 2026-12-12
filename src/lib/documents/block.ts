@@ -1,0 +1,118 @@
+// What a block of a document is (#1036). A document is an ordered list of
+// blocks. A block is one file in ./blocks and one line in ./blocks/index.ts.
+import type { MeetingDataForExport } from '@/lib/export/meetings';
+import { meetingLabel } from '@/lib/meetingName';
+import type { DocxElement } from '@/lib/minutes/markdownToDocx';
+import type { MinutesData } from '@/lib/minutes/types';
+import type { RoleTitles } from '@/lib/utils/roles';
+
+export type { DocxElement };
+
+/** A name that an admin reads: in Greek, and in English. */
+export interface Label {
+    el: string;
+    en: string;
+}
+
+/**
+ * The only kind of setting: one value out of a fixed list. No setting takes
+ * text that a person types, so two bodies with the same choices get the same
+ * words. The first option is the value of a template that holds none.
+ */
+export interface Choice {
+    label: Label;
+    options: readonly [ChoiceOption, ...ChoiceOption[]];
+}
+
+interface ChoiceOption {
+    value: string;
+    label: Label;
+}
+
+export type Choices = Record<string, Choice>;
+
+/** The value of each choice, by the key of the choice. */
+export type ChoiceValues<C extends Choices> = { [K in keyof C]: C[K]['options'][number]['value'] };
+
+/** The transcript of a meeting with the people who speak in it. `roleTitles` are in the language of the city. */
+export type TranscriptData = MeetingDataForExport & { roleTitles: RoleTitles };
+
+/** What the blocks print from, part by part. */
+export interface DocumentData {
+    /** The properties of the file and the page headers name the meeting and the municipality. */
+    head: { title: string; municipality: string };
+    minutes: MinutesData;
+    transcript: TranscriptData;
+}
+
+/**
+ * What a block reads. A block awaits the parts that it prints, and each part
+ * loads one time for the whole document. A document that prints no minutes
+ * block does not read the minutes.
+ */
+export type DocumentContext = { [K in keyof DocumentData]: () => Promise<DocumentData[K]> };
+
+export interface Block<C extends Choices = Choices> {
+    /** The name that a template holds. Do not change it after a template uses it. */
+    type: string;
+    label: Label;
+    settings: C;
+    /** The paragraphs and the tables of the block, for the meeting of the context. Nothing to print is an empty list. */
+    render(context: DocumentContext, settings: ChoiceValues<C>): Promise<DocxElement[]>;
+}
+
+/** Gives `render` the values of the block's own choices as its second parameter. */
+export function block<const C extends Choices>(definition: Block<C>): Block<C> {
+    return definition;
+}
+
+/**
+ * The value of each choice of a block: the value that the template holds, or
+ * the first option. A value that is not an option is an error.
+ */
+export function choiceValues(block: Block, held: Record<string, string> = {}): Record<string, string> {
+    return Object.fromEntries(Object.entries(block.settings).map(([key, choice]) => {
+        const value = held[key] ?? choice.options[0].value;
+        if (!choice.options.some(option => option.value === value)) {
+            throw new Error(`"${value}" is not an option of the setting "${key}" of the block "${block.type}"`);
+        }
+        return [key, value];
+    }));
+}
+
+/**
+ * A context over the parts in `known`, which the caller holds already. Each
+ * other part comes from `load` on its first read. The head comes from a known
+ * part when there is one, so that a caller with the minutes in hand reads
+ * nothing more.
+ */
+export function documentContext(
+    known: Partial<Pick<DocumentData, 'minutes' | 'transcript'>>,
+    load: Partial<DocumentContext> = {},
+): DocumentContext {
+    const { minutes, transcript } = known;
+    const head = minutes
+        ? { title: minutes.meeting.name, municipality: minutes.city.name_municipality }
+        : transcript && headOfMeeting(transcript.meeting, transcript.city);
+
+    return {
+        head: part('head', head, load.head),
+        minutes: part('minutes', minutes, load.minutes),
+        transcript: part('transcript', transcript, load.transcript),
+    };
+}
+
+/** One part of a context: the value that the caller holds, or the result of the first call of the loader. */
+function part<T>(name: string, held: T | undefined, loader: (() => Promise<T>) | undefined): () => Promise<T> {
+    let value: Promise<T> | undefined;
+    return () => value ??= (async () => {
+        if (held !== undefined) return held;
+        if (!loader) throw new Error(`The document context has no ${name}`);
+        return loader();
+    })();
+}
+
+/** The minutes carry the same title (`getMinutesData`), so a document has one head whichever part gives it. */
+export function headOfMeeting(meeting: TranscriptData['meeting'], city: TranscriptData['city']): DocumentData['head'] {
+    return { title: meetingLabel(meeting, 'el', city.timezone), municipality: city.name_municipality };
+}

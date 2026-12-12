@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { withUserAuthorizedToEdit } from '@/lib/auth';
 import { ConflictError, handleApiError } from '@/lib/api/errors';
 import { getMinutesData } from '@/lib/minutes/getMinutesData';
-import { renderMinutesDocx } from '@/components/meetings/docx/MinutesDocx';
+import { generateMinutesFileName } from '@/lib/export/download';
+import { generateMinutesDocxBuffer } from '@/lib/export/meetings-server';
 import { authorityHasDocument } from '@/lib/utils/authority';
 
 export async function GET(
@@ -27,16 +28,12 @@ export async function GET(
         }
 
         // Default: return DOCX binary
-        const blob = await renderMinutesDocx(data);
-        const buffer = Buffer.from(await blob.arrayBuffer());
+        const buffer = await generateMinutesDocxBuffer(data);
 
-        const safeCityId = params.cityId.replace(/[^a-zA-Z0-9_-]/g, '');
-        const safeMeetingId = params.meetingId.replace(/[^a-zA-Z0-9_-]/g, '');
-
-        return new NextResponse(buffer, {
+        return new NextResponse(new Uint8Array(buffer), {
             headers: {
                 'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                'Content-Disposition': `attachment; filename="minutes-${safeCityId}-${safeMeetingId}.docx"`,
+                'Content-Disposition': `attachment; filename="${generateMinutesFileName(params.cityId, params.meetingId)}"`,
             },
         });
     } catch (error) {

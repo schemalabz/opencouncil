@@ -1,6 +1,6 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
-exports[`MinutesDocx roll call prints a committee the mayor presides, with a substitute sitting in 1`] = `
+exports[`minutes roll call prints a committee the mayor presides, with a substitute sitting in 1`] = `
 [
   "ΔΗΜΟΣ ΑΡΓΟΥΣ-ΜΥΚΗΝΩΝ",
   "Δημοτική Επιτροπή",
@@ -29,7 +29,7 @@ exports[`MinutesDocx roll call prints a committee the mayor presides, with a sub
 ]
 `;
 
-exports[`MinutesDocx roll call prints a council with the mayor apart and the president absent 1`] = `
+exports[`minutes roll call prints a council with the mayor apart and the president absent 1`] = `
 [
   "ΔΗΜΟΣ ΑΡΓΟΥΣ-ΜΥΚΗΝΩΝ",
   "Δημοτικό Συμβούλιο",

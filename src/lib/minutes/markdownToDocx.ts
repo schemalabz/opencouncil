@@ -1,6 +1,6 @@
 import { Paragraph, TextRun, AlignmentType, Table, TableRow, TableCell, WidthType } from 'docx';
 
-type DocxElement = Paragraph | Table;
+export type DocxElement = Paragraph | Table;
 
 /**
  * Simple markdown-to-docx converter for structured legal text.

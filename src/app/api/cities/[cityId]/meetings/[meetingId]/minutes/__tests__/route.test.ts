@@ -6,7 +6,7 @@
  */
 const mockWithUserAuthorizedToEdit = jest.fn();
 const mockGetMinutesData = jest.fn();
-const mockRenderMinutesDocx = jest.fn();
+const mockGenerateMinutesDocxBuffer = jest.fn();
 
 jest.mock('@/lib/auth', () => ({
     withUserAuthorizedToEdit: (...args: unknown[]) => mockWithUserAuthorizedToEdit(...args),
@@ -14,8 +14,8 @@ jest.mock('@/lib/auth', () => ({
 jest.mock('@/lib/minutes/getMinutesData', () => ({
     getMinutesData: (...args: unknown[]) => mockGetMinutesData(...args),
 }));
-jest.mock('@/components/meetings/docx/MinutesDocx', () => ({
-    renderMinutesDocx: (...args: unknown[]) => mockRenderMinutesDocx(...args),
+jest.mock('@/lib/export/meetings-server', () => ({
+    generateMinutesDocxBuffer: (...args: unknown[]) => mockGenerateMinutesDocxBuffer(...args),
 }));
 
 import { GET } from '../route';
@@ -28,7 +28,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     mockWithUserAuthorizedToEdit.mockResolvedValue(true);
-    mockRenderMinutesDocx.mockResolvedValue(new Blob(['docx']));
+    mockGenerateMinutesDocxBuffer.mockResolvedValue(Buffer.from('docx'));
 });
 
 afterEach(() => { jest.restoreAllMocks(); });
@@ -41,7 +41,10 @@ describe('GET /api/cities/[cityId]/meetings/[meetingId]/minutes', () => {
 
         expect(response.status).toBe(200);
         expect(response.headers.get('Content-Type')).toContain('wordprocessingml');
-        expect(mockRenderMinutesDocx).toHaveBeenCalledTimes(1);
+        expect(response.headers.get('Content-Disposition')).toBe('attachment; filename="minutes-thessalia-mar4_2026.docx"');
+        expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('docx');
+        expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledTimes(1);
+        expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledWith(dataOf('municipality'));
     });
 
     it('refuses the DOCX of a region with 409 and renders nothing', async () => {
@@ -50,7 +53,7 @@ describe('GET /api/cities/[cityId]/meetings/[meetingId]/minutes', () => {
         const response = await GET(new Request(URL_BASE), props);
 
         expect(response.status).toBe(409);
-        expect(mockRenderMinutesDocx).not.toHaveBeenCalled();
+        expect(mockGenerateMinutesDocxBuffer).not.toHaveBeenCalled();
     });
 
     it('returns the JSON of a region, which the decisions page reads', async () => {
