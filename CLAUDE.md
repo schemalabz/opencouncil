@@ -60,9 +60,10 @@ When you need to query the database directly (e.g. to find test data, verify sta
 ### Dev Authentication (manual & browser verification)
 
 To verify a change in a running app (e.g. during PR review) without the magic-link email round-trip:
-- **Dev login**: `POST /api/dev/quick-login` with `{ email }` sets a session cookie directly. Dev/preview only (gated by `DEV_TOOLS_ALLOWED`); the user must already exist.
-- **Test users**: predefined roles (superadmin, city/party/person admin, read-only) in `src/lib/dev/test-users.ts`. Seed them via `POST /api/dev/seed-test-users` or the QuickLogin dev bar. Pick the role the change requires.
-- **Seeding data**: follow the write-safety rules in [Direct Database Access](#direct-database-access) — never production; local/staging are fine.
+- **Dev login**: `POST /api/dev/quick-login` with `{ email }` sets a session cookie directly. Dev/preview only (gated by `DEV_TOOLS_ALLOWED`); the user must already exist. On a local database, `npm run seed -- status` lists the test accounts that exist.
+- **Data for a check**: prepare the data that the check needs.
+  - Add a fixture when each check of the feature needs the data and the seed artifact cannot supply it. `ensureFixtures` in `scripts/seed/cli.ts` lists the fixtures. `seed setup` runs them on a local database, and on a preview when the preview builds its database. The pull request of the feature adds the fixture, and the fixture stays. See [Fixtures](./docs/database-seeding.md#fixtures).
+  - For state that only one check needs, use the app as a user does, or write SQL. Follow the write-safety rules in [Direct Database Access](#direct-database-access) — never production; local/staging are fine.
 
 ### Utility Scripts
 - `npm run lint` - Run ESLint
@@ -74,7 +75,7 @@ To verify a change in a running app (e.g. during PR review) without the magic-li
 
 PR previews run on a NixOS droplet (`ssh root@159.89.98.26`), managed by [nix-openclaw](https://github.com/schemalabz/nix-openclaw). Each PR gets:
 - **App**: `https://pr-N.opencouncil.dev` (port `3000 + N`)
-- **DB** (migration PRs): local PostgreSQL on port `5432 + N`, user/db both `opencouncil`, trust auth
+- **DB**: its own PostgreSQL on port `30000 + N`, user/db both `opencouncil`, trust auth
 
 `psql` is on the system PATH. For debugging, direct DB manipulation, and deployment details see [docs/guides/preview-deployments.md](./docs/guides/preview-deployments.md).
 
