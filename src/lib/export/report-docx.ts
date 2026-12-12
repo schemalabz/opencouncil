@@ -18,7 +18,7 @@ import { format } from 'date-fns';
 import { el } from 'date-fns/locale';
 import { monthsBetween, formatCurrency } from '@/lib/utils';
 import { getCorrectnessPricing, getPhysicalPresencePricing } from '@/lib/pricing/config';
-import { chargedPresenceMs } from '@/lib/pricing/calculations';
+import { calculateUsagePricing, measureUsage, meetingPresenceChargeMs, type MeetingUsage } from '@/lib/pricing/usage';
 import { offerHasPresenceMinimumCharge } from '@/lib/offers/display';
 import { formatTimestamp } from '@/lib/formatters/time';
 
@@ -48,57 +48,10 @@ function getOfferEquipmentRentalPrice(offer: Offer): number {
     return offer.equipmentRentalPrice ?? 0;
 }
 
-function getOfferPhysicalPresenceHours(offer: Offer): number {
-    return offer.physicalPresenceHours ?? 0;
-}
-
-/**
- * The duration physical presence at a meeting is charged at: zero without an
- * operator, and at least one hour when the offer has the minimum charge.
- */
-function meetingPresenceChargeMs(meeting: ReportMeeting, minimumCharge: boolean): number {
-    return meeting.operatorName ? chargedPresenceMs(meeting.durationMs, minimumCharge) : 0;
-}
-
-/** Hours of meetings that had an operator present — what physical presence is billed on. */
-function calculateOperatorHours(meetings: ReportMeeting[], minimumCharge: boolean): number {
-    const operatorMs = meetings.reduce(
-        (sum, m) => sum + meetingPresenceChargeMs(m, minimumCharge),
-        0
-    );
-    return operatorMs / (1000 * 60 * 60);
-}
-
-function calculateReportPricing(offer: Offer, startDate: Date, endDate: Date, actualHoursProcessed: number, meetingCount: number, operatorHours: number) {
+function calculateReportPricing(offer: Offer, startDate: Date, endDate: Date, usage: MeetingUsage) {
     const months = monthsBetween(startDate, endDate);
-    const offerVersion = offer.version || 1;
-
-    const platformCost = offer.platformPrice * months;
-    const ingestionCost = offer.ingestionPerHourPrice * actualHoursProcessed;
-
-    let correctnessCost = 0;
-    if (offer.correctnessGuarantee) {
-        const correctnessPricing = getCorrectnessPricing(offerVersion);
-        correctnessCost = correctnessPricing.pricePerUnit * (
-            correctnessPricing.unit === 'hour' ? actualHoursProcessed :
-            correctnessPricing.unit === 'meeting' ? meetingCount : 0
-        );
-    }
-
-    const equipmentRentalCost = getOfferEquipmentRentalPrice(offer) * months;
-
-    // Physical presence: billed on the hours actually covered by an operator,
-    // for contracts that include physical presence.
-    const physicalPresenceCost = getOfferPhysicalPresenceHours(offer) > 0
-        ? operatorHours * getPhysicalPresencePricing(offerVersion).pricePerHour
-        : 0;
-
-    const subtotal = platformCost + ingestionCost + correctnessCost + equipmentRentalCost + physicalPresenceCost;
-    const discount = subtotal * (offer.discountPercentage / 100);
-    const total = subtotal - discount;
-    const totalWithVat = total * 1.24;
-
-    return { months, platformCost, ingestionCost, correctnessCost, equipmentRentalCost, physicalPresenceCost, subtotal, discount, total, totalWithVat };
+    const pricing = calculateUsagePricing(offer, months, usage);
+    return { months, ...pricing, totalWithVat: pricing.total * 1.24 };
 }
 
 // Page geometry, in twips. Declared explicitly so the table column widths below
@@ -322,13 +275,13 @@ function createMeetingsTable(meetings: ReportMeeting[], totalDurationMs: number,
 export async function renderReportDocx(data: ReportData): Promise<Blob> {
     const { city, offer, meetings, startDate, endDate, contractReference } = data;
 
-    const totalDurationMs = meetings.reduce((sum, m) => sum + (m.durationMs || 0), 0);
-    const totalHours = totalDurationMs / (1000 * 60 * 60);
-    const totalHoursRounded = roundToOneDecimal(totalHours);
-
     const presenceMinimumCharge = offerHasPresenceMinimumCharge(offer);
-    const operatorHours = calculateOperatorHours(meetings, presenceMinimumCharge);
-    const pricing = calculateReportPricing(offer, startDate, endDate, totalHours, meetings.length, operatorHours);
+    const usage = measureUsage(meetings, presenceMinimumCharge);
+    const totalDurationMs = meetings.reduce((sum, m) => sum + (m.durationMs || 0), 0);
+    const totalHours = usage.hours;
+    const operatorHours = usage.operatorHours;
+    const totalHoursRounded = roundToOneDecimal(totalHours);
+    const pricing = calculateReportPricing(offer, startDate, endDate, usage);
 
     const reportDate = format(new Date(), 'd MMMM yyyy', { locale: el });
     const periodStart = format(new Date(startDate), 'd MMMM yyyy', { locale: el });

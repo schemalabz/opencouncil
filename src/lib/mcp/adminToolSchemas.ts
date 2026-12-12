@@ -247,6 +247,15 @@ export const revertTranscriptEditToolInput = z.object({
 });
 export type RevertTranscriptEditToolArgs = z.output<typeof revertTranscriptEditToolInput>;
 
+export const contractUsageToolInput = z.object({
+    contractId: z.string().min(1).meta({ description: 'The id of the contract, from list_contracts' }),
+    from: z.iso.date().optional()
+        .meta({ description: 'First day of the period, YYYY-MM-DD. Default: the first day of the contract' }),
+    to: z.iso.date().optional()
+        .meta({ description: 'Last day of the period, YYYY-MM-DD. Default: the last day of the contract' }),
+});
+export type ContractUsageToolArgs = z.output<typeof contractUsageToolInput>;
+
 export const meetingDecisionsToolInput = z.object({
     cityId: z.string().min(1),
     meetingId: z.string().min(1),

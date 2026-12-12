@@ -77,11 +77,13 @@ export function offerHasEquipment(offer: {
     );
 }
 
-export function offerHasPhysicalPresence(offer: Offer): boolean {
+export function offerHasPhysicalPresence(offer: Pick<Offer, 'physicalPresenceHours'>): boolean {
     return !!(offer.physicalPresenceHours && offer.physicalPresenceHours > 0);
 }
 
-export function offerHasPresenceMinimumCharge(offer: Offer): boolean {
+export function offerHasPresenceMinimumCharge(
+    offer: Pick<Offer, 'physicalPresenceHours' | 'physicalPresenceMinimumCharge'>,
+): boolean {
     return offerHasPhysicalPresence(offer) && offer.physicalPresenceMinimumCharge;
 }
 

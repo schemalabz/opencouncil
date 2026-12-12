@@ -8,7 +8,7 @@ export type OfferState = 'pending' | 'active' | 'upcoming' | 'expired';
 export type OfferDisplayState = OfferState | 'superseded';
 
 /** True iff the offer has been signed or unofficially agreed. */
-export function isSigned(offer: Offer): boolean {
+export function isSigned(offer: Pick<Offer, 'agreed' | 'adam'>): boolean {
     return offer.agreed || !!offer.adam;
 }
 
@@ -31,7 +31,10 @@ export function effectiveEndDate(offer: Pick<Offer, 'endDate' | 'extendedUntil'>
  * - active:   signed, now in [start, effective end]
  * - expired:  signed, effective end date in the past
  */
-export function getOfferState(offer: Offer, now: Date = new Date()): OfferState {
+export function getOfferState(
+    offer: Pick<Offer, 'agreed' | 'adam' | 'startDate' | 'endDate' | 'extendedUntil'>,
+    now: Date = new Date(),
+): OfferState {
     if (!isSigned(offer)) return 'pending';
     if (now < offer.startDate) return 'upcoming';
     // End dates are stored at midnight (start of day) — a contract is still in

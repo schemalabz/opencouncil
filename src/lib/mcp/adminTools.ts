@@ -11,6 +11,8 @@ import {
     mcpCreateUploadUrl,
     mcpDismissCandidate,
     mcpGetMeetingDecisions,
+    mcpGetContractUsage,
+    mcpListContracts,
     mcpLinkDecision,
     mcpUnlinkDecision,
     mcpListRealms,
@@ -31,6 +33,7 @@ import {
     createTopicsToolInput,
     MAX_TOPICS_PER_CALL,
     createUploadUrlToolInput,
+    contractUsageToolInput,
     listTranscriptEditsToolInput,
     revertTranscriptEditToolInput,
     dismissCandidateToolInput,
@@ -59,7 +62,50 @@ export function registerAdminTools(server: McpServer, access: McpAdminAccess) {
     if (access.superadmin) {
         registerCityAdminTools(server);
         registerDecisionAdminTools(server);
+        registerContractAdminTools(server);
     }
+}
+
+/**
+ * The tools that read the contracts with the municipalities. Superadmin only:
+ * they serve the finance of the team. Both only read.
+ */
+function registerContractAdminTools(server: McpServer) {
+    server.registerTool(
+        'list_contracts',
+        {
+            title: 'List contracts',
+            annotations: { readOnlyHint: true, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Every contract with a municipality (an offer that is signed, or agreed with no ΑΔΑΜ yet): '
+                + 'the city, the period, the ΑΔΑΜ, the state, the prices and the ceiling. The prices per month are '
+                + 'fixed. The hours of meetings are charged on real use, so the ceiling is the most that the contract '
+                + 'pays, not what the municipality owes. Amounts are in EUR without VAT. The answer holds no contact '
+                + 'name. For the real use and the amount of a period, call get_contract_usage.',
+            inputSchema: z.object({}),
+        },
+        (_args, ctx: ServerContext) => run(() => mcpListContracts(identityFromContext(ctx)))
+    );
+
+    server.registerTool(
+        'get_contract_usage',
+        {
+            title: 'Get the use of a contract',
+            annotations: { readOnlyHint: true, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. The real use of one contract in a period and the amount to invoice for it, as the '
+                + 'progress report of the same period states it: the fixed prices for the months of the period, plus '
+                + 'the hours of the meetings in it at the prices of the contract, minus the discount. `usage` counts '
+                + 'the meetings of the primary bodies of the city. `byMonth` gives, for each calendar month that has '
+                + 'a meeting, the meetings, the hours and the amount of the use alone (no fixed price). The default '
+                + 'period is the period of the contract; for an invoice, pass the half-year or the year that it '
+                + 'covers. Amounts are in EUR without VAT. A period that has not ended counts its months in full.',
+            inputSchema: contractUsageToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpGetContractUsage(identityFromContext(ctx), args))
+    );
 }
 
 /**

@@ -78,7 +78,7 @@ An entry applies from its version until the next entry's version. `getPhysicalPr
 An offer can set `physicalPresenceMinimumCharge`, the one-hour minimum charge. The offer form shows it as a checkbox under the physical presence hours. With it:
 
 - The offer letter, the offer PDF and the procurement documents state the term. The text is `PRESENCE_MINIMUM_CHARGE_TERM` in `src/lib/offers/display.ts`.
-- The report charges physical presence for at least one hour for each meeting that had an operator. `chargedPresenceMs()` in `src/lib/pricing/calculations.ts` applies the rule.
+- The report charges physical presence for at least one hour for each meeting that had an operator. `chargedPresenceMs()` in `src/lib/pricing/calculations.ts` applies the rule. `get_contract_usage` applies it too.
 - The meetings table of the report gets the column "Χρέωση φυσικής παρουσίας" next to the actual duration.
 
 The minimum does not change the offer total, which uses the contracted `physicalPresenceHours`. It does not change the digitization charge, which uses the actual duration. A meeting without a known duration is not charged.
@@ -257,6 +257,15 @@ const defaultValues = {
 - **Core calculation logic**: `calculateOfferTotals()`, `estimateYearlyPricing()`
 - **Payment plan generation**: Automatic Friday payment dates
 - **Utility functions**: Price lookups and estimates
+
+### Real use (`usage.ts`)
+
+A contract states a ceiling. The municipality pays the fixed prices for each month. It pays the hours of the meetings on real use.
+
+- `measureUsage()` counts the meetings, the hours and the charged operator hours of a list of meetings. `measureUsageByMonth()` does the same for each calendar month.
+- `calculateUsagePricing()` prices a number of months and a use with the prices of the offer.
+- The progress report (`src/lib/export/report-docx.ts`) uses these functions. The MCP tools `list_contracts` and `get_contract_usage` use them too (`src/lib/offers/contractView.ts`), so a report and a tool call for the same period give the same amount.
+- The two MCP tools are for superadmins only. They return no contact detail of an offer: `contractSelect` in `src/lib/db/contracts.ts` lists the fields.
 
 ### Public API (`index.ts`)
 

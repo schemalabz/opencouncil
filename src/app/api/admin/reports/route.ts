@@ -2,11 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withUserAuthorizedToEdit } from '@/lib/auth';
 import { handleApiError } from '@/lib/api/errors';
 import prisma from '@/lib/db/prisma';
-import { primaryMeetingWhere } from '@/lib/utils/bodyTier';
-import { calculateMeetingDurationMs } from '@/lib/db/utils/meetingDuration';
-import { renderReportDocx, ReportMeeting } from '@/lib/export/report-docx';
+import { getReportMeetings } from '@/lib/db/reportMeetings';
+import { renderReportDocx } from '@/lib/export/report-docx';
 import { getReportContract } from '@/lib/offers/state';
-import { meetingLabel } from '@/lib/meetingName';
 import { dayBounds } from '@/lib/dates/dayBounds';
 import { reportRequestSchema } from '@/lib/zod-schemas/report';
 
@@ -34,55 +32,11 @@ export async function POST(request: NextRequest) {
         }
 
         // The period label and the month count of the document read these in
-        // the server's zone, so they stay UTC days. The query reads the days
-        // in the city's zone, where a meeting at local midnight belongs.
+        // the server's zone, so they stay UTC days.
         const startDateUTC = dayBounds(startDate, 'UTC').start;
         const endDateUTC = dayBounds(endDate, 'UTC').end;
 
-        // The contract covers the municipality's own bodies. A secondary body's
-        // meetings are free (#829), so they stay off the report.
-        const meetings = await prisma.councilMeeting.findMany({
-            where: {
-                cityId,
-                dateTime: {
-                    gte: dayBounds(startDate, city.timezone).start,
-                    lte: dayBounds(endDate, city.timezone).end,
-                },
-                ...primaryMeetingWhere,
-            },
-            include: {
-                administrativeBody: { select: { name: true, name_en: true } },
-                speakerSegments: {
-                    select: {
-                        utterances: {
-                            select: { startTimestamp: true, endTimestamp: true },
-                        },
-                    },
-                },
-                meetingOperator: {
-                    include: {
-                        user: { select: { name: true } },
-                    },
-                },
-            },
-            orderBy: { dateTime: 'asc' },
-        });
-
-        const reportMeetings: ReportMeeting[] = meetings.map(m => {
-            const durationMs = m.speakerSegments.length > 0
-                ? calculateMeetingDurationMs(m)
-                : null;
-
-            return {
-                id: m.id,
-                cityId: m.cityId,
-                // The report prints the date in its own column.
-                name: meetingLabel(m, 'el', city.timezone, { date: false }),
-                dateTime: m.dateTime,
-                durationMs,
-                operatorName: m.meetingOperator?.user.name || null,
-            };
-        });
+        const reportMeetings = await getReportMeetings(city, startDate, endDate);
 
         const blob = await renderReportDocx({
             city,
