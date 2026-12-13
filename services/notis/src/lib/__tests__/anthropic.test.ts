@@ -96,7 +96,7 @@ describe("withoutToolInput", () => {
     expect(withoutToolInput(error)).toBe(error);
     expect(error).toBeInstanceOf(AnthropicError);
     expect(error.message).toBe("Unable to parse tool parameter JSON from model.");
-    expect(error.stack).toMatch(/^Error: Unable to parse tool parameter JSON from model\.\n\s+at /);
+    expect(error.stack).toMatch(/^AnthropicError: Unable to parse tool parameter JSON from model\.\n\s+at /);
     expect(`${error.stack}`).not.toContain("Μαρία");
   });
 
