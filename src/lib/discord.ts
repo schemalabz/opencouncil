@@ -1043,6 +1043,27 @@ export async function sendLivestreamMatcherFailingAlert(meetings: LivestreamMatc
     });
 }
 
+export async function sendLivestreamRestartAlert(data: {
+    cityId: string;
+    cityName: string;
+    meetingId: string;
+    meetingName: string;
+    videoUrls: string[];
+}): Promise<void> {
+    const meetingAdminUrl = await meetingUrl(data, '/admin');
+    await sendAdminAlert({
+        title: `⚠️ Livestream restart needs manual handling - ${data.cityId}`,
+        description: 'This meeting may span multiple broadcasts. Review the streams and link the meeting video from the admin panel.',
+        color: 0xf39c12,
+        fields: [
+            { name: 'Municipality', value: data.cityName, inline: true },
+            { name: 'Meeting', value: data.meetingName, inline: false },
+            { name: 'Streams', value: truncateField(data.videoUrls.join('\n')), inline: false },
+            { name: 'Admin Panel', value: `[Open Meeting Admin](${meetingAdminUrl})`, inline: false },
+        ],
+    });
+}
+
 export async function sendLivestreamMultipleMeetingsAlert(data: {
     cityId: string;
     cityName: string;

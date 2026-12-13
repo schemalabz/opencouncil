@@ -33,6 +33,8 @@ export interface YouTubeVideo {
      * field existed lacks it.
      */
     startedAt?: string;
+    broadcastStartedAt?: string;
+    broadcastEndedAt?: string;
     /** Length in seconds, or undefined when YouTube reports none. */
     durationSec?: number;
 }
@@ -186,10 +188,12 @@ function isUnfinishedStream(video: NonNullable<VideosListResponse['items']>[numb
  * scheduled ("upcoming") and in-progress ("live") streams are excluded — they have
  * no complete recording, and matching one would transcribe a partial video.
  */
-export async function listRecentChannelVideos(channelId: string): Promise<YouTubeVideo[]> {
+export async function listRecentChannelVideos(channelId: string, { fresh = false } = {}): Promise<YouTubeVideo[]> {
     const cacheKey = `oc:youtube:channel-videos:${channelId}`;
-    const cached = await cacheGetJSON<YouTubeVideo[]>(cacheKey);
-    if (cached) return cached;
+    if (!fresh) {
+        const cached = await cacheGetJSON<YouTubeVideo[]>(cacheKey);
+        if (cached) return cached;
+    }
 
     const uploadsPlaylistId = await resolveUploadsPlaylistId(channelId);
     if (!uploadsPlaylistId) return [];
@@ -226,6 +230,8 @@ export async function listRecentChannelVideos(channelId: string): Promise<YouTub
             publishedAt: v.snippet?.publishedAt ?? '',
             description: v.snippet?.description,
             startedAt: v.liveStreamingDetails?.actualStartTime ?? v.snippet?.publishedAt,
+            broadcastStartedAt: v.liveStreamingDetails?.actualStartTime,
+            broadcastEndedAt: v.liveStreamingDetails?.actualEndTime,
             // YouTube gives a live stream the length P0D, and can keep it while a
             // finished stream is processed. A length of zero is no length.
             durationSec: parseIsoDurationSeconds(v.contentDetails?.duration) || undefined,
@@ -233,6 +239,32 @@ export async function listRecentChannelVideos(channelId: string): Promise<YouTub
 
     await cacheSetJSON(cacheKey, videos, CHANNEL_VIDEOS_TTL_SECONDS);
     return videos;
+}
+
+/** Search only when a finished broadcast is about to be transcribed. */
+export async function listLiveChannelStreams(
+    channelId: string,
+): Promise<Pick<YouTubeVideo, 'videoId' | 'broadcastStartedAt' | 'broadcastEndedAt'>[]> {
+    const search = await ytFetch<{ items?: { id?: { videoId?: string } }[] }>('search', {
+        part: 'snippet',
+        type: 'video',
+        eventType: 'live',
+        channelId,
+        maxResults: '50',
+    });
+    const ids = (search.items ?? []).flatMap(item => item.id?.videoId ? [item.id.videoId] : []);
+    if (ids.length === 0) return [];
+
+    // Search can change while we fetch details. Keep actual end times so a
+    // restart that just ended still counts even before it appears in uploads.
+    const details = await ytFetch<VideosListResponse>('videos', {
+        part: 'liveStreamingDetails', id: ids.join(','),
+    });
+    return (details.items ?? []).flatMap(video => video.id && video.liveStreamingDetails?.actualStartTime ? [{
+        videoId: video.id,
+        broadcastStartedAt: video.liveStreamingDetails.actualStartTime,
+        broadcastEndedAt: video.liveStreamingDetails.actualEndTime,
+    }] : []);
 }
 
 /** Canonical watch URL for a video id. */

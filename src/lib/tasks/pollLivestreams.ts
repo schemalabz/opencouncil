@@ -4,13 +4,13 @@ import { pipelineRunsUnattended, unattendedMeetingWhere } from '@/lib/utils/yout
 import { env } from "@/env.mjs";
 import { aiChat } from "../ai";
 import { jsonSchemaOf } from "@/lib/promptJsonSchema";
-import { resolveChannelId, listRecentChannelVideos, watchUrl, type YouTubeVideo } from "../youtube";
+import { resolveChannelId, listRecentChannelVideos, listLiveChannelStreams, watchUrl, type YouTubeVideo } from "../youtube";
 import { parseVideoId } from "@/lib/utils/youtube";
 import { getRecentTranscribeFailureErrors } from "@/lib/db/tasksInternal";
 import { cacheDelete, cacheHas, cacheIncrWindow, cacheSetJSON } from "../cache/valkey";
 import { claimAlertWindow } from "../cache/alertWindow";
 import { requestTranscribeInternal } from "./transcribeInternal";
-import { sendLivestreamMatchedAlert, sendLivestreamMatcherFailingAlert, sendLivestreamMultipleMeetingsAlert, sendLivestreamRetriesExhaustedAlert, type LivestreamMatcherFailure } from "../discord";
+import { sendLivestreamMatchedAlert, sendLivestreamMatcherFailingAlert, sendLivestreamMultipleMeetingsAlert, sendLivestreamRestartAlert, sendLivestreamRetriesExhaustedAlert, type LivestreamMatcherFailure } from "../discord";
 import type { MeetingKind } from "@prisma/client";
 import { meetingLabelInCity } from "@/lib/meetingName";
 import { PUBLIC_RECORDING_WHERE, TAKES_PLACE_WHERE } from "@/lib/meetingLifecycleRules";
@@ -42,6 +42,7 @@ const TRANSCRIBE_ACTIVE_STATUSES = new Set(["pending", "processing", "running", 
  * done. Kept low because some committee meetings last only two minutes (Sparta, Xylokastro).
  */
 const MIN_RECORDING_SECONDS = 60;
+const RESTART_WINDOW_MS = 15 * 60 * 1000;
 /**
  * Consecutive polls of one meeting in which the listing or the matcher failed, before an admin
  * alert: 45 minutes from the first failure at the cron's 15-minute interval. One failure is
@@ -55,6 +56,27 @@ const MATCH_MODEL = "claude-sonnet-5-5";
 
 function meetingKey(cityId: string, meetingId: string): string {
     return `${cityId}:${meetingId}`;
+}
+
+type Broadcast = Pick<YouTubeVideo, 'videoId' | 'broadcastStartedAt' | 'broadcastEndedAt'>;
+
+function restartGroup(match: Broadcast, streams: Broadcast[]): Broadcast[] {
+    const group = new Map([[match.videoId, match]]);
+    const startsSoonAfter = (before: Broadcast, after: Broadcast) => {
+        const gap = Date.parse(after.broadcastStartedAt ?? '') - Date.parse(before.broadcastEndedAt ?? '');
+        return gap >= 0 && gap <= RESTART_WINDOW_MS;
+    };
+    // Follow the chain in both directions in case the matcher picked a later part.
+    for (const stream of group.values()) {
+        for (const candidate of streams) {
+            if (!group.has(candidate.videoId) &&
+                (startsSoonAfter(stream, candidate) || startsSoonAfter(candidate, stream))) {
+                group.set(candidate.videoId, candidate);
+            }
+        }
+    }
+    return [...group.values()].sort((a, b) =>
+        Date.parse(a.broadcastStartedAt ?? '') - Date.parse(b.broadcastStartedAt ?? ''));
 }
 
 /**
@@ -178,7 +200,8 @@ export interface PollLivestreamsMeetingResult {
     decision: LivestreamMatchDecision['decision'] | 'error';
     videoId?: string;
     confidence?: number;
-    action: 'transcribe_triggered' | 'alerted_multiple' | 'alerted_multiple_skipped' | 'alerted_exhausted' | 'alerted_exhausted_skipped' | 'skipped' | 'dry_run' | 'error';
+    action: 'transcribe_triggered' | 'awaiting_restart_window' | 'restart_manual' | 'alerted_multiple' | 'alerted_multiple_skipped' | 'alerted_exhausted' | 'alerted_exhausted_skipped' | 'skipped' | 'dry_run' | 'error';
+    restartVideoIds?: string[];
     error?: string;
 }
 
@@ -347,13 +370,17 @@ export async function pollLivestreamsForRecentMeetings(
     // Resolve + list videos once per distinct channel (quota-friendly).
     const channelVideos = new Map<string, YouTubeVideo[]>();
     const channelErrors = new Map<string, string>();
+    const channelIds = new Map<string, string>();
+    const liveStreams = new Map<string, Promise<Broadcast[]>>();
     async function getChannelVideos(channelUrl: string): Promise<YouTubeVideo[]> {
         if (channelVideos.has(channelUrl)) return channelVideos.get(channelUrl)!;
         if (channelErrors.has(channelUrl)) throw new Error(channelErrors.get(channelUrl)!);
         try {
             const channelId = await resolveChannelId(channelUrl);
             if (!channelId) throw new Error(`Could not resolve channel id from ${channelUrl}`);
-            const videos = await listRecentChannelVideos(channelId);
+            channelIds.set(channelUrl, channelId);
+            // A cached negative observation must never clear the restart guard.
+            const videos = await listRecentChannelVideos(channelId, { fresh: true });
             channelVideos.set(channelUrl, videos);
             return videos;
         } catch (error) {
@@ -381,7 +408,15 @@ export async function pollLivestreamsForRecentMeetings(
         let matcherFailure: string | undefined;
 
         try {
-            const videos = plausibleRecordings(meeting.dateTime, await getChannelVideos(channelUrl));
+            const restartKey = `oc:livestream:restart-alert:${cityId}:${meetingId}`;
+            if (await cacheHas(restartKey)) {
+                skipped++;
+                results.push({ cityId, meetingId, decision: 'match', action: 'restart_manual' });
+                continue;
+            }
+
+            const channelRecordings = await getChannelVideos(channelUrl);
+            const videos = plausibleRecordings(meeting.dateTime, channelRecordings);
             const decision = await matchMeetingToVideo(
                 {
                     name: meetingLabelInCity(meeting, 'el'),
@@ -448,6 +483,37 @@ export async function pollLivestreamsForRecentMeetings(
                     skipped++;
                     results.push({ cityId, meetingId, decision: 'match', videoId: matchedVideo.videoId, confidence: decision.confidence, action: 'skipped', error: 'per-run cap reached' });
                     continue;
+                }
+
+                if (matchedVideo.broadcastEndedAt) {
+                    const base = { cityId, meetingId, decision: 'match' as const, videoId: matchedVideo.videoId, confidence: decision.confidence };
+                    let group = restartGroup(matchedVideo, channelRecordings);
+                    if (group.length === 1) {
+                        // Measure the window from the broadcast end, not the first poll
+                        // that sees the archive. At the 15-minute cron this delays a
+                        // single stream by at most one tick.
+                        if (now.getTime() < Date.parse(matchedVideo.broadcastEndedAt) + RESTART_WINDOW_MS) {
+                            skipped++;
+                            results.push({ ...base, action: 'awaiting_restart_window' });
+                            continue;
+                        }
+                        const channelId = channelIds.get(channelUrl)!;
+                        if (!liveStreams.has(channelId)) liveStreams.set(channelId, listLiveChannelStreams(channelId));
+                        group = restartGroup(matchedVideo, [...channelRecordings, ...await liveStreams.get(channelId)!]);
+                    }
+                    if (group.length > 1) {
+                        const restartVideoIds = group.map(stream => stream.videoId);
+                        if (!dryRun && await claimAlertWindow(restartKey, ALERT_DEDUP_TTL_SECONDS)) {
+                            await sendLivestreamRestartAlert({
+                                cityId, cityName: meeting.city.name, meetingId,
+                                meetingName: meetingLabelInCity(meeting, 'el'),
+                                videoUrls: restartVideoIds.map(watchUrl),
+                            });
+                        }
+                        skipped++;
+                        results.push({ ...base, action: 'restart_manual', restartVideoIds });
+                        continue;
+                    }
                 }
 
                 if (dryRun) {

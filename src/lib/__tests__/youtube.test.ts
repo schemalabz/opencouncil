@@ -10,7 +10,7 @@ jest.mock('@/lib/cache/valkey', () => ({
     cacheSetJSON: (...args: unknown[]) => mockCacheSetJSON(...args),
 }));
 
-import { listRecentChannelVideos, parseIsoDurationSeconds } from '../youtube';
+import { listLiveChannelStreams, listRecentChannelVideos, parseIsoDurationSeconds } from '../youtube';
 
 const CHANNEL_ID = 'UCX5CxaBSCrAJxQawnE1sKHw';
 
@@ -21,6 +21,12 @@ const CHANNEL_ID = 'UCX5CxaBSCrAJxQawnE1sKHw';
 function installFetch(orderedIds: string[], videosById: Record<string, unknown>, channelsUploads?: string) {
     global.fetch = jest.fn(async (input: unknown) => {
         const url = String(input);
+        if (url.includes('/search')) {
+            return {
+                ok: true,
+                json: async () => ({ items: orderedIds.map(videoId => ({ id: { videoId } })) }),
+            } as Response;
+        }
         if (url.includes('/channels')) {
             return {
                 ok: true,
@@ -164,6 +170,30 @@ describe('listRecentChannelVideos', () => {
 
         expect(videos.map(v => v.videoId)).toEqual(['cached']);
         expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('bypasses a cached list for a fresh restart check and preserves the actual end', async () => {
+        mockCacheGetJSON.mockResolvedValue([{ videoId: 'cached' }]);
+        installFetch(['a'], { a: finished('a') });
+        expect(await listRecentChannelVideos(CHANNEL_ID, { fresh: true })).toMatchObject([{
+            videoId: 'a', broadcastStartedAt: '2026-07-03T10:06:46Z', broadcastEndedAt: '2026-07-03T12:40:21Z',
+        }]);
+        expect(mockCacheGetJSON).not.toHaveBeenCalled();
+    });
+});
+
+describe('listLiveChannelStreams', () => {
+    it('looks up actual broadcast times for the channel’s live search results', async () => {
+        installFetch(['active', 'just-ended', 'upcoming'], {
+            active: live('active'), 'just-ended': finished('just-ended'), upcoming: upcoming('upcoming'),
+        });
+        expect(await listLiveChannelStreams(CHANNEL_ID)).toMatchObject([
+            { videoId: 'active', broadcastStartedAt: '2026-07-03T10:06:46Z' },
+            { videoId: 'just-ended', broadcastEndedAt: '2026-07-03T12:40:21Z' },
+        ]);
+        const search = new URL(String((global.fetch as jest.Mock).mock.calls[0][0]));
+        expect(search.searchParams.get('channelId')).toBe(CHANNEL_ID);
+        expect(search.searchParams.get('eventType')).toBe('live');
     });
 });
 

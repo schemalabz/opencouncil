@@ -15,9 +15,11 @@ jest.mock('../../ai', () => ({ aiChat: (...args: unknown[]) => mockAiChat(...arg
 
 const mockResolveChannelId = jest.fn();
 const mockListRecentChannelVideos = jest.fn();
+const mockListLiveChannelStreams = jest.fn();
 jest.mock('../../youtube', () => ({
     resolveChannelId: (...args: unknown[]) => mockResolveChannelId(...args),
     listRecentChannelVideos: (...args: unknown[]) => mockListRecentChannelVideos(...args),
+    listLiveChannelStreams: (...args: unknown[]) => mockListLiveChannelStreams(...args),
     watchUrl: (id: string) => `https://www.youtube.com/watch?v=${id}`,
 }));
 
@@ -45,12 +47,14 @@ jest.mock('../transcribeInternal', () => ({
 
 const mockMatchedAlert = jest.fn().mockResolvedValue(undefined);
 const mockMultiAlert = jest.fn().mockResolvedValue(undefined);
+const mockRestartAlert = jest.fn().mockResolvedValue(undefined);
 const mockExhaustedAlert = jest.fn().mockResolvedValue(undefined);
 const mockFailingAlert = jest.fn().mockResolvedValue(undefined);
 jest.mock('../../discord', () => ({
     sendLivestreamMatcherFailingAlert: (...args: unknown[]) => mockFailingAlert(...args),
     sendLivestreamMatchedAlert: (...args: unknown[]) => mockMatchedAlert(...args),
     sendLivestreamMultipleMeetingsAlert: (...args: unknown[]) => mockMultiAlert(...args),
+    sendLivestreamRestartAlert: (...args: unknown[]) => mockRestartAlert(...args),
     sendLivestreamRetriesExhaustedAlert: (...args: unknown[]) => mockExhaustedAlert(...args),
 }));
 
@@ -90,6 +94,7 @@ beforeEach(() => {
     mockEnv.YOUTUBE_API_KEY = 'test-key';
     mockResolveChannelId.mockResolvedValue('UCchannel');
     mockListRecentChannelVideos.mockResolvedValue([VIDEO]);
+    mockListLiveChannelStreams.mockResolvedValue([]);
     mockCacheHas.mockResolvedValue(false);
     mockCacheSetJSON.mockResolvedValue(true);
     mockCacheIncrWindow.mockResolvedValue({ count: 1, resetInMs: 1000 });
@@ -246,6 +251,98 @@ describe('plausibleRecordings', () => {
 });
 
 describe('pollLivestreamsForRecentMeetings', () => {
+    describe('livestream restarts', () => {
+        const initial = {
+            ...VIDEO, broadcastStartedAt: '2026-06-10T18:00:00Z', broadcastEndedAt: '2026-06-10T18:03:11Z',
+            durationSec: 191,
+        };
+        const restart = { videoId: 'v2', broadcastStartedAt: '2026-06-10T18:06:46Z' };
+
+        beforeEach(() => {
+            jest.useFakeTimers({ now: new Date('2026-06-10T18:07:00Z') });
+            mockMeetingFindMany.mockResolvedValue([meeting()]);
+            taskRows(processAgendaDone());
+            mockListRecentChannelVideos.mockResolvedValue([initial]);
+            aiDecision({ decision: 'match', videoId: 'v1', confidence: 0.95, reasoning: 'aligned' });
+        });
+
+        afterEach(() => jest.useRealTimers());
+
+        it('defers the false start and blocks transcription when its replacement is still live', async () => {
+            await pollLivestreamsForRecentMeetings();
+            expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+            expect(mockListLiveChannelStreams).not.toHaveBeenCalled();
+
+            jest.setSystemTime(new Date('2026-06-10T18:22:00Z'));
+            mockListLiveChannelStreams.mockResolvedValue([restart]);
+            await pollLivestreamsForRecentMeetings();
+
+            expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+            expect(mockRestartAlert).toHaveBeenCalledWith(expect.objectContaining({
+                videoUrls: ['https://www.youtube.com/watch?v=v1', 'https://www.youtube.com/watch?v=v2'],
+            }));
+
+            mockCacheHas.mockImplementation(async (key: string) => key.includes('restart-alert:'));
+            mockListLiveChannelStreams.mockResolvedValue([]);
+            await pollLivestreamsForRecentMeetings();
+            expect(mockRestartAlert).toHaveBeenCalledTimes(1);
+            expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+        });
+
+        it('blocks a short replacement already in uploads, even when the matcher picks that replacement', async () => {
+            const finished = { ...VIDEO, ...restart, broadcastEndedAt: '2026-06-10T18:08:46Z' };
+            mockListRecentChannelVideos.mockResolvedValue([finished, initial]);
+            aiDecision({ decision: 'match', videoId: 'v2', confidence: 0.95, reasoning: 'aligned' });
+            jest.setSystemTime(new Date('2026-06-10T18:22:00Z'));
+            await pollLivestreamsForRecentMeetings();
+            expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+            expect(mockRestartAlert).toHaveBeenCalledTimes(1);
+        });
+
+        it('queues a single stream on the next 15-minute tick', async () => {
+            await pollLivestreamsForRecentMeetings();
+            expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+            jest.setSystemTime(new Date('2026-06-10T18:22:00Z'));
+            await pollLivestreamsForRecentMeetings();
+            expect(mockRequestTranscribeInternal).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not treat a live-search failure as an empty result', async () => {
+            jest.setSystemTime(new Date('2026-06-10T18:22:00Z'));
+            mockListLiveChannelStreams.mockRejectedValue(new Error('quota exceeded'));
+            const result = await pollLivestreamsForRecentMeetings();
+            expect(result.errors).toBe(1);
+            expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+        });
+
+        it('reports the stream IDs without alerting or claiming the marker in a dry run', async () => {
+            jest.setSystemTime(new Date('2026-06-10T18:22:00Z'));
+            mockListLiveChannelStreams.mockResolvedValue([restart]);
+            const result = await pollLivestreamsForRecentMeetings({ dryRun: true });
+            expect(result.results[0]).toMatchObject({ action: 'restart_manual', restartVideoIds: ['v1', 'v2'] });
+            expect(mockRestartAlert).not.toHaveBeenCalled();
+            expect(mockClaimAlertWindow).not.toHaveBeenCalled();
+            expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+        });
+
+        it('alerts with all three parts of a restarted meeting', async () => {
+            jest.setSystemTime(new Date('2026-06-10T20:55:00Z'));
+            const first = { ...initial, broadcastEndedAt: '2026-06-10T20:53:00Z' };
+            const middle = { ...VIDEO, videoId: 'v2', broadcastStartedAt: '2026-06-10T20:56:24Z', broadcastEndedAt: '2026-06-10T21:04:24Z' };
+            const final = { ...VIDEO, videoId: 'v3', broadcastStartedAt: '2026-06-10T21:12:54Z', broadcastEndedAt: '2026-06-10T22:41:54Z' };
+            mockListRecentChannelVideos.mockResolvedValue([first]);
+            await pollLivestreamsForRecentMeetings();
+            expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+            jest.setSystemTime(new Date('2026-06-10T23:00:00Z'));
+            mockListRecentChannelVideos.mockResolvedValue([final, middle, first]);
+            await pollLivestreamsForRecentMeetings();
+            expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+            expect(mockRestartAlert).toHaveBeenCalledWith(expect.objectContaining({
+                videoUrls: ['v1', 'v2', 'v3'].map(id => `https://www.youtube.com/watch?v=${id}`),
+            }));
+        });
+    });
+
     it('no-ops when YOUTUBE_API_KEY is unset', async () => {
         mockEnv.YOUTUBE_API_KEY = undefined;
         const summary = await pollLivestreamsForRecentMeetings();
@@ -361,7 +458,7 @@ describe('pollLivestreamsForRecentMeetings', () => {
     it('does not re-alert a multi-meeting stream already alerted', async () => {
         mockMeetingFindMany.mockResolvedValue([meeting()]);
         mockTaskFindMany.mockResolvedValue(processAgendaDone());
-        mockCacheHas.mockResolvedValue(true);
+        mockCacheHas.mockImplementation(async (key: string) => key.includes(':multi-alert:'));
         aiDecision({ decision: 'multiple_meetings', videoId: 'v1', confidence: 0.9, reasoning: 'combined' });
 
         const summary = await pollLivestreamsForRecentMeetings();
@@ -445,7 +542,7 @@ describe('pollLivestreamsForRecentMeetings', () => {
     it('does not re-alert a meeting whose budget was already reported spent', async () => {
         mockMeetingFindMany.mockResolvedValue([meeting({ youtubeUrl: 'https://www.youtube.com/watch?v=v1' })]);
         taskRows(withFailedTranscribes(5));
-        mockCacheHas.mockResolvedValue(true);
+        mockCacheHas.mockImplementation(async (key: string) => key.includes(':exhausted-alert:'));
         aiDecision({ decision: 'match', videoId: 'v1', confidence: 0.95, reasoning: 'same video again' });
 
         const summary = await pollLivestreamsForRecentMeetings();
@@ -485,7 +582,7 @@ describe('pollLivestreamsForRecentMeetings', () => {
     it('announces a match once per video rather than on every retry', async () => {
         mockMeetingFindMany.mockResolvedValue([meeting({ youtubeUrl: 'https://www.youtube.com/watch?v=v1' })]);
         taskRows(withFailedTranscribes(1));
-        mockCacheHas.mockResolvedValue(true); // already announced on an earlier tick
+        mockCacheHas.mockImplementation(async (key: string) => key.includes(':matched-alert:'));
         aiDecision({ decision: 'match', videoId: 'v1', confidence: 0.95, reasoning: 'retry' });
 
         const summary = await pollLivestreamsForRecentMeetings();

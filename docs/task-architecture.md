@@ -196,6 +196,13 @@ automatically.
    alert). On a multi-meeting detection: posts a "needs manual handling" alert **once**,
    deduplicated via a Valkey marker (`oc:livestream:multi-alert:{cityId}:{meetingId}`).
 
+Before transcribing a finished broadcast, the poller waits until 15 minutes after
+its actual end and checks for a restart. It reads uploads fresh and checks live
+search once per channel when a broadcast is due. Nearby broadcasts on that
+channel go to an operator for review. A Valkey marker keeps the meeting out of
+automatic transcription and prevents duplicate restart alerts. If live lookup
+fails, the poller leaves the meeting for a later run.
+
 **Requirements:**
 - `YOUTUBE_API_KEY` (Google Cloud, "YouTube Data API v3"). When unset, the cron no-ops.
 - `CACHE_URL` (Valkey). When unset, the cron still works but the multi-meeting alert may repeat.
@@ -204,8 +211,8 @@ automatically.
 
 **Setup:** alongside the `poll-decisions` trigger, schedule:
 ```bash
-# Every 10 minutes
-*/10 * * * * curl -s -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/poll-livestreams
+# Every 15 minutes
+*/15 * * * * curl -s -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/poll-livestreams
 ```
 
 **Key files:**
