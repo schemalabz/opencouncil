@@ -153,7 +153,6 @@ describe('matchMeetingToVideo', () => {
         );
         expect(mockAiChat.mock.calls[0][2]).toMatchObject({
             model: 'claude-sonnet-5-5',
-            temperature: null,
             maxTokens: 500,
             thinking: { type: 'between_tools' },
             effort: 'low',

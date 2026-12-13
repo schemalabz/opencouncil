@@ -155,7 +155,6 @@ export async function matchMeetingToVideo(
         {
             model: MATCH_MODEL,
             maxTokens: 500,
-            temperature: null,
             outputSchema: MATCH_DECISION_JSON_SCHEMA,
             // A short list of titles and dates needs no thinking. Sonnet 5.5 rejects
             // "disabled" with a 400. "between_tools" thinks only between tool calls, and

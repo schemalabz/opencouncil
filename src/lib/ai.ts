@@ -13,8 +13,6 @@ export type ResultWithUsage<T> = { result: T, usage: Anthropic.Messages.Usage };
 // Configuration types
 export interface AIConfig {
     maxTokens?: number;
-    /** null sends no temperature: models from Claude Opus 4.7 on reject one. */
-    temperature?: number | null;
     model?: string;
     logPrompts?: boolean;
     promptsDir?: string;
@@ -27,7 +25,6 @@ export interface AIConfig {
 // Default configuration
 const DEFAULT_CONFIG: AIConfig = {
     maxTokens: 8192,
-    temperature: 0,
     model: "claude-sonnet-4-6",
     logPrompts: IS_DEV,
     promptsDir: path.join(process.cwd(), 'logs', 'prompts'),
@@ -218,7 +215,6 @@ export async function aiChat<T>(
                 max_tokens: mergedConfig.maxTokens!,
                 system: systemPrompt,
                 messages,
-                ...(mergedConfig.temperature !== null && { temperature: mergedConfig.temperature }),
                 ...(mergedConfig.thinking && { thinking: mergedConfig.thinking }),
                 ...((mergedConfig.outputSchema || mergedConfig.effort) && {
                     output_config: {

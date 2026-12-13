@@ -56,18 +56,16 @@ describe('aiChat', () => {
       system: systemPrompt,
       messages: [
         { role: 'user', content: userPrompt }
-      ],
-      temperature: 0
+      ]
     });
   });
 
-  it('sends structured outputs, effort and thinking, and no temperature when asked', async () => {
+  it('sends structured outputs, effort and thinking when asked', async () => {
     const schema = { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'], additionalProperties: false };
 
     await aiChat('system', 'user', {
       model: 'claude-sonnet-5-5',
       maxTokens: 500,
-      temperature: null,
       outputSchema: schema,
       effort: 'low',
       thinking: { type: 'between_tools' },
