@@ -56,8 +56,16 @@ export function getReportContract(cityOffers: Offer[], now: Date = new Date()): 
     return sorted.find((o) => getOfferState(o, now) === 'active') ?? sorted[0];
 }
 
+/** The fields of an offer that decide which offer supersedes which. */
+export type OfferLifecycleFields = Pick<
+    Offer,
+    'id' | 'createdAt' | 'agreed' | 'adam' | 'startDate' | 'endDate' | 'extendedUntil'
+>;
+
+type OfferPeriodFields = Pick<Offer, 'startDate' | 'endDate' | 'extendedUntil'>;
+
 /** True iff the two offers' coverage periods overlap. */
-export function periodsOverlap(a: Offer, b: Offer): boolean {
+export function periodsOverlap(a: OfferPeriodFields, b: OfferPeriodFields): boolean {
     return a.startDate <= effectiveEndDate(b) && effectiveEndDate(a) >= b.startDate;
 }
 
@@ -67,10 +75,10 @@ export function periodsOverlap(a: Offer, b: Offer): boolean {
  * period is over — one of the proposals got signed, the rest are history.
  * Returns the most recently created such offer.
  */
-export function getSupersedingSignedOffer(
-    offer: Offer,
-    cityOffers: Offer[]
-): Offer | null {
+export function getSupersedingSignedOffer<T extends OfferLifecycleFields>(
+    offer: T,
+    cityOffers: T[]
+): T | null {
     if (isSigned(offer)) return null;
     const superseders = cityOffers
         .filter((s) => s.id !== offer.id && isSigned(s) && periodsOverlap(offer, s))
@@ -93,7 +101,7 @@ export function getSupersedingSignedOffer(
  * "Superseded" badges, the renewal chips, and the pipeline stat — keep them
  * consistent by never special-casing one of them.
  */
-export function getSupersedingOffer(offer: Offer, cityOffers: Offer[]): Offer | null {
+export function getSupersedingOffer<T extends OfferLifecycleFields>(offer: T, cityOffers: T[]): T | null {
     if (isSigned(offer)) return null;
     const signedSuperseder = getSupersedingSignedOffer(offer, cityOffers);
     if (signedSuperseder) return signedSuperseder;

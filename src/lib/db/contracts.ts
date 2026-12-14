@@ -8,7 +8,7 @@ import { isSigned } from '@/lib/offers/state';
  * the ΑΔΑΜ. The names and the contact details of the people on an offer are
  * not among them, so a reader of a contract never gets them.
  */
-const contractSelect = {
+export const contractSelect = {
     id: true,
     createdAt: true,
     type: true,
