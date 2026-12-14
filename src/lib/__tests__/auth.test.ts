@@ -29,6 +29,7 @@ jest.mock('@/lib/db/prisma', () => ({
 
 import { isUserAuthorizedToEdit, withUserAuthorizedToEdit, getUnreleasedScope, getRoleLimitForCity, personIsOwnedByBodyAdmin } from '../auth';
 import { deleteUtterances } from '../db/utteranceDeletion';
+import { replaceAllInUtterances } from '../db/transcriptFindReplace';
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '@/lib/api/errors';
 
 type Row = { cityId?: string | null; partyId?: string | null; personId?: string | null; administrativeBodyId?: string | null };
@@ -273,5 +274,26 @@ describe('bulk utterance deletion meeting authorization', () => {
         await expect(deleteUtterances(ids)).rejects.toBeInstanceOf(BadRequestError);
         expect(mockUtteranceFindMany).not.toHaveBeenCalled();
         expect(mockTransaction).not.toHaveBeenCalled();
+    });
+});
+
+describe('find and replace meeting authorization', () => {
+    beforeEach(() => {
+        signIn({ administers: [{ administrativeBodyId: 'youth' }] });
+        mockUtteranceFindMany.mockResolvedValue([]);
+    });
+
+    it('lets a body admin replace within their meeting', async () => {
+        await expect(replaceAllInUtterances('athens', 'ym1', 'before', 'after', true))
+            .resolves.toEqual({ utteranceCount: 0, occurrenceCount: 0, updated: [] });
+        expect(mockUtteranceFindMany).toHaveBeenCalledWith(expect.objectContaining({
+            where: expect.objectContaining({ speakerSegment: { cityId: 'athens', meetingId: 'ym1' } }),
+        }));
+    });
+
+    it('refuses another body meeting before reading or changing utterances', async () => {
+        await expect(replaceAllInUtterances('athens', 'cm1', 'before', 'after', true))
+            .rejects.toBeInstanceOf(ForbiddenError);
+        expect(mockUtteranceFindMany).not.toHaveBeenCalled();
     });
 });
