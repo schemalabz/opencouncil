@@ -176,9 +176,11 @@ export async function fetchDecisionFacts(cityId?: string): Promise<DecisionFacts
             where: cityId ? { subject: { cityId } } : {},
             select: linkedSubjectSelect,
         }),
-        // The reading is a large JSON value, so the query asks only whether it is there.
+        // The reading is a large JSON value. The filter asks for a database NULL
+        // only (`IS NOT NULL`), so Postgres reads no value. A JSON `null` value
+        // would count as read here; no code path writes one.
         prisma.decision.findMany({
-            where: { extraction: { not: Prisma.AnyNull }, ...(cityId ? { subject: { cityId } } : {}) },
+            where: { extraction: { not: Prisma.DbNull }, ...(cityId ? { subject: { cityId } } : {}) },
             select: { subjectId: true, extractorVersion: true },
         }),
         prisma.decisionCandidate.findMany({
