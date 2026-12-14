@@ -1,7 +1,7 @@
 import "server-only";
 import prisma from '@/lib/db/prisma';
 import { primaryMeetingWhere } from '@/lib/utils/bodyTier';
-import { calculateMeetingDurationMs } from '@/lib/db/utils/meetingDuration';
+import { getMeetingDurationsMs } from '@/lib/db/utils/meetingDuration';
 import { dayBounds } from '@/lib/dates/dayBounds';
 import { meetingLabel } from '@/lib/meetingName';
 import type { ReportMeeting } from '@/lib/export/report-docx';
@@ -32,13 +32,6 @@ export async function getReportMeetings(
         },
         include: {
             administrativeBody: { select: { name: true, name_en: true } },
-            speakerSegments: {
-                select: {
-                    utterances: {
-                        select: { startTimestamp: true, endTimestamp: true },
-                    },
-                },
-            },
             meetingOperator: {
                 include: {
                     user: { select: { name: true } },
@@ -47,6 +40,7 @@ export async function getReportMeetings(
         },
         orderBy: { dateTime: 'asc' },
     });
+    const durationOf = await getMeetingDurationsMs(meetings);
 
     return meetings.map(m => ({
         id: m.id,
@@ -54,7 +48,7 @@ export async function getReportMeetings(
         // The report prints the date in its own column.
         name: meetingLabel(m, 'el', city.timezone, { date: false }),
         dateTime: m.dateTime,
-        durationMs: m.speakerSegments.length > 0 ? calculateMeetingDurationMs(m) : null,
+        durationMs: durationOf(m),
         operatorName: m.meetingOperator?.user.name || null,
     }));
 }

@@ -164,7 +164,7 @@ LEFT JOIN LATERAL (
 -- the council revisits reports the time spent on it, not the span from the first mention to the
 -- last, and a segment that covers two subjects gives each subject only its own part. The name
 -- says "speaking" because "duration" already means a wall-clock span here (see
--- calculateMeetingDurationMs).
+-- getMeetingDurationsMs).
 \echo 'Creating SubjectMetricsView...'
 CREATE OR REPLACE VIEW "SubjectMetricsView" AS
 SELECT

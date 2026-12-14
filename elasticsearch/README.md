@@ -249,7 +249,7 @@ the index agrees with the number the subject page shows:
 
 The sum covers the tagged utterances rather than the span from the first mention to the last, so a
 subject that the council revisits reports the time spent on it. The name avoids the word "duration"
-because `calculateMeetingDurationMs()` uses it for a wall-clock span.
+because `getMeetingDurationsMs()` uses it for a wall-clock span.
 
 > **Never name the root table in `base_tables`.** `SubjectMetricsView` is keyed on the subject id, so
 > it is tempting to declare `base_tables: ["Subject"]`. That is what `SubjectSearchView` did, and it
