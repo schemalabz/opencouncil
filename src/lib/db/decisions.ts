@@ -140,9 +140,12 @@ export async function upsertDecision(data: UpsertDecisionData, options: { replac
                 ada: data.ada ?? null,
                 title: data.title ?? null,
                 publishDate: data.publishDate ?? null,
-                // The source follows the document: a new document is the new
-                // author's, a correction to the same one keeps its origin.
-                ...(replacesDocument ? { taskId: data.taskId ?? null, createdById: data.createdById ?? null } : {}),
+                // The source and the stated session follow the document: a new
+                // document is the new author's, a correction to the same one
+                // keeps its origin.
+                ...(replacesDocument
+                    ? { taskId: data.taskId ?? null, createdById: data.createdById ?? null, meetingDate: null }
+                    : {}),
             },
         });
     });

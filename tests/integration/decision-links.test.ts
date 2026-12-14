@@ -201,6 +201,30 @@ describe('replacing the decision a subject holds', () => {
         expect(second.id).toBe(first.id)
         expect(second.pdfUrl).toBe('https://d/2')
     })
+
+    describe('the session date that the document states', () => {
+        const linkWithSessionDate = async () => {
+            await saveDecision(cityId, 'm1', { subjectId: 's1', ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', decisionNumber: '270/2026' })
+            await prisma.decision.update({ where: { subjectId: 's1' }, data: { meetingDate: new Date('2026-09-30T00:00:00Z') } })
+        }
+        const sessionDate = async () => (await prisma.decision.findUniqueOrThrow({ where: { subjectId: 's1' } })).meetingDate
+
+        it('goes with the old document when another PDF takes its place in place', async () => {
+            await linkWithSessionDate()
+
+            await saveDecision(cityId, 'm1', { subjectId: 's1', pdfUrl: 'https://vrilissia.gr/116.pdf', decisionNumber: '116/2026' })
+
+            expect(await sessionDate()).toBeNull()
+        })
+
+        it('stays when a number of the same document is corrected', async () => {
+            await linkWithSessionDate()
+
+            await saveDecision(cityId, 'm1', { subjectId: 's1', ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', decisionNumber: '269/2026' })
+
+            expect(await sessionDate()).toEqual(new Date('2026-09-30T00:00:00Z'))
+        })
+    })
 })
 
 describe('the cache of the city\'s meetings', () => {
