@@ -353,14 +353,14 @@ function cell(
 export function buildBudgetTable(
     lines: ProcurementLine[],
     labels: Record<ProcurementLine["key"], string>,
-    opts: { includePilotRow?: boolean; subtotal: number }
+    opts: { includeBundledRow?: boolean; subtotal: number }
 ): {
     table: Table;
     subtotal: number;
     vat: number;
     totalWithVat: number;
 } {
-    const { includePilotRow = true, subtotal: authoritativeSubtotal } = opts;
+    const { includeBundledRow = true, subtotal: authoritativeSubtotal } = opts;
     const headers = ["Είδος", "Μονάδα", "Ποσότητα", "Κόστος", "Σύνολο", "ΦΠΑ 24%", "Σύνολο με ΦΠΑ"];
     const headerRow = new TableRow({
         tableHeader: true,
@@ -384,10 +384,10 @@ export function buildBudgetTable(
         });
     });
 
-    // Pilot features row — always €0, signals they're bundled.
-    const pilotRow = new TableRow({
+    // Row for the services with no price of their own — always €0.
+    const bundledRow = new TableRow({
         children: [
-            cell("Πιλοτικές λειτουργίες, επιπλέον προδιαγραφές και υπηρεσίες", {
+            cell("Διαβουλεύσεις, επιπλέον προδιαγραφές και υπηρεσίες", {
                 width: COL_WIDTHS[0],
             }),
             cell("Όπως περιγράφονται", { width: COL_WIDTHS[1] }),
@@ -424,7 +424,7 @@ export function buildBudgetTable(
             rows: [
                 headerRow,
                 ...dataRows,
-                ...(includePilotRow ? [pilotRow] : []),
+                ...(includeBundledRow ? [bundledRow] : []),
                 totalRow,
             ],
         }),
