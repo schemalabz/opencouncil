@@ -68,18 +68,118 @@ const CITIES: CityDecisionHealth[] = [
     city('argos', 'Άργος - Μυκήνες', coverage(365, 331, 300, 19, 15), coverage(103, 77, 70, 12, 14), { unplacedCandidates: 52 }),
 ];
 
-describe('DecisionsOverview', () => {
-    test('coming back to the tab refreshes the page once, whatever the number of cities', () => {
+describe('DecisionsOverview refresh on return', () => {
+    let visibility: DocumentVisibilityState;
+    beforeEach(() => {
+        jest.useFakeTimers();
         refresh.mockReset();
+        visibility = 'visible';
+        jest.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+        document.body.querySelectorAll('iframe').forEach(frame => frame.remove());
+    });
+
+    // A browser fires `blur` and then `visibilitychange` when the reader leaves
+    // the tab, and `visibilitychange` and then `focus` when the reader comes back.
+    const leaveTab = () => act(() => {
+        window.dispatchEvent(new Event('blur'));
+        visibility = 'hidden';
+        document.dispatchEvent(new Event('visibilitychange'));
+        jest.runOnlyPendingTimers();
+    });
+    const returnToTab = () => act(() => {
+        visibility = 'visible';
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('focus'));
+    });
+    const leaveWindow = () => act(() => {
+        window.dispatchEvent(new Event('blur'));
+        jest.runOnlyPendingTimers();
+    });
+    const returnToWindow = () => act(() => { window.dispatchEvent(new Event('focus')); });
+
+    test('focus that follows no departure from the page does not refresh', () => {
         render(<DecisionsOverview cities={CITIES} />);
-        // One return to the tab fires both events.
+        returnToTab();
+        expect(refresh).not.toHaveBeenCalled();
+    });
+
+    test('focus that comes back from a frame inside the page does not refresh', () => {
+        render(<DecisionsOverview cities={CITIES} />);
+        // The confirm sheet shows the PDF in a frame: a click on it takes the
+        // focus out of the window, and a click on the sheet brings it back.
+        const frame = document.createElement('iframe');
+        document.body.appendChild(frame);
         act(() => {
-            document.dispatchEvent(new Event('visibilitychange'));
-            window.dispatchEvent(new Event('focus'));
+            frame.focus();
+            window.dispatchEvent(new Event('blur'));
+            jest.runOnlyPendingTimers();
         });
+        act(() => { frame.blur(); });
+        returnToWindow();
+        expect(refresh).not.toHaveBeenCalled();
+    });
+
+    test('a return from another tab refreshes the page once, whatever the number of cities', () => {
+        render(<DecisionsOverview cities={CITIES} />);
+        leaveTab();
+        expect(refresh).not.toHaveBeenCalled();
+        returnToTab();
         expect(refresh).toHaveBeenCalledTimes(1);
     });
 
+    test('a return from another tab refreshes once when the focus was in a frame of the page', () => {
+        render(<DecisionsOverview cities={CITIES} />);
+        const frame = document.createElement('iframe');
+        document.body.appendChild(frame);
+        act(() => {
+            frame.focus();
+            window.dispatchEvent(new Event('blur'));
+            jest.runOnlyPendingTimers();
+        });
+        // The window has no focus to lose any more: only the tab goes hidden.
+        act(() => {
+            visibility = 'hidden';
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        returnToTab();
+        expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    test('a return from another window refreshes the page once', () => {
+        render(<DecisionsOverview cities={CITIES} />);
+        leaveWindow();
+        returnToWindow();
+        returnToWindow();
+        expect(refresh).toHaveBeenCalledTimes(1);
+        // A later focus with no departure in between is not a second return.
+        act(() => { jest.advanceTimersByTime(5_000); });
+        returnToWindow();
+        expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    test('a second return refreshes again after the throttle, and not before it', () => {
+        render(<DecisionsOverview cities={CITIES} />);
+        leaveTab();
+        returnToTab();
+        expect(refresh).toHaveBeenCalledTimes(1);
+
+        act(() => { jest.advanceTimersByTime(1_000); });
+        leaveTab();
+        returnToTab();
+        expect(refresh).toHaveBeenCalledTimes(1);
+
+        act(() => { jest.advanceTimersByTime(5_000); });
+        leaveTab();
+        returnToTab();
+        expect(refresh).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('DecisionsOverview', () => {
     test('orders the cities of one state by the work that is ours, not by size', () => {
         const big = city('big', 'Μεγάλος', coverage(1000, 990, 990, 2, 8), coverage(50, 50, 50, 0, 0));
         const small = city('small', 'Μικρός', coverage(41, 22, 22, 15, 4), coverage(41, 22, 22, 15, 4));

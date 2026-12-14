@@ -18,7 +18,8 @@ jest.mock('@/i18n/routing', () => ({
 }));
 const refresh = jest.fn();
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
-jest.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: jest.fn() }) }));
+const toast = jest.fn();
+jest.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
 jest.mock('@/lib/actions/decisions', () => ({ resolveCandidateConflict: jest.fn() }));
 jest.mock('@/components/meetings/decisions/ConfirmSheet', () => ({ ConfirmSheet: () => null }));
 jest.mock('../BodyRows', () => ({ BodyRows: () => null }));
@@ -45,9 +46,18 @@ const open = async () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Πόλη' })); });
 };
 
+const chips = () => screen.getAllByRole('button').map(b => b.textContent);
+
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>(r => { resolve = r; });
+    return { promise, resolve };
+}
+
 beforeEach(() => {
     jest.mocked(fetchCityDecisionDetail).mockReset();
     refresh.mockReset();
+    toast.mockReset();
 });
 
 describe('CityRow', () => {
@@ -95,5 +105,77 @@ describe('CityRow', () => {
         await open();
         expect(fetchCityDecisionDetail).toHaveBeenCalledTimes(2);
         expect(screen.getAllByRole('button').map(b => b.textContent)).toContain('filters.unplaced 2');
+    });
+
+    test('a refresh that resolves after the city closed still lands, so the city reopens on it', async () => {
+        const fresh = deferred<CityDecisionDetail>();
+        jest.mocked(fetchCityDecisionDetail)
+            .mockResolvedValueOnce(detail([row(0, 3)]))
+            .mockReturnValueOnce(fresh.promise);
+        const { rerender } = render(<CityRow city={city} state="needsTriage" label="Πόλη" refreshKey={0} />);
+        await open();
+        await act(async () => { rerender(<CityRow city={city} state="needsTriage" label="Πόλη" refreshKey={1} />); });
+        await open(); // closes it
+        await act(async () => { fresh.resolve(detail([row(0, 2)])); });
+
+        await open();
+        expect(fetchCityDecisionDetail).toHaveBeenCalledTimes(2);
+        expect(chips()).toContain('filters.unplaced 2');
+    });
+
+    test('an older response that resolves after a newer one does not replace it', async () => {
+        const first = deferred<CityDecisionDetail>();
+        jest.mocked(fetchCityDecisionDetail)
+            .mockReturnValueOnce(first.promise)
+            .mockResolvedValueOnce(detail([row(0, 2)]));
+        const { rerender } = render(<CityRow city={city} state="needsTriage" label="Πόλη" refreshKey={0} />);
+        await open();
+        await act(async () => { rerender(<CityRow city={city} state="needsTriage" label="Πόλη" refreshKey={1} />); });
+        expect(chips()).toContain('filters.unplaced 2');
+
+        await act(async () => { first.resolve(detail([row(0, 3)])); });
+        expect(chips()).toContain('filters.unplaced 2');
+        expect(chips()).not.toContain('filters.unplaced 3');
+    });
+
+    test('a refresh while the city is closed drops a load still in flight, and the city fetches when it opens', async () => {
+        const first = deferred<CityDecisionDetail>();
+        jest.mocked(fetchCityDecisionDetail)
+            .mockReturnValueOnce(first.promise)
+            .mockResolvedValueOnce(detail([row(0, 2)]));
+        const { rerender } = render(<CityRow city={city} state="needsTriage" label="Πόλη" refreshKey={0} />);
+        await open();
+        await open(); // closes it
+        await act(async () => { rerender(<CityRow city={city} state="needsTriage" label="Πόλη" refreshKey={1} />); });
+        await act(async () => { first.resolve(detail([row(0, 3)])); });
+        expect(fetchCityDecisionDetail).toHaveBeenCalledTimes(1);
+
+        await open();
+        expect(fetchCityDecisionDetail).toHaveBeenCalledTimes(2);
+        expect(chips()).toContain('filters.unplaced 2');
+    });
+
+    test('a failed load shows the error toast and closes the city', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        jest.mocked(fetchCityDecisionDetail).mockRejectedValueOnce(new Error('down'));
+        render(<CityRow city={city} state="needsTriage" label="Πόλη" />);
+        await open();
+        expect(toast).toHaveBeenCalledWith({ title: 'detailError', variant: 'destructive' });
+        expect(screen.getByRole('button', { name: 'Πόλη' })).toHaveAttribute('aria-expanded', 'false');
+        jest.mocked(console.error).mockRestore();
+    });
+
+    test('a failed refresh that replaced the first load shows the error toast and closes the city', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        const first = deferred<CityDecisionDetail>();
+        jest.mocked(fetchCityDecisionDetail)
+            .mockReturnValueOnce(first.promise)
+            .mockRejectedValueOnce(new Error('down'));
+        const { rerender } = render(<CityRow city={city} state="needsTriage" label="Πόλη" refreshKey={0} />);
+        await open();
+        await act(async () => { rerender(<CityRow city={city} state="needsTriage" label="Πόλη" refreshKey={1} />); });
+        expect(toast).toHaveBeenCalledWith({ title: 'detailError', variant: 'destructive' });
+        expect(screen.getByRole('button', { name: 'Πόλη' })).toHaveAttribute('aria-expanded', 'false');
+        jest.mocked(console.error).mockRestore();
     });
 });

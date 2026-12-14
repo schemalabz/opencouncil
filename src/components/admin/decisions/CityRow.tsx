@@ -75,16 +75,32 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
     const containerRef = useRef<HTMLDivElement>(null);
     const bands = coverageBands(city);
 
+    // Loads can overlap: a refresh can start while the first load is in
+    // flight, and their responses can arrive in either order. Only the newest
+    // load writes; an older one, its result and its error are dropped.
+    const latestLoad = useRef(0);
+    const loadDetail = async (context: string, onError?: () => void) => {
+        const load = ++latestLoad.current;
+        try {
+            const fresh = await fetchCityDecisionDetail(city.cityId);
+            if (load === latestLoad.current) setDetail(fresh);
+        } catch (e) {
+            console.error(`fetchCityDecisionDetail failed ${context}`, e);
+            if (load === latestLoad.current) onError?.();
+        } finally {
+            if (load === latestLoad.current) setLoading(false);
+        }
+    };
+
+    const failOpen = () => {
+        toast({ title: t('detailError'), variant: 'destructive' });
+        setOpen(false);
+    };
+
     const ensureDetail = async () => {
         if (detail || loading) return;
         setLoading(true);
-        try { setDetail(await fetchCityDecisionDetail(city.cityId)); }
-        catch (e) {
-            console.error('fetchCityDecisionDetail failed', e);
-            toast({ title: t('detailError'), variant: 'destructive' });
-            setOpen(false);
-        }
-        finally { setLoading(false); }
+        await loadDetail('on open', failOpen);
     };
 
     const toggle = async () => {
@@ -107,18 +123,20 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
 
     // The page refreshes its server counts when the reader comes back to the
     // tab (see DecisionsOverview). An open city fetches its rows again with
-    // them; a closed one forgets the rows it loaded, and fetches when it opens.
+    // them; a closed one forgets the rows it loaded, and any load in flight,
+    // and fetches when it opens. A close after the refresh does not cancel
+    // it: the reopened city shows the fresh rows.
     const seenRefreshKey = useRef(refreshKey);
     useEffect(() => {
         if (seenRefreshKey.current === refreshKey) return;
         seenRefreshKey.current = refreshKey;
-        if (!open) { setDetail(null); return; }
-        let superseded = false;
-        fetchCityDecisionDetail(city.cityId)
-            .then(fresh => { if (!superseded) setDetail(fresh); })
-            .catch(e => console.error('fetchCityDecisionDetail failed on return', e));
-        return () => { superseded = true; };
-    }, [refreshKey, open, city.cityId]);
+        // With no rows yet, this load replaced the first one: its failure is the open's failure.
+        if (open) { void loadDetail('on return', detail ? undefined : failOpen); return; }
+        latestLoad.current++;
+        setDetail(null);
+        setLoading(false);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the page refreshes
+    }, [refreshKey]);
 
     const viewDoc = (doc: { title: string | null; decisionNumber: string | null; pdfUrl: string; ada: string }, meetingId?: string | null) =>
         setSheet({ action: 'view', title: doc.title, decisionNumber: doc.decisionNumber, pdfUrl: doc.pdfUrl, ada: doc.ada, meetingId });
@@ -139,8 +157,7 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
             setSheet(null);
             // The resolution is committed; a refresh failure must not report it
             // as failed. router.refresh() re-renders the server counts too.
-            try { setDetail(await fetchCityDecisionDetail(city.cityId)); }
-            catch (e) { console.error('fetchCityDecisionDetail failed after resolve', e); }
+            await loadDetail('after resolve');
             router.refresh();
         });
     };

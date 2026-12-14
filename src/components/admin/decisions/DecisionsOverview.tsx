@@ -19,9 +19,8 @@ import { BAND_CLASS, CoverageStrip } from './CoverageStrip';
  * per-meeting decisions page.
  */
 /**
- * The shortest time between two refreshes. One return to the tab fires both
- * `focus` and `visibilitychange`, and a reader can switch windows many times
- * in a few seconds; each refresh derives every city again on the server.
+ * The shortest time between two refreshes. A reader can switch windows many
+ * times in a few seconds; each refresh derives every city again on the server.
  */
 const REFRESH_MIN_INTERVAL_MS = 5_000;
 
@@ -42,22 +41,44 @@ export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) 
     // there. Coming back to this tab refreshes the page once: the server
     // counts through the router, and the open cities through `refreshKey`.
     // One listener for the page, so ten open cities cost one refresh, not ten.
+    // Only a real departure counts: a click on the PDF frame of the confirm
+    // sheet also takes the focus from the window, and a click back on the
+    // sheet gives it back while the reader is still deciding.
     const router = useRouter();
     const [refreshKey, setRefreshKey] = useState(0);
     const lastRefreshAt = useRef(0);
+    const leftPage = useRef(false);
     useEffect(() => {
-        const refresh = () => {
+        let blurCheck: ReturnType<typeof setTimeout> | undefined;
+        const onReturn = () => {
+            if (!leftPage.current) return;
+            leftPage.current = false;
             const now = Date.now();
-            if (document.visibilityState !== 'visible' || now - lastRefreshAt.current < REFRESH_MIN_INTERVAL_MS) return;
+            if (now - lastRefreshAt.current < REFRESH_MIN_INTERVAL_MS) return;
             lastRefreshAt.current = now;
             setRefreshKey(key => key + 1);
             router.refresh();
         };
-        document.addEventListener('visibilitychange', refresh);
-        window.addEventListener('focus', refresh);
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'hidden') leftPage.current = true;
+            else onReturn();
+        };
+        // At `blur` the focus has not moved yet; one task later it is on the
+        // frame when the reader clicked into one.
+        const onBlur = () => {
+            clearTimeout(blurCheck);
+            blurCheck = setTimeout(() => {
+                if (!(document.activeElement instanceof HTMLIFrameElement)) leftPage.current = true;
+            }, 0);
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('blur', onBlur);
+        window.addEventListener('focus', onReturn);
         return () => {
-            document.removeEventListener('visibilitychange', refresh);
-            window.removeEventListener('focus', refresh);
+            clearTimeout(blurCheck);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('blur', onBlur);
+            window.removeEventListener('focus', onReturn);
         };
     }, [router]);
 
