@@ -13,7 +13,7 @@ import { groupOrphanRows, unplaceableKind } from './decisionHealthState';
 import type { MissingSessionGroup, UnplaceableKind } from './decisionHealthState';
 import {
     accumulateMeeting, bodyKey, classifyUnmatchedSubject, collectMeetingCandidateStats, compareBodyRows,
-    compareDecisionNumbers, declaredCalendarDate, emptyCoverage, emptyMeetingQueues, isMeasurable,
+    compareDecisionNumbers, declaredCalendarDate, emptyCoverage, emptyMeetingQueues, isMeasurable, isWaitingCandidate,
     meetingKey, nearestMeetingGapDays, recentCoverage, subjectNameKey,
     type CoverageMeasures, type MeasuredMeeting, type MeasuredSubject, type MeetingCandidateStats, type MeetingQueues,
     type UnmatchedCause, type UnmeasuredMeeting,
@@ -240,8 +240,7 @@ export async function fetchDecisionFacts(cityId?: string): Promise<DecisionFacts
 
 /** True for the candidate rows that form the unplaced work queue of a meeting. */
 export const isUnplacedQueueCandidate = (c: CandidateFacts): boolean =>
-    c.councilMeetingId !== null && c.decisionId === null && c.dismissedAt === null
-    && c.readStatus !== 'not_a_decision';
+    c.councilMeetingId !== null && isWaitingCandidate(c) && c.readStatus !== 'not_a_decision';
 
 /** One document waiting on a meeting whose ΑΔΑ another subject's decision already holds. */
 export interface MeetingConflictFacts {
@@ -332,13 +331,14 @@ export function deriveMeetingDocuments(
 }
 
 /**
- * True for read documents that declare a session we hold no meeting for. A
- * document filed to a meeting that no longer exists counts too: the meeting
- * was deleted, and the candidate has no foreign key to it.
+ * True for read, waiting documents that declare a session we hold no meeting
+ * for. A document filed to a meeting that the facts do not hold counts too:
+ * the meeting was deleted (the candidate has no foreign key to it), or it
+ * belongs to a secondary body. A linked or dismissed document is no work.
  */
 export function isReadOrphanCandidate(c: CandidateFacts, meetingKeys: ReadonlySet<string>): boolean {
     const filed = c.councilMeetingId !== null && meetingKeys.has(meetingKey(c.cityId, c.councilMeetingId));
-    return !filed && c.meetingDate !== null
+    return !filed && isWaitingCandidate(c) && c.meetingDate !== null
         && c.readStatus !== 'unread' && c.readStatus !== 'not_a_decision';
 }
 

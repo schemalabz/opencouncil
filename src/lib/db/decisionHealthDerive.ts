@@ -57,6 +57,10 @@ export interface MeetingCandidateStats {
     hasOpenSessionCandidate: boolean;
 }
 
+/** True for a document that still waits for a person: no decision holds it, and nobody dismissed it. */
+export const isWaitingCandidate = (c: { decisionId: string | null; dismissedAt: Date | null }): boolean =>
+    c.decisionId === null && c.dismissedAt === null;
+
 /** Folds candidate rows into the per-meeting stats the classifier needs. */
 export function collectMeetingCandidateStats(candidates: Array<{
     cityId: string;
@@ -75,8 +79,7 @@ export function collectMeetingCandidateStats(candidates: Array<{
             stats.set(key, s);
         }
         if (c.readStatus !== 'unread') s.hasReadCandidate = true;
-        if (c.decisionId === null && c.dismissedAt === null
-            && c.readStatus !== 'unread' && c.readStatus !== 'not_a_decision') {
+        if (isWaitingCandidate(c) && c.readStatus !== 'unread' && c.readStatus !== 'not_a_decision') {
             s.hasOpenSessionCandidate = true;
         }
     }

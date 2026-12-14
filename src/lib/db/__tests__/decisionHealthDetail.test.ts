@@ -132,6 +132,16 @@ describe('the city worklist', () => {
         expect(d.missingSessions.flatMap(g => g.documents.map(x => x.ada))).toEqual(['A-gone']);
     });
 
+    test('a dismissed or linked document filed to a meeting that no longer exists is not a decision without a meeting', async () => {
+        const meetingDate = new Date('2025-01-10T00:00:00Z');
+        const d = await load(facts([meeting('m', 40, linked(1))], [
+            candidate('waiting', 'deleted-meeting', { meetingDate }),
+            candidate('dismissed', 'deleted-meeting', { meetingDate, dismissedAt: new Date('2025-02-01T00:00:00Z') }),
+            candidate('linked', 'deleted-meeting', { meetingDate, decisionId: 'd1' }),
+        ]));
+        expect(d.missingSessions.flatMap(g => g.documents.map(x => x.ada))).toEqual(['A-waiting']);
+    });
+
     test('a Λογοδοσία meeting is listed for its documents only, and never measured', async () => {
         const d = await load(facts([
             meeting('lg', 40, unlinked(2), 'accountability'),
