@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { NewTabMark } from '@/components/ui/new-tab-mark';
+import { getLocalizedName } from '@/lib/formatters/name';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { BadgePicker } from '@/components/ui/badge-picker';
 import type { BodyDecisionHealth, CityDecisionHealth } from '@/lib/db/decisionHealth';
@@ -39,7 +40,7 @@ export function BodyRows({ city, selected, onSelect }: {
     const locale = useLocale();
     const [details, setDetails] = useState(false);
     const bodyLabel = (row: BodyDecisionHealth) =>
-        row.body === null ? t('bodies.noBody') : (locale === 'el' ? row.body.name : row.body.name_en);
+        row.body === null ? t('bodies.noBody') : getLocalizedName(row.body, locale);
     const toggleRow = (row: BodyDecisionHealth) =>
         onSelect(isSelected(row, selected) ? null : { bodyId: row.body?.id ?? null });
 

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 import { CalendarX2, Inbox, Info, Swords } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { getLocalizedName } from '@/lib/formatters/name';
 import type { CityDecisionHealth } from '@/lib/db/decisionHealth';
 import { cityState } from '@/lib/db/decisionHealthState';
 import { coverageBands, COVERAGE_BAND_ORDER, type CoverageBand } from '@/lib/db/decisionHealthDerive';
@@ -86,7 +87,7 @@ export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) 
     const active = sortCities(inScope.filter(c => cityState(c) !== 'notStarted'));
     const notStarted = inScope.filter(c => cityState(c) === 'notStarted');
     const outOfScope = cities.filter(c => !c.inScope);
-    const cityLabel = (c: CityDecisionHealth) => (locale === 'el' ? c.cityName : c.cityNameEn);
+    const cityLabel = (c: CityDecisionHealth) => getLocalizedName({ name: c.cityName, name_en: c.cityNameEn }, locale);
 
     return (
         <div className="mx-auto max-w-5xl px-4 py-8">

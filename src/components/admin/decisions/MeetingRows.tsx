@@ -5,7 +5,7 @@ import { Inbox, Swords } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 import { NewTabMark } from '@/components/ui/new-tab-mark';
 import { formatCalendarDate } from '@/lib/formatters/time';
-import { meetingDisplayName } from '@/lib/meetingName';
+import { meetingDisplayName, meetingLabel, type MeetingNameFields } from '@/lib/meetingName';
 import type { CityMeetingRow, MeetingConflictDocument, MeetingDocument } from '@/lib/db/decisionHealthDetail';
 import type { MeetingGroup } from './meetingGroups';
 import { CoverageStrip, SurplusMark } from './CoverageStrip';
@@ -21,13 +21,13 @@ import { QueueBadges } from './QueueBadges';
  * columns and never sum. A meeting can hold every subject linked and still
  * carry loose documents.
  */
-export function MeetingRows({ cityId, timezone, groups, bodyNameOf, onViewDoc, onConflict }: {
+export function MeetingRows({ cityId, timezone, groups, bodyOf, onViewDoc, onConflict }: {
     cityId: string;
     /** The city's timezone, which the derived meeting titles read. */
     timezone: string;
     groups: MeetingGroup[];
-    /** Names a row's body. Left out when the list is already narrowed to one body. */
-    bodyNameOf?: (bodyId: string | null) => string;
+    /** The body of a row's meeting, so the row can name it. Left out when the list is already narrowed to one body. */
+    bodyOf?: (bodyId: string) => MeetingBody | null;
     onViewDoc: (doc: MeetingDocument, meetingId: string) => void;
     onConflict: (conflict: MeetingConflictDocument, meetingId: string) => void;
 }) {
@@ -35,8 +35,7 @@ export function MeetingRows({ cityId, timezone, groups, bodyNameOf, onViewDoc, o
         <ul className="mt-2">
             {groups.map(g => (
                 <li key={g.meeting.id} className="border-b border-border/60 py-1.5">
-                    <MeetingHeader cityId={cityId} timezone={timezone} meeting={g.meeting}
-                        bodyName={bodyNameOf ? bodyNameOf(g.meeting.administrativeBodyId) : null} />
+                    <MeetingHeader cityId={cityId} timezone={timezone} meeting={g.meeting} bodyOf={bodyOf} />
                     {g.rows.length > 0 && (
                         <ul className="mt-1">
                             {g.rows.map(r => r.kind === 'conflict' ? (
@@ -57,14 +56,22 @@ export function MeetingRows({ cityId, timezone, groups, bodyNameOf, onViewDoc, o
     );
 }
 
+type MeetingBody = NonNullable<MeetingNameFields['administrativeBody']>;
+
 const UNMEASURED_LABEL = { tooFresh: 'meetings.tooFresh', notCounted: 'meetings.notCounted', noSubjects: 'meetings.noSubjects' } as const;
 
-function MeetingHeader({ cityId, timezone, meeting, bodyName }: {
-    cityId: string; timezone: string; meeting: CityMeetingRow; bodyName: string | null;
+function MeetingHeader({ cityId, timezone, meeting, bodyOf }: {
+    cityId: string; timezone: string; meeting: CityMeetingRow;
+    bodyOf?: (bodyId: string) => MeetingBody | null;
 }) {
     const t = useTranslations('admin.decisionsOverview');
     const locale = useLocale();
     const c = meeting.coverage;
+    const bodyId = meeting.administrativeBodyId;
+    // The date column prints the date, so the label leaves it out.
+    const name = bodyOf
+        ? meetingLabel({ ...meeting, administrativeBody: bodyId === null ? null : bodyOf(bodyId) }, locale, timezone, { date: false })
+        : meetingDisplayName(meeting, locale, timezone);
 
     return (
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1">
@@ -76,8 +83,8 @@ function MeetingHeader({ cityId, timezone, meeting, bodyName }: {
                     {formatCalendarDate(meeting.sessionDate, locale)}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                    {bodyName && <span className="mr-1.5 font-normal text-muted-foreground">{bodyName} ·</span>}
-                    {meetingDisplayName(meeting, locale, timezone)}
+                    {bodyOf && bodyId === null && <span className="mr-1.5 font-normal text-muted-foreground">{t('bodies.noBody')} ·</span>}
+                    {name}
                     <NewTabMark label={t('newTab')}
                         className="ml-1 h-3 w-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
                 </span>

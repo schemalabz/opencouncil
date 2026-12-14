@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { CityRow } from '../CityRow';
 import { fetchCityDecisionDetail } from '../actions';
 import { emptyCoverage, MEETING_ROW_CAP } from '@/lib/db/decisionHealthDerive';
-import type { CityDecisionHealth } from '@/lib/db/decisionHealth';
+import type { BodyDecisionHealth, CityDecisionHealth } from '@/lib/db/decisionHealth';
+import { localizeText } from '@/lib/serbian';
 import type { CityDecisionDetail, CityMeetingRow } from '@/lib/db/decisionHealthDetail';
 
 jest.mock('next-intl', () => ({
@@ -11,8 +12,9 @@ jest.mock('next-intl', () => ({
             values ? `${key}(${Object.values(values).join(',')})` : key,
         { rich: (key: string) => key },
     ),
-    useLocale: () => 'el',
+    useLocale: () => mockLocale,
 }));
+let mockLocale = 'el';
 jest.mock('@/i18n/routing', () => ({
     Link: ({ children, prefetch, ...props }: React.PropsWithChildren<Record<string, unknown>>) => <a {...props}>{children}</a>,
 }));
@@ -22,7 +24,10 @@ const toast = jest.fn();
 jest.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
 jest.mock('@/lib/actions/decisions', () => ({ resolveCandidateConflict: jest.fn() }));
 jest.mock('@/components/meetings/decisions/ConfirmSheet', () => ({ ConfirmSheet: () => null }));
-jest.mock('../BodyRows', () => ({ BodyRows: () => null }));
+jest.mock('../BodyRows', () => ({
+    BodyRows: ({ onSelect }: { onSelect: (selection: { bodyId: string | null }) => void }) =>
+        <button type="button" onClick={() => onSelect({ bodyId: 'council' })}>select-council</button>,
+}));
 jest.mock('../actions', () => ({ fetchCityDecisionDetail: jest.fn() }));
 
 const city: CityDecisionHealth = {
@@ -55,6 +60,7 @@ function deferred<T>() {
 }
 
 beforeEach(() => {
+    mockLocale = 'el';
     jest.mocked(fetchCityDecisionDetail).mockReset();
     refresh.mockReset();
     toast.mockReset();
@@ -177,5 +183,59 @@ describe('CityRow', () => {
         expect(toast).toHaveBeenCalledWith({ title: 'detailError', variant: 'destructive' });
         expect(screen.getByRole('button', { name: 'Πόλη' })).toHaveAttribute('aria-expanded', 'false');
         jest.mocked(console.error).mockRestore();
+    });
+
+    describe('the meeting row names its body once, in the script of the locale', () => {
+        const council: BodyDecisionHealth = {
+            body: { id: 'council', name: 'Δημοτικό Συμβούλιο', name_en: 'Municipal Council', type: 'council', tier: 'primary', diavgeiaUnitIds: [] },
+            ...emptyCoverage(), recent: emptyCoverage(),
+            unplacedCandidates: 0, conflicts: 0, failedMeetings: 0,
+        };
+        const cityWithCouncil: CityDecisionHealth = { ...city, bodies: [council] };
+        const legacy: CityMeetingRow = { ...row(0, 1), name: 'Δημοτικό Συμβούλιο 01/03/26', administrativeBodyId: 'council' };
+        const ordinary: CityMeetingRow = { ...row(1, 1), name: null, kind: 'ordinary', sessionNumber: 3, administrativeBodyId: 'council' };
+        const meetingLink = (id: string) => document.querySelector(`a[href="/c/${id}/decisions"]`)?.textContent ?? '';
+        const openWith = async (meetings: CityMeetingRow[]) => {
+            jest.mocked(fetchCityDecisionDetail).mockResolvedValue(detail(meetings));
+            render(<CityRow city={cityWithCouncil} state="needsTriage" label="Πόλη" />);
+            await open();
+        };
+
+        test('a meeting with a legacy stored name that holds the body shows the body once', async () => {
+            await openWith([legacy]);
+            expect(meetingLink('m0').match(/Δημοτικό Συμβούλιο/g)).toHaveLength(1);
+        });
+
+        test('a meeting with a kind shows the body and the title, and no date beside the printed one', async () => {
+            await openWith([ordinary]);
+            expect(meetingLink('m1')).toContain('Δημοτικό Συμβούλιο · 3η Τακτική');
+            expect(meetingLink('m1')).not.toContain('01/03/2026');
+        });
+
+        test('a meeting without a body says so', async () => {
+            await openWith([{ ...ordinary, administrativeBodyId: null }]);
+            expect(meetingLink('m1')).toContain('bodies.noBody ·3η Τακτική');
+        });
+
+        test('a list narrowed to one body shows no body name in the row', async () => {
+            await openWith([legacy, ordinary]);
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'select-council' })); });
+            expect(meetingLink('m1')).toContain('3η Τακτική');
+            expect(meetingLink('m1')).not.toContain('Δημοτικό Συμβούλιο');
+        });
+
+        test('fr shows the Greek name of the body', async () => {
+            mockLocale = 'fr';
+            await openWith([ordinary]);
+            expect(meetingLink('m1')).toContain('Δημοτικό Συμβούλιο');
+            expect(meetingLink('m1')).not.toContain('Municipal Council');
+        });
+
+        test('sr shows the transliterated name of the body', async () => {
+            mockLocale = 'sr';
+            await openWith([ordinary]);
+            expect(meetingLink('m1')).toContain(localizeText('Δημοτικό Συμβούλιο', 'sr'));
+            expect(meetingLink('m1')).not.toContain('Municipal Council');
+        });
     });
 });

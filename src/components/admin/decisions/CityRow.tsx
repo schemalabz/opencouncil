@@ -262,11 +262,7 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
                         // The cap trims the rendered rows only; every number above counts all of them.
                         const shownGroups = groups.slice(0, MEETING_ROW_CAP);
                         const showNoSession = effective === 'pending' || effective === 'noSession';
-                        const bodyNameOf = (bodyId: string | null) => {
-                            const row = city.bodies.find(b => (b.body?.id ?? null) === bodyId);
-                            if (!row || row.body === null) return t('bodies.noBody');
-                            return locale === 'el' ? row.body.name : row.body.name_en;
-                        };
+                        const bodyOf = (bodyId: string) => city.bodies.find(b => b.body?.id === bodyId)?.body ?? null;
                         return (
                             <div>
                                 {pendingCount === 0 && groups.length === 0 ? (
@@ -300,7 +296,7 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
                                                 cityId={city.cityId}
                                                 timezone={shown.timezone}
                                                 groups={shownGroups}
-                                                bodyNameOf={selectedBody === null ? bodyNameOf : undefined}
+                                                bodyOf={selectedBody === null ? bodyOf : undefined}
                                                 onViewDoc={viewDoc}
                                                 onConflict={({ document, holder, claim: cf }, meetingId) => cf ? setSheet({
                                                     action: 'reassign',
