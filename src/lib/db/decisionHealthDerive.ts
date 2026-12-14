@@ -154,7 +154,7 @@ export interface CoverageMeasures {
     polledMeetings: number;
     eligibleSubjects: number;
     linkedSubjects: number;
-    /** Links whose decision carries its excerpt (and with it attendance and votes). */
+    /** Links whose decision has a reading that states facts: the minutes can take attendance and votes from it. */
     contentLinks: number;
     /** Why eligible subjects have no decision, by mechanically decidable cause. */
     unmatchedTaxonomy: {
@@ -207,9 +207,9 @@ export function emptyCoverage(): CoverageMeasures {
  * The four bands always sum to `eligibleSubjects`.
  */
 export type CoverageBand =
-    /** Linked, and we read the document body. */
+    /** Linked, with a reading that states facts. */
     | 'read'
-    /** Linked, never read. */
+    /** Linked, without such a reading: never read, or read before task v4. A poll of the meeting reads it. */
     | 'unread'
     /** Ours: never processed, a fetched document found no subject, or a twin subject holds it. */
     | 'ourGap'

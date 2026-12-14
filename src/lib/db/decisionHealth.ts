@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { localCalendarDate } from '../formatters/time';
 import { DECISION_KIND_SELECT, takesNoDecisions } from '@/lib/tasks/pollDecisionsBackoff';
 import { takesPlace } from '@/lib/meetingLifecycleRules';
+import { versionStatesFacts } from '@/lib/derivation/load';
 import { DECISION_ELIGIBLE_SUBJECT_WHERE } from './decisionEligibility';
 import { CUSTOMER_CITY_WHERE } from '../cityStatus';
 import { findAdaHolders, getConflictingCandidates, type CandidateConflict } from './decisionCandidates';
@@ -135,8 +136,14 @@ export interface DecisionFacts {
     /** (city, meeting, name) keys of subjects holding a decision — any subject,
      * eligible or not, so a withdrawn twin still counts as a duplicate. */
     linkedSubjectNameKeys: Set<string>;
-    /** Subjects whose decision carries its excerpt. */
-    excerptSubjectIds: Set<string>;
+    /**
+     * Subjects whose decision has a reading that states facts
+     * (`readingStatesFacts`): the rule of the minutes, the poll and the MCP.
+     * An excerpt alone does not count: the pipeline before task v4 stored one
+     * without the reading, and such a decision gives the minutes no attendance
+     * and no votes.
+     */
+    readSubjectIds: Set<string>;
     /** The subject whose decision holds each ΑΔΑ — what makes a waiting document a conflict. */
     subjectByHeldAda: Map<string, AdaHolderFacts>;
     candidates: CandidateFacts[];
@@ -154,7 +161,7 @@ export interface DecisionFacts {
  */
 export async function fetchDecisionFacts(cityId?: string): Promise<DecisionFacts> {
     const cityWhere = { realm: 'greece', ...CUSTOMER_CITY_WHERE } satisfies Prisma.CityWhereInput;
-    const [cities, meetingRows, linkedRows, excerptRows, candidates, polls] = await Promise.all([
+    const [cities, meetingRows, linkedRows, readingRows, candidates, polls] = await Promise.all([
         prisma.city.findMany({
             where: { ...cityWhere, ...(cityId ? { id: cityId } : {}) },
             select: cityFactsSelect,
@@ -169,9 +176,10 @@ export async function fetchDecisionFacts(cityId?: string): Promise<DecisionFacts
             where: cityId ? { subject: { cityId } } : {},
             select: linkedSubjectSelect,
         }),
+        // The reading is a large JSON value, so the query asks only whether it is there.
         prisma.decision.findMany({
-            where: { excerpt: { not: null }, ...(cityId ? { subject: { cityId } } : {}) },
-            select: { subjectId: true },
+            where: { extraction: { not: Prisma.AnyNull }, ...(cityId ? { subject: { cityId } } : {}) },
+            select: { subjectId: true, extractorVersion: true },
         }),
         prisma.decisionCandidate.findMany({
             where: cityId ? { cityId } : {},
@@ -221,7 +229,7 @@ export async function fetchDecisionFacts(cityId?: string): Promise<DecisionFacts
         meetings,
         linkedSubjectNameKeys: new Set(linkedRows.map(r =>
             subjectNameKey(r.subject.cityId, r.subject.councilMeetingId, r.subject.name))),
-        excerptSubjectIds: new Set(excerptRows.map(r => r.subjectId)),
+        readSubjectIds: new Set(readingRows.filter(r => versionStatesFacts(r.extractorVersion)).map(r => r.subjectId)),
         subjectByHeldAda: new Map(holders.map(({ ada, ...holder }) => [ada, holder])),
         candidates,
         latestPollByMeeting,
@@ -360,7 +368,7 @@ export function measureMeeting(
     return {
         polled: facts.succeededPollMeetings.has(meetingKey(m.cityId, m.id)),
         subjects: m.subjects.map((s): MeasuredSubject => s.linked
-            ? { linked: true, content: facts.excerptSubjectIds.has(s.id) }
+            ? { linked: true, content: facts.readSubjectIds.has(s.id) }
             : { linked: false, cause: classifyUnmatchedIn(facts, stats, m, s) }),
     };
 }

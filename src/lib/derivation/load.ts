@@ -32,7 +32,12 @@ function readRollCallLayout(raw: Record<string, unknown>): RollCallLayout | null
  * the poll's re-read decision, the minutes and the scripts.
  */
 export function readingStatesFacts(d: { extraction: unknown; extractorVersion: string | null }): boolean {
-    return d.extraction != null && Number(d.extractorVersion) >= 4;
+    return d.extraction != null && versionStatesFacts(d.extractorVersion);
+}
+
+/** The version half of `readingStatesFacts`, for a query that does not load the reading itself. */
+export function versionStatesFacts(extractorVersion: string | null): boolean {
+    return Number(extractorVersion) >= 4;
 }
 
 /**

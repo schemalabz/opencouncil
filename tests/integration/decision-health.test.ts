@@ -44,8 +44,12 @@ describe('getDecisionHealth', () => {
         // Two eligible subjects; one linked.
         const linked = await createSubject(meeting.id, city.id, { name: 'Linked', agendaItemIndex: 1 })
         await createSubject(meeting.id, city.id, { name: 'Unlinked', agendaItemIndex: 2 })
+        // What the pipeline before task v4 left: an excerpt, and a reading the minutes cannot use.
         await prisma.decision.create({
-            data: { subjectId: linked.id, ada: 'ADA-L', pdfUrl: 'https://example.com/l.pdf' },
+            data: {
+                subjectId: linked.id, ada: 'ADA-L', pdfUrl: 'https://example.com/l.pdf',
+                excerpt: 'text', extraction: {}, extractorVersion: '3',
+            },
         })
 
         // The meeting was polled successfully.
@@ -81,7 +85,7 @@ describe('getDecisionHealth', () => {
         expect(c.unplacedCandidates).toBe(1)
         expect(c.unplaceable).toEqual({ sameDayOtherBody: 0, nearbySessionMissing: 0, sessionUnknown: 1, total: 1 })
         expect(c.unmatchedTaxonomy).toEqual({ notProcessed: 0, candidatesUnmatched: 1, nothingFetched: 0, duplicateSubject: 0 })
-        // The decision has no excerpt: no content link.
+        // An excerpt and a v3 reading are not a reading that states facts: no content link.
         expect(c.contentLinks).toBe(0)
         expect(cityState(c)).toBe('needsTriage')
     })
@@ -571,7 +575,7 @@ describe('per-body breakdown', () => {
         const linked = await createSubject(m1.id, city.id, { name: 'L', agendaItemIndex: 1 })
         await createSubject(m1.id, city.id, { name: 'U', agendaItemIndex: 2 })
         await prisma.decision.create({
-            data: { subjectId: linked.id, ada: 'ADA-L', pdfUrl: 'https://example.com/l.pdf', excerpt: 'text' },
+            data: { subjectId: linked.id, ada: 'ADA-L', pdfUrl: 'https://example.com/l.pdf', extraction: {}, extractorVersion: '4' },
         })
         await createTaskStatus(m1.id, city.id, { type: 'pollDecisions', status: 'succeeded' })
 

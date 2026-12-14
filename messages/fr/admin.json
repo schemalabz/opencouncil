@@ -913,14 +913,14 @@
     },
     "subjectCount": "{count, plural, one {# sujet} other {# sujets}}",
     "bandLabel": {
-      "read": "liées, avec texte",
-      "unread": "liées, texte non lu",
+      "read": "liées, lues",
+      "unread": "liées, non lues",
       "ourGap": "non liées — de notre côté",
       "theirGap": "aucun acte trouvé"
     },
     "bandExplain": {
-      "read": "Le sujet a sa décision et nous avons lu le corps du document.",
-      "unread": "Le sujet a sa décision. Nous n'avons pas encore lu le corps du document.",
+      "read": "Le sujet a sa décision et nous avons lu ses présences et ses votes dans le document.",
+      "unread": "Le sujet a sa décision. Nous n'avons pas encore de lecture de ses présences et de ses votes. Une recherche de la séance lit le document.",
       "ourGap": "Le sujet n'a pas de décision et la cause est de notre côté : un document récupéré n'a correspondu à aucun sujet, la séance n'a jamais été traitée, ou un sujet en double détient la décision.",
       "theirGap": "Nous avons interrogé la séance dans les unités Diavgeia que nous suivons et n'avons trouvé aucun acte pour ce sujet. L'acte n'a peut-être pas été publié, ou il l'a été dans une autre unité."
     }

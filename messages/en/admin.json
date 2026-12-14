@@ -913,14 +913,14 @@
     },
     "subjectCount": "{count, plural, one {# subject} other {# subjects}}",
     "bandLabel": {
-      "read": "matched, with text",
-      "unread": "matched, no text yet",
+      "read": "matched, read",
+      "unread": "matched, not read yet",
       "ourGap": "unmatched — ours to fix",
       "theirGap": "no act found"
     },
     "bandExplain": {
-      "read": "The subject has its decision, and we read the document body.",
-      "unread": "The subject has its decision. We have not read the document body yet.",
+      "read": "The subject has its decision, and we read its attendance and votes from the document.",
+      "unread": "The subject has its decision. We have no reading of its attendance and votes yet. A poll of the meeting reads the document.",
       "ourGap": "The subject has no decision and the cause is on our side: a fetched document matched no subject, the meeting was never processed, or a duplicate subject holds the decision.",
       "theirGap": "We polled the meeting in the Diavgeia units we watch and found no act for this subject. The act may not be published, or it may be in another unit."
     }

@@ -37,7 +37,9 @@ const facts = (
     heldAdas: Array<[string, DecisionFacts['subjectByHeldAda'] extends Map<string, infer H> ? H : never]> = [],
 ): DecisionFacts => ({
     cities: [], meetings, candidates,
-    linkedSubjectNameKeys: new Set(), excerptSubjectIds: new Set(), subjectByHeldAda: new Map(heldAdas),
+    linkedSubjectNameKeys: new Set(), subjectByHeldAda: new Map(heldAdas),
+    // A linked subject of these fixtures has a reading, unless a test takes it away.
+    readSubjectIds: new Set(meetings.flatMap(m => m.subjects.filter(sub => sub.linked).map(sub => sub.id))),
     latestPollByMeeting: new Map(failed.map(id => [meetingKey('c', id),
         { cityId: 'c', councilMeetingId: id, status: 'failed', createdAt: new Date() }])),
     succeededPollMeetings: new Set(), lastPollAtByCity: new Map(),
