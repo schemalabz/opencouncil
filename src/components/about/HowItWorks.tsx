@@ -82,7 +82,7 @@ function FlowArrow({ d, delay, duration }: { d: string; delay: number; duration:
 /** Horizontal connector between pipeline steps */
 function HorizontalConnector({ delay }: { delay: number }) {
     return (
-        <div className="hidden lg:flex items-center flex-shrink-0 w-10 xl:w-14">
+        <div className="hidden lg:flex items-center shrink-0 w-10 xl:w-14">
             <svg className="w-full h-8" viewBox="0 0 56 32" fill="none" preserveAspectRatio="none">
                 <FlowLine d="M 0 16 L 56 16" delay={delay} duration={2} />
                 <FlowArrow d="M 48 10 L 56 16 L 48 22" delay={delay} duration={2} />
@@ -154,7 +154,7 @@ export default function HowItWorks({ title }: { title?: ReactNode } = {}) {
                             </>
                         )}
                     </h2>
-                    <p className="mt-4 text-base md:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+                    <p className="mt-4 text-base md:text-lg md:leading-7 text-muted-foreground max-w-2xl mx-auto leading-relaxed">
                         {t('subtitle')}
                     </p>
                 </motion.div>

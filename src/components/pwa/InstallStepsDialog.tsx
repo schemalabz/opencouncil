@@ -49,7 +49,7 @@ export default function InstallStepsDialog({ open, onOpenChange, platform }: Ins
                             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-background text-[11px] font-bold tabular-nums">
                                 {index + 1}
                             </span>
-                            <Icon className="h-4 w-4 text-[hsl(var(--orange))]" aria-hidden="true" />
+                            <Icon className="h-4 w-4 text-orange" aria-hidden="true" />
                             <span className="text-[13px] leading-snug">{text}</span>
                         </li>
                     ))}

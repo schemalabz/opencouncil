@@ -48,14 +48,14 @@ export function MobileHeader({
     const [installStepsOpen, setInstallStepsOpen] = useState(false);
     const installEntry = installAction(install, () => setInstallStepsOpen(true));
     return (
-        <div className="absolute inset-x-3 top-3 z-[9] flex items-center gap-1.5">
+        <div className="absolute inset-x-3 top-3 z-9 flex items-center gap-1.5">
             {/* header pill: burger + logo + brand (both the burger/logo open the nav drawer). While a
                 search is active it shrinks to fit its content, giving the width to the search box. */}
             <div
                 className={cn(
-                    'flex h-11 min-w-0 items-center gap-1.5 rounded-2xl border border-black/40 bg-card pl-1 pr-3 shadow-sm',
+                    'flex h-11 min-w-0 items-center gap-1.5 rounded-2xl border border-black/40 bg-card pl-1 pr-3 shadow-xs',
                     // active search splits the bar ~70/30 with the search box; otherwise fill the width.
-                    searchActive ? 'flex-[7]' : 'flex-1',
+                    searchActive ? 'flex-7' : 'flex-1',
                 )}
             >
             {/* burger + logo — grouped and both open the nav drawer, no box */}
@@ -64,7 +64,7 @@ export function MobileHeader({
                     <button
                         type="button"
                         aria-label={t('nav.menu')}
-                        className="flex shrink-0 items-center gap-2 rounded-xl px-1.5 text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
+                        className="flex shrink-0 items-center gap-2 rounded-xl px-1.5 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
                     >
                         <Menu className="h-5 w-5 shrink-0" />
                         <Image src="/logo.png" alt="" width={120} height={120} className="h-9 w-auto shrink-0 object-contain" priority />
@@ -188,7 +188,7 @@ export function MobileHeader({
                             <SheetClose asChild>
                                 <Link
                                     href="/sign-in"
-                                    className="flex items-center justify-center gap-2 rounded-xl border-2 border-[hsl(var(--orange))] px-4 py-2.5 text-sm font-semibold text-[hsl(var(--orange))] no-underline transition-colors hover:bg-[hsl(var(--orange))]/10 hover:no-underline"
+                                    className="flex items-center justify-center gap-2 rounded-xl border-2 border-orange px-4 py-2.5 text-sm font-semibold text-orange no-underline transition-colors hover:bg-orange/10 hover:no-underline"
                                 >
                                     <LogIn className="h-[18px] w-[18px]" /> {t('account.signIn')}
                                 </Link>
@@ -218,9 +218,9 @@ export function MobileHeader({
                 aria-label={t('common.search')}
                 onClick={onOpenSearch}
                 className={cn(
-                    'flex h-11 items-center rounded-2xl border bg-card shadow-sm transition-colors',
+                    'flex h-11 items-center rounded-2xl border bg-card shadow-xs transition-colors',
                     searchActive
-                        ? 'min-w-0 flex-[3] justify-start gap-2 px-3 border-[hsl(var(--orange))] bg-[hsl(24,100%,96%)] text-[hsl(var(--orange))]'
+                        ? 'min-w-0 flex-3 justify-start gap-2 px-3 border-orange bg-orange-wash text-orange'
                         : 'w-11 shrink-0 justify-center border-black/40 text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
             >
@@ -242,7 +242,7 @@ function DrawerAction({ onClick, icon, children }: { onClick: () => void; icon?:
                 onClick={onClick}
                 // carries the brand accent rather than the muted grey of the links around it: this is
                 // the entry people went looking for and missed, so it should not read as one more link
-                className="flex w-full items-center gap-3 rounded-xl border border-[hsl(var(--orange))]/50 px-3 py-2.5 text-left text-sm font-medium text-[hsl(var(--orange))] transition-colors hover:bg-[hsl(var(--orange))]/10"
+                className="flex w-full items-center gap-3 rounded-xl border border-orange/50 px-3 py-2.5 text-left text-sm font-medium text-orange transition-colors hover:bg-orange/10"
             >
                 {icon && <span className="shrink-0">{icon}</span>}
                 {children}
@@ -275,7 +275,7 @@ function DrawerFooterLink({ link }: { link: FooterLink }) {
     if (link.icon) {
         // contact rows: leading icon, not hoverable
         return (
-            <a href={link.href!} className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground no-underline">
+            <a href={link.href!} className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground no-underline hover:underline">
                 {link.icon === 'phone' ? <Phone className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
                 {link.label}
             </a>
@@ -296,7 +296,7 @@ function DrawerFooterLink({ link }: { link: FooterLink }) {
             <SheetClose asChild>
                 <Link
                     href={link.href!}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-[hsl(var(--orange))]/15 px-3 py-2 text-sm font-semibold text-[hsl(var(--orange))] no-underline transition-colors hover:bg-[hsl(var(--orange))]/25 hover:no-underline"
+                    className="flex items-center justify-between gap-2 rounded-lg bg-orange/15 px-3 py-2 text-sm font-semibold text-orange no-underline transition-colors hover:bg-orange/25 hover:no-underline"
                 >
                     {t(link.labelKey!)}
                     <ArrowRight className="h-4 w-4" />

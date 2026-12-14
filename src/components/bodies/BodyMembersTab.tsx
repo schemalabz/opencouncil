@@ -99,7 +99,7 @@ export function BodyMembersTab({ cityId, roleCity, bodyId, people, members, canE
             <section>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
-                        <h2 className="!m-0 !text-left">{t('currentMembers')}</h2>
+                        <h2 className="m-0! text-left!">{t('currentMembers')}</h2>
                         <span className="text-sm text-muted-foreground">({ordered.length})</span>
                     </div>
                     {canEdit && (
@@ -150,7 +150,7 @@ export function BodyMembersTab({ cityId, roleCity, bodyId, people, members, canE
             {former.length > 0 && (
                 <section>
                     <div className="mb-4 flex items-center gap-2">
-                        <h2 className="!m-0 !text-left">{t('formerMembers')}</h2>
+                        <h2 className="m-0! text-left!">{t('formerMembers')}</h2>
                         <span className="text-sm text-muted-foreground">({former.length})</span>
                     </div>
                     <div className="grid grid-cols-1 gap-4 opacity-80 sm:grid-cols-2 lg:grid-cols-3">

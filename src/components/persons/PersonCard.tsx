@@ -75,7 +75,7 @@ export default function PersonCard({ item: person, roleCity, analyticsSurface = 
                 </span>
 
                 <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] leading-snug transition-colors group-hover:text-[hsl(var(--orange))]">
+                    <span className="block text-[15px] leading-snug transition-colors group-hover:text-orange">
                         {localizeText(person.name, locale)}
                     </span>
 

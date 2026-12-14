@@ -494,7 +494,7 @@ export default function AdministrativeBodiesList({ cityId, authorityType, bodies
                         </Button>
                     </DialogTrigger>
                 </div>
-                <ul className="divide-y divide-border">
+                <ul className="siblings:border-t siblings:border-b-0 siblings:border-border">
                     {bodies.map((body) => (
                         <li key={body.id} className="flex items-center gap-2 px-3 py-2">
                             <span className="min-w-0 flex-1">

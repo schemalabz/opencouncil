@@ -216,7 +216,7 @@ export function TopicDialog({ open, onOpenChange, topic, defaultRealm, existingC
                                     type="color"
                                     value={HEX_REGEX.test(colorHex) ? colorHex : "#4f46e5"}
                                     onChange={(e) => onManualColorChange(e.target.value)}
-                                    className="h-9 w-9 cursor-pointer rounded border border-input"
+                                    className="h-9 w-9 cursor-pointer rounded-[4px] border border-input"
                                     aria-label="Color picker"
                                 />
                                 <Button

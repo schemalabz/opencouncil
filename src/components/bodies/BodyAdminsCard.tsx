@@ -94,13 +94,13 @@ export function BodyAdminsCard({ cityId, authorityType, bodyId, canRemoveLast }:
     return (
         <section className={cn(surfaceCardClass, 'space-y-5 p-5')}>
             <div>
-                <h2 className="!m-0 !text-left text-lg">{t('adminsTitle')}</h2>
+                <h2 className="m-0! text-left! text-lg">{t('adminsTitle')}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">{t('adminsIntro')}</p>
             </div>
             {admins === null ? (
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label={t('loading')} />
             ) : (
-                <ul className="divide-y divide-border rounded-lg border">
+                <ul className="siblings:border-t siblings:border-b-0 siblings:border-border rounded-lg border">
                     {admins.map(admin => (
                         <li key={admin.userId} className="flex items-center justify-between gap-3 px-3 py-2">
                             <div className="min-w-0">

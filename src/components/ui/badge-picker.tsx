@@ -178,7 +178,7 @@ function BadgeButtons<T extends string>({
                     badgeClass,
                     isAllSelected
                         ? "bg-foreground text-background hover:bg-foreground"
-                        : "text-muted-foreground hover:!bg-foreground/[0.06] hover:text-foreground"
+                        : "text-muted-foreground hover:bg-foreground/6! hover:text-foreground"
                 )}
                 onClick={onSelectAll}
                 aria-pressed={isAllSelected}
@@ -197,7 +197,7 @@ function BadgeButtons<T extends string>({
                             "flex items-center gap-1.5",
                             isSelected
                                 ? "bg-foreground text-background hover:bg-foreground"
-                                : "text-muted-foreground hover:!bg-foreground/[0.06] hover:text-foreground"
+                                : "text-muted-foreground hover:bg-foreground/6! hover:text-foreground"
                         )}
                         onClick={() => onToggle(option.value)}
                         aria-pressed={isSelected}

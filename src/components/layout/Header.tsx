@@ -52,7 +52,7 @@ function NeighbourLink({ neighbour, direction }: { neighbour: HeaderNeighbour | 
     // 160px for the name, the next arrow gives up part of its outer side as well.
     const classes = cn(
         'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors',
-        direction === 'previous' ? '-ml-[9px] -mr-2' : '-mr-1 -ml-2 sm:mr-0',
+        direction === 'previous' ? 'ml-[-9px] -mr-2' : '-mr-1 -ml-2 sm:mr-0',
     );
     if (!neighbour) {
         return (
@@ -67,7 +67,7 @@ function NeighbourLink({ neighbour, direction }: { neighbour: HeaderNeighbour | 
             prefetch={false}
             title={neighbour.label}
             aria-label={neighbour.label}
-            className={cn(classes, 'hover:bg-foreground/[0.06] hover:text-foreground hover:no-underline')}
+            className={cn(classes, 'hover:bg-foreground/6 hover:text-foreground hover:no-underline')}
         >
             <Icon className="h-4 w-4" />
         </Link>
@@ -436,7 +436,7 @@ const Header = ({ path, neighbours, showSidebarTrigger = false, currentEntity, c
                     className={cn(headerControlClass, 'hidden px-3 text-foreground ring-1 ring-border lg:flex')}
                     title={t('explain')}
                 >
-                    <HelpCircle className="h-4 w-4 shrink-0 text-[hsl(var(--orange))]" />
+                    <HelpCircle className="h-4 w-4 shrink-0 text-orange" />
                     <span className="text-sm">{t('explainShort')}</span>
                 </Link>
             )}
@@ -607,7 +607,7 @@ const Header = ({ path, neighbours, showSidebarTrigger = false, currentEntity, c
         >
             <div
                 className={cn(
-                    "absolute inset-0 backdrop-blur bg-background/50 transition-opacity duration-200",
+                    "absolute inset-0 backdrop-blur-sm bg-background/50 transition-opacity duration-200",
                     isScrolled ? "opacity-100" : "opacity-0"
                 )}
             />
@@ -629,7 +629,7 @@ const Header = ({ path, neighbours, showSidebarTrigger = false, currentEntity, c
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
-                            className="absolute inset-0 bg-background/80 backdrop-blur-sm"
+                            className="absolute inset-0 bg-background/80 backdrop-blur-xs"
                         />
                         <div className="absolute inset-0 flex items-center justify-center p-4">
                             <motion.div

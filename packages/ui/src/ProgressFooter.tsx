@@ -37,7 +37,7 @@ export function ProgressFooter({
       </div>
 
       {/* Horizontal Bars Progress Indicator */}
-      <div className="flex flex-row items-center flex-shrink-0 gap-2 min-h-[32px]">
+      <div className="flex flex-row items-center shrink-0 gap-2 min-h-[32px]">
         {Array.from({ length: totalSteps }).map((_, idx) => (
           <span
             key={idx}

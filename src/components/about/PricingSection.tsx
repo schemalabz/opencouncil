@@ -16,7 +16,7 @@ interface PricingSectionProps {
 function CheckItem({ children }: { children: string }) {
     return (
         <li className="flex items-start gap-2.5 text-sm leading-snug text-foreground">
-            <Check className="mt-0.5 h-[15px] w-[15px] shrink-0 text-[hsl(var(--orange-deep))]" strokeWidth={2.4} aria-hidden />
+            <Check className="mt-0.5 h-[15px] w-[15px] shrink-0 text-orange-deep" strokeWidth={2.4} aria-hidden />
             <span>{children}</span>
         </li>
     )

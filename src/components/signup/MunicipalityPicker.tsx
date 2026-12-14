@@ -119,7 +119,7 @@ export function MunicipalityPicker({
                     placeholder={t('picker.searchPlaceholder')}
                     aria-label={t('picker.searchLabel')}
                     autoComplete="off"
-                    className="h-12 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+                    className="h-12 min-w-0 flex-1 bg-transparent text-[15px] outline-hidden placeholder:text-muted-foreground"
                 />
             </label>
 
@@ -258,7 +258,7 @@ function PickerRow({
                         </span>
                     )}
                 </span>
-                <span className="shrink-0 text-[13px] text-[hsl(var(--orange-deep))]">{action}</span>
+                <span className="shrink-0 text-[13px] text-orange-deep">{action}</span>
                 <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden />
             </Link>
         </li>

@@ -137,7 +137,7 @@ function ConfigLine({ row, organizationUid }: { row: BodyDecisionHealth; organiz
                         </a>
                     ) : (
                         <span key={entry} title={error ?? undefined}
-                            className={scope ? undefined : 'text-red-700 dark:text-red-500'}>{entry}</span>
+                            className={scope ? undefined : 'text-red-700'}>{entry}</span>
                     )
                 ))}
             </span>

@@ -57,12 +57,12 @@ export function CouncilBand({ parties, people, city, locale }: CouncilBandProps)
                     <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground">
                         {t(authorityKey('councilEyebrow', city))}
                     </span>
-                    <h2 className="mt-2.5 !text-left text-2xl tracking-tight md:text-3xl">{t('councilTitle')}</h2>
+                    <h2 className="mt-2.5 text-left! text-2xl tracking-tight md:text-3xl">{t('councilTitle')}</h2>
                 </div>
                 {parties.length > PARTIES_SHOWN && (
                     <Link
                         href={`/${city.id}/parties`}
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[hsl(var(--orange))]"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-orange"
                     >
                         {t('allParties')}
                         <ArrowRight className="h-4 w-4" aria-hidden />
@@ -86,7 +86,7 @@ export function CouncilBand({ parties, people, city, locale }: CouncilBandProps)
                         </span>
                         <Link
                             href={`/${city.id}/people`}
-                            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[hsl(var(--orange))]"
+                            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-orange"
                         >
                             {t('allPeople')}
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -137,7 +137,7 @@ function PersonRow({ person, cityId, roleCity, locale }: { person: PersonWithRel
                 />
             </span>
             <span className="min-w-0">
-                <span className="block text-sm leading-snug transition-colors line-clamp-2 group-hover:text-[hsl(var(--orange))]">
+                <span className="block text-sm leading-snug transition-colors line-clamp-2 group-hover:text-orange">
                     {localizeText(person.name, locale)}
                 </span>
                 {caption && (

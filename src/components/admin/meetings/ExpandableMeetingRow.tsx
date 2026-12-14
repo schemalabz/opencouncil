@@ -86,7 +86,7 @@ export function ExpandableMeetingRow({
     const expandedContent = (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {/* Meeting Details */}
-            <Card className="shadow-sm">
+            <Card className="shadow-xs">
                 <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium flex items-center gap-2">
                         <FileText className="h-4 w-4" />
@@ -131,7 +131,7 @@ export function ExpandableMeetingRow({
             </Card>
 
             {/* Export Actions */}
-            <Card className="shadow-sm">
+            <Card className="shadow-xs">
                 <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium flex items-center gap-2">
                         <FileDown className="h-4 w-4" />
@@ -150,7 +150,7 @@ export function ExpandableMeetingRow({
 
             {/* Processing Timeline */}
             {meetingStatus && (
-                <Card className="shadow-sm">
+                <Card className="shadow-xs">
                     <CardHeader className="pb-2">
                         <CardTitle className="text-sm font-medium flex items-center gap-2">
                             <ListChecks className="h-4 w-4" />
@@ -164,7 +164,7 @@ export function ExpandableMeetingRow({
             )}
 
             {/* Decisions */}
-            <Card className="shadow-sm">
+            <Card className="shadow-xs">
                 <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-medium flex items-center gap-2">
                         <Landmark className="h-4 w-4" />
@@ -258,19 +258,19 @@ export function ExpandableMeetingRow({
                     <div className="flex items-center gap-2 min-w-0">
                         <span className="font-medium text-foreground truncate">{displayName}</span>
                         {!meeting.released && (
-                            <Badge variant="secondary" className="text-xs flex-shrink-0">
+                            <Badge variant="secondary" className="text-xs shrink-0">
                                 Draft
                             </Badge>
                         )}
                     </div>
                     <div className="flex items-center gap-4 text-sm text-muted-foreground min-w-0">
-                        <div className="flex items-center gap-1 flex-shrink-0">
+                        <div className="flex items-center gap-1 shrink-0">
                             <Calendar className="h-3 w-3" />
                             {meetingDate}
                         </div>
                         {meeting.administrativeBody && (
                             <div className="flex items-center gap-1 min-w-0">
-                                <Building className="h-3 w-3 flex-shrink-0" />
+                                <Building className="h-3 w-3 shrink-0" />
                                 <span className="truncate">{meeting.administrativeBody.name}</span>
                             </div>
                         )}

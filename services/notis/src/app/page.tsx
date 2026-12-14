@@ -24,7 +24,7 @@ export default function LandingPage() {
 
         <a
           href="https://opencouncil.gr/notifications"
-          className="mt-7 text-[hsl(var(--orange-deep))] underline underline-offset-4 hover:no-underline"
+          className="mt-7 text-orange-deep underline underline-offset-4 hover:no-underline"
         >
           opencouncil.gr/notifications
         </a>

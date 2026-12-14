@@ -286,9 +286,9 @@ export function SetupWizard({ mapboxToken, onComplete }: Props) {
                       value={realSearch}
                       onChange={(e) => setRealSearch(e.target.value)}
                       placeholder="Αναζήτηση ονόματος ή τηλεφώνου"
-                      className="h-9 w-full border-b border-border bg-transparent text-sm outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground"
+                      className="h-9 w-full border-b border-border bg-transparent text-sm outline-hidden transition-colors placeholder:text-muted-foreground/50 focus:border-foreground"
                     />
-                    <ul className="max-h-64 divide-y overflow-y-auto border">
+                    <ul className="max-h-64 siblings:border-t siblings:border-b-0 overflow-y-auto border">
                       {(realUsers?.users ?? []).map((u) => {
                         const topicCount = u.cities.reduce((n, c) => n + c.topics.length, 0);
                         const locationCount = u.cities.reduce((n, c) => n + c.locations.length, 0);
@@ -336,7 +336,7 @@ export function SetupWizard({ mapboxToken, onComplete }: Props) {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Όνομα"
-                  className="w-full border-b border-transparent bg-transparent font-relative text-2xl outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground"
+                  className="w-full border-b border-transparent bg-transparent font-relative text-2xl outline-hidden transition-colors placeholder:text-muted-foreground/50 focus:border-foreground"
                 />
                 <textarea
                   value={profile}
@@ -346,7 +346,7 @@ export function SetupWizard({ mapboxToken, onComplete }: Props) {
                   }}
                   rows={2}
                   placeholder="Δυο λόγια — πού μένει, τι τον νοιάζει..."
-                  className="w-full resize-none border-b border-transparent bg-transparent text-sm leading-relaxed text-muted-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-foreground focus:text-foreground"
+                  className="w-full resize-none border-b border-transparent bg-transparent text-sm leading-relaxed text-muted-foreground outline-hidden transition-colors placeholder:text-muted-foreground/50 focus:border-foreground focus:text-foreground"
                 />
               </div>
             </div>
@@ -388,7 +388,7 @@ export function SetupWizard({ mapboxToken, onComplete }: Props) {
                 value={citySearch}
                 onChange={(e) => setCitySearch(e.target.value)}
                 placeholder={drafts.length === 0 ? "Σε ποιον δήμο μένει;" : "Πρόσθεσε κι άλλον δήμο"}
-                className="h-10 w-full border-b border-border bg-transparent text-base outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-foreground"
+                className="h-10 w-full border-b border-border bg-transparent text-base outline-hidden transition-colors placeholder:text-muted-foreground/70 focus:border-foreground"
               />
               {citySearch && availableCities.length > 0 && (
                 <ul className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto border bg-popover shadow-lg">
@@ -437,14 +437,14 @@ export function SetupWizard({ mapboxToken, onComplete }: Props) {
                     </h3>
                     <button
                       onClick={() => setDrafts((prev) => prev.filter((d) => d.cityId !== draft.cityId))}
-                      className="ml-auto text-muted-foreground/0 transition-colors hover:!text-destructive group-hover/city:text-muted-foreground"
+                      className="ml-auto text-muted-foreground/0 transition-colors hover:text-destructive! group-hover/city:text-muted-foreground"
                       aria-label={`Αφαίρεση ${draft.cityName}`}
                     >
                       <X className="h-4 w-4" />
                     </button>
                   </header>
 
-                  <div className="space-y-4 border-l border-border pl-[calc(0.3125rem+0.625rem)]">
+                  <div className="space-y-4 border-l border-border pl-3.75">
                     <div className="flex flex-wrap gap-1.5">
                       {topics.map((t) => {
                         const on = draft.topics.includes(t.name);
@@ -486,7 +486,7 @@ export function SetupWizard({ mapboxToken, onComplete }: Props) {
                                 locations: d.locations.filter((_, j) => j !== i),
                               }))
                             }
-                            className="ml-auto text-muted-foreground/0 transition-colors hover:!text-destructive group-hover/loc:text-muted-foreground"
+                            className="ml-auto text-muted-foreground/0 transition-colors hover:text-destructive! group-hover/loc:text-muted-foreground"
                             aria-label={`Αφαίρεση ${locationText(l)}`}
                           >
                             <X className="h-3.5 w-3.5" />
@@ -521,7 +521,7 @@ export function SetupWizard({ mapboxToken, onComplete }: Props) {
                 type="date"
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
-                className="border-b border-border bg-transparent pb-1 font-relative text-xl outline-none transition-colors focus:border-foreground"
+                className="border-b border-border bg-transparent pb-1 font-relative text-xl outline-hidden transition-colors focus:border-foreground"
               />
               <p className="text-sm text-muted-foreground">
                 κι από εκεί ζει ό,τι έχει δημοσιευτεί, συνεδρίαση-συνεδρίαση.
@@ -531,7 +531,7 @@ export function SetupWizard({ mapboxToken, onComplete }: Props) {
         </div>
 
         {/* CTA */}
-        <div className="wizard-reveal sticky bottom-0 border-t bg-background/95 px-10 py-4 backdrop-blur lg:px-14" style={{ animationDelay: "320ms" }}>
+        <div className="wizard-reveal sticky bottom-0 border-t bg-background/95 px-10 py-4 backdrop-blur-sm lg:px-14" style={{ animationDelay: "320ms" }}>
           <button
             onClick={start}
             disabled={busy || drafts.length === 0}

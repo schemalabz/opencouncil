@@ -100,7 +100,7 @@ export function HighlightPreview({
   // If using external utterances, don't require editingHighlight
   if (!utterances || utterances.length === 0) {
     return (
-      <div className={cn('bg-gradient-to-br from-primary/5 to-primary/10 border border-primary/20 rounded-lg p-4', className)}>
+      <div className={cn('bg-linear-to-br/srgb from-primary/5 to-primary/10 border border-primary/20 rounded-lg p-4', className)}>
         <div className="text-center py-4 text-muted-foreground">
           <Quote className="h-6 w-6 mx-auto mb-2 opacity-50" />
           <p className="text-sm">{t('editing.noUtterances')}</p>
@@ -116,7 +116,7 @@ export function HighlightPreview({
   }
 
   return (
-    <div className={cn('flex flex-col bg-gradient-to-br from-primary/5 to-primary/10 border border-primary/20 rounded-lg p-4', className)}>
+    <div className={cn('flex flex-col bg-linear-to-br/srgb from-primary/5 to-primary/10 border border-primary/20 rounded-lg p-4', className)}>
       <div className="flex items-center space-x-2 mb-3 shrink-0">
         <Quote className="h-4 w-4 text-primary" />
         <span className="font-semibold text-sm">{title}</span>

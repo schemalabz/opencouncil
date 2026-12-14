@@ -46,7 +46,7 @@ function ScrollProgressBar() {
         return () => window.removeEventListener('scroll', onScroll)
     }, [])
 
-    return <div ref={barRef} className="fixed left-0 right-0 top-0 z-50 h-0.5 origin-left bg-[hsl(var(--orange))]/60" style={{ transform: 'scaleX(0)' }} />
+    return <div ref={barRef} className="fixed left-0 right-0 top-0 z-50 h-0.5 origin-left bg-orange/60" style={{ transform: 'scaleX(0)' }} />
 }
 
 /** Which section is on screen, and whether the reader has scrolled past the hero. */
@@ -101,7 +101,7 @@ function DesktopNav({ active, visible, scrollTo, sectionIds }: NavProps) {
             aria-hidden={!visible}
             className={cn(
                 // Just under the site header, which is sticky and 80px tall on this breakpoint: a pill on top of it was unclickable.
-                'fixed left-1/2 top-[92px] z-40 hidden -translate-x-1/2 items-center gap-1 rounded-full border border-border/60 bg-white/80 px-1.5 py-1 shadow-sm backdrop-blur-md transition-[opacity,transform] duration-300 md:flex',
+                'fixed left-1/2 top-[92px] z-40 hidden -translate-x-1/2 items-center gap-1 rounded-full border border-border/60 bg-white/80 px-1.5 py-1 shadow-xs backdrop-blur-md transition-[opacity,transform,translate,scale] duration-300 md:flex',
                 visible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0',
             )}
         >

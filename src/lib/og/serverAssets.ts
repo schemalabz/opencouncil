@@ -25,7 +25,7 @@ export const LOGO_WHITE_DATA_URI = loadLogoAsDataUri("white-logo.png");
 /**
  * Fonts for the satori renderer.
  *
- * Relative Book Pro is the site's typeface (`packages/ui/tailwind-preset.ts`),
+ * Relative Book Pro is the site's typeface (`packages/ui/src/styles/theme.css`),
  * so the images set their text in it, and in its one weight: size and colour
  * carry the hierarchy, as they do on the pages. It covers Greek and Latin.
  * Inter follows it for the glyphs it lacks — Cyrillic for opencouncil.rs —

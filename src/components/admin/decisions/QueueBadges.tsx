@@ -21,10 +21,10 @@ export function QueueBadges({ queues, unplaceable = 0, empty, inheritColor = fal
     const locale = useLocale();
     const realUnplaced = queues.unplacedCandidates - queues.unplacedUnread;
     const items = [
-        { count: queues.failedMeetings, Icon: TriangleAlert, label: t('row.stuck', { count: queues.failedMeetings }), cls: 'text-red-600 dark:text-red-500' },
-        { count: queues.conflicts, Icon: Swords, label: t('row.conflicts', { count: queues.conflicts }), cls: 'text-amber-700 dark:text-amber-500' },
-        { count: realUnplaced, Icon: Inbox, label: t('row.unplaced', { count: realUnplaced }), cls: 'text-amber-700 dark:text-amber-500' },
-        { count: unplaceable, Icon: CalendarX2, label: t('row.unplaceable', { count: unplaceable }), cls: 'text-amber-700 dark:text-amber-500' },
+        { count: queues.failedMeetings, Icon: TriangleAlert, label: t('row.stuck', { count: queues.failedMeetings }), cls: 'text-red-600' },
+        { count: queues.conflicts, Icon: Swords, label: t('row.conflicts', { count: queues.conflicts }), cls: 'text-amber-700' },
+        { count: realUnplaced, Icon: Inbox, label: t('row.unplaced', { count: realUnplaced }), cls: 'text-amber-700' },
+        { count: unplaceable, Icon: CalendarX2, label: t('row.unplaceable', { count: unplaceable }), cls: 'text-amber-700' },
     ].filter(a => a.count > 0);
     if (items.length === 0) return empty === undefined ? <span className="text-muted-foreground">—</span> : empty;
     return items.map(({ Icon, count, label, cls }) => (

@@ -49,7 +49,7 @@ export function DerivationDialog({ open, onOpenChange }: {
                     <DialogHeader>
                         <div className="flex items-start justify-between gap-4">
                             <DialogTitle>{t('derivation.title')}</DialogTitle>
-                            <span className="mt-1 shrink-0 text-[10px] font-extrabold uppercase tracking-[.14em] text-[hsl(var(--orange))]/70">
+                            <span className="mt-1 shrink-0 text-[10px] font-extrabold uppercase tracking-[.14em] text-orange/70">
                                 {t('derivation.superadminOnly')}
                             </span>
                         </div>
@@ -117,7 +117,7 @@ export function DerivationDialog({ open, onOpenChange }: {
                                                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                                                             <span className="text-xs">{t(`issues.codes.${code}`)}</span>
                                                             {ISSUE_STAGES[code].filter(other => other !== stage).map(other => (
-                                                                <span key={other} className="rounded border px-1 text-[10px] text-muted-foreground">
+                                                                <span key={other} className="rounded-[4px] border px-1 text-[10px] text-muted-foreground">
                                                                     {t('derivation.alsoAtStep', { n: DERIVATION_STAGES.indexOf(other) })}
                                                                 </span>
                                                             ))}

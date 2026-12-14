@@ -86,7 +86,7 @@ export function ExpandableTableRow({
                 checked={isSelected}
                 onCheckedChange={handleCheckboxChange}
                 aria-label={`Select ${displayLabel}`}
-                className="flex-shrink-0"
+                className="shrink-0"
               />
             </div>
           </TableCell>
@@ -98,7 +98,7 @@ export function ExpandableTableRow({
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0 flex-shrink-0"
+              className="h-8 w-8 p-0 shrink-0"
               onClick={(e) => {
                 e.stopPropagation();
                 toggleExpanded();

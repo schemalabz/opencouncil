@@ -84,8 +84,8 @@ export default function LayerControlsPanel({
     };
 
     return (
-        <div className="absolute top-16 left-4 right-4 md:right-auto md:top-4 w-auto md:w-96 max-h-[calc(100vh-8rem)] shadow-lg z-20 bg-white/95 backdrop-blur-sm rounded-lg overflow-hidden flex flex-col">
-            <div className="p-4 flex-shrink-0">
+        <div className="absolute top-16 left-4 right-4 md:right-auto md:top-4 w-auto md:w-96 max-h-[calc(100vh-8rem)] shadow-lg z-20 bg-white/95 backdrop-blur-xs rounded-lg overflow-hidden flex flex-col">
+            <div className="p-4 shrink-0">
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="font-semibold text-sm">Επίπεδα Χάρτη</h3>
                     <Button onClick={onClose} variant="ghost" size="sm" className="h-6 w-6 p-0" aria-label="Κλείσιμο">
@@ -149,7 +149,7 @@ export default function LayerControlsPanel({
                 })}
             </div>
 
-            <div className="p-4 pt-3 border-t flex-shrink-0">
+            <div className="p-4 pt-3 border-t shrink-0">
                 <div className="text-xs text-muted-foreground">
                     Σύνολο: {activeCount} στοιχεία ενεργά
                 </div>

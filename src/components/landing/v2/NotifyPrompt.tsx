@@ -33,7 +33,7 @@ export function NotifyPrompt({
     const known = interest.kind === 'known';
     return (
         <div
-            className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/30 p-4 backdrop-blur-[1px]"
+            className="fixed inset-0 z-1100 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[1px]"
             onClick={onClose}
             role="dialog"
             aria-modal="true"
@@ -65,7 +65,7 @@ export function NotifyPrompt({
                             <Bell className="h-7 w-7 sm:h-9 sm:w-9" />
                         )}
                     </span>
-                    <h3 className="min-w-0 flex-1 text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">
+                    <h3 className="min-w-0 flex-1 text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl sm:leading-8">
                         {t('notify.interested')}{' '}
                         {interest.kind === 'known' ? interest.nameMunicipality : t('common.dimosName', { name: interest.name })}
                     </h3>

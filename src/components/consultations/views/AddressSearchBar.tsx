@@ -89,7 +89,7 @@ export default function AddressSearchBar({ city, address, onAddress, variant = '
                     disabled={isSelecting}
                     placeholder={address?.text ?? placeholder ?? LABEL}
                     className={cn(
-                        "min-w-0 flex-1 bg-transparent text-[17px] text-stone-900 outline-none placeholder:text-stone-500",
+                        "min-w-0 flex-1 bg-transparent text-[17px] text-stone-900 outline-hidden placeholder:text-stone-500",
                         address && "placeholder:font-semibold placeholder:text-stone-900"
                     )}
                 />

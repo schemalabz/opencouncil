@@ -29,7 +29,7 @@ const SYMBOLS: readonly PresentationKey[] = [...PUBLIC_MEETING_STAGES, 'postpone
  */
 export function MeetingStagesFlow() {
     return (
-        <ul className="not-prose m-0 mt-4 list-none divide-y divide-border p-0">
+        <ul className="not-prose m-0 mt-4 list-none siblings:border-t siblings:border-b-0 siblings:border-border p-0">
             {SYMBOLS.map(stage => (
                 <li
                     key={stage}

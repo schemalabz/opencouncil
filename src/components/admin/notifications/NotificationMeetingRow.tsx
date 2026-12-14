@@ -123,8 +123,8 @@ function DeliveryRow({ delivery }: { delivery: NotificationData['deliveries'][0]
     };
 
     return (
-        <div className="flex items-center gap-3 py-1.5 px-2 bg-muted/50 rounded text-sm">
-            <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+        <div className="flex items-center gap-3 py-1.5 px-2 bg-muted/50 rounded-[4px] text-sm">
+            <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
             <span className="flex-1 truncate">
                 {delivery.email || delivery.phone}
             </span>
@@ -384,18 +384,18 @@ export function NotificationMeetingRow({
                         </span>
                     </div>
                     <div className="flex items-center gap-4 text-sm text-muted-foreground min-w-0">
-                        <div className="flex items-center gap-1 flex-shrink-0">
+                        <div className="flex items-center gap-1 shrink-0">
                             <Calendar className="h-3 w-3" />
                             {meetingDate}
                         </div>
                         {meeting.administrativeBodyName && (
                             <div className="flex items-center gap-1 min-w-0">
-                                <Building className="h-3 w-3 flex-shrink-0" />
+                                <Building className="h-3 w-3 shrink-0" />
                                 <span className="truncate">{meeting.administrativeBodyName}</span>
                             </div>
                         )}
                         <div className="flex items-center gap-1 min-w-0">
-                            <MapPin className="h-3 w-3 flex-shrink-0" />
+                            <MapPin className="h-3 w-3 shrink-0" />
                             <span className="truncate">{meeting.cityName}</span>
                         </div>
                     </div>

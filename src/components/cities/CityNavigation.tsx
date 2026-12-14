@@ -30,11 +30,11 @@ function NavLink({
     matchSegment,
     // An underline rather than a pill: the bar now sits left-aligned on a rule
     // under the identity band, where a floating pill reads as a separate control.
-    activeClassName = 'text-foreground border-[hsl(var(--orange-deep))]',
+    activeClassName = 'text-foreground border-orange-deep',
     inactiveClassName = 'text-muted-foreground border-transparent hover:text-foreground',
 }: NavLinkProps) {
     const isActive = segment === matchSegment;
-    const className = `px-1 pb-3 text-sm md:text-base whitespace-nowrap transition-colors border-b-2 flex-shrink-0 hover:no-underline ${isActive ? activeClassName : inactiveClassName
+    const className = `px-1 pb-3 text-sm md:text-base whitespace-nowrap transition-colors border-b-2 shrink-0 hover:no-underline ${isActive ? activeClassName : inactiveClassName
         }`;
 
     return (
@@ -108,7 +108,7 @@ export function CityNavigation({ cityId, city, openConsultations = 0 }: CityNavi
                             {openConsultations > 0 && (
                                 <span
                                     title={t('openConsultations', { count: openConsultations })}
-                                    className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[hsl(var(--orange-deep))] px-1.5 text-xs font-bold tabular-nums text-white"
+                                    className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-deep px-1.5 text-xs font-bold tabular-nums text-white"
                                 >
                                     <span aria-hidden="true">{openConsultations}</span>
                                     <span className="sr-only">{t('openConsultations', { count: openConsultations })}</span>

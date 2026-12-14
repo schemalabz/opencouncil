@@ -10,6 +10,8 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "target": "ES2017",
+    "baseUrl": ".",
+    "paths": { "@opencouncil/ui": ["./src"], "@opencouncil/ui/*": ["./src/*"] },
     "types": ["jest", "@testing-library/jest-dom"]
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]

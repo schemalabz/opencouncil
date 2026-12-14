@@ -146,7 +146,7 @@ A restrained warm-stone neutral field with one hot accent and one cool counterwe
 - **Warm Paper** (#fafaf9, `--primary-foreground`): Text on dark fills.
 - **Signal Red** (#ef4444, `--destructive`): Destructive actions and errors only. Never decorative.
 
-The canonical source of truth is the HSL custom-property set in `src/app/globals.css` (shadcn/stone convention, consumed as `hsl(var(--token))` via `tailwind.config.ts`). The hex values above are their sRGB equivalents.
+The canonical source of truth is the HSL custom-property set in `packages/ui/src/styles/tokens.css` (shadcn/stone convention, consumed as `hsl(var(--token))` via the shared theme in `packages/ui/src/styles/theme.css`). The hex values above are their sRGB equivalents.
 
 ### Named Rules
 **The Civic Flame Rule.** Orange appears only where the citizen acts or the record demands attention: primary buttons, links, live emphasis, highlights. It never tints backgrounds, borders-at-rest, icons-by-default, or any inactive state. If orange covers more than ~10% of a screen, the screen is wrong.
@@ -181,7 +181,7 @@ Quiet ambient lift. Surfaces are flat-leaning, but shadows are soft and meaningf
 ### Shadow Vocabulary
 Each role maps to the Tailwind class the codebase actually uses:
 
-- **Whisper** (`shadow-sm`, `box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05)`): Resting containers outside the card family: list rows, admin panels, the legacy gradient-bordered card.
+- **Whisper** (`shadow-xs`, `box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05)`): Resting containers outside the card family: list rows, admin panels, the legacy gradient-bordered card.
 - **Lift** (`shadow-md`, `box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)`): Primary and secondary buttons; a clickable card on hover; elements inviting touch.
 - **Float** (`shadow-lg`, `box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`): Overlays only: dialogs, dropdowns, popovers, toasts.
 
@@ -192,7 +192,7 @@ Two shadows sit outside this scale, and both are deliberate exceptions rather th
 
 ## 5. Layout & Breakpoints
 
-A single mobile-first breakpoint scale, defined in `tailwind.config.ts`. Screens are designed for the citizen on a phone first; wider viewports add room, never new structure.
+A single mobile-first breakpoint scale, defined in `packages/ui/src/styles/theme.css`. Screens are designed for the citizen on a phone first; wider viewports add room, never new structure.
 
 ### Breakpoints
 - **xs** (480px): Large phones — the smallest width that earns layout changes beyond the base.
@@ -224,6 +224,8 @@ The centered `container` pads at **2rem** and caps its width at **1400px** from 
 ## 7. Components
 
 Square, plain, exact — with warmth reserved for action and hover.
+
+The components live in `packages/ui/src`, shared by the main app and Notis. They started as shadcn/ui's `default` style; newer ones come from its `new-york` style. Add a shadcn component with `npx shadcn add <name> -c packages/ui`, which writes it there (the shadcn config is `packages/ui/components.json`), then add a one-line re-export in `src/components/ui` if the app imports it from there.
 
 ### Buttons
 - **Shape:** Sharp corners (0px — the radius token is `0rem`); only the oversized `xl` marketing button earns 12px.

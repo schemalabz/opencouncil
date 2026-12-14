@@ -14,7 +14,7 @@ export function SectionHeading({ title, lead }: { title: string; lead: string })
     return (
         <div className="mb-4 lg:mb-5">
             {/* The global h2 rule centres and lightens every h2; this one is a settings title. */}
-            <h2 className="!text-left !text-[20px] !font-semibold leading-tight tracking-[-0.01em] lg:!text-[22px]">{title}</h2>
+            <h2 className="text-left! text-[20px]! font-semibold! leading-tight tracking-[-0.01em] lg:text-[22px]!">{title}</h2>
             <p className="mt-1 text-[14px] leading-[1.45] text-muted-foreground">{lead}</p>
         </div>
     );
@@ -108,7 +108,7 @@ export function SettingsRow({
 
 /** Rows in a card, one hairline between each pair. */
 export function SettingsRows({ children }: { children: React.ReactNode }) {
-    return <div className="divide-y divide-border">{children}</div>;
+    return <div className="siblings:border-t siblings:border-b-0 siblings:border-border">{children}</div>;
 }
 
 /**

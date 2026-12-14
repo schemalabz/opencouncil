@@ -32,7 +32,7 @@ export function RailDisclosure({ summary, className, children }: RailDisclosureP
                 type="button"
                 onClick={() => setOpen(value => !value)}
                 aria-expanded={open}
-                className="flex w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-foreground/[0.03] lg:hidden"
+                className="flex w-full items-center gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-foreground/3 lg:hidden"
             >
                 <Image
                     src="/logo.png"

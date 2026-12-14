@@ -21,7 +21,7 @@ export function BodyEmbedCard({ cityId, bodyId }: BodyEmbedCardProps) {
     return (
         <section className={cn(surfaceCardClass, 'space-y-5 p-5')}>
             <div>
-                <h2 className="!m-0 !text-left text-lg">{t('embedTitle')}</h2>
+                <h2 className="m-0! text-left! text-lg">{t('embedTitle')}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">{t('embedIntro')}</p>
             </div>
             <Link

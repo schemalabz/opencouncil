@@ -273,7 +273,7 @@ export default function PersonC({ city, person, parties, administrativeBodies, s
                                         className={cn(headerChipClass, 'border-transparent bg-muted text-muted-foreground')}
                                     >
                                         {isMayorRole(role)
-                                            ? <Star className="mt-px h-3 w-3 shrink-0 text-[hsl(var(--orange-deep))]" aria-hidden />
+                                            ? <Star className="mt-px h-3 w-3 shrink-0 text-orange-deep" aria-hidden />
                                             : <Landmark className="mt-px h-3 w-3 shrink-0" aria-hidden />}
                                         {getRoleText(role, roleTitles)}
                                     </span>
@@ -469,7 +469,7 @@ export default function PersonC({ city, person, parties, administrativeBodies, s
                         this person's seat, and what do they actually talk about. The
                         topic bars use the real per-topic speaking time from statistics —
                         each bar is scaled against the person's own top topic. */}
-                    <aside className="min-w-0 space-y-4 lg:pt-[3.25rem]">
+                    <aside className="min-w-0 space-y-4 lg:pt-13">
                         <RailCard title={t('rolesCard')}>
                             <ul className="space-y-2.5">
                                 {activeRoles.map(role => <RoleRow key={role.id} role={role} roleTitles={roleTitles} tCommon={tCommon} />)}
@@ -548,7 +548,7 @@ function RoleRow({ role, roleTitles, tCommon }: {
                     aria-hidden
                 />
             ) : isMayorRole(role) ? (
-                <Star className="mt-[3px] h-3.5 w-3.5 shrink-0 text-[hsl(var(--orange-deep))]" aria-hidden />
+                <Star className="mt-[3px] h-3.5 w-3.5 shrink-0 text-orange-deep" aria-hidden />
             ) : (
                 <Landmark className="mt-[3px] h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
             )}

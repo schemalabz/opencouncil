@@ -21,7 +21,7 @@ export function CollapsibleMarkdown({ content, showMoreLabel, showLessLabel }: {
                     <ReactMarkdown>{content}</ReactMarkdown>
                 </div>
                 {isLong && !expanded && (
-                    <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-background to-transparent" />
+                    <div className="absolute bottom-0 left-0 right-0 h-8 bg-linear-to-t/srgb from-background to-transparent" />
                 )}
             </div>
             {isLong && (

@@ -65,7 +65,7 @@ export function RetryFailures() {
                 onChange={(event) => setHours(Number(event.target.value))}
                 disabled={busy}
                 aria-label="Παράθυρο σε ώρες"
-                className="rounded border bg-background px-1.5 py-0.5"
+                className="rounded-[4px] border bg-background px-1.5 py-0.5"
             >
                 {WINDOWS.map((option) => (
                     <option key={option} value={option}>
@@ -77,7 +77,7 @@ export function RetryFailures() {
                 type="button"
                 onClick={retry}
                 disabled={busy}
-                className="rounded border px-2 py-0.5 font-medium hover:bg-muted disabled:opacity-60"
+                className="rounded-[4px] border px-2 py-0.5 font-medium hover:bg-muted disabled:opacity-60"
             >
                 {busy ? "…" : "Ξανά"}
             </button>

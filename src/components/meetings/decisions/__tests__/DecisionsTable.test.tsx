@@ -352,7 +352,7 @@ describe('DecisionsTable', () => {
             // One ground, the row's own: the line brings no second one.
             expect(auditLine.className).not.toMatch(/bg-/);
             expect(auditLine.className).not.toMatch(/repeating-linear-gradient/);
-            expect(auditLine).toHaveClass('border-[hsl(var(--orange))]/20', 'rounded-[7px]', 'inline-flex');
+            expect(auditLine).toHaveClass('border-orange/20', 'rounded-[7px]', 'inline-flex');
         });
 
         it('colours the dot and never the row', () => {
@@ -483,8 +483,8 @@ describe('DecisionsTable', () => {
             const resultCell = screen.getByText('Ομόφωνα').closest('[role="cell"]') as HTMLElement;
             // Document order is the grid's: result, then number. Stacked, the
             // number leads the line and grows, so the result keeps the far edge.
-            expect(numberCell).toHaveClass('order-3', 'grow', 'md:order-none');
-            expect(resultCell).toHaveClass('order-4', 'text-right', 'md:order-none', 'md:text-left');
+            expect(numberCell).toHaveClass('order-3', 'grow', 'md:order-0');
+            expect(resultCell).toHaveClass('order-4', 'text-right', 'md:order-0', 'md:text-left');
             expect(Array.from(tableRow.children).indexOf(resultCell))
                 .toBeLessThan(Array.from(tableRow.children).indexOf(numberCell));
         });

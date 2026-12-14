@@ -67,7 +67,7 @@ function ActorChips({ actors }: { actors: Actor[] }) {
 /** A part heading. Its title comes from AI_SUBSECTIONS, which the table of contents also lists. */
 function Sub({ id }: { id: string }) {
     return (
-        <h4 id={id} className="!text-left mt-10 scroll-mt-24 text-lg font-semibold text-foreground">
+        <h4 id={id} className="text-left! mt-10 scroll-mt-24 text-lg font-semibold text-foreground">
             <HeadingAnchor id={id}>{AI_SUBSECTION_TITLE[id]}</HeadingAnchor>
         </h4>
     );
@@ -76,7 +76,7 @@ function Sub({ id }: { id: string }) {
 export function AiLiteracySection() {
     return (
         <div id="oc-ai" className="scroll-mt-24">
-            <h3 className="!text-left text-xl font-normal !leading-none text-foreground sm:text-2xl">
+            <h3 className="text-left! text-xl font-normal leading-none! text-foreground sm:text-2xl">
                 <HeadingAnchor id="oc-ai">Η τεχνητή νοημοσύνη στο OpenCouncil</HeadingAnchor>
             </h3>
             <p className="mt-3 leading-relaxed text-muted-foreground">
@@ -232,7 +232,7 @@ export function AiLiteracySection() {
             <div className="not-prose mt-4">
                 <RegistryDownloadButton />
             </div>
-            <dl className="not-prose mt-5 divide-y divide-border rounded-xl border border-border">
+            <dl className="not-prose mt-5 siblings:border-t siblings:border-b-0 siblings:border-border rounded-xl border border-border">
                 {REGISTRY_ITEMS.map((item) => (
                     <div key={item.letter} className="grid gap-2 p-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-6">
                         <dt className="font-semibold leading-snug text-foreground">

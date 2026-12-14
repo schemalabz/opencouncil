@@ -234,7 +234,7 @@ export default async function CouncilMeetingPage(
                                     currentEntity={{ cityId: data.city.id, authorityType: data.city.authorityType }}
                                     noContainer={true}
                                     showExplain={hasExplainPage(realm)}
-                                    className="relative z-10 bg-white dark:bg-gray-950"
+                                    className="relative z-10 bg-white"
                                 >
                                     <div className="flex items-center space-x-2">
                                         {/* Each action shows where it acts: editing belongs to the

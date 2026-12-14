@@ -46,7 +46,7 @@ export function AIDisclosurePopover({ kind, children }: { kind: AIDisclosureKind
             </PopoverTrigger>
             <PopoverContent side="top" align="end" onClick={stopClick} className="w-72 text-left">
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-foreground">
-                    <Bot className="h-3.5 w-3.5 text-[hsl(var(--orange))]" aria-hidden />
+                    <Bot className="h-3.5 w-3.5 text-orange" aria-hidden />
                     {t('aiDisclosure.title')}
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
@@ -54,7 +54,7 @@ export function AIDisclosurePopover({ kind, children }: { kind: AIDisclosureKind
                 </p>
                 <a
                     href={learnMoreHref}
-                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[hsl(var(--orange))]"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-orange"
                 >
                     {t('aiDisclosure.learnMore')}
                     <ArrowRight className="h-3 w-3" aria-hidden />
@@ -78,7 +78,7 @@ export function AIDisclosure({ className }: { className?: string }) {
                 aria-label={t('aiDisclosure.label')}
                 title={t('aiDisclosure.label')}
                 className={cn(
-                    'inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/40 bg-black/45 text-white backdrop-blur transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+                    'inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/40 bg-black/45 text-white backdrop-blur-sm transition-colors hover:bg-black/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70',
                     className,
                 )}
             >

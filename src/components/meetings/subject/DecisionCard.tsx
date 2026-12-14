@@ -88,7 +88,7 @@ export function DecisionCard({ decision, locale, onView, collapsible = false, cl
                     type="button"
                     onClick={() => setOpen(value => !value)}
                     aria-expanded={open}
-                    className="flex w-full items-center gap-2.5 px-4 py-3 text-left transition-colors hover:bg-foreground/[0.03] lg:hidden"
+                    className="flex w-full items-center gap-2.5 px-4 py-3 text-left transition-colors hover:bg-foreground/3 lg:hidden"
                 >
                     <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">{head}</span>
                     <ChevronDown
@@ -120,7 +120,7 @@ export function DecisionCard({ decision, locale, onView, collapsible = false, cl
                                     <dt className="text-[10.5px] font-semibold uppercase tracking-[.04em] text-muted-foreground">
                                         {fact.label}
                                     </dt>
-                                    <dd className="mt-0.5 break-words text-[12.5px] tabular-nums">{fact.value}</dd>
+                                    <dd className="mt-0.5 wrap-break-word text-[12.5px] tabular-nums">{fact.value}</dd>
                                 </div>
                             ))}
                         </dl>
@@ -130,7 +130,7 @@ export function DecisionCard({ decision, locale, onView, collapsible = false, cl
                         <button
                             type="button"
                             onClick={onView}
-                            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] bg-[hsl(var(--orange-deep))] px-3 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+                            className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] bg-orange-deep px-3 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
                         >
                             <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />
                             {t("viewDecision")}

@@ -40,7 +40,7 @@ export default function PlanView({ overview, regulationData, focusId, href, back
                             id={planCardElementId(card.id)}
                             className={cn(cardClass, "flex scroll-mt-4 flex-col gap-2 p-5", card.id === focusId && "border-[#c2410c] ring-2 ring-[#c2410c]/30")}
                         >
-                            <h2 className={cn(headingClass, "!text-xl")}>{card.title}</h2>
+                            <h2 className={cn(headingClass, "text-xl!")}>{card.title}</h2>
                             <MarkdownContent
                                 content={card.body}
                                 className="text-[17px] leading-relaxed text-stone-700"

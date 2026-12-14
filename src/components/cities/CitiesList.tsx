@@ -34,7 +34,7 @@ export function CitiesList({ cities }: CitiesListProps) {
                     placeholder={t('searchPlaceholder')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="flex-grow mr-4"
+                    className="grow mr-4"
                 />
                 {session?.user?.isSuperAdmin && (
                     <FormSheet FormComponent={CityForm} formProps={{}} title={t('addCity')} type="add" />

@@ -81,13 +81,13 @@ export function SearchInputPill({
         <label
             style={style}
             className={cn(
-                "group flex flex-1 items-center rounded-2xl border focus-within:ring-2 focus-within:ring-[hsl(var(--orange))]/25",
+                "group flex flex-1 items-center rounded-2xl border focus-within:ring-2 focus-within:ring-orange/25",
                 sizeStyles.wrapper,
                 disabled && "opacity-60",
                 className,
             )}
         >
-            <SearchSpinIcon className={cn("shrink-0 text-[hsl(var(--orange))]", sizeStyles.icon)} />
+            <SearchSpinIcon className={cn("shrink-0 text-orange", sizeStyles.icon)} />
             <input
                 ref={ref}
                 autoFocus={autoFocus}
@@ -102,7 +102,7 @@ export function SearchInputPill({
                 aria-autocomplete={combobox ? "list" : undefined}
                 aria-activedescendant={combobox?.activeOptionId}
                 className={cn(
-                    "w-full bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 disabled:cursor-not-allowed",
+                    "w-full bg-transparent text-foreground outline-hidden placeholder:text-muted-foreground/70 disabled:cursor-not-allowed",
                     sizeStyles.input,
                 )}
                 placeholder={placeholder}

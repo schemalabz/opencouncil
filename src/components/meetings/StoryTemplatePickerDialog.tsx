@@ -104,7 +104,7 @@ export default function StoryTemplatePickerDialog({
                                     <span className="text-sm font-medium">{meta.name}</span>
                                     <span className="text-xs text-muted-foreground">{meta.description}</span>
                                 </div>
-                                <div className="relative overflow-hidden rounded-md border bg-muted shadow-sm mx-auto mt-3 w-[292px] h-[518px] md:w-[302px] md:h-[538px]">
+                                <div className="relative overflow-hidden rounded-md border bg-muted shadow-xs mx-auto mt-3 w-[292px] h-[518px] md:w-[302px] md:h-[538px]">
                                     <div
                                         className="origin-top-left scale-[0.27] md:scale-[0.28]"
                                         style={{ width: STORY_WIDTH, height: STORY_HEIGHT }}
@@ -116,7 +116,7 @@ export default function StoryTemplatePickerDialog({
                                         disabled={downloading !== null}
                                         variant="outline"
                                         size="sm"
-                                        className="absolute top-2 left-1/2 -translate-x-1/2 h-7 bg-background/50 backdrop-blur-sm border-foreground/20 text-foreground/80 shadow-sm hover:bg-background/80 hover:text-foreground"
+                                        className="absolute top-2 left-1/2 -translate-x-1/2 h-7 bg-background/50 backdrop-blur-xs border-foreground/20 text-foreground/80 shadow-xs hover:bg-background/80 hover:text-foreground"
                                     >
                                         {isDownloading ? (
                                             <Loader2 className="w-3 h-3 mr-1.5 animate-spin" />

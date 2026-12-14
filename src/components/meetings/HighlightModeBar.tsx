@@ -155,7 +155,7 @@ export function HighlightModeBar() {
                         <div className="flex items-center space-x-1">
                           <span className="font-medium text-sm">{editingHighlight.name}</span>
                           {hasUnsavedChanges && (
-                            <div className="h-1.5 w-1.5 bg-red-500 rounded-full shadow-sm" title={t('modeBar.unsavedChanges')} />
+                            <div className="h-1.5 w-1.5 bg-red-500 rounded-full shadow-xs" title={t('modeBar.unsavedChanges')} />
                           )}
                           <Button
                             size="sm"

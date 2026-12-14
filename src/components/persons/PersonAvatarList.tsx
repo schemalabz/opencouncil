@@ -160,7 +160,7 @@ export function PersonAvatarList({
        white: on anything tinted it turns into a halo around every circle. Surfaces that are not
        the card declare their own colour in `--avatar-ring`. The "+N" chip has the same job and
        takes a translucent tint instead of a fill, which composites on whatever is behind it. */
-    const stackedItem = "rounded-full ring-2 ring-[color:var(--avatar-ring,hsl(var(--card)))] transition-[transform,opacity,box-shadow] duration-300 ease-out group-hover/avatars:opacity-50 hover:!opacity-100 hover:z-30 hover:-translate-y-1 hover:scale-110 hover:shadow-md";
+    const stackedItem = "rounded-full ring-2 ring-(--avatar-ring,hsl(var(--card))) transition-[transform,translate,scale,opacity,box-shadow] duration-300 ease-out group-hover/avatars:opacity-50 hover:opacity-100! hover:z-30 hover:-translate-y-1 hover:scale-110 hover:shadow-md";
 
     const content = (
         <div
@@ -221,7 +221,7 @@ export function PersonAvatarList({
             <div className={cn("relative", className)}>
                 {content}
                 <div className={cn(
-                    "absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-card to-transparent z-10 pointer-events-none transition-opacity duration-300",
+                    "absolute right-0 top-0 bottom-0 w-8 bg-linear-to-l/srgb from-card to-transparent z-10 pointer-events-none transition-opacity duration-300",
                     isHovered ? "opacity-0" : "opacity-100"
                 )} />
             </div>

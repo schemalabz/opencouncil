@@ -149,7 +149,7 @@ export function TopicsTable({ initialTopics: topics, defaultRealm }: TopicsTable
                                         return (
                                             <TableRow
                                                 key={topic.id}
-                                                className={topic.deprecated ? "bg-amber-50 dark:bg-amber-950/30" : undefined}
+                                                className={topic.deprecated ? "bg-amber-50" : undefined}
                                             >
                                                 <TableCell>
                                                     <div

@@ -22,7 +22,7 @@ const AddHighlightButton = () => {
       {editingHighlight && (
         <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
           <div className="flex items-center space-x-2 text-sm text-amber-800">
-            <Clock className="h-4 w-4 flex-shrink-0" />
+            <Clock className="h-4 w-4 shrink-0" />
             <span className="font-medium">{t('highlightCard.currentlyEditing')}</span>
             <span className="font-semibold truncate">{editingHighlight.name}</span>
           </div>

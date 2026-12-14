@@ -161,7 +161,7 @@ export default function AdminQrPage() {
                         </Button>
                     </form>
                     {error && (
-                        <div className="mt-4 text-sm text-destructive bg-destructive/10 border border-destructive rounded px-3 py-2">
+                        <div className="mt-4 text-sm text-destructive bg-destructive/10 border border-destructive rounded-[4px] px-3 py-2">
                             {error}
                         </div>
                     )}

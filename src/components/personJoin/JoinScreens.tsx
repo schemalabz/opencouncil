@@ -78,7 +78,7 @@ function NotificationsInvite({ cityId }: { cityId: string }) {
         <section className={cn(surfaceCardClass, 'mt-6 p-4')} aria-labelledby={titleId}>
             <Eyebrow className="block">{t('done.notifyEyebrow')}</Eyebrow>
             {/* globals.css centres every h2 outside `.prose` and forces 24px, so both are overridden here. */}
-            <h2 id={titleId} className="mt-2 !text-left !text-[22px] font-normal leading-tight tracking-[-0.01em]">{t('done.notifyTitle')}</h2>
+            <h2 id={titleId} className="mt-2 text-left! text-[22px]! font-normal leading-tight tracking-[-0.01em]">{t('done.notifyTitle')}</h2>
             <p className="mt-2 text-[15px] leading-[1.45] text-muted-foreground">{t('done.notifyBody')}</p>
             <CtaButton
                 href={`/${cityId}/notifications?step=2`}
@@ -112,11 +112,11 @@ export function JoinProblem(
             <h1 className="mt-6 text-[26px] font-normal leading-tight tracking-[-0.01em] lg:text-[30px]">
                 {props.kind === 'used' ? t('problem.usedTitle') : t('problem.invalidTitle')}
             </h1>
-            <p className="mt-3 text-[16px] leading-[1.5] text-muted-foreground">
+            <p className="mt-3 text-[16px] leading-normal text-muted-foreground">
                 {props.kind === 'used' ? t('problem.used', { name: props.person.name }) : t('problem.invalid')}
             </p>
             {props.kind === 'used' && !props.own && (
-                <p className="mt-2 text-[16px] leading-[1.5] text-muted-foreground">{t('problem.usedHelp')}</p>
+                <p className="mt-2 text-[16px] leading-normal text-muted-foreground">{t('problem.usedHelp')}</p>
             )}
             {props.kind === 'used' && props.own && (
                 <Button asChild variant="outline" className="mt-8 h-12 w-full text-[15px] sm:w-auto sm:min-w-[220px]">

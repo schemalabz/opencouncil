@@ -72,7 +72,7 @@ export default async function McpPage(props: { params: Promise<{ locale: string 
                 <p className="text-sm font-medium text-muted-foreground">{t("url.label")}</p>
                 {/* Stacked below sm: the address and the button side by side leave
                     too little width for the URL, which then breaks mid-token. */}
-                <div className="mt-3 rounded-xl border p-3.5 shadow-sm sm:flex sm:items-center sm:gap-3 sm:py-2.5 sm:pl-5 sm:pr-2.5">
+                <div className="mt-3 rounded-xl border p-3.5 shadow-xs sm:flex sm:items-center sm:gap-3 sm:py-2.5 sm:pl-5 sm:pr-2.5">
                     <code className="block min-w-0 flex-1 break-all font-mono text-base text-foreground sm:text-lg">
                         {serverUrl}
                     </code>
@@ -89,7 +89,7 @@ export default async function McpPage(props: { params: Promise<{ locale: string 
 
             {/* what it is for, once the reader knows how to get it */}
             <section className="mt-20 border-t pt-14">
-                <h2 className="!text-left !text-2xl !font-bold tracking-tight sm:!text-3xl">
+                <h2 className="text-left! text-2xl! font-bold! tracking-tight sm:text-3xl!">
                     {t("examples.title")}
                 </h2>
                 <p className="mt-3 leading-relaxed text-muted-foreground">{t("examples.lead")}</p>
@@ -109,7 +109,7 @@ export default async function McpPage(props: { params: Promise<{ locale: string 
 
             {/* personal access */}
             <section className="mt-16 rounded-2xl bg-[#14110D] p-6 text-white sm:p-8">
-                <h2 className="!text-left !text-2xl !font-bold tracking-tight text-white sm:!text-3xl">
+                <h2 className="text-left! text-2xl! font-bold! tracking-tight text-white sm:text-3xl!">
                     {t("tokens.title")}
                 </h2>
                 <p className="mt-3 leading-relaxed text-white/70">{t("tokens.description")}</p>

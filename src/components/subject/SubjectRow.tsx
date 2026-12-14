@@ -115,7 +115,7 @@ export function SubjectRow({ subject, city, meeting, showContext = true, pending
                 )}
             >
                 {isLoading && (
-                    <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-background/90 backdrop-blur-sm">
+                    <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-background/90 backdrop-blur-xs">
                         <Loader2 className="h-6 w-6 animate-spin text-primary" />
                     </div>
                 )}
@@ -170,7 +170,7 @@ export function SubjectRow({ subject, city, meeting, showContext = true, pending
                                 )}
                             </div>
 
-                            <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug transition-colors duration-300 group-hover/row:text-[hsl(var(--orange))] sm:text-base">
+                            <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug transition-colors duration-300 group-hover/row:text-orange sm:text-base sm:leading-6">
                                 {subjectTitle(subject, localize)}
                             </h3>
 

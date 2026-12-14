@@ -73,7 +73,7 @@ export function SubjectCardContent({
                             size={compact ? 'sm' : 'md'}
                             className="transition-colors duration-300"
                         />
-                        <CardTitle className={cn("text-sm sm:text-base line-clamp-2 flex-1 group-hover/card:text-accent-foreground transition-colors duration-300", compact && "sm:text-sm")}>
+                        <CardTitle className={cn("text-sm sm:text-base sm:leading-6 line-clamp-2 flex-1 group-hover/card:text-accent-foreground transition-colors duration-300", compact && "sm:text-sm sm:leading-5")}>
                             {title}
                         </CardTitle>
                     </div>

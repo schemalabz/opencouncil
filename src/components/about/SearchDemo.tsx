@@ -16,10 +16,10 @@ export default function SearchDemo({ realm }: { realm: Realm }) {
             <div className="bg-white p-3 md:p-4">
                 {/* Search bar */}
                 <div className="flex items-center gap-2 rounded-lg border border-border bg-gray-50/80 px-3 py-2 mb-4">
-                    <Search className="h-4 w-4 text-muted-foreground/50 flex-shrink-0" />
+                    <Search className="h-4 w-4 text-muted-foreground/50 shrink-0" />
                     <span className="text-sm text-foreground">{tScenario('query')}</span>
                     <div className="ml-auto flex items-center gap-1.5">
-                        <span className="text-[10px] text-muted-foreground bg-white border border-border/60 rounded px-1.5 py-0.5">{t('allMunicipalities')}</span>
+                        <span className="text-[10px] text-muted-foreground bg-white border border-border/60 rounded-[4px] px-1.5 py-0.5">{t('allMunicipalities')}</span>
                     </div>
                 </div>
 

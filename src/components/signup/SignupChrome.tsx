@@ -54,7 +54,7 @@ export function SignupProgress({ step, total, label }: { step: number; total: nu
                     key={i}
                     className={cn(
                         'h-[3px] flex-1 rounded-full transition-colors',
-                        i < step ? 'bg-[hsl(var(--orange))]' : 'bg-border',
+                        i < step ? 'bg-orange' : 'bg-border',
                     )}
                     aria-hidden
                 />
@@ -87,7 +87,7 @@ export function StepHeading({
             {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
             {leading}
             <h1 className="text-[30px] font-normal leading-none tracking-[-0.02em] lg:text-[36px]">{title}</h1>
-            <p className="text-[15px] leading-[1.45] text-muted-foreground lg:text-base">{lead}</p>
+            <p className="text-[15px] leading-[1.45] text-muted-foreground lg:text-base lg:leading-6">{lead}</p>
         </div>
     );
 }
@@ -166,7 +166,7 @@ export function SignupFooter({
     return (
         <div
             className={cn(
-                'z-10 border-t border-border bg-background/90 backdrop-blur lg:static lg:mx-0 lg:mt-10 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none',
+                'z-10 border-t border-border bg-background/90 backdrop-blur-sm lg:static lg:mx-0 lg:mt-10 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none',
                 pinned
                     ? 'fixed inset-x-0 bottom-0 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
                     : 'sticky bottom-0 -mx-4 mt-6 px-4 py-3',

@@ -187,7 +187,7 @@ function CitationText({ text, urls }: { text: string, urls: string[] | null | un
                                 onClick={() => {
                                     window.open(urls[index], '_blank', 'noopener,noreferrer')
                                 }}
-                                className="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-medium bg-muted/50 hover:bg-muted rounded text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                                className="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-medium bg-muted/50 hover:bg-muted rounded-[4px] text-muted-foreground hover:text-primary transition-colors cursor-pointer"
                                 title={urls[index]}
                             >
                                 {part}

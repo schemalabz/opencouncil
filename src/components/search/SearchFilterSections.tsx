@@ -353,7 +353,7 @@ export default function SearchFilterSections({
 
                 contentClassName lifts the calendar over the filter overlay. The calendar is
                 portalled to the body, so it is a sibling of the overlay rather than a child, and
-                its own z-50 puts it under the opaque z-[60] overlay. It opened invisibly there,
+                its own z-50 puts it under the opaque z-60 overlay. It opened invisibly there,
                 and it froze the panel with it: a modal popover takes pointer events off the body
                 for as long as it is open. */}
             <div className="mt-5 border-t border-border pt-4">
@@ -384,7 +384,7 @@ export default function SearchFilterSections({
                     numberOfMonths={1}
                     disabled={date => date > new Date()}
                     className="mt-2.5 h-10 text-sm"
-                    contentClassName="z-[70]"
+                    contentClassName="z-70"
                 />
             </div>
         </div>
