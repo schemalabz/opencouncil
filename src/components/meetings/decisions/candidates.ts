@@ -88,9 +88,11 @@ export interface MeetingDocumentQueues<C> {
  * that holds a disputed ΑΔΑ, and the tray without the candidates that those
  * conflicts already show. A proposal sits on its subject's row and is neither.
  *
- * The meeting's decisions page and the decisions overview both count a
- * meeting's waiting documents with this function, so the two pages cannot
- * disagree about the same meeting.
+ * The meeting's decisions page and the decisions overview both route a
+ * meeting's waiting documents with this function. Given the same candidates
+ * and subjects, the two pages cannot disagree about which documents of the
+ * meeting are conflicts and which wait. The one exception is in
+ * deriveMeetingDocuments.
  */
 export function meetingDocumentQueues<C extends RoutableCandidate & { id: string }, S extends RoutableSubject>(
     candidates: readonly C[],
@@ -110,8 +112,9 @@ export function meetingDocumentQueues<C extends RoutableCandidate & { id: string
 /**
  * `meetingDocumentQueues` over the subjects a meeting's decisions page lists:
  * its record subjects (`isRecordSubject`), withdrawn ones included. The page
- * calls this, and a test that compares another count with the page's calls
- * it too, so the test cannot drift from what the page passes.
+ * calls this. The integration test that compares the overview with the page
+ * calls it too, so the test filters subjects as the page does; it loads its
+ * own candidates and subjects. See `meetingDocumentQueues` for the parity.
  */
 export function meetingPageQueues<
     C extends RoutableCandidate & { id: string },

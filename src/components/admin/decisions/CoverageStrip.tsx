@@ -20,8 +20,10 @@ export const BAND_CLASS = {
  * subject for which the poll found no act are not the same thing, so they get
  * different colours. "No act found" covers only the Diavgeia units we poll,
  * and the explanation says so. The bar is a tooltip trigger that takes focus,
- * so every band explains itself to a mouse, a keyboard and a touch alike, and
- * the bar needs no ledger of counts beside it.
+ * so every band explains itself on hover and on keyboard focus. A touch does
+ * not open the tooltip (Radix ignores touch pointers on a trigger), so on a
+ * touch screen the explanation is out of reach. The counts stay in the bar's
+ * aria-label.
  */
 export function CoverageStrip({ coverage, surplus = 0, className }: {
     coverage: CoverageMeasures;

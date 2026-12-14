@@ -47,7 +47,8 @@ export interface AdaHolder {
  * The holder of a candidate's ΑΔΑ when that holding is a conflict: a subject
  * other than the one the candidate suggests holds it. A holder that is the
  * suggested subject is a stale claim (an admin linked it by hand), not a
- * conflict. The meeting page and the decisions overview both decide with this.
+ * conflict. The meeting page and the decisions overview both decide with this
+ * (see `meetingDocumentQueues` for the parity).
  */
 export function conflictingHolder<H extends { subjectId: string }>(
     holder: H | undefined, suggestedSubjectId: string | null,

@@ -57,7 +57,7 @@ export async function getUnresolvedCandidatesForMeeting(cityId: string, meetingI
 /**
  * The decisions that hold any of these ΑΔΑ, in any city: an admin can type
  * any ΑΔΑ on a decision. The meeting page and the decisions overview both
- * look holders up here, so a holder that one finds the other finds too.
+ * look holders up here (see `meetingDocumentQueues` for the parity).
  */
 export async function findAdaHolders(adas: readonly string[]): Promise<AdaHolder[]> {
     if (adas.length === 0) return [];

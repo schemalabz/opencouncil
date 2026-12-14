@@ -264,18 +264,18 @@ export interface MeetingDocuments {
  * The documents waiting on every meeting of the facts, by meetingKey. A
  * meeting with nothing waiting has no entry.
  *
- * Each meeting is routed with meetingDocumentQueues, the function its own
- * decisions page routes with, over the rows that page loads: every unplaced
- * queue candidate (unread ones included), in the page's publishDate, ΑΔΑ
- * order. So the two pages cannot disagree about a meeting's conflicts. The
- * overview counts a proposal as unplaced: the meeting page shows it on its
- * subject's row, and it is still work that waits for a person.
+ * Each meeting is routed with meetingDocumentQueues, which states the parity
+ * with the meeting's decisions page, over the rows that page loads: every
+ * unplaced queue candidate (unread ones included), in the page's publishDate,
+ * ΑΔΑ order. The overview counts a proposal as unplaced: the meeting page
+ * shows it on its subject's row, and it is still work that waits for a person.
  *
- * One addition the meeting page does not have: a claim recorded on a document
- * that is already assigned (see getConflictingCandidates). The meeting page
- * cannot show it, because it loads unassigned documents only. Only the
- * overview's reassign flow resolves it, so the overview adds it as a conflict
- * of the claiming subject's meeting. The two pages differ by these claims.
+ * The exception to the rule that the two pages cannot disagree: a claim
+ * recorded on a document that is already assigned (see
+ * getConflictingCandidates). The meeting page cannot show it, because it loads
+ * unassigned documents only. Only the overview's reassign flow resolves it, so
+ * the overview adds it as a conflict of the claiming subject's meeting. The two
+ * pages differ by these claims.
  */
 export function deriveMeetingDocuments(
     facts: DecisionFacts, claims: CandidateConflict[],

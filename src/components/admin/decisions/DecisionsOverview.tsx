@@ -14,12 +14,6 @@ import { CityRow, type OpenRequest } from './CityRow';
 import { BAND_CLASS, CoverageStrip } from './CoverageStrip';
 
 /**
- * The decisions overview: subjects converging with Diavgeia documents, then one
- * row per city sorted by how badly a human is needed. Everything below a row
- * loads on expansion; all actions except conflict resolution link out to the
- * per-meeting decisions page.
- */
-/**
  * The shortest time between two refreshes. A reader can switch windows many
  * times in a few seconds; each refresh derives every city again on the server.
  */
@@ -30,6 +24,12 @@ const LEGEND_VALUE: Record<CoverageBand, string> = {
     ourGap: 'text-amber-700', theirGap: 'text-muted-foreground',
 };
 
+/**
+ * The decisions overview: subjects converging with Diavgeia documents, then one
+ * row per city sorted by how badly a human is needed. Everything below a row
+ * loads on expansion; all actions except conflict resolution link out to the
+ * per-meeting decisions page.
+ */
 export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) {
     const t = useTranslations('admin.decisionsOverview');
     const locale = useLocale();
