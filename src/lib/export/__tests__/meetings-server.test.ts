@@ -7,6 +7,8 @@ jest.mock('@/lib/db/meetings', () => ({ getCouncilMeeting: (...a: unknown[]) => 
 jest.mock('@/lib/db/transcript', () => ({ getTranscript: (...a: unknown[]) => mockGetTranscript(...a) }));
 jest.mock('@/lib/db/cities', () => ({ getCity: (...a: unknown[]) => mockGetCity(...a) }));
 jest.mock('@/lib/db/people', () => ({ getPeopleOfCityForContent: (...a: unknown[]) => mockGetPeopleOfCityForContent(...a) }));
+// The transcript reads no minutes. The mock keeps the database client out of this suite.
+jest.mock('@/lib/minutes/getMinutesData', () => ({ getMinutesData: jest.fn() }));
 // The real catalog of the locale the code asks for.
 jest.mock('next-intl/server', () => ({
     getTranslations: (o: { locale: string; namespace: string }) =>
