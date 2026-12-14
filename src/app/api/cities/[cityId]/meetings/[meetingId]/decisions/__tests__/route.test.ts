@@ -3,27 +3,25 @@
 jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
 jest.mock('@/auth', () => ({ auth: jest.fn().mockResolvedValue({ user: { id: 'u1' } }) }));
 jest.mock('@/lib/auth', () => ({ getCurrentUser: jest.fn(), withUserAuthorizedToEdit: jest.fn() }));
-jest.mock('@/lib/db/decisions', () => ({
-    clearExtractedDataForMeeting: jest.fn(),
-    resetExtractionForSubject: jest.fn(),
-}));
+jest.mock('@/lib/db/decisions', () => ({ clearExtractedDataForMeeting: jest.fn() }));
 jest.mock('@/lib/db/decisionLinks', () => ({
     saveDecision: jest.fn().mockResolvedValue({ id: 'd1' }),
     linkCandidate: jest.fn(),
     unlinkDecision: jest.fn(),
-    requireSubjectInMeeting: jest.fn(),
+    resetReading: jest.fn(),
 }));
 jest.mock('@/lib/db/decisionCandidates', () => ({ dismissCandidate: jest.fn() }));
-jest.mock('@/lib/derivation/persist', () => ({}));
+jest.mock('@/lib/derivation/rederive', () => ({ rederiveMeetingOnRequest: jest.fn() }));
 jest.mock('@/lib/db/meetingDecisionsView', () => ({ getMeetingDecisionsView: jest.fn() }));
 
 import { DELETE, GET, POST, PUT } from '@/app/api/cities/[cityId]/meetings/[meetingId]/decisions/route';
-import { withUserAuthorizedToEdit } from '@/lib/auth';
+import { getCurrentUser, withUserAuthorizedToEdit } from '@/lib/auth';
 import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors';
-import { saveDecision, unlinkDecision } from '@/lib/db/decisionLinks';
+import { resetReading, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks';
 import { dismissCandidate } from '@/lib/db/decisionCandidates';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
+import { rederiveMeetingOnRequest } from '@/lib/derivation/rederive';
 
 const put = (pdfUrl: string) => PUT(
     new Request('http://localhost/api/cities/athens/meetings/m1/decisions', {
@@ -93,6 +91,67 @@ describe('POST decisions write failures', () => {
         expect(await response.json()).toEqual({ error: 'Failed to run the decision action' });
         expect(consoleError).toHaveBeenCalled();
         consoleError.mockRestore();
+    });
+});
+
+describe('POST resetExtraction', () => {
+    const reset = () => POST(
+        new Request('http://localhost/api/cities/athens/meetings/m1/decisions', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'resetExtraction', subjectId: 's1' }),
+        }),
+        { params: Promise.resolve({ cityId: 'athens', meetingId: 'm1' }) },
+    );
+
+    beforeEach(() => jest.clearAllMocks());
+
+    it('clears the reading of the subject of the meeting, for a superadmin', async () => {
+        jest.mocked(getCurrentUser).mockResolvedValue({ isSuperAdmin: true } as Awaited<ReturnType<typeof getCurrentUser>>);
+
+        expect((await reset()).status).toBe(200);
+        expect(resetReading).toHaveBeenCalledWith('athens', 'm1', 's1');
+    });
+
+    it('is refused to an administrator of the city', async () => {
+        jest.mocked(getCurrentUser).mockResolvedValue({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
+
+        expect((await reset()).status).toBe(403);
+        expect(resetReading).not.toHaveBeenCalled();
+    });
+
+    it('answers a subject outside the meeting with 404', async () => {
+        jest.mocked(getCurrentUser).mockResolvedValue({ isSuperAdmin: true } as Awaited<ReturnType<typeof getCurrentUser>>);
+        jest.mocked(resetReading).mockRejectedValueOnce(new DecisionWriteError({ code: 'subjectNotFound' }, 'Subject not found'));
+
+        expect((await reset()).status).toBe(404);
+    });
+});
+
+describe('POST rederive', () => {
+    const rederive = () => POST(
+        new Request('http://localhost/api/cities/athens/meetings/m1/decisions', { method: 'POST', body: JSON.stringify({ action: 'rederive' }) }),
+        { params: Promise.resolve({ cityId: 'athens', meetingId: 'm1' }) },
+    );
+
+    beforeEach(() => jest.clearAllMocks());
+
+    it('derives the meeting again and answers with the output, for a superadmin', async () => {
+        jest.mocked(getCurrentUser).mockResolvedValue({ isSuperAdmin: true } as Awaited<ReturnType<typeof getCurrentUser>>);
+        const output = { attendance: [], votes: [], rollCall: [], events: [], issues: [] };
+        jest.mocked(rederiveMeetingOnRequest).mockResolvedValue(output);
+
+        const response = await rederive();
+
+        expect(response.status).toBe(200);
+        expect(rederiveMeetingOnRequest).toHaveBeenCalledWith('athens', 'm1');
+        expect(await response.json()).toEqual(output);
+    });
+
+    it('is refused to an administrator of the city', async () => {
+        jest.mocked(getCurrentUser).mockResolvedValue({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
+
+        expect((await rederive()).status).toBe(403);
+        expect(rederiveMeetingOnRequest).not.toHaveBeenCalled();
     });
 });
 

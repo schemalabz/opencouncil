@@ -3,7 +3,7 @@
 import "server-only";
 import type { Decision, Prisma } from '@prisma/client';
 import prisma from './prisma';
-import { deleteDecision, replacesLinkedDocument, upsertDecision, type UpsertDecisionData } from './decisions';
+import { deleteDecision, replacesLinkedDocument, resetExtractionForSubject, upsertDecision, type UpsertDecisionData } from './decisions';
 import { assignCandidate, getBackedDecisionIds } from './decisionCandidates';
 import { DecisionWriteError, SUBJECT_HAS_DECISION_MESSAGE } from '@/lib/utils/decisionWriteCause';
 import { revalidateAfterResponse } from '@/lib/cache/afterResponse';
@@ -32,7 +32,7 @@ export async function getHeldDecision(subjectId: string): Promise<HeldDecision |
 
 const revalidateMeetings = (cityId: string) => revalidateAfterResponse({ tags: [`city:${cityId}:meetings`] });
 
-export async function requireSubjectInMeeting(cityId: string, meetingId: string, subjectId: string): Promise<void> {
+async function requireSubjectInMeeting(cityId: string, meetingId: string, subjectId: string): Promise<void> {
     const subject = await prisma.subject.findFirst({
         where: { id: subjectId, cityId, councilMeetingId: meetingId },
         select: { id: true },
@@ -105,4 +105,20 @@ export async function unlinkDecision(cityId: string, meetingId: string, subjectI
     await deleteDecision(subjectId);
     revalidateMeetings(cityId);
     return { candidateReturned: held?.candidateBacked ?? false };
+}
+
+/**
+ * Clear the reading of the decision that a subject holds: the text, the facts
+ * that the document states, and the attendance and the votes derived from it.
+ * The link stays, and a later poll of the meeting reads the document again.
+ * Answers with the decision, or with null for a subject that holds none: then
+ * nothing is cleared and nothing is derived.
+ */
+export async function resetReading(cityId: string, meetingId: string, subjectId: string): Promise<HeldDecision | null> {
+    await requireSubjectInMeeting(cityId, meetingId, subjectId);
+    const held = await getHeldDecision(subjectId);
+    if (!held) return null;
+    await resetExtractionForSubject(subjectId);
+    revalidateMeetings(cityId);
+    return held;
 }

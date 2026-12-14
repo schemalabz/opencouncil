@@ -5,10 +5,10 @@ jest.mock('next/cache', () => ({ revalidateTag: jest.fn(), revalidatePath: jest.
 
 import { revalidateTag } from 'next/cache'
 import prisma from '@/lib/db/prisma'
-import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks'
+import { getHeldDecision, linkCandidate, resetReading, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks'
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause'
 import { resetDatabase } from '../helpers/test-db'
-import { createCity, createMeeting, createSubject } from '../helpers/factories'
+import { createCity, createMeeting, createPerson, createSubject } from '../helpers/factories'
 
 const cityId = 'c1'
 
@@ -92,6 +92,55 @@ describe('unlinkDecision', () => {
 
     it('refuses a subject of another meeting', async () => {
         expect(await causeOf(unlinkDecision(cityId, 'm1', 'other'))).toEqual({ code: 'subjectNotFound' })
+    })
+})
+
+describe('resetReading', () => {
+    const readS1 = async () => {
+        await saveDecision(cityId, 'm1', { subjectId: 's1', pdfUrl: 'https://vrilissia.gr/171.pdf', decisionNumber: '171/2025' })
+        await prisma.decision.update({
+            where: { subjectId: 's1' },
+            data: { extraction: { voteResult: 'Ομόφωνα' }, extractorVersion: '4', voteResultPhrase: 'Ομόφωνα', declaredItemNumber: 1 },
+        })
+    }
+    /** A derived attendance row of a subject, as the derivation writes one for each subject of the order. */
+    const attendanceRow = async (subjectId: string) => {
+        const person = await createPerson(cityId, { name: 'Άννα Αλεξίου' })
+        await prisma.subjectAttendance.create({ data: { subjectId, personId: person.id, status: 'PRESENT', source: 'decision' } })
+    }
+    const rowsOf = (subjectId: string) => prisma.subjectAttendance.count({ where: { subjectId } })
+
+    it('clears the reading and the derived rows, keeps the link, and refreshes the cache', async () => {
+        await readS1()
+        await attendanceRow('s1')
+        jest.mocked(revalidateTag).mockClear()
+
+        expect(await resetReading(cityId, 'm1', 's1')).toMatchObject({ decisionNumber: '171/2025', pdfUrl: 'https://vrilissia.gr/171.pdf' })
+
+        expect(await prisma.decision.findUnique({ where: { subjectId: 's1' } })).toMatchObject({
+            pdfUrl: 'https://vrilissia.gr/171.pdf', decisionNumber: '171/2025',
+            extraction: null, extractorVersion: null, voteResultPhrase: null, declaredItemNumber: null,
+        })
+        expect(await rowsOf('s1')).toBe(0)
+        expect(revalidateTag).toHaveBeenCalledWith(`city:${cityId}:meetings`, 'max')
+    })
+
+    it('leaves a subject without a decision as it is', async () => {
+        await attendanceRow('s2')
+        jest.mocked(revalidateTag).mockClear()
+
+        expect(await resetReading(cityId, 'm1', 's2')).toBeNull()
+
+        expect(await rowsOf('s2')).toBe(1)
+        expect(revalidateTag).not.toHaveBeenCalled()
+    })
+
+    it('refuses a subject of another meeting, and clears nothing', async () => {
+        await readS1()
+
+        expect(await causeOf(resetReading(cityId, 'm2', 's1'))).toEqual({ code: 'subjectNotFound' })
+
+        expect(await prisma.decision.findUnique({ where: { subjectId: 's1' } })).toMatchObject({ extractorVersion: '4' })
     })
 })
 

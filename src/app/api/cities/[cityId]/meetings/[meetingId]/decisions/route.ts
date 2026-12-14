@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { getCurrentUser, withUserAuthorizedToEdit } from '@/lib/auth';
-import { clearExtractedDataForMeeting, resetExtractionForSubject } from '@/lib/db/decisions';
-import { linkCandidate, requireSubjectInMeeting, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks';
+import { clearExtractedDataForMeeting } from '@/lib/db/decisions';
+import { linkCandidate, resetReading, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks';
 import { dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
 import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
-import { deriveAndPersist } from '@/lib/derivation/persist';
+import { rederiveMeetingOnRequest } from '@/lib/derivation/rederive';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 import { revalidateTag } from 'next/cache';
 import { decisionActionSchema, decisionUpsertSchema } from '@/lib/zod-schemas/decision';
@@ -93,9 +93,9 @@ export async function POST(
 
         const body = decisionActionSchema.parse(await request.json().catch(() => null));
 
-        // Destructive extraction operations are superadmin-only; the city-admin
-        // tier only manages links (assign/dismiss, and PUT/DELETE above).
-        if (body.action === 'clearExtractedData' || body.action === 'resetExtraction') {
+        // The extraction operations and the re-derive on request are superadmin-only;
+        // the city-admin tier only manages links (assign/dismiss, and PUT/DELETE above).
+        if (body.action === 'clearExtractedData' || body.action === 'resetExtraction' || body.action === 'rederive') {
             const user = await getCurrentUser();
             if (!user?.isSuperAdmin) {
                 return NextResponse.json({ error: 'Superadmin required' }, { status: 403 });
@@ -111,7 +111,7 @@ export async function POST(
             case 'rederive':
                 // Replaces the meeting's derived attendance and vote rows from the
                 // facts already stored: no poll, no extraction, nothing fetched.
-                return NextResponse.json(await deriveAndPersist(params.cityId, params.meetingId));
+                return NextResponse.json(await rederiveMeetingOnRequest(params.cityId, params.meetingId));
             case 'assignCandidate': {
                 const session = await auth();
                 await linkCandidate(
@@ -128,9 +128,7 @@ export async function POST(
                 await undismissCandidate(params.cityId, params.meetingId, body.candidateId);
                 return NextResponse.json({ success: true });
             case 'resetExtraction':
-                await requireSubjectInMeeting(params.cityId, params.meetingId, body.subjectId);
-                await resetExtractionForSubject(body.subjectId);
-                revalidateTag(`city:${params.cityId}:meetings`, 'max');
+                await resetReading(params.cityId, params.meetingId, body.subjectId);
                 return NextResponse.json({ success: true });
         }
     } catch (error) {

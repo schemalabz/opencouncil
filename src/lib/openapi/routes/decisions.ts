@@ -42,7 +42,7 @@ export const decisionsPaths: Paths = {
         post: {
             summary: 'Act on the decisions of a meeting',
             description: 'Runs one action, chosen by `action`. Requires admin authorization for the city. '
-                + '`clearExtractedData` and `resetExtraction` also require superadmin access.',
+                + '`clearExtractedData`, `resetExtraction` and `rederive` also require superadmin access.',
             tags: ['Decisions'],
             security: sessionAuthRequirement,
             requestParams: { path: meetingIdParam },
