@@ -270,7 +270,7 @@
     "subtitle": "Πέντε άνθρωποι, χτίζουμε τεχνολογία για την τοπική δημοκρατία. Η OpenCouncil ΙΚΕ ανήκει εξ ολοκλήρου στη <link>Schema Labs</link>, μη κερδοσκοπική εταιρεία.",
     "openSource": {
       "title": "Ο κώδικάς μας είναι ανοιχτός",
-      "description": "Άδεια GPL v3. Κάθε γραμμή κώδικα είναι δημόσια.",
+      "description": "Άδεια AGPL v3. Κάθε γραμμή κώδικα είναι δημόσια.",
       "viewOnGithub": "Δείτε στο GitHub",
       "contributorsLastWeeks": "{count} contributors · Τελευταίες 12 εβδομάδες"
     },

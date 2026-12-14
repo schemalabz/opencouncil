@@ -137,12 +137,33 @@ describe('budget table', () => {
 });
 
 describe('technical description text', () => {
-    it('lets every collective body use the hours, and asks for a payment per quarter', async () => {
+    it('lets every collective body use the hours, and names the open-source software', async () => {
         const { document } = await parts(buildTechnicalDescriptionDoc(offer));
 
         expect(document).toContain('οποιουδήποτε συλλογικού οργάνου του δήμου');
-        expect(document).toContain('ανά τρίμηνο');
         expect(document).toContain('github.com/schemalabz/opencouncil');
+    });
+
+    it('asks for a payment per quarter from version 5', async () => {
+        const { document } = await parts(buildTechnicalDescriptionDoc({ ...offer, version: 5 }));
+
+        expect(document).toContain('ανά τρίμηνο');
+        expect(document).not.toContain('δύο ισόποσες δόσεις');
+    });
+
+    it('names one payment when a version 5 offer is too short for a second one', async () => {
+        const short = { ...offer, version: 5, endDate: new Date('2026-11-30') };
+        const { document } = await parts(buildTechnicalDescriptionDoc(short));
+
+        expect(document).toContain('σε μία δόση');
+        expect(document).not.toContain('ανά τρίμηνο');
+    });
+
+    it('keeps two payments for an offer of an earlier version', async () => {
+        const { document } = await parts(buildTechnicalDescriptionDoc({ ...offer, version: 4 }));
+
+        expect(document).toContain('δύο ισόποσες δόσεις');
+        expect(document).not.toContain('ανά τρίμηνο');
     });
 
     it('describes consultations as a feature, not as a pilot', async () => {

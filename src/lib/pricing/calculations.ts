@@ -10,6 +10,7 @@ import {
     getPlatformPricingTier,
     getCorrectnessPricing,
     getPhysicalPresencePricing,
+    getPaymentSchedule,
     SESSION_PROCESSING,
     PHYSICAL_PRESENCE_MINIMUM_CHARGE_HOURS,
     PRICING_CONSTANTS,
@@ -96,7 +97,7 @@ export function calculateOfferTotals(offer: OfferPricingInput): OfferTotals {
     const total = subtotal - discount;
 
     // Calculate payment plan
-    const paymentPlan = calculatePaymentPlan(offer.startDate, offer.endDate, total);
+    const paymentPlan = calculatePaymentPlan(offer.startDate, offer.endDate, total, paymentCount(months, offerVersion));
 
     return {
         months,
@@ -126,39 +127,40 @@ export function chargedPresenceMs(durationMs: number | null, minimumCharge: bool
 }
 
 /**
- * Calculate payment plan with due dates on Fridays
+ * Number of payments of an offer: two for the 'halves' schedule. For the
+ * 'quarterly' schedule, one per three months of the contract, rounded up, so
+ * that no payment covers more than three months.
  */
-function calculatePaymentPlan(startDate: Date, endDate: Date, totalAmount: number): { dueDate: Date; amount: number }[] {
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    const midPoint = new Date((start.getTime() + end.getTime()) / 2);
+export function paymentCount(months: number, version: number): number {
+    if (getPaymentSchedule(version) === 'halves') return PRICING_CONSTANTS.paymentSplits;
+    return Math.max(1, Math.ceil(months / PRICING_CONSTANTS.paymentQuarterMonths));
+}
 
-    // First payment date: Find Friday before midPoint - bufferDays
-    const firstPaymentDate = new Date(midPoint);
-    firstPaymentDate.setDate(firstPaymentDate.getDate() - PRICING_CONSTANTS.paymentBufferDays);
-    while (firstPaymentDate.getDay() !== 5) { // 5 = Friday
-        firstPaymentDate.setDate(firstPaymentDate.getDate() - 1);
-    }
+/**
+ * Calculate the payment plan. The contract period is split into `payments`
+ * equal periods. Each payment is due on the last Friday that is at least
+ * `paymentBufferDays` before the end of its period. The amounts are equal to
+ * the cent, and the last payment takes the remainder, so that they add up to
+ * the total.
+ */
+function calculatePaymentPlan(startDate: Date, endDate: Date, totalAmount: number, payments: number): { dueDate: Date; amount: number }[] {
+    const start = new Date(startDate).getTime();
+    const end = new Date(endDate).getTime();
+    const amount = Math.round((totalAmount / payments) * 100) / 100;
 
-    // Second payment date: Find Friday before endDate - bufferDays
-    const secondPaymentDate = new Date(end);
-    secondPaymentDate.setDate(secondPaymentDate.getDate() - PRICING_CONSTANTS.paymentBufferDays);
-    while (secondPaymentDate.getDay() !== 5) {
-        secondPaymentDate.setDate(secondPaymentDate.getDate() - 1);
-    }
-
-    const paymentAmount = totalAmount / PRICING_CONSTANTS.paymentSplits;
-
-    return [
-        {
-            dueDate: firstPaymentDate,
-            amount: paymentAmount
-        },
-        {
-            dueDate: secondPaymentDate,
-            amount: paymentAmount
+    return Array.from({ length: payments }, (_, i) => {
+        const isLast = i === payments - 1;
+        const dueDate = new Date(isLast ? end : start + ((end - start) * (i + 1)) / payments);
+        dueDate.setDate(dueDate.getDate() - PRICING_CONSTANTS.paymentBufferDays);
+        while (dueDate.getDay() !== 5) { // 5 = Friday
+            dueDate.setDate(dueDate.getDate() - 1);
         }
-    ];
+
+        return {
+            dueDate,
+            amount: isLast ? Math.round((totalAmount - amount * (payments - 1)) * 100) / 100 : amount,
+        };
+    });
 }
 
 /**

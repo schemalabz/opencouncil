@@ -376,7 +376,7 @@ export function OfferPdfDocument({
                                     Ψηφιοποίηση συνεδριάσεων
                                 </Text>
                                 <Text style={T.micro}>
-                                    {greekUpper(`Έως ${offer.hoursToIngest} ώρες συνεδριάσεων`)}
+                                    {greekUpper(`Έως ${offer.hoursToIngest} ώρες συνεδριάσεων, οποιουδήποτε συλλογικού οργάνου`)}
                                 </Text>
                             </View>
                         </View>
@@ -389,7 +389,7 @@ export function OfferPdfDocument({
                         ) : (
                             <Bullet>Αυτόματη διαδικασία · διορθώσεις κατόπιν αιτήματος</Bullet>
                         )}
-                        <Bullet>Ολοκλήρωση εντός 24 ωρών από τη διαθεσιμότητα του βίντεο</Bullet>
+                        <Bullet>Ολοκλήρωση εντός 12 ωρών από τη διαθεσιμότητα του βίντεο</Bullet>
                     </View>
                     <View style={{ flex: 1 }}>
                         <View
@@ -416,6 +416,7 @@ export function OfferPdfDocument({
                         <Bullet>Πρόσβαση σε απομαγνητοφωνήσεις, θέματα και συνόψεις</Bullet>
                         <Bullet>Στατιστικά παρατάξεων, ομιλητών και θεμάτων</Bullet>
                         <Bullet>Ενημερώσεις {G.demonym} μέσω SMS, WhatsApp και Email</Bullet>
+                        <Bullet>Διαβουλεύσεις κανονιστικών πράξεων με δημόσια σχόλια</Bullet>
                         <Bullet>Εξαγωγή βίντεο για τα social media</Bullet>
                         <Bullet>Εξαγωγή απομαγνητοφωνήσεων σε PDF</Bullet>
                         <Bullet>Αναζήτηση σε θέματα και απομαγνητοφωνήσεις</Bullet>
@@ -479,7 +480,7 @@ export function OfferPdfDocument({
                 <View style={{ marginTop: 18 }}>
                     <Text style={{ ...T.h3, marginBottom: 7 }}>Τεχνικές προδιαγραφές</Text>
                     <Bullet>Cloud στη Digital Ocean, με servers στην Ευρωπαϊκή Ένωση</Bullet>
-                    <Bullet>Whisper (OpenAI) και PyAnnote για την απομαγνητοφώνηση</Bullet>
+                    <Bullet>Scribe (ElevenLabs) και PyAnnote για την απομαγνητοφώνηση</Bullet>
                     <Bullet>Claude (Anthropic) για συνόψεις και εξαγωγή θεμάτων</Bullet>
                     <Bullet>Adaptive bitrate streaming μέσω mux.com, έως 720p</Bullet>
                     <Bullet>Διαθέσιμη σε όλους τους σύγχρονους περιηγητές</Bullet>

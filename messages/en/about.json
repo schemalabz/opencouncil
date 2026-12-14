@@ -270,7 +270,7 @@
     "subtitle": "Five people, building technology for local democracy. OpenCouncil P.C. is wholly owned by <link>Schema Labs</link>, a non-profit company.",
     "openSource": {
       "title": "Our code is open",
-      "description": "GPL v3 licence. Every line of code is public.",
+      "description": "AGPL v3 licence. Every line of code is public.",
       "viewOnGithub": "See it on GitHub",
       "contributorsLastWeeks": "{count} contributors · Last 12 weeks"
     },

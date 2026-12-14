@@ -22,6 +22,12 @@ export interface CorrectnessPricingVersion {
     readonly description: string;
 }
 
+export interface PaymentScheduleVersion {
+    readonly version: number;
+    /** 'halves': two payments. 'quarterly': one payment per three months of the contract. */
+    readonly schedule: 'halves' | 'quarterly';
+}
+
 export interface PhysicalPresencePricingVersion {
     readonly version: number;
     readonly pricePerHour: number; // in EUR
@@ -145,7 +151,16 @@ export const CORRECTNESS_GUARANTEE_PRICING: readonly CorrectnessPricingVersion[]
 /**
  * Current pricing version for new offers
  */
-export const CURRENT_OFFER_VERSION = 4 as const;
+export const CURRENT_OFFER_VERSION = 5 as const;
+
+/**
+ * Payment schedule by offer version. A signed contract fixes its schedule, so
+ * an offer keeps the schedule of the version that it was made with.
+ */
+export const PAYMENT_SCHEDULES: readonly PaymentScheduleVersion[] = [
+    { version: 1, schedule: 'halves' },
+    { version: 5, schedule: 'quarterly' },
+] as const;
 
 /**
  * Additional pricing constants
@@ -153,9 +168,11 @@ export const CURRENT_OFFER_VERSION = 4 as const;
 export const PRICING_CONSTANTS = {
     /** Currency code */
     currency: 'EUR',
-    /** Default payment plan splits */
+    /** Number of payments of the 'halves' schedule */
     paymentSplits: 2,
-    /** Days before period midpoint/end for payment due dates */
+    /** Months that one payment of the 'quarterly' schedule covers */
+    paymentQuarterMonths: 3,
+    /** Days before the end of a payment period for the payment due date */
     paymentBufferDays: 15
 } as const;
 
@@ -200,6 +217,19 @@ export function getCorrectnessPricing(version: number): CorrectnessPricingVersio
     }
 
     return pricing;
+}
+
+/**
+ * Get the payment schedule for a specific version
+ */
+export function getPaymentSchedule(version: number): PaymentScheduleVersion['schedule'] {
+    const entry = findPricingVersion(PAYMENT_SCHEDULES, version);
+
+    if (!entry) {
+        throw new Error(`No payment schedule found for version: ${version}`);
+    }
+
+    return entry.schedule;
 }
 
 /**

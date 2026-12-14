@@ -141,14 +141,15 @@ export const CORRECTNESS_GUARANTEE_PRICING: readonly CorrectnessPricingVersion[]
 - **Version 1** (Legacy): Correctness guarantee priced per meeting (€80/meeting). Physical presence €25/hour.
 - **Version 2**: Correctness guarantee priced per hour (€20/hour)
 - **Version 3**: Reduced correctness guarantee pricing (€11/hour)
-- **Version 4** (Current): Physical presence €50/hour
+- **Version 4**: Physical presence €50/hour
+- **Version 5** (Current): Payment per quarter. Earlier versions have two payments.
 
 ### Current Version
 
 The current version for new offers is defined in:
 
 ```typescript
-export const CURRENT_OFFER_VERSION = 4 as const;
+export const CURRENT_OFFER_VERSION = 5 as const;
 ```
 
 ## Usage
@@ -239,7 +240,7 @@ import {
 
 const defaultValues = {
   ingestionPerHourPrice: getSessionProcessingPrice(), // 9
-  version: CURRENT_OFFER_VERSION, // 4
+  version: CURRENT_OFFER_VERSION, // 5
   // ... other defaults
 };
 ```
@@ -305,10 +306,10 @@ The pricing system maintains backward compatibility by:
 
 ### Adding a Pricing Version
 
-Use a new offer version to change the correctness guarantee price or the physical presence price.
+Use a new offer version to change the correctness guarantee price, the physical presence price or the payment schedule.
 
 1. Increment `CURRENT_OFFER_VERSION`.
-2. Add an entry with the new version number to each price list that changes: `CORRECTNESS_GUARANTEE_PRICING` or `PHYSICAL_PRESENCE_PRICING`. A price list without an entry for the new version keeps its latest entry.
+2. Add an entry with the new version number to each list that changes: `CORRECTNESS_GUARANTEE_PRICING`, `PHYSICAL_PRESENCE_PRICING` or `PAYMENT_SCHEDULES`. A list without an entry for the new version keeps its latest entry.
 3. Add a test for the new version to `src/lib/pricing/__tests__/config.test.ts`.
 
 Existing offers keep their stored `version`. The admin form sets `CURRENT_OFFER_VERSION` on a new offer only. An edit of an existing offer does not change its version.
