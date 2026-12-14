@@ -32,13 +32,11 @@ export async function replaceAllInUtterances(
 
     // Scope to this meeting only — otherwise replace would touch utterances
     // in every other meeting in the city that happen to contain the term.
+    // No text filter in SQL: Postgres folds case differently from the editor
+    // (ILIKE does not match "ΓΗΣ" to "γης"), so literalReplaceAll decides.
     const candidates = await prisma.utterance.findMany({
         where: {
             speakerSegment: { cityId, meetingId },
-            text: {
-                contains: searchTerm,
-                mode: caseSensitive ? 'default' : 'insensitive',
-            },
         },
         select: { id: true, text: true },
         // Stable order keeps chunk boundaries deterministic.

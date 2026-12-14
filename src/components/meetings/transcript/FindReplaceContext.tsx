@@ -2,7 +2,7 @@
 
 import React, { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useCouncilMeetingData } from '../CouncilMeetingDataContext';
-import { escapeRegExp } from '@/lib/utils/findReplace';
+import { findPattern } from '@/lib/utils/findReplace';
 
 export type Match = {
     utteranceId: string;
@@ -82,7 +82,7 @@ export function FindReplaceProvider({ children }: { children: ReactNode }) {
         if (!isOpen || !searchTerm) {
             return { matches: flat, matchesByUtterance: byUtterance };
         }
-        const pattern = new RegExp(escapeRegExp(searchTerm), caseSensitive ? 'g' : 'gi');
+        const pattern = findPattern(searchTerm, caseSensitive);
         for (const segment of transcript) {
             for (const u of segment.utterances) {
                 pattern.lastIndex = 0;

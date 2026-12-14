@@ -11,6 +11,7 @@ jest.mock('@/lib/auth', () => ({
 import prisma from '@/lib/db/prisma'
 import { withUserAuthorizedToEdit } from '@/lib/auth'
 import { replaceAllInUtterances } from '@/lib/db/transcriptFindReplace'
+import { findPattern } from '@/lib/utils/findReplace'
 import { resetDatabase } from '../helpers/test-db'
 import {
     createCity,
@@ -106,6 +107,23 @@ describe('replaceAllInUtterances', () => {
         expect(result.occurrenceCount).toBe(2)
         const after = await prisma.utterance.findFirst({ where: { speakerSegmentId: segmentId } })
         expect(after?.text).toBe('Μαυρογεώργης μίλησε με τη Μαυρογεώργης')
+    })
+
+    test('replaces every match that the editor highlights, including an upper-case final sigma', async () => {
+        // The search term ends in ς and the stored text in Σ. Postgres ILIKE
+        // folds Σ to σ, so an SQL text filter missed this utterance.
+        const texts = ['ο ΜΑΥΡΟΓΙΩΡΓΗΣ μίλησε', 'και ο Μαυρογιωργης απάντησε', 'άλλο πρόσωπο εδώ']
+        for (const [i, text] of texts.entries()) {
+            await createUtterance(segmentId, { text, startTimestamp: i * 10, endTimestamp: i * 10 + 10 })
+        }
+        const highlighted = texts.reduce((n, t) => n + (t.match(findPattern('μαυρογιωργης', false))?.length ?? 0), 0)
+
+        const result = await replaceAllInUtterances(cityId, meetingId, 'μαυρογιωργης', 'Μαυρογεώργης', false)
+
+        expect(highlighted).toBe(2)
+        expect(result).toMatchObject({ utteranceCount: 2, occurrenceCount: highlighted })
+        const after = await prisma.utterance.findMany({ where: { speakerSegmentId: segmentId }, orderBy: { startTimestamp: 'asc' } })
+        expect(after.map(u => u.text)).toEqual(['ο Μαυρογεώργης μίλησε', 'και ο Μαυρογεώργης απάντησε', 'άλλο πρόσωπο εδώ'])
     })
 
     test('creates one UtteranceEdit audit row per changed utterance', async () => {

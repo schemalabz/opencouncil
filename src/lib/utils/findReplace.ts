@@ -7,6 +7,14 @@ export function escapeRegExp(s: string): string {
 }
 
 /**
+ * The one matcher of transcript find and replace: the editor highlights what
+ * it matches, and Replace All replaces what it matches.
+ */
+export function findPattern(searchTerm: string, caseSensitive: boolean): RegExp {
+    return new RegExp(escapeRegExp(searchTerm), caseSensitive ? 'g' : 'gi');
+}
+
+/**
  * Run a literal find-and-replace on `text`. The replacement is applied via
  * the function-form of `String.prototype.replace`, so `$&`, `$1`, `$$`, and
  * the rest of the replacement-string special tokens are NOT interpreted —
@@ -21,7 +29,7 @@ export function literalReplaceAll(
     caseSensitive: boolean,
 ): { text: string; count: number } {
     if (!searchTerm) return { text, count: 0 };
-    const pattern = new RegExp(escapeRegExp(searchTerm), caseSensitive ? 'g' : 'gi');
+    const pattern = findPattern(searchTerm, caseSensitive);
     let count = 0;
     const next = text.replace(pattern, () => {
         count++;
