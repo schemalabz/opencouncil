@@ -3,83 +3,20 @@
  * with `node --require` as `production:start` starts Next, and exports to a local
  * OTLP receiver in this process. Nothing reaches PostHog.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { createServer, request as httpRequest, type IncomingHttpHeaders, type Server } from 'node:http';
+import { request as httpRequest } from 'node:http';
 import { hostname } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { dirname, join } from 'node:path';
+import { type Child, type Export, get, kill, ROOT, startPreloaded, startReceiver, toObject, value, waitFor } from './helpers/telemetryHarness';
 
-const ROOT = resolve(__dirname, '../..');
-const TELEMETRY = join(ROOT, 'telemetry.cjs');
 const FIXTURE = join(__dirname, 'fixtures', 'telemetry.fixture.cjs');
 // PostHog drops a request over 2 MB whole.
 const POSTHOG_REQUEST_LIMIT = 2 * 1024 * 1024;
 
-interface OtlpValue { stringValue?: string; intValue?: string | number; doubleValue?: number; boolValue?: boolean }
-interface OtlpKeyValue { key: string; value: OtlpValue }
-interface OtlpLogRecord {
-    severityNumber: number;
-    severityText: string;
-    body: OtlpValue;
-    attributes?: OtlpKeyValue[];
-    traceId?: string;
-    spanId?: string;
-    eventName?: string;
-}
-interface OtlpExport {
-    resourceLogs: { resource: { attributes: OtlpKeyValue[] }; scopeLogs: { logRecords: OtlpLogRecord[] }[] }[];
-}
-interface Export { headers: IncomingHttpHeaders; raw: string; records: OtlpLogRecord[]; resource: Record<string, unknown> }
 interface LogRecord { body: string; severityText: string; traceId?: string; spanId?: string; eventName?: string; attributes: Record<string, unknown> }
 
-function value(v: OtlpValue): unknown {
-    if (v.stringValue !== undefined) return v.stringValue;
-    if (v.intValue !== undefined) return Number(v.intValue);
-    if (v.doubleValue !== undefined) return v.doubleValue;
-    if (v.boolValue !== undefined) return v.boolValue;
-    return undefined;
-}
-const toObject = (kvs: OtlpKeyValue[] = []) => Object.fromEntries(kvs.map(({ key, value: v }) => [key, value(v)]));
-
-/** A local OTLP logs receiver: keeps each export, gunzipped and parsed. */
-async function startReceiver(status = 200): Promise<{ server: Server; url: string; exports: Export[] }> {
-    const exports: Export[] = [];
-    const server = createServer((req, res) => {
-        const chunks: Buffer[] = [];
-        req.on('data', (c: Buffer) => chunks.push(c));
-        req.on('end', () => {
-            const body = Buffer.concat(chunks);
-            const raw = (req.headers['content-encoding'] === 'gzip' ? gunzipSync(body) : body).toString('utf8');
-            const parsed = JSON.parse(raw) as OtlpExport;
-            exports.push({
-                headers: req.headers,
-                raw,
-                records: parsed.resourceLogs.flatMap(r => r.scopeLogs.flatMap(s => s.logRecords)),
-                resource: toObject(parsed.resourceLogs[0]?.resource.attributes),
-            });
-            res.writeHead(status, { 'content-type': 'application/json' }).end('{}');
-        });
-    });
-    await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('no port');
-    return { server, url: `http://127.0.0.1:${address.port}/v1/logs`, exports };
-}
-
-interface Child { process: ChildProcess; stdout: () => string; stderr: () => string; exited: Promise<number | string | null> }
-
-function startFixture(env: Record<string, string | undefined>): Child {
-    let stdout = '';
-    let stderr = '';
-    const child = spawn(process.execPath, ['--require', TELEMETRY, FIXTURE], {
-        env: { PATH: process.env.PATH, NODE_ENV: 'production', NODE_OPTIONS: '--max-old-space-size=512', ...env },
-    });
-    child.stdout!.on('data', (c: Buffer) => { stdout += c.toString(); });
-    child.stderr!.on('data', (c: Buffer) => { stderr += c.toString(); });
-    const exited = new Promise<number | string | null>(r => child.on('exit', (code, signal) => r(code ?? signal)));
-    return { process: child, stdout: () => stdout, stderr: () => stderr, exited };
-}
+const startFixture = (env: Record<string, string | undefined>): Child => startPreloaded(FIXTURE, env);
 
 /**
  * Runs a start script of a package.json as it is written, from the directory of that
@@ -104,26 +41,6 @@ function startScript(directory: string, name: string, next: string, env: Record<
     return { process: shell, stdout: () => stdout, stderr: () => stderr, exited };
 }
 
-async function waitFor(check: () => boolean, ms = 5000): Promise<void> {
-    const end = Date.now() + ms;
-    while (!check()) {
-        if (Date.now() > end) throw new Error('timed out');
-        await new Promise(r => setTimeout(r, 20));
-    }
-}
-
-function get(port: number, path: string, headers: Record<string, string> = {}): Promise<{ status: number; body: string }> {
-    return new Promise((res, rej) => {
-        const req = httpRequest({ host: '127.0.0.1', port, path, headers }, response => {
-            let body = '';
-            response.on('data', c => { body += c; });
-            response.on('end', () => res({ status: response.statusCode ?? 0, body }));
-        });
-        req.on('error', rej);
-        req.end();
-    });
-}
-
 /** Starts a request, waits for its start line, then hangs up. */
 async function abandon(child: Child, port: number, path: string): Promise<void> {
     const request = httpRequest({ host: '127.0.0.1', port, path });
@@ -146,7 +63,6 @@ function records(exports: Export[]): LogRecord[] {
 }
 
 const TOKEN_ENV = { NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: 'phc_test' };
-const kill = (child: Child) => { if (child.process.exitCode === null) child.process.kill('SIGKILL'); };
 
 jest.setTimeout(30_000);
 

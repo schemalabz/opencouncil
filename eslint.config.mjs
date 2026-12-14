@@ -110,8 +110,8 @@ export default defineConfig([{
         "no-restricted-syntax": ["error", ...dateFormattingSelectors, ...zodNamespaceImportSelectors, useClientEnvSelector, ...consolePersonalDataSelectors],
     },
 }, {
-    // Plain CommonJS shared with the telemetry preload: the same check on console calls.
-    files: ["src/**/*.cjs", "telemetry.cjs"],
+    // Plain CommonJS shared with the telemetry preload, and the stall watchdog that it starts: the same check on console calls.
+    files: ["src/**/*.cjs", "telemetry.cjs", "stall-watchdog*.cjs"],
     rules: {
         "no-restricted-syntax": ["error", ...consolePersonalDataSelectors],
     },
