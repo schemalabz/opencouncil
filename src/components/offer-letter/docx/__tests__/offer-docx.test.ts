@@ -136,6 +136,23 @@ describe('budget table', () => {
     });
 });
 
+describe('technical description text', () => {
+    it('lets every collective body use the hours, and asks for a payment per quarter', async () => {
+        const { document } = await parts(buildTechnicalDescriptionDoc(offer));
+
+        expect(document).toContain('οποιουδήποτε συλλογικού οργάνου του δήμου');
+        expect(document).toContain('ανά τρίμηνο');
+        expect(document).toContain('github.com/schemalabz/opencouncil');
+    });
+
+    it('describes consultations as a feature, not as a pilot', async () => {
+        const { document } = await parts(buildTechnicalDescriptionDoc(offer));
+
+        expect(document).toContain('Διαβουλεύσεις κανονιστικών πράξεων');
+        expect(document).not.toContain('Πιλοτικ');
+    });
+});
+
 describe('one-hour minimum charge of physical presence', () => {
     const term = 'Ελάχιστη χρέωση μίας ώρας ανά συνεδρίαση';
     const withMinimum = { ...offer, physicalPresenceMinimumCharge: true } as Offer;

@@ -51,7 +51,7 @@ export async function buildFinancialOfferDoc(
     // Binding totals come from calculateOfferTotals so the stated contract
     // price matches the offer letter to the cent; lines are presentational.
     const { table, subtotal, totalWithVat } = buildBudgetTable(lines, FINANCIAL_LABELS, {
-        includePilotRow: false,
+        includeBundledRow: false,
         subtotal: calculateOfferTotals(offer).total,
     });
 
