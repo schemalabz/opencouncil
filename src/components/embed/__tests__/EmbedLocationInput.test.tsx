@@ -15,7 +15,7 @@ jest.mock('@/hooks/use-debounce', () => ({ useDebounce: <T,>(value: T) => value 
 const suggestions = jest.mocked(getPlaceSuggestions);
 const details = jest.mocked(getPlaceDetails);
 const prediction = { place_id: 'p1', description: 'Fira' };
-const limitMessage = 'Common.locationSearchUnavailable';
+const limitMessage = 'Common.locationSearchLimitExceeded';
 
 function search() {
     const onChange = jest.fn();
@@ -49,10 +49,10 @@ it('treats zero results as a successful empty search', async () => {
     expect(onChange).not.toHaveBeenCalled();
 });
 
-it('shows an ordinary search error when Google denies the request', async () => {
+it('shows the service unavailable message when Google denies the request', async () => {
     suggestions.mockResolvedValue({ success: true, data: { status: 'REQUEST_DENIED' } });
     const onChange = search();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Common.locationSearchGenericError');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Common.locationSearchUnavailable');
     expect(onChange).not.toHaveBeenCalled();
 });
 
@@ -64,9 +64,15 @@ it('shows a lookup-limit message when suggestions are refused', async () => {
 
 it('shows a lookup-limit message when resolving a selection is refused', async () => {
     suggestions.mockResolvedValue({ success: true, data: { status: 'OK', predictions: [prediction] } });
-    details.mockResolvedValue({ success: true, data: { status: 'OVER_QUERY_LIMIT' } });
+    let refuse!: () => void;
+    details.mockImplementationOnce(() => new Promise(resolve => {
+        refuse = () => resolve({ success: true, data: { status: 'OVER_QUERY_LIMIT' } });
+    }));
     const onChange = search();
     fireEvent.click(await screen.findByRole('button', { name: 'Fira' }));
+    expect(screen.getByRole('textbox')).toBeDisabled();
+    refuse();
     expect(await screen.findByRole('alert')).toHaveTextContent(limitMessage);
+    expect(screen.getByRole('textbox')).toBeEnabled();
     expect(onChange).not.toHaveBeenCalled();
 });

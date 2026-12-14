@@ -39,23 +39,25 @@ export function EmbedLocationInput({ cityName, value, onChange }: EmbedLocationI
     const [loading, setLoading] = useState(false);
     const [open, setOpen] = useState(false);
     const [selecting, setSelecting] = useState(false);
-    const [error, setError] = useState<'locationSearchUnavailable' | 'locationSearchGenericError' | 'locationDetailsUnavailable' | null>(null);
+    const [error, setError] = useState<'locationSearchLimitExceeded' | 'locationSearchUnavailable' | 'locationSearchGenericError' | 'locationDetailsUnavailable' | null>(null);
     const debounced = useDebounce(input, 300);
 
     useEffect(() => {
         let active = true;
-        if (input !== debounced || debounced.trim().length < 2) {
+        if (input.trim().length < 2) {
             setSuggestions([]);
             setLoading(false);
             return;
         }
+        if (input !== debounced) return;
         setLoading(true);
         getPlaceSuggestions(debounced, cityName)
             .then(res => {
                 if (!active) return;
                 setSuggestions(res.data);
                 setOpen(!res.error);
-                if (isRefusedLookup(res.error)) setError('locationSearchUnavailable');
+                if (isRefusedLookup(res.error)) setError('locationSearchLimitExceeded');
+                else if (res.error?.status === 'REQUEST_DENIED') setError('locationSearchUnavailable');
                 else setError(res.error ? 'locationSearchGenericError' : null);
             })
             .catch((error) => {
@@ -80,7 +82,7 @@ export function EmbedLocationInput({ cityName, value, onChange }: EmbedLocationI
         try {
             const details = await getPlaceDetails(suggestion.placeId);
             if (!details.ok) {
-                setError(details.reason === 'limitExceeded' ? 'locationSearchUnavailable' : 'locationDetailsUnavailable');
+                setError(details.reason === 'limitExceeded' ? 'locationSearchLimitExceeded' : 'locationDetailsUnavailable');
                 return;
             }
             onChange({ geohash: encodeGeohash(details.place.coordinates, 6), address: details.place.text });

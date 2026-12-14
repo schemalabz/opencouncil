@@ -98,7 +98,7 @@ describe('PlacePicker', () => {
     });
 
     it.each([
-        ['limitExceeded', 'locationSearchUnavailable'],
+        ['limitExceeded', 'places.locationSearchLimitExceeded'],
         ['unavailable', 'places.locateFailed'],
     ] as const)('shows the appropriate message for reverse geocoding failure %s', async (reason, message) => {
         const onAdd = jest.fn();

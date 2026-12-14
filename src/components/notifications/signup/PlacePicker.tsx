@@ -43,7 +43,6 @@ export function PlacePicker({
     className?: string;
 }) {
     const t = useTranslations('notificationSignup');
-    const common = useTranslations('Common');
     const locale = useLocale();
     const qualifier = getMunicipalityQualifier(city, locale);
     const search = useLocationSearch(city);
@@ -161,7 +160,7 @@ export function PlacePicker({
               : locate === 'outside'
                 ? t(authorityKey('places.locateOutside', city), { qualifier })
                 : locate === 'limitExceeded'
-                  ? common('locationSearchUnavailable')
+                  ? t('places.locationSearchLimitExceeded')
                   : null;
 
     return (
