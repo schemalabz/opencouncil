@@ -13,7 +13,7 @@ jest.mock('@/lib/db/decisionHealth', () => ({
 
 import { getCityDecisionDetail } from '@/lib/db/decisionHealthDetail';
 import { fetchDecisionFacts, type DecisionFacts, type CandidateFacts } from '@/lib/db/decisionHealth';
-import { getConflictingCandidates } from '@/lib/db/decisionCandidates';
+import { getConflictingCandidates, type CandidateConflict } from '@/lib/db/decisionCandidates';
 import { DOCS_PER_MEETING_CAP, MEETING_ROW_CAP, meetingKey } from '@/lib/db/decisionHealthDerive';
 
 const DAY = 86_400_000;
@@ -171,5 +171,36 @@ describe('the city worklist', () => {
         const d = await load(facts([meeting('m', 40, [])], docs));
         expect(d.meetings[0].unplaced).toBe(DOCS_PER_MEETING_CAP + 3);
         expect(d.meetings[0].unplacedDocuments).toHaveLength(DOCS_PER_MEETING_CAP);
+    });
+});
+
+describe('the claims of the conflict query', () => {
+    const holder = { subjectId: 'h', subjectName: 'H', cityId: 'c', councilMeetingId: 'm' };
+    const claim = (candidateId: string, claimingMeetingId: string): CandidateConflict => ({
+        candidateId, ada: `A-${candidateId}`,
+        claimingSubject: { id: 's0', name: 'S0', cityId: 'c', councilMeetingId: claimingMeetingId, sessionDate: '2025-01-01' },
+        existingDecision: { title: null, pdfUrl: 'p', currentSubject: { id: 'h', name: 'H', cityId: 'c', councilMeetingId: 'm' } },
+    });
+
+    test('a claim on a waiting document is the conflict that the routing found: counted once, and resolvable', async () => {
+        (getConflictingCandidates as jest.Mock).mockResolvedValue([claim('w', 'm')]);
+        const d = await load(facts(
+            [meeting('m', 40, [{ id: 'h', name: 'H', linked: true }, { id: 's0', name: 'S0', linked: false }])],
+            [candidate('w', 'm', { subjectId: 's0' })], [], [['A-w', holder]],
+        ));
+        expect([d.meetings[0].conflicts, d.meetings[0].unplaced]).toEqual([1, 0]);
+        expect(d.meetings[0].conflictDocuments.map(cf => [cf.document.id, cf.holder.subjectId, cf.claim?.candidateId]))
+            .toEqual([['w', 'h', 'w']]);
+    });
+
+    test('a claim on an assigned document is a conflict of the claimant\u2019s meeting, not of the holder\u2019s', async () => {
+        (getConflictingCandidates as jest.Mock).mockResolvedValue([claim('x', 'm2')]);
+        const d = await load(facts(
+            [meeting('m', 40, [{ id: 'h', name: 'H', linked: true }]), meeting('m2', 40, [{ id: 's0', name: 'S0', linked: false }])],
+            [candidate('x', 'm', { subjectId: 's0', decisionId: 'd-h' })],
+        ));
+        expect(d.meetings.map(m => [m.id, m.conflicts, m.unplaced])).toEqual([['m2', 1, 0]]);
+        expect(d.meetings[0].conflictDocuments.map(cf => [cf.document.id, cf.holder.subjectId, cf.claim?.candidateId]))
+            .toEqual([['x', 'h', 'x']]);
     });
 });

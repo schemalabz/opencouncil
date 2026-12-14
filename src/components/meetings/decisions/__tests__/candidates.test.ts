@@ -1,4 +1,4 @@
-import { routeCandidates, LIKELY_MATCH_THRESHOLD, isLikelyMatch, splitWaitingSubjects, attentionCount, estimateWork, meetingDocumentQueues } from '../candidates';
+import { routeCandidates, LIKELY_MATCH_THRESHOLD, isLikelyMatch, splitWaitingSubjects, attentionCount, estimateWork, meetingDocumentQueues, meetingPageQueues } from '../candidates';
 
 const candidate = (id: string, o: Partial<{ subjectId: string | null; conflict: { subjectId: string } | null }> = {}) =>
     ({ id, subjectId: null, conflict: null, ...o });
@@ -178,5 +178,28 @@ describe('meetingDocumentQueues', () => {
             [candidate('c1', 's1'), candidate('c2', null), candidate('c3', 's3')],
             [subject('s1'), subject('s3', true)], decided);
         expect(q.unplaced.map(c => c.id)).toEqual(['c1', 'c2', 'c3']);
+    });
+});
+
+describe('meetingPageQueues', () => {
+    const subject = (id: string, o: Partial<{ withdrawn: boolean; agendaItemIndex: number | null; nonAgendaReason: string | null }> = {}) =>
+        ({ id, withdrawn: false, agendaItemIndex: 1, nonAgendaReason: null, ...o });
+    const candidate = (id: string, subjectId: string) => ({ id, subjectId, conflict: null });
+    const none = () => false;
+
+    test('proposes on a pending agenda or out-of-agenda subject, and never on a withdrawn or a before-agenda one', () => {
+        const subjects = [
+            subject('item'),
+            subject('out', { agendaItemIndex: null, nonAgendaReason: 'outOfAgenda' }),
+            subject('gone', { withdrawn: true }),
+            // The agenda PDF can give a before-agenda subject an index: it is still not on the record.
+            subject('pre', { agendaItemIndex: 0, nonAgendaReason: 'beforeAgenda' }),
+        ];
+        const q = meetingPageQueues(
+            [candidate('c-item', 'item'), candidate('c-out', 'out'), candidate('c-gone', 'gone'), candidate('c-pre', 'pre')],
+            subjects, none);
+        expect([...q.proposalBySubject.entries()].map(([s, c]) => [s, c.id])).toEqual([['item', 'c-item'], ['out', 'c-out']]);
+        expect(q.unplaced.map(c => c.id)).toEqual(['c-gone', 'c-pre']);
+        expect(q.conflicts).toEqual([]);
     });
 });

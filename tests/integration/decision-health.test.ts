@@ -375,8 +375,13 @@ describe('waiting documents per meeting', () => {
         const open = await createSubject(meeting.id, city.id, { name: 'B', agendaItemIndex: 2 })
         const claimed = await createSubject(meeting.id, city.id, { name: 'C', agendaItemIndex: 3 })
         const otherHolder = await createSubject(meeting.id, city.id, { name: 'D', agendaItemIndex: 4 })
+        const linkedByHand = await createSubject(meeting.id, city.id, { name: 'E', agendaItemIndex: 5 })
+        // The page lists a withdrawn subject, and never a before-agenda one; the overview's facts hold neither.
+        const withdrawn = await createSubject(meeting.id, city.id, { name: 'F', agendaItemIndex: 6, withdrawn: true })
+        const beforeAgenda = await createSubject(meeting.id, city.id, { name: 'G', agendaItemIndex: 0, nonAgendaReason: 'beforeAgenda' })
         await prisma.decision.create({ data: { subjectId: holder.id, ada: 'ADA-A', pdfUrl: 'https://example.com/a.pdf' } })
         await prisma.decision.create({ data: { subjectId: otherHolder.id, ada: 'ADA-B', pdfUrl: 'https://example.com/b.pdf' } })
+        await prisma.decision.create({ data: { subjectId: linkedByHand.id, ada: 'ADA-S', pdfUrl: 'https://example.com/s.pdf' } })
 
         const doc = (ada: string, day: number, data: { subjectId?: string; readStatus?: string; dismissedAt?: Date } = {}) =>
             prisma.decisionCandidate.create({
@@ -392,6 +397,9 @@ describe('waiting documents per meeting', () => {
         await doc('ADA-B', 15)                              // D holds ADA-B, no claimant: a view-only conflict
         await doc('ADA-D', 16, { dismissedAt: new Date() }) // dismissed: gone
         await doc('ADA-N', 17, { readStatus: 'not_a_decision' })
+        await doc('ADA-S', 18, { subjectId: linkedByHand.id }) // E holds its own ADA, linked by hand: a stale claim, not a conflict
+        await doc('ADA-W', 19, { subjectId: withdrawn.id })    // F never takes a decision: waits in the tray
+        await doc('ADA-G', 20, { subjectId: beforeAgenda.id }) // G is not on the record: waits in the tray
 
         // A Λογοδοσία meeting takes no decisions, but a document filed to it still waits.
         const logodosia = await createMeeting(city.id, {
@@ -408,12 +416,19 @@ describe('waiting documents per meeting', () => {
 
         const detail = await getCityDecisionDetail(city.id)
         const row = detail.meetings.find(m => m.id === meeting.id)!
+        // The page's routing, pinned: equal sums alone hide a document that
+        // moves from a proposal to the tray, or from the tray to a conflict.
+        expect(page.conflicts.map(c => [c.holderId, c.candidate.ada])).toEqual([[holder.id, 'ADA-A'], [otherHolder.id, 'ADA-B']])
+        expect([...page.proposalBySubject.entries()].map(([subjectId, c]) => [subjectId, c.ada])).toEqual([[open.id, 'ADA-P1']])
+        expect(page.unplaced.map(c => c.ada)).toEqual(['ADA-P2', 'ADA-U', 'ADA-S', 'ADA-W', 'ADA-G'])
         // Same conflicts as the page; unplaced is the page's tray plus its proposals.
+        expect(row.conflictDocuments.map(cf => cf.document.id)).toEqual(page.conflicts.map(c => c.candidate.id))
+        expect(row.unplacedDocuments.map(d => d.id).sort())
+            .toEqual([...page.unplaced, ...page.proposalBySubject.values()].map(c => c.id).sort())
         expect([row.conflicts, row.unplaced]).toEqual([page.conflicts.length, page.unplaced.length + page.proposalBySubject.size])
-        expect([row.conflicts, row.unplaced]).toEqual([2, 3])
+        expect([row.conflicts, row.unplaced]).toEqual([2, 6])
         expect(row.conflictDocuments.map(cf => [cf.document.ada, cf.holder.subjectId, cf.claim?.claimingSubject.id ?? null]))
             .toEqual([['ADA-A', holder.id, claimed.id], ['ADA-B', otherHolder.id, null]])
-        expect(row.unplacedDocuments.map(d => d.ada).sort()).toEqual(['ADA-P1', 'ADA-P2', 'ADA-U'])
 
         const lg = detail.meetings.find(m => m.id === logodosia.id)!
         expect(lg.coverage).toBe('notCounted')
@@ -423,8 +438,8 @@ describe('waiting documents per meeting', () => {
         const sum = (f: (m: typeof row) => number) => detail.meetings.reduce((n, m) => n + f(m), 0)
         expect(cityRow.unplacedCandidates).toBe(sum(m => m.unplaced))
         expect(cityRow.conflicts).toBe(sum(m => m.conflicts))
-        expect([cityRow.unplacedCandidates, cityRow.conflicts]).toEqual([4, 2])
-        expect(cityRow.bodies[0].unplacedCandidates).toBe(4)
+        expect([cityRow.unplacedCandidates, cityRow.conflicts]).toEqual([7, 2])
+        expect(cityRow.bodies[0].unplacedCandidates).toBe(7)
     })
 
     test('a holder in another city makes a conflict here, as it does on the meeting page', async () => {
