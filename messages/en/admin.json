@@ -851,7 +851,8 @@
     },
     "row": {
       "withDecision": "with a decision",
-      "quality": "{content} with decision text",
+      "ourGap": "{count} unmatched, ours to fix",
+      "unread": "{count} not read yet",
       "recent": "last {count} meetings",
       "stuck": "{count, plural, one {# meeting failing} other {# meetings failing}}",
       "conflicts": "{count, plural, one {# conflict} other {# conflicts}}",
@@ -882,7 +883,7 @@
     },
     "filters": {
       "pending": "All",
-      "pendingDesc": "Every meeting with work: waiting decisions, a failed poll or a gap that is ours — {meetings, plural, one {# meeting} other {# meetings}}.",
+      "pendingDesc": "Every meeting with work: waiting decisions, a failed poll, a gap that is ours or decisions not read yet — {meetings, plural, one {# meeting} other {# meetings}}.",
       "conflicts": "Conflicts",
       "conflictsDesc": "Waiting decisions that are already linked to another subject, across {meetings, plural, one {# meeting} other {# meetings}}.",
       "unplaced": "Unplaced",

@@ -70,6 +70,12 @@ describe('the city worklist', () => {
         expect(d.meetings).toEqual([]);
     });
 
+    test('a fully linked meeting with a decision that has no reading is in the list', async () => {
+        const d = await load({ ...facts([meeting('unread', 40, linked(3))]), readSubjectIds: new Set(['l0', 'l1']) });
+        expect(d.meetings.map(m => m.id)).toEqual(['unread']);
+        expect(d.meetings[0].coverage).toMatchObject({ linkedSubjects: 3, contentLinks: 2 });
+    });
+
     test('a fresh meeting has no coverage and is listed only for its queue', async () => {
         const d = await load(facts(
             [meeting('fresh', 5, unlinked(3)), meeting('freshIdle', 5, unlinked(3))],

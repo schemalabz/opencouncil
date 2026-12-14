@@ -80,6 +80,13 @@ describe('DecisionsOverview', () => {
         expect(refresh).toHaveBeenCalledTimes(1);
     });
 
+    test('orders the cities of one state by the work that is ours, not by size', () => {
+        const big = city('big', 'Μεγάλος', coverage(1000, 990, 990, 2, 8), coverage(50, 50, 50, 0, 0));
+        const small = city('small', 'Μικρός', coverage(41, 22, 22, 15, 4), coverage(41, 22, 22, 15, 4));
+        render(<DecisionsOverview cities={[big, small]} />);
+        expect(screen.getAllByTestId('city-row').map(row => row.textContent)).toEqual(['Μικρός', 'Μεγάλος']);
+    });
+
     test('offers no window control: every number covers the same period', () => {
         render(<DecisionsOverview cities={CITIES} />);
         expect(screen.queryByText('window.d30')).toBeNull();

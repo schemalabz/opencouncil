@@ -18,7 +18,7 @@ import { resolveCandidateConflict } from '@/lib/actions/decisions';
 import { fetchCityDecisionDetail } from './actions';
 import { buildMeetingGroups, documentCounts, orphanDocumentCount, type ListFilter } from './meetingGroups';
 import { MeetingRows } from './MeetingRows';
-import { MEETING_ROW_CAP, RECENT_SESSIONS } from '@/lib/db/decisionHealthDerive';
+import { coverageBands, MEETING_ROW_CAP, RECENT_SESSIONS } from '@/lib/db/decisionHealthDerive';
 import { CoverageStrip } from './CoverageStrip';
 import { narrowDetailToBody } from './bodyFilter';
 import { BodyRows, type BodySelection } from './BodyRows';
@@ -73,6 +73,7 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
     const [resolving, startResolve] = useTransition();
 
     const containerRef = useRef<HTMLDivElement>(null);
+    const bands = coverageBands(city);
 
     const ensureDetail = async () => {
         if (detail || loading) return;
@@ -180,9 +181,18 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
                                 <span className="text-muted-foreground"> / {city.eligibleSubjects.toLocaleString(locale)} {t('row.withDecision')}</span>
                             </span>
                             <CoverageStrip coverage={city} />
-                            <span className="text-xs tabular-nums text-muted-foreground">
-                                {t('row.quality', { content: city.contentLinks.toLocaleString(locale) })}
-                            </span>
+                            {/* The work that is ours, as numbers: the bar shows the
+                                proportion, and a thin band hides a count worth acting on. */}
+                            {(bands.ourGap > 0 || bands.unread > 0) && (
+                                <span className="flex flex-wrap gap-x-2 text-xs tabular-nums text-muted-foreground">
+                                    {bands.ourGap > 0 && (
+                                        <span className="text-amber-700">
+                                            {t('row.ourGap', { count: bands.ourGap })}
+                                        </span>
+                                    )}
+                                    {bands.unread > 0 && <span>{t('row.unread', { count: bands.unread })}</span>}
+                                </span>
+                            )}
                         </>
                     )}
                 </span>

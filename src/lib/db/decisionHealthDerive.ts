@@ -235,7 +235,17 @@ export function coverageBands(c: CoverageMeasures): CoverageBands {
     return bands;
 }
 
-/** One eligible subject as the accumulator sees it: linked (with or without the decision's excerpt), or unlinked with its cause. */
+/**
+ * The subjects of a scope that wait on us: our gap, plus the linked decisions
+ * without a reading. The city state, the city order and the worklist all read
+ * this one number, so a scope that one calls finished the others do too.
+ */
+export function ownWork(c: CoverageMeasures): number {
+    const bands = coverageBands(c);
+    return bands.ourGap + bands.unread;
+}
+
+/** One eligible subject as the accumulator sees it: linked (with or without a reading that states facts), or unlinked with its cause. */
 export type MeasuredSubject =
     | { linked: true; content: boolean }
     | { linked: false; cause: UnmatchedCause };
@@ -322,32 +332,37 @@ export interface MeetingWork {
 export const meetingQueueSize = (w: MeetingWork): number =>
     w.unplaced + w.conflicts;
 
-/** The scope's own gap, or zero while the meeting is too fresh to judge. */
-const ourGapOf = (w: MeetingWork): number =>
-    typeof w.coverage === 'string' ? 0 : coverageBands(w.coverage).ourGap;
+/** The meeting's bands, or null while it has no coverage to judge. */
+const bandsOf = (w: MeetingWork): CoverageBands | null =>
+    typeof w.coverage === 'string' ? null : coverageBands(w.coverage);
 
 /**
  * Whether the worklist shows the meeting. A waiting document or a failed poll
- * always qualifies it: both are work the day they happen. A coverage gap qualifies it
- * only once the meeting matures, and only when the gap is ours — a fresh
- * meeting has published nothing yet, and a subject with no act found in the
- * polled units gives this page nothing to act on.
+ * always qualifies it: both are work the day they happen. Coverage qualifies it
+ * only once the meeting matures, and only for work that is ours: a gap of
+ * ours, or a linked decision without a reading, which a poll of the meeting
+ * reads. A fresh meeting has published nothing yet, and a subject with no act
+ * found in the polled units gives this page nothing to act on.
  */
 export function meetingHasWork(w: MeetingWork): boolean {
-    return meetingQueueSize(w) > 0 || w.pollFailed || ourGapOf(w) > 0;
+    const bands = bandsOf(w);
+    return meetingQueueSize(w) > 0 || w.pollFailed || (bands !== null && bands.ourGap + bands.unread > 0);
 }
 
 /**
- * Waiting documents first, then our gap, then the newest session. A failed poll
- * puts a meeting on the list but does not move it up: what it costs is the
- * subjects it leaves unprocessed, and our gap already counts those.
+ * Waiting documents first, then our gap, then the decisions without a
+ * reading, then the newest session. A failed poll puts a meeting on the list
+ * but does not move it up: what it costs is the subjects it leaves
+ * unprocessed, and our gap already counts those.
  */
 export function compareMeetingWork(
     a: MeetingWork & { sessionDate: string },
     b: MeetingWork & { sessionDate: string },
 ): number {
+    const [bandsA, bandsB] = [bandsOf(a), bandsOf(b)];
     return meetingQueueSize(b) - meetingQueueSize(a)
-        || ourGapOf(b) - ourGapOf(a)
+        || (bandsB?.ourGap ?? 0) - (bandsA?.ourGap ?? 0)
+        || (bandsB?.unread ?? 0) - (bandsA?.unread ?? 0)
         || b.sessionDate.localeCompare(a.sessionDate);
 }
 

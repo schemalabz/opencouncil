@@ -298,6 +298,11 @@ describe('meetingHasWork', () => {
         expect(meetingHasWork(work({ coverage: coverage({ duplicateSubject: 1 }) }))).toBe(true);
     });
 
+    test('a linked decision without a reading is work: a poll of the meeting reads it', () => {
+        const unread: CoverageMeasures = { ...coverage({}), eligibleSubjects: 1, linkedSubjects: 1, contentLinks: 0 };
+        expect(meetingHasWork(work({ coverage: unread }))).toBe(true);
+    });
+
     test('a fully covered meeting with no queue is done', () => {
         expect(meetingHasWork(work({ coverage: coverage({}) }))).toBe(false);
     });
@@ -325,6 +330,16 @@ describe('compareMeetingWork', () => {
         const wide = row('2020-01-01', { unplaced: 1, coverage: gap(9) });
         const narrow = row('2026-09-01', { unplaced: 1, coverage: gap(1) });
         expect([narrow, wide].sort(compareMeetingWork)[0]).toBe(wide);
+    });
+
+    test('the decisions without a reading break a tie of queue and gap', () => {
+        const unread = (n: number): CoverageMeasures => ({ ...emptyCoverage(), eligibleSubjects: n, linkedSubjects: n });
+        const many = row('2020-01-01', { coverage: unread(8) });
+        const few = row('2026-09-01', { coverage: unread(2) });
+        expect([few, many].sort(compareMeetingWork)[0]).toBe(many);
+        // Our gap still outranks them.
+        const gapOnly = row('2019-01-01', { coverage: gap(1) });
+        expect([many, gapOnly].sort(compareMeetingWork)[0]).toBe(gapOnly);
     });
 
     test('the newest session breaks a full tie', () => {

@@ -851,7 +851,8 @@
     },
     "row": {
       "withDecision": "avec décision",
-      "quality": "{content} avec texte de décision",
+      "ourGap": "{count, plural, one {# non liée, de notre côté} other {# non liées, de notre côté}}",
+      "unread": "{count, plural, one {# non lue} other {# non lues}}",
       "recent": "{count} dernières séances",
       "stuck": "{count, plural, one {# séance en échec} other {# séances en échec}}",
       "conflicts": "{count, plural, one {# conflit} other {# conflits}}",
@@ -882,7 +883,7 @@
     },
     "filters": {
       "pending": "Toutes",
-      "pendingDesc": "Chaque séance avec du travail : décisions en attente, recherche échouée ou lacune de notre côté — {meetings, plural, one {# séance} other {# séances}}.",
+      "pendingDesc": "Chaque séance avec du travail : décisions en attente, recherche échouée, lacune de notre côté ou décisions non lues — {meetings, plural, one {# séance} other {# séances}}.",
       "conflicts": "Conflits",
       "conflictsDesc": "Décisions en attente déjà liées à un autre sujet, sur {meetings, plural, one {# séance} other {# séances}}.",
       "unplaced": "Non classées",
