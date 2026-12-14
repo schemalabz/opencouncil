@@ -23,7 +23,10 @@ jest.mock('next-intl', () => ({
 }));
 
 const refresh = jest.fn();
-jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+// One object for every render, as Next's `useRouter` gives: a new one would
+// run the effects that depend on the router again at each render.
+const mockRouter = { refresh };
+jest.mock('next/navigation', () => ({ useRouter: () => mockRouter }));
 
 jest.mock('@/i18n/routing', () => ({
     Link: ({ children, prefetch, ...props }: React.PropsWithChildren<Record<string, unknown>>) => (
@@ -70,11 +73,17 @@ const CITIES: CityDecisionHealth[] = [
 
 describe('DecisionsOverview refresh on return', () => {
     let visibility: DocumentVisibilityState;
+    // jsdom does not model the focus of the window: its `hasFocus()` only
+    // tells whether an element got focus. A focus inside a frame of the page
+    // leaves the window focused, as in a browser.
+    let windowFocused: boolean;
     beforeEach(() => {
         jest.useFakeTimers();
         refresh.mockReset();
         visibility = 'visible';
+        windowFocused = true;
         jest.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+        jest.spyOn(document, 'hasFocus').mockImplementation(() => windowFocused);
     });
     afterEach(() => {
         jest.useRealTimers();
@@ -85,6 +94,7 @@ describe('DecisionsOverview refresh on return', () => {
     // A browser fires `blur` and then `visibilitychange` when the reader leaves
     // the tab, and `visibilitychange` and then `focus` when the reader comes back.
     const leaveTab = () => act(() => {
+        windowFocused = false;
         window.dispatchEvent(new Event('blur'));
         visibility = 'hidden';
         document.dispatchEvent(new Event('visibilitychange'));
@@ -93,24 +103,21 @@ describe('DecisionsOverview refresh on return', () => {
     const returnToTab = () => act(() => {
         visibility = 'visible';
         document.dispatchEvent(new Event('visibilitychange'));
+        windowFocused = true;
         window.dispatchEvent(new Event('focus'));
     });
     const leaveWindow = () => act(() => {
+        windowFocused = false;
         window.dispatchEvent(new Event('blur'));
         jest.runOnlyPendingTimers();
     });
-    const returnToWindow = () => act(() => { window.dispatchEvent(new Event('focus')); });
-
-    test('focus that follows no departure from the page does not refresh', () => {
-        render(<DecisionsOverview cities={CITIES} />);
-        returnToTab();
-        expect(refresh).not.toHaveBeenCalled();
+    const returnToWindow = () => act(() => {
+        windowFocused = true;
+        window.dispatchEvent(new Event('focus'));
     });
-
-    test('focus that comes back from a frame inside the page does not refresh', () => {
-        render(<DecisionsOverview cities={CITIES} />);
-        // The confirm sheet shows the PDF in a frame: a click on it takes the
-        // focus out of the window, and a click on the sheet brings it back.
+    // The confirm sheet shows the PDF in a frame: a click on it takes the
+    // focus out of the window, and a click on the sheet brings it back.
+    const frameRoundTrip = () => {
         const frame = document.createElement('iframe');
         document.body.appendChild(frame);
         act(() => {
@@ -120,7 +127,35 @@ describe('DecisionsOverview refresh on return', () => {
         });
         act(() => { frame.blur(); });
         returnToWindow();
+    };
+
+    test('focus that follows no departure from the page does not refresh', () => {
+        render(<DecisionsOverview cities={CITIES} />);
+        returnToTab();
         expect(refresh).not.toHaveBeenCalled();
+    });
+
+    test('focus that comes back from a frame inside the page does not refresh', () => {
+        render(<DecisionsOverview cities={CITIES} />);
+        frameRoundTrip();
+        expect(refresh).not.toHaveBeenCalled();
+    });
+
+    test('a check of the blur that runs after the return does not mark a departure', () => {
+        render(<DecisionsOverview cities={CITIES} />);
+        // The reader comes back within the task that follows the blur.
+        act(() => {
+            windowFocused = false;
+            window.dispatchEvent(new Event('blur'));
+            visibility = 'hidden';
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        returnToTab();
+        expect(refresh).toHaveBeenCalledTimes(1);
+        act(() => { jest.runOnlyPendingTimers(); });
+        act(() => { jest.advanceTimersByTime(6_000); });
+        frameRoundTrip();
+        expect(refresh).toHaveBeenCalledTimes(1);
     });
 
     test('a return from another tab refreshes the page once, whatever the number of cities', () => {

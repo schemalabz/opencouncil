@@ -122,10 +122,11 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
     }, [openRequest]);
 
     // The page refreshes its server counts when the reader comes back to the
-    // tab (see DecisionsOverview). An open city fetches its rows again with
-    // them; a closed one forgets the rows it loaded, and any load in flight,
-    // and fetches when it opens. A close after the refresh does not cancel
-    // it: the reopened city shows the fresh rows.
+    // page (from another tab or another window; see DecisionsOverview). An
+    // open city fetches its rows again with them; a closed one forgets the
+    // rows it loaded, and any load in flight, and fetches when it opens. A
+    // close after the refresh does not cancel it: the reopened city shows the
+    // fresh rows.
     const seenRefreshKey = useRef(refreshKey);
     useEffect(() => {
         if (seenRefreshKey.current === refreshKey) return;
@@ -262,7 +263,7 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
                         // The cap trims the rendered rows only; every number above counts all of them.
                         const shownGroups = groups.slice(0, MEETING_ROW_CAP);
                         const showNoSession = effective === 'pending' || effective === 'noSession';
-                        const bodyOf = (bodyId: string) => city.bodies.find(b => b.body?.id === bodyId)?.body ?? null;
+                        const bodyOf = (bodyId: string | null) => city.bodies.find(b => b.body?.id === bodyId)?.body ?? null;
                         return (
                             <div>
                                 {pendingCount === 0 && groups.length === 0 ? (

@@ -26,8 +26,12 @@ export function MeetingRows({ cityId, timezone, groups, bodyOf, onViewDoc, onCon
     /** The city's timezone, which the derived meeting titles read. */
     timezone: string;
     groups: MeetingGroup[];
-    /** The body of a row's meeting, so the row can name it. Left out when the list is already narrowed to one body. */
-    bodyOf?: (bodyId: string) => MeetingBody | null;
+    /**
+     * The body of a row's meeting, so the row can name it, or null when the
+     * city's list does not hold it. Left out when the list is already
+     * narrowed to one body.
+     */
+    bodyOf?: (bodyId: string | null) => MeetingBody | null;
     onViewDoc: (doc: MeetingDocument, meetingId: string) => void;
     onConflict: (conflict: MeetingConflictDocument, meetingId: string) => void;
 }) {
@@ -62,15 +66,15 @@ const UNMEASURED_LABEL = { tooFresh: 'meetings.tooFresh', notCounted: 'meetings.
 
 function MeetingHeader({ cityId, timezone, meeting, bodyOf }: {
     cityId: string; timezone: string; meeting: CityMeetingRow;
-    bodyOf?: (bodyId: string) => MeetingBody | null;
+    bodyOf?: (bodyId: string | null) => MeetingBody | null;
 }) {
     const t = useTranslations('admin.decisionsOverview');
     const locale = useLocale();
     const c = meeting.coverage;
-    const bodyId = meeting.administrativeBodyId;
+    const body = bodyOf ? bodyOf(meeting.administrativeBodyId) : null;
     // The date column prints the date, so the label leaves it out.
     const name = bodyOf
-        ? meetingLabel({ ...meeting, administrativeBody: bodyId === null ? null : bodyOf(bodyId) }, locale, timezone, { date: false })
+        ? meetingLabel({ ...meeting, administrativeBody: body }, locale, timezone, { date: false })
         : meetingDisplayName(meeting, locale, timezone);
 
     return (
@@ -83,7 +87,7 @@ function MeetingHeader({ cityId, timezone, meeting, bodyOf }: {
                     {formatCalendarDate(meeting.sessionDate, locale)}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                    {bodyOf && bodyId === null && <span className="mr-1.5 font-normal text-muted-foreground">{t('bodies.noBody')} ·</span>}
+                    {bodyOf && body === null && <span className="mr-1.5 font-normal text-muted-foreground">{t('bodies.noBody')} ·</span>}
                     {name}
                     <NewTabMark label={t('newTab')}
                         className="ml-1 h-3 w-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />

@@ -39,12 +39,16 @@ export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) 
     const [openRequest, setOpenRequest] = useState<(OpenRequest & { cityId: string }) | null>(null);
 
     // The meeting rows open their pages in a new tab, and the work happens
-    // there. Coming back to this tab refreshes the page once: the server
-    // counts through the router, and the open cities through `refreshKey`.
-    // One listener for the page, so ten open cities cost one refresh, not ten.
+    // there. Coming back to the page (from another tab or another window)
+    // refreshes the page once: the server counts through the router, and the
+    // open cities through `refreshKey`. One listener for the page, so ten
+    // open cities cost one refresh, not ten.
     // Only a real departure counts: a click on the PDF frame of the confirm
     // sheet also takes the focus from the window, and a click back on the
-    // sheet gives it back while the reader is still deciding.
+    // sheet gives it back while the reader is still deciding. A departure to
+    // another visible window that starts from the PDF frame is not seen: a
+    // cross-origin frame tells the parent nothing. A departure to another tab
+    // is seen, because the page goes hidden.
     const router = useRouter();
     const [refreshKey, setRefreshKey] = useState(0);
     const lastRefreshAt = useRef(0);
@@ -64,12 +68,14 @@ export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) 
             if (document.visibilityState === 'hidden') leftPage.current = true;
             else onReturn();
         };
-        // At `blur` the focus has not moved yet; one task later it is on the
-        // frame when the reader clicked into one.
+        // At `blur` the focus has not moved yet; one task later the document
+        // still has it when the reader clicked into a frame of the page. The
+        // check can run later than that task, after the reader came back, so
+        // it reads the focus as it is when it runs.
         const onBlur = () => {
             clearTimeout(blurCheck);
             blurCheck = setTimeout(() => {
-                if (!(document.activeElement instanceof HTMLIFrameElement)) leftPage.current = true;
+                if (!document.hasFocus()) leftPage.current = true;
             }, 0);
         };
         document.addEventListener('visibilitychange', onVisibilityChange);

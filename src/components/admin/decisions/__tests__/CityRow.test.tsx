@@ -217,6 +217,11 @@ describe('CityRow', () => {
             expect(meetingLink('m1')).toContain('bodies.noBody ·3η Τακτική');
         });
 
+        test('a meeting whose body is not in the list of the city says so', async () => {
+            await openWith([{ ...ordinary, administrativeBodyId: 'elsewhere' }]);
+            expect(meetingLink('m1')).toContain('bodies.noBody ·3η Τακτική');
+        });
+
         test('a list narrowed to one body shows no body name in the row', async () => {
             await openWith([legacy, ordinary]);
             await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'select-council' })); });
