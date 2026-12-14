@@ -140,7 +140,7 @@ Copy the output and set it as your `NEXTAUTH_SECRET` in your `.env` file.
 ### Deployment
 | Variable | Description | Required | Default |
 |----------|-------------|----------|---------|
-| `DEPLOYMENT_ENV` | Deployment target: `development`, `preview`, `staging`, or `production`. Set by the preview service (`preview`) and the staging app (`staging`); everywhere else it defaults from `NODE_ENV`. Gates dev tooling, orphaned-search-hit alerting, and the deletion of voiceprint clips (`src/lib/db/voiceprintsDelete.ts`). The server logs carry it as `deployment.environment.name`. Production leaves it unset, so a production build without it counts as production. For example, `npm run start` on a laptop with the production storage keys deletes voiceprint clips in the production bucket. | No | from `NODE_ENV` |
+| `DEPLOYMENT_ENV` | Deployment target: `development`, `preview`, `staging`, or `production`. Set by the preview service (`preview`) and the staging app (`staging`); everywhere else it defaults from `NODE_ENV`. Gates dev tooling, orphaned-search-hit alerting, and the deletion of voiceprint clips (`src/lib/db/voiceprintsDelete.ts`). The MCP server of a deployment that is not production names the deployment in its server name and in the first sentence of its instructions (`src/lib/mcp/instructions.ts`). The server logs carry it as `deployment.environment.name`. Production leaves it unset, so a production build without it counts as production. For example, `npm run start` on a laptop with the production storage keys deletes voiceprint clips in the production bucket. | No | from `NODE_ENV` |
 
 ### Storage (e.g., Digital Ocean Spaces)
 | Variable | Description | Required | Default |

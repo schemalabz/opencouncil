@@ -5,7 +5,8 @@ import { registerOpenCouncilServer } from '@/lib/mcp/server';
 import { verifyMcpToken, identityFromAuthInfo } from '@/lib/mcp/auth';
 import { resolveAdminAccess } from '@/lib/mcp/adminAccess';
 import { instrumentMcpAnalytics, mcpSessionTokenFor, MCP_SESSION_HEADER } from '@/lib/mcp/analytics';
-import { MCP_INSTRUCTIONS } from '@/lib/mcp/instructions';
+import { mcpInstructions, mcpServerName } from '@/lib/mcp/instructions';
+import { env } from '@/env.mjs';
 import { mcpRealmStore, requestContext } from '@/lib/mcp/realm-context';
 import { getRealm } from '@/lib/realm.server';
 
@@ -21,8 +22,8 @@ const baseHandler = createMcpHandler(
         instrumentMcpAnalytics(server);
     },
     {
-        serverInfo: { name: 'opencouncil', version: '1.0.0' },
-        instructions: MCP_INSTRUCTIONS,
+        serverInfo: { name: mcpServerName(env.DEPLOYMENT_ENV), version: '1.0.0' },
+        instructions: mcpInstructions(env.DEPLOYMENT_ENV),
     }
 );
 
