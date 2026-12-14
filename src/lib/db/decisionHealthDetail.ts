@@ -47,9 +47,9 @@ export type CityMeetingRow =
         sessionDate: string;
         /**
          * Waiting documents beyond the subjects that lack a decision: the
-         * agenda is probably missing items. Only documents that suggest no
-         * subject count, because a document that names a subject points at
-         * an item the agenda has.
+         * agenda is probably missing items. Only read documents that suggest
+         * no subject count. A document that names a subject points at an item
+         * the agenda has, and an unread document suggests nothing yet.
          */
         surplus: number;
         conflictDocuments: MeetingConflictDocument[];
@@ -107,15 +107,15 @@ export function deriveMeetingRows(
             let coverage: CityMeetingRow['coverage'];
             if (typeof measured === 'string') coverage = measured;
             else accumulateMeeting(coverage = emptyCoverage(), measured);
-            const unsuggested = docs.unplaced.filter(c => c.subjectId === null).length;
+            const readUnsuggested = docs.unplaced.filter(c => c.subjectId === null && c.readStatus !== 'unread').length;
             return {
                 id: m.id, name: m.name, name_en: m.name_en, kind: m.kind, urgent: m.urgent, sessionNumber: m.sessionNumber,
                 dateTime: m.dateTime, administrativeBodyId: m.administrativeBodyId,
                 sessionDate: m.localDate,
                 coverage,
                 surplus: typeof coverage !== 'string'
-                    ? Math.max(unsuggested - (coverage.eligibleSubjects - coverage.linkedSubjects), 0)
-                    : coverage === 'noSubjects' ? unsuggested : 0,
+                    ? Math.max(readUnsuggested - (coverage.eligibleSubjects - coverage.linkedSubjects), 0)
+                    : coverage === 'noSubjects' ? readUnsuggested : 0,
                 unplaced: docs.unplaced.length,
                 conflicts: docs.conflicts.length,
                 pollFailed: failedMeetingKeys.has(key),

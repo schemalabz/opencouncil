@@ -124,6 +124,14 @@ describe('the city worklist', () => {
         expect([byId.none.coverage, byId.none.surplus]).toEqual(['noSubjects', 2]);
     });
 
+    test('+N counts only read documents: an unread document says nothing about the agenda yet', async () => {
+        const docs = (readStatus: string) => Array.from({ length: 5 }, (_, i) => candidate(`d${i}`, 'm', { readStatus }));
+        const [unread] = (await load(facts([meeting('m', 40, unlinked(3))], docs('unread')))).meetings;
+        expect([unread.unplaced, unread.surplus]).toEqual([5, 0]);
+        const [read] = (await load(facts([meeting('m', 40, unlinked(3))], docs('ok')))).meetings;
+        expect([read.unplaced, read.surplus]).toEqual([5, 2]);
+    });
+
     test('a read document filed to a meeting that no longer exists is a decision without a meeting', async () => {
         const d = await load(facts([meeting('m', 40, linked(1))], [
             candidate('gone', 'deleted-meeting', { meetingDate: new Date('2025-01-10T00:00:00Z') }),
