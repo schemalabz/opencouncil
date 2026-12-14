@@ -26,6 +26,8 @@ export {
     getCorrectnessPricing,
     getCurrentCorrectnessPricing,
     getPhysicalPresencePricing,
+    getPaymentSchedule,
+    PAYMENT_SCHEDULES,
     PLATFORM_PRICING_TIERS,
     SESSION_PROCESSING,
     CORRECTNESS_GUARANTEE_PRICING,

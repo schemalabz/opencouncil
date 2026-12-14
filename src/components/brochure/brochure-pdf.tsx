@@ -484,7 +484,7 @@ function BackPanel({ data }: { data: BrochureData }) {
 
             <Text style={{ fontSize: 8, color: C.body, lineHeight: 1.5, marginBottom: 10 }}>
                 Η OpenCouncil Μονοπρόσωπη Ι.Κ.Ε. ανήκει εξ ολοκλήρου στη Schema Labs,
-                μη-κερδοσκοπική εταιρεία. Ο κώδικάς μας είναι ανοιχτός, με άδεια GPL v3 —
+                μη-κερδοσκοπική εταιρεία. Ο κώδικάς μας είναι ανοιχτός, με άδεια AGPL v3 —
                 κάθε γραμμή είναι δημόσια.
             </Text>
 

@@ -112,7 +112,7 @@ export default function OfferLetter({ offer }: { offer: Offer }) {
                         <FeatureCard
                             icon={<FileText className="w-5 h-5" />}
                             title="Ψηφιοποίηση συνεδριάσεων"
-                            restriction={`Έως ${offer.hoursToIngest} ώρες δημόσιων συνεδριάσεων`}
+                            restriction={`Έως ${offer.hoursToIngest} ώρες δημόσιων συνεδριάσεων, οποιουδήποτε συλλογικού οργάνου`}
                             items={[
                                 "Απομαγνητοφώνηση και αναγνώριση ομιλητών",
                                 "Συνόψεις κάθε τοποθέτησης",
@@ -121,7 +121,7 @@ export default function OfferLetter({ offer }: { offer: Offer }) {
                                 offer.correctnessGuarantee
                                     ? "Ανθρώπινος έλεγχος εντός 48 ωρών"
                                     : "Αυτόματη διαδικασία· διορθώσεις κατόπιν αιτήματος",
-                                "Ολοκλήρωση εντός 24 ωρών από τη διαθεσιμότητα του βίντεο",
+                                "Ολοκλήρωση εντός 12 ωρών από τη διαθεσιμότητα του βίντεο",
                             ]}
                         />
                         <FeatureCard
@@ -138,6 +138,7 @@ export default function OfferLetter({ offer }: { offer: Offer }) {
                                 "Πρόσβαση σε απομαγνητοφωνήσεις, θέματα και συνόψεις",
                                 "Στατιστικά παρατάξεων, ομιλητών και θεμάτων",
                                 <>Ενημερώσεις {G.demonym} μέσω SMS, WhatsApp και Email</>,
+                                "Διαβουλεύσεις κανονιστικών πράξεων με δημόσια σχόλια",
                                 "Εξαγωγή βίντεο για τα social media",
                                 "Εξαγωγή απομαγνητοφωνήσεων σε PDF",
                                 "Σελίδες παρατάξεων και ομιλητών",
@@ -187,7 +188,7 @@ export default function OfferLetter({ offer }: { offer: Offer }) {
                             Ανοιχτά δεδομένα μέσω <a href="/docs" className="underline decoration-neutral-300 underline-offset-2">API</a>
                         </Perk>
                         <Perk icon={<Code className="w-4 h-4" />}>
-                            Ανοιχτός κώδικας υπό GPL v3
+                            Ανοιχτός κώδικας υπό AGPL v3
                         </Perk>
                         <Perk icon={<Eraser className="w-4 h-4" />}>
                             <a href="/corrections" className="underline decoration-neutral-300 underline-offset-2">Πολιτική διορθώσεων</a>
@@ -213,7 +214,7 @@ export default function OfferLetter({ offer }: { offer: Offer }) {
                     </summary>
                     <ul className="mt-4 space-y-2 text-sm text-neutral-700">
                         <li>• Cloud στη Digital Ocean (servers στην ΕΕ)</li>
-                        <li>• Whisper (OpenAI) + PyAnnote για απομαγνητοφώνηση</li>
+                        <li>• Scribe (ElevenLabs) + PyAnnote για απομαγνητοφώνηση</li>
                         <li>• Claude (Anthropic) για συνόψεις και εξαγωγή θεμάτων</li>
                         <li>• Adaptive bitrate streaming μέσω mux.com έως 720p</li>
                         <li>• Διαθέσιμη σε όλους τους σύγχρονους περιηγητές</li>

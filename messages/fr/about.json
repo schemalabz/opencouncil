@@ -270,7 +270,7 @@
     "subtitle": "Cinq personnes, à Athènes, qui construisent la technologie de la démocratie locale. OpenCouncil appartient entièrement à <link>Schema Labs</link>, une société à but non lucratif.",
     "openSource": {
       "title": "Notre code est ouvert",
-      "description": "Licence GPL v3. Chaque ligne de code est publique.",
+      "description": "Licence AGPL v3. Chaque ligne de code est publique.",
       "viewOnGithub": "Voir sur GitHub",
       "contributorsLastWeeks": "{count} contributeurs · 12 dernières semaines"
     },

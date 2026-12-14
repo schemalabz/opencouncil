@@ -20,7 +20,7 @@
 import { Document, PageBreak, Packer, Paragraph, TextRun } from "docx";
 import type { Offer } from "@prisma/client";
 import { downloadBlob } from "@/lib/utils/download";
-import { calculateOfferTotals } from "@/lib/pricing";
+import { calculateOfferTotals, getPaymentSchedule } from "@/lib/pricing";
 import {
     deriveOfferCpv,
     getOfferProcurementLines,
@@ -272,6 +272,19 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
     ];
 }
 
+/**
+ * The payment sentence. It must agree with the payment plan of the offer page,
+ * so both come from the schedule of the offer's version (PAYMENT_SCHEDULES).
+ */
+function paymentTerm(offer: Offer): string {
+    if (getPaymentSchedule(offer.version || 1) === "halves") {
+        return "Η πληρωμή θα γίνει σε δύο ισόποσες δόσεις.";
+    }
+    return calculateOfferTotals(offer).paymentPlan.length === 1
+        ? "Η πληρωμή θα γίνει σε μία δόση."
+        : "Η πληρωμή θα γίνεται τμηματικά, ανά τρίμηνο (τέσσερις δόσεις ανά έτος σύμβασης).";
+}
+
 // ─── Document ───────────────────────────────────────────────────────────────
 
 export function buildTechnicalDescriptionDoc(offer: Offer): Document {
@@ -326,7 +339,7 @@ export function buildTechnicalDescriptionDoc(offer: Offer): Document {
             h2("Προϋπολογισμός"),
             table,
             h2("Πληρωμή"),
-            body("Η πληρωμή θα γίνεται τμηματικά, ανά τρίμηνο (τέσσερις δόσεις ανά έτος σύμβασης)."),
+            body(paymentTerm(offer)),
         ],
     });
 }

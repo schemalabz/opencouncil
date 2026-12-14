@@ -270,7 +270,7 @@
     "subtitle": "Пет људи, из Атине, гради технологију за локалну демократију. OpenCouncil је у потпуности у власништву <link>Schema Labs</link>, непрофитне компаније.",
     "openSource": {
       "title": "Наш код је отворен",
-      "description": "Лиценца GPL v3. Свака линија кода је јавна.",
+      "description": "Лиценца AGPL v3. Свака линија кода је јавна.",
       "viewOnGithub": "Погледајте на GitHub-у",
       "contributorsLastWeeks": "{count} сарадника · Последњих 12 недеља"
     },
