@@ -15,6 +15,7 @@ import { revalidateAfterResponse } from '@/lib/cache/afterResponse';
 
 const heldDecisionSelect = {
     id: true, ada: true, decisionNumber: true, protocolNumber: true, title: true, pdfUrl: true, publishDate: true,
+    meetingDate: true, declaredItemNumber: true, declaredOutOfAgenda: true,
     extraction: true, extractorVersion: true,
 } satisfies Prisma.DecisionSelect;
 export type HeldDecision = Prisma.DecisionGetPayload<{ select: typeof heldDecisionSelect }> & {

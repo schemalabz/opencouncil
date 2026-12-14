@@ -10,7 +10,10 @@ import {
     mcpCreateTopics,
     mcpCreateUploadUrl,
     mcpDismissCandidate,
+    mcpGetDecisionReading,
     mcpGetMeetingDecisions,
+    mcpRederiveMeeting,
+    mcpResetDecisionReading,
     mcpGetContractUsage,
     mcpListContracts,
     mcpListOffers,
@@ -42,10 +45,10 @@ import {
     updateOfferToolInput,
     listTranscriptEditsToolInput,
     revertTranscriptEditToolInput,
+    decisionSubjectToolInput,
     dismissCandidateToolInput,
     linkDecisionToolInput,
     meetingDecisionsToolInput,
-    unlinkDecisionToolInput,
     startTaskToolInput,
     updateMeetingToolInput,
     updateCityToolInput,
@@ -192,14 +195,88 @@ function registerDecisionAdminTools(server: McpServer) {
                 'Superadmin only. Every subject of a meeting that takes a decision, in agenda order, with the '
                 + 'Diavgeia decision linked to it or null. A linked decision gives its numbers and its publication date, '
                 + 'and says whether we read its text (`read`), whether a candidate backs it (`candidateBacked`: an '
-                + 'unlink returns that candidate to the meeting) and whether a person or the poll linked it. Also the candidate decisions that are '
+                + 'unlink returns that candidate to the meeting) and whether a person or the poll linked it. '
+                + '`statedSessionDate` and `statedItem` are what the poll read on the document about its session and '
+                + 'its place in it. A date that is not `meetingDate` is the sign of a wrong link. So is, for a subject '
+                + 'of the agenda, a `statedItem.number` that is not its `agendaItemIndex`; when the derivation runs, '
+                + 'the decisions page raises the issue ITEM_NUMBER_DISAGREES for it. A document out of the agenda '
+                + 'counts its number among the out-of-agenda items, so compare the titles there. Also the candidate decisions that are '
                 + 'not linked yet (each with the subject that the matcher proposes), the outcome of the recent '
                 + 'ΑΔΑ lookups started with start_task (pollDecisions with lookupAdas), and the issues that the '
-                + 'decisions page shows. A lookup that found its ΑΔΑ shows the candidate to link, or the subject '
+                + 'decisions page shows, each with the member that it is about (`member`) and the sentence of the '
+                + 'document behind it (`quote`). A lookup that found its ΑΔΑ shows the candidate to link, or the subject '
                 + 'that already holds it. Read this before you change a link, and again when a poll ends.',
             inputSchema: meetingDecisionsToolInput,
         },
         (args, ctx: ServerContext) => run(() => mcpGetMeetingDecisions(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'get_decision_reading',
+        {
+            title: 'Get the reading of a decision',
+            annotations: { readOnlyHint: true, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. What we read from the decision linked to one subject, and what the site made of '
+                + 'it, as the decisions page shows in its audit mode. `reading.stated` is what the reader stored '
+                + 'from the page, without the long texts: the roll call, the member list of the decision, the '
+                + 'stated arrivals and departures with their sentences, the vote phrase, the count, the named votes '
+                + 'and how each name matched a person. `reading` is null for a decision that is not read. `derived` '
+                + 'is the attendance and the votes that the derivation produces for the subject now; `origin` says '
+                + 'whether the document states a row or the derivation concluded it. `derived.refusal` gives the `code` '
+                + 'and the `message` of the issue that keeps the derivation from writing for the meeting. `stored.current` says whether the rows on the site are the '
+                + 'derived rows; when it is false, `stored` gives the rows on the site, and rederive_meeting writes '
+                + 'the derived rows. It is null when the derivation refuses: the rows on the site stand, and `stored` gives them. '
+                + '`issues` are the issues of the subject, as in get_meeting_decisions. '
+                + 'Compare `reading.stated` with the PDF (`decision.pdfUrl`) to check a reading.',
+            inputSchema: decisionSubjectToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpGetDecisionReading(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'rederive_meeting',
+        {
+            title: 'Derive the attendance and votes of a meeting again',
+            annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Derive the attendance and the votes of a meeting again from the readings that '
+                + 'are stored, and replace the rows on the site, as «Re-derive» («Επανυπολογισμός») on the decisions page does. It reads '
+                + 'no document and starts no task, so it costs nothing. Use it after a change that the stored rows '
+                + 'do not show yet: get_decision_reading answers `stored.current` false. An unlink, a replace, a '
+                + 'corrected number and a reset derive on their own. The answer says whether the rows were written '
+                + '(`written`) with the number of rows of each kind (`rows`), or the `code` and the `message` of the '
+                + 'issue that refused the derivation (`refusal`); a refusal changes nothing. `issueCounts` counts the '
+                + 'issues of the new derivation by severity. Confirm with the user before you call.',
+            inputSchema: meetingDecisionsToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpRederiveMeeting(identityFromContext(ctx), args))
+    );
+
+    server.registerTool(
+        'reset_decision_reading',
+        {
+            title: 'Clear the reading of a decision',
+            annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+            _meta: category('admin'),
+            description:
+                'Superadmin only. Clear the reading of the decision linked to one subject, for a reading that is '
+                + 'wrong, as «Reset extraction» («Διαγραφή εξαγωγής») on the decisions page does. The link stays. The text, the stated '
+                + 'facts and the attendance and votes derived from them are deleted, and the meeting is derived '
+                + 'again without them. When that derivation refuses (get_decision_reading, `derived.refusal`), the '
+                + 'other rows of the meeting stay as they are: the roll call, the arrivals and departures and the '
+                + 'attendance of the other subjects, which can come from the cleared reading. They change when the '
+                + 'next pollDecisions of the meeting (start_task) reads the document again, with the reader that '
+                + 'the task server runs then. The task server keeps '
+                + 'the answers of its reader, so a reader that is not corrected gives the same wrong reading. A '
+                + 'body with no conventions record gets no reading. A subject that holds no decision is left as it '
+                + 'is (`reset` false). Check the reading with get_decision_reading first, and confirm with the '
+                + 'user before you call.',
+            inputSchema: decisionSubjectToolInput,
+        },
+        (args, ctx: ServerContext) => run(() => mcpResetDecisionReading(identityFromContext(ctx), args))
     );
 
     server.registerTool(
@@ -237,7 +314,7 @@ function registerDecisionAdminTools(server: McpServer) {
                 + 'that backed it returns to its meeting, so it can be linked again. A decision linked by URL is '
                 + 'gone for good. get_meeting_decisions says which case applies (`candidateBacked`), and the answer '
                 + 'says whether a candidate returned (`candidateReturned`). Confirm with the user before you call.',
-            inputSchema: unlinkDecisionToolInput,
+            inputSchema: decisionSubjectToolInput,
         },
         (args, ctx: ServerContext) => run(() => mcpUnlinkDecision(identityFromContext(ctx), args))
     );
@@ -414,7 +491,7 @@ function registerTaskAdminTools(server: McpServer) {
                 + 'subjects and summaries from the transcript. `pollDecisions` searches Diavgeia for the decisions '
                 + 'of the meeting, as the decisions page does. Pass `lookupAdas` to also fetch decisions that the '
                 + 'municipality filed under a unit that the poll does not search. A poll also reads again each '
-                + 'linked decision that has no reading. Each step spends real money on the task server and '
+                + 'linked decision that has no reading. A reading costs about $0.10 for each document. Each step spends real money on the task server and '
                 + 'takes minutes: confirm with the user before you call, and read get_meeting first — its `tasks` '
                 + 'list shows what ran, what is running and what failed. A step that is running is refused: wait '
                 + 'for it. A step that already succeeded is refused unless `force` is passed; a poll repeats '

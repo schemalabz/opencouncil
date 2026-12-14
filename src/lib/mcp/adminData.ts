@@ -35,10 +35,10 @@ import type {
     UpdateOfferToolArgs,
     ListTranscriptEditsToolArgs,
     RevertTranscriptEditToolArgs,
+    DecisionSubjectToolArgs,
     DismissCandidateToolArgs,
     LinkDecisionToolArgs,
     MeetingDecisionsToolArgs,
-    UnlinkDecisionToolArgs,
     StartTaskToolArgs,
     UpdateMeetingToolArgs,
     UpdateCityToolArgs,
@@ -60,7 +60,7 @@ import { isNewsPhase } from '@/lib/notifications/freshness';
 import { projectCityProfile } from './data';
 import { getRecentAdaLookups } from '@/lib/db/adaLookups';
 import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
-import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision, type HeldDecision } from '@/lib/db/decisionLinks';
+import { getHeldDecision, linkCandidate, resetReading, saveDecision, unlinkDecision, type HeldDecision } from '@/lib/db/decisionLinks';
 import { dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
 import { formatInTimeZone } from 'date-fns-tz';
 import { getContract, getContractCities, getContracts } from '@/lib/db/contracts';
@@ -69,10 +69,16 @@ import { getReportMeetings } from '@/lib/db/reportMeetings';
 import { contractPeriod, describeContract, describeContractUsage, describeOffer, offerTimeZone } from '@/lib/offers/contractView';
 import { changedOfferTerms, OfferTermsError, resolveOfferTerms, type OfferTermsData, type OfferTermsInput } from '@/lib/offers/offerWrite';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
-import { readingStatesFacts } from '@/lib/derivation';
+import { readingStatesFacts, type Issue } from '@/lib/derivation';
+import { writeRefusal } from '@/lib/derivation/persist';
+import { rederiveMeetingOnRequest } from '@/lib/derivation/rederive';
 import { localCalendarDate } from '@/lib/formatters/time';
-import { ISSUE_SEVERITY } from '@/lib/derivation/issueCatalogue';
+import { ISSUE_SEVERITY, type IssueSeverity } from '@/lib/derivation/issueCatalogue';
+import { issuePerson, issuePersonIds, nameIssue } from '@/lib/derivation/issueText';
 import { issueMessageEn } from '@/lib/derivation/issueTextEn';
+import { getPersonNames } from '@/lib/db/derivationFacts';
+import { declaredCalendarDate } from '@/lib/db/decisionHealthDerive';
+import { readingFacts, sameRows } from './decisionReading';
 import type { CityChanges, UpdateCityResult } from './citySchemas';
 
 /**
@@ -248,8 +254,9 @@ export async function mcpStartTask(identity: McpIdentity, args: StartTaskToolArg
 }
 
 /**
- * A linked decision document, as get_meeting_decisions and link_decision both
- * answer it. `publishDate` is the city's calendar date, as on the candidates.
+ * A linked decision document, as get_meeting_decisions, get_decision_reading
+ * and link_decision answer it. get_meeting_decisions adds who linked it.
+ * `publishDate` is the city's calendar date, as on the candidates.
  */
 function projectDecisionDocument(decision: Omit<HeldDecision, 'id'>, timeZone: string) {
     return {
@@ -261,8 +268,43 @@ function projectDecisionDocument(decision: Omit<HeldDecision, 'id'>, timeZone: s
         publishDate: decision.publishDate ? localCalendarDate(decision.publishDate, timeZone) : null,
         // A decision without a usable reading adds no attendance or votes.
         read: readingStatesFacts(decision),
+        // What the poll read on the page about its session and its place in
+        // it. The date arrives with the candidate, so an unread decision can
+        // have one; the item arrives with the reading.
+        statedSessionDate: decision.meetingDate ? declaredCalendarDate(decision.meetingDate) : null,
+        statedItem: decision.declaredItemNumber === null && decision.declaredOutOfAgenda === null ? null : {
+            number: decision.declaredItemNumber,
+            outOfAgenda: decision.declaredOutOfAgenda,
+        },
         candidateBacked: decision.candidateBacked,
     };
+}
+
+/** The issue that refused the write of a derivation, as the decision tools answer it: its code and its sentence. */
+const projectRefusal = (refusal: Issue | null) => refusal && { code: refusal.code, message: issueMessageEn(refusal) };
+
+/**
+ * The issues of a derivation as the decision tools answer them: the sentence
+ * of the decisions page, the member that the issue is about, and the sentence
+ * of the document behind it. The names of the people replace their ids, as on
+ * the page. A subject that a stated change names and the order does not hold
+ * (`UNPLACEABLE_ANCHOR`) keeps its id: the view has the subjects of the order
+ * only.
+ */
+async function projectIssues(cityId: string, issues: readonly Issue[]) {
+    const personNames = await getPersonNames(cityId, issuePersonIds(issues));
+    const person = (personId: string) => personNames.get(personId);
+    return issues.map(raw => {
+        const issue = nameIssue(raw, { person, subject: () => undefined });
+        return {
+            severity: ISSUE_SEVERITY[issue.code],
+            code: issue.code,
+            subjectId: issue.subjectId ?? null,
+            member: issuePerson(issue, person)?.name ?? null,
+            message: issueMessageEn(issue),
+            quote: issue.rawText ?? null,
+        };
+    });
 }
 
 /**
@@ -270,12 +312,13 @@ function projectDecisionDocument(decision: Omit<HeldDecision, 'id'>, timeZone: s
  * subject that takes a decision with the one linked to it, the candidates not
  * linked yet, what the recent ΑΔΑ lookups found, and the issues that the
  * decisions page shows. The same view as the decisions route, without the
- * extracted facts and the derived rows, which only the page draws.
+ * extracted facts and the derived rows: get_decision_reading answers those,
+ * for one subject.
  */
 export async function mcpGetMeetingDecisions(identity: McpIdentity, args: MeetingDecisionsToolArgs) {
     const { cityId, meetingId } = args;
     await requireSuperadmin(identity);
-    await requireVisibleMeeting(cityId, meetingId, identity);
+    const meeting = await requireVisibleMeeting(cityId, meetingId, identity);
 
     const [view, adaLookups, timeZone] = await Promise.all([
         getMeetingDecisionsView(cityId, meetingId),
@@ -283,10 +326,13 @@ export async function mcpGetMeetingDecisions(identity: McpIdentity, args: Meetin
         getCityTimezone(cityId),
     ]);
     const decisionBySubject = new Map(view.decisions.map(d => [d.subjectId, d]));
+    const issues = await projectIssues(cityId, view.derivation.issues);
 
     return {
         cityId,
         meetingId,
+        // The city's calendar date, to compare with `statedSessionDate`.
+        meetingDate: localCalendarDate(meeting.dateTime, timeZone),
         url: `${meetingUrl(cityId, meetingId)}/decisions`,
         subjects: view.subjects.map(s => {
             const decision = decisionBySubject.get(s.id);
@@ -318,16 +364,136 @@ export async function mcpGetMeetingDecisions(identity: McpIdentity, args: Meetin
             requestedAt: l.requestedAt.toISOString(),
             outcome: l.outcome,
         })),
-        issues: view.derivation.issues.map(issue => ({
-            severity: ISSUE_SEVERITY[issue.code],
-            code: issue.code,
-            subjectId: issue.subjectId ?? null,
-            message: issueMessageEn(issue),
-        })),
+        issues,
     };
 }
 
-/** A refused link as an error that tells the assistant what to do next. */
+/**
+ * What one linked decision says and what the site made of it: the facts that
+ * the reader stored from the page, the attendance and the votes that the
+ * derivation produces for the subject now, and the issues of the subject. The
+ * same view as the decisions page in its audit mode, for one subject.
+ */
+export async function mcpGetDecisionReading(identity: McpIdentity, args: DecisionSubjectToolArgs) {
+    const { cityId, meetingId, subjectId } = args;
+    await requireSuperadmin(identity);
+    const meeting = await requireVisibleMeeting(cityId, meetingId, identity);
+
+    const [view, timeZone] = await Promise.all([getMeetingDecisionsView(cityId, meetingId), getCityTimezone(cityId)]);
+    const subject = view.subjects.find(s => s.id === subjectId);
+    if (!subject) {
+        throw new NotFoundError(`No subject ${subjectId} takes a decision in this meeting. get_meeting_decisions lists the subjects.`);
+    }
+    const decision = view.decisions.find(d => d.subjectId === subjectId) ?? null;
+    const refusal = writeRefusal(view.derivation);
+    const subjectIssues = view.derivation.issues.filter(issue => issue.subjectId === subjectId);
+    const attendance = view.derivation.attendance.filter(row => row.subjectId === subjectId);
+    const votes = view.derivation.votes.filter(row => row.subjectId === subjectId);
+    const stored = view.extractedData.find(data => data.subjectId === subjectId) ?? { attendance: [], votes: [] };
+    // A refused derivation produces no rows, so the rows on the site are not compared with it.
+    const storedIsCurrent = refusal ? null
+        : sameRows(stored.attendance.map(a => ({ personId: a.personId, value: a.status })), attendance.map(a => ({ personId: a.personId, value: a.status })))
+        && sameRows(stored.votes.map(v => ({ personId: v.personId, value: v.voteType })), votes.map(v => ({ personId: v.personId, value: v.voteType })));
+
+    const [personNames, issues] = await Promise.all([
+        getPersonNames(cityId, [...attendance.map(a => a.personId), ...votes.map(v => v.personId)]),
+        projectIssues(cityId, subjectIssues),
+    ]);
+    const nameOf = (personId: string) => personNames.get(personId) ?? null;
+
+    return {
+        cityId,
+        meetingId,
+        subjectId,
+        meetingDate: localCalendarDate(meeting.dateTime, timeZone),
+        url: `${meetingUrl(cityId, meetingId)}/decisions`,
+        subject: {
+            agendaItemIndex: subject.agendaItemIndex,
+            outOfAgenda: subject.nonAgendaReason === 'outOfAgenda',
+            name: subject.name,
+        },
+        decision: decision && projectDecisionDocument(decision, timeZone),
+        reading: decision && readingStatesFacts(decision) ? {
+            extractorVersion: decision.extractorVersion,
+            stated: readingFacts(decision.extraction),
+        } : null,
+        derived: {
+            refusal: projectRefusal(refusal),
+            attendance: attendance.map(a => ({ personId: a.personId, person: nameOf(a.personId), status: a.status, origin: a.origin })),
+            votes: votes.map(v => ({ personId: v.personId, person: nameOf(v.personId), vote: v.voteType, origin: v.origin })),
+        },
+        stored: {
+            current: storedIsCurrent,
+            // The rows on the site, when they are not the rows above.
+            attendance: storedIsCurrent ? null : stored.attendance.map(a => ({ personId: a.personId, person: a.personName, status: a.status })),
+            votes: storedIsCurrent ? null : stored.votes.map(v => ({ personId: v.personId, person: v.personName, vote: v.voteType })),
+        },
+        issues,
+    };
+}
+
+/**
+ * Derive the attendance and the votes of a meeting again from the stored
+ * readings, and replace the rows on the site. The «Re-derive» button of the
+ * decisions page does the same. Nothing is fetched and no document is read.
+ */
+export async function mcpRederiveMeeting(identity: McpIdentity, args: MeetingDecisionsToolArgs) {
+    const { cityId, meetingId } = args;
+    await requireSuperadmin(identity);
+    await requireVisibleMeeting(cityId, meetingId, identity);
+
+    const output = await rederiveMeetingOnRequest(cityId, meetingId);
+    const refusal = writeRefusal(output);
+    const issueCount = (severity: IssueSeverity) => output.issues.filter(issue => ISSUE_SEVERITY[issue.code] === severity).length;
+
+    return {
+        cityId,
+        meetingId,
+        url: `${meetingUrl(cityId, meetingId)}/decisions`,
+        written: !refusal,
+        // A refused derivation changes nothing: the rows on the site stand.
+        refusal: projectRefusal(refusal),
+        rows: {
+            subjectAttendance: output.attendance.length,
+            subjectVotes: output.votes.length,
+            meetingAttendance: output.rollCall.length,
+            attendanceEvents: output.events.length,
+        },
+        // get_meeting_decisions has each issue.
+        issueCounts: { error: issueCount('error'), warning: issueCount('warning'), info: issueCount('info') },
+    };
+}
+
+/**
+ * Clear the reading of the decision of one subject, as «Reset extraction» on
+ * the decisions page does. The link stays.
+ */
+export async function mcpResetDecisionReading(identity: McpIdentity, args: DecisionSubjectToolArgs) {
+    const { cityId, meetingId, subjectId } = args;
+    await requireSuperadmin(identity);
+    await requireVisibleMeeting(cityId, meetingId, identity);
+
+    let held: HeldDecision | null;
+    try {
+        held = await resetReading(cityId, meetingId, subjectId);
+    } catch (error) {
+        linkRefusal(error);
+    }
+    return {
+        cityId,
+        meetingId,
+        subjectId,
+        url: `${meetingUrl(cityId, meetingId)}/decisions`,
+        reset: held !== null,
+        ada: held?.ada ?? null,
+        next: held
+            ? 'The decision is linked and not read. start_task with pollDecisions on this meeting reads the document again. '
+                + 'get_decision_reading shows what the derivation produces for the subject without the reading.'
+            : 'The subject holds no decision, so nothing was cleared.',
+    };
+}
+
+/** A refused decision write as an error that tells the assistant what to do next. */
 function linkRefusal(error: unknown): never {
     if (!(error instanceof DecisionWriteError)) throw error;
     const { code, subjectId } = error.writeCause;
@@ -396,7 +562,7 @@ export async function mcpLinkDecision(identity: McpIdentity, args: LinkDecisionT
 }
 
 /** Remove the decision of a subject. A candidate that backed it returns to the meeting. */
-export async function mcpUnlinkDecision(identity: McpIdentity, args: UnlinkDecisionToolArgs) {
+export async function mcpUnlinkDecision(identity: McpIdentity, args: DecisionSubjectToolArgs) {
     const { cityId, meetingId, subjectId } = args;
     await requireSuperadmin(identity);
     await requireVisibleMeeting(cityId, meetingId, identity);

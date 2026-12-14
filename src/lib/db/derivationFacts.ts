@@ -59,6 +59,17 @@ export async function getAttendanceEventsForMeeting(cityId: string, meetingId: s
     });
 }
 
+/**
+ * The names of the given people of a city, by id. The derivation names a person
+ * by id only; a reader with no list of the city's people asks here.
+ */
+export async function getPersonNames(cityId: string, personIds: readonly string[]): Promise<Map<string, string>> {
+    const ids = [...new Set(personIds)];
+    if (ids.length === 0) return new Map();
+    const people = await prisma.person.findMany({ where: { cityId, id: { in: ids } }, select: { id: true, name: true } });
+    return new Map(people.map(p => [p.id, p.name]));
+}
+
 /** Replace the meeting's decision-sourced derived rows — per subject and per meeting — in one transaction. */
 export async function replaceDerivedRows(
     meeting: { cityId: string; meetingId: string },

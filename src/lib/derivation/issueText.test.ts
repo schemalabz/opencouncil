@@ -2,7 +2,7 @@ import { CONVENTION_FIELDS } from '@/lib/decisionConventions';
 import elAdmin from '../../../messages/el/admin.json';
 import enAdmin from '../../../messages/en/admin.json';
 import { catalogText } from '@/i18n/catalogText';
-import { issuePerson, nameIssue, renderIssue, renderIssuePerson } from './issueText';
+import { issuePerson, issuePersonIds, nameIssue, renderIssue, renderIssuePerson } from './issueText';
 import { issueMessageEn } from './issueTextEn';
 import { ISSUE_CODES, type Issue, type IssueCode, type IssueParams, type SourcesDisagreeParams } from './types';
 
@@ -132,6 +132,17 @@ describe('the names two messages print', () => {
         const issue: Issue = { code: 'UNPLACEABLE_ANCHOR', personId: 'p1', source: 'decision',
             params: { kind: 'ARRIVAL', reason: 'noSuchAgendaItem', detail: 's3' } };
         expect(nameIssue(issue, names)).toBe(issue);
+    });
+});
+
+describe('issuePersonIds', () => {
+    it('collects every id that nameIssue and issuePerson name: the member of an issue, and each presiding member with a match', () => {
+        const issues: Issue[] = [
+            { code: 'PRESIDING_DISAGREES', source: 'decision', params: { presiding: [{ personId: 'p1', name: 'Γ. Παπαδόπουλος' }, { personId: null, name: 'Κ. Δήμου' }] } },
+            { code: 'IMPLIED_CHANGE', personId: 'p2', source: 'decision', params: { status: 'ABSENT' } },
+            { code: 'TALLY_MISMATCH', subjectId: 's1', source: 'decision', params: { diffs: [] } },
+        ];
+        expect(issuePersonIds(issues)).toEqual(['p1', 'p2']);
     });
 });
 

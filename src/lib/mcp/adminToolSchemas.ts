@@ -381,12 +381,13 @@ export const linkDecisionToolInput = z.strictObject({
 });
 export type LinkDecisionToolArgs = z.output<typeof linkDecisionToolInput>;
 
-export const unlinkDecisionToolInput = z.object({
+/** One subject of a meeting: what get_decision_reading, reset_decision_reading and unlink_decision take. */
+export const decisionSubjectToolInput = z.object({
     cityId: z.string().min(1),
     meetingId: z.string().min(1),
-    subjectId: z.string().min(1),
+    subjectId: z.string().min(1).meta({ description: 'A subject of the meeting, from get_meeting_decisions' }),
 });
-export type UnlinkDecisionToolArgs = z.output<typeof unlinkDecisionToolInput>;
+export type DecisionSubjectToolArgs = z.output<typeof decisionSubjectToolInput>;
 
 export const dismissCandidateToolInput = z.object({
     cityId: z.string().min(1),
