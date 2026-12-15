@@ -13,22 +13,23 @@ import { applySessionMirror } from '@/lib/auth/sessionMirror';
 import { dottedPathVerdict } from '@/lib/dottedPaths';
 import { cityIdCandidate } from '@/lib/pageSegments';
 import { isCityOfRealm } from '@/lib/db/cityRealm';
+import { notFoundPageHtml } from '@/lib/notFoundPage';
+import type { Realm } from '@prisma/client';
 
 const i18nMiddleware = createIntlMiddleware(routing);
 
-/**
- * The answer for a path that is not a page. A reader with a wrong address
- * gets a link to the home page in the locale of the path: `/lat/x` links to
- * `/lat`, so a reader of the Latin script stays in it. The page is fixed
- * text, because a scanner sends most of these requests and the styled
- * not-found page costs a render of the locale layout for each one.
- */
-function notFoundResponse(pathname: string): NextResponse {
-    const home = localePrefixOf(pathname) || '/';
-    return new NextResponse(
-        `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>404</title></head><body style="font:16px system-ui,sans-serif;text-align:center;padding:20vh 1rem"><h1>404</h1><p><a href="${home}">OpenCouncil</a></p></body></html>`,
-        { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' } },
-    );
+/** The answer for a path that is not a page: see notFoundPageHtml. */
+function notFoundResponse(pathname: string, realm: Realm): NextResponse {
+    return new NextResponse(notFoundPageHtml(localePrefixOf(pathname), realm), {
+        status: 404,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' },
+    });
+}
+
+/** The realm of a request: the override cookie of a non-production host, else the host. */
+function requestRealm(req: NextRequest): Realm {
+    const host = req.headers.get('host');
+    return realmOverride(host, req.cookies.get(REALM_OVERRIDE_COOKIE)?.value) ?? realmForHost(host);
 }
 
 // Page paths that go through i18n routing: every path that reaches
@@ -44,7 +45,7 @@ export default async function proxy(req: NextRequest) {
     // these paths here.
     const dotted = dottedPathVerdict(req.nextUrl.pathname);
     if (dotted === 'serve') return NextResponse.next();
-    if (dotted === 'reject') return notFoundResponse(req.nextUrl.pathname);
+    if (dotted === 'reject') return notFoundResponse(req.nextUrl.pathname, requestRealm(req));
 
     return applySessionMirror(req, await proxyInner(req));
 }
@@ -221,7 +222,7 @@ async function proxyInner(req: NextRequest): Promise<Response | undefined> {
             console.warn(`[proxy] The city check of "${cityId}" failed, the request continues:`, error);
             return true;
         });
-        if (!isCity) return notFoundResponse(pathname);
+        if (!isCity) return notFoundResponse(pathname, realm);
     }
 
     // Realm-locale handling: on a host whose realm default differs from the
