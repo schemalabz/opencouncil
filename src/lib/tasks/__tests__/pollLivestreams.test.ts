@@ -415,6 +415,71 @@ describe('pollLivestreamsForRecentMeetings', () => {
             ));
             expect(mockRestartAlert).not.toHaveBeenCalled();
         });
+
+        it('queues the Zografou committee while the council is live, then queues the council from its own archive', async () => {
+            const committeeTitle = '44η Δημοτική Επιτροπή';
+            const councilTitle = '18ο Δημοτικό Συμβούλιο';
+            const committee = {
+                videoId: 'ejHgCPLjU6Y', title: committeeTitle,
+                publishedAt: '2026-12-08T20:19:00+02:00',
+                broadcastStartedAt: '2026-12-08T19:29:00+02:00',
+                broadcastEndedAt: '2026-12-08T20:19:00+02:00',
+            };
+            const liveCouncil = {
+                videoId: 'eA7_NPpx-SA', title: councilTitle,
+                publishedAt: '2026-12-08T20:29:00+02:00',
+                broadcastStartedAt: '2026-12-08T20:29:00+02:00',
+            };
+            const council = { ...liveCouncil, broadcastEndedAt: '2026-12-08T23:38:00+02:00' };
+            mockMeetingFindMany.mockResolvedValue([
+                meeting({ id: 'committee', cityId: 'zografou', name: committeeTitle, sessionNumber: 44,
+                    dateTime: new Date(committee.broadcastStartedAt),
+                    administrativeBody: { name: 'Δημοτική Επιτροπή', youtubeChannelUrl: CHANNEL } }),
+                meeting({ id: 'council', cityId: 'zografou', name: councilTitle, sessionNumber: 18,
+                    dateTime: new Date(council.broadcastStartedAt),
+                    administrativeBody: { name: 'Δημοτικό Συμβούλιο', youtubeChannelUrl: CHANNEL } }),
+            ]);
+            const agendaRows = [...processAgendaDone('committee', 'zografou'), ...processAgendaDone('council', 'zografou')];
+            taskRows(agendaRows);
+            mockAiChat.mockImplementation(async (_system: string, raw: string) => {
+                const prompt = JSON.parse(raw);
+                const own = prompt.meeting.sessionNumber === 44 ? committee : council;
+                const matches = prompt.candidateVideos.some((video: { videoId: string }) => video.videoId === own.videoId);
+                return { result: {
+                    decision: matches ? 'match' : 'no_match', videoId: matches ? own.videoId : null,
+                    confidence: 0.95, reasoning: 'different bodies and session numbers',
+                } };
+            });
+
+            jest.setSystemTime(new Date('2026-12-08T20:45:00+02:00'));
+            mockListRecentChannelVideos.mockResolvedValue([committee]);
+            mockListLiveChannelStreams.mockResolvedValue([liveCouncil]);
+            await pollLivestreamsForRecentMeetings();
+
+            expect(mockRequestTranscribeInternal.mock.calls).toEqual([
+                ['https://www.youtube.com/watch?v=ejHgCPLjU6Y', 'committee', 'zografou'],
+            ]);
+            expect(mockAiChat.mock.calls.map(([, raw]) => JSON.parse(raw))).toContainEqual(expect.objectContaining({
+                meeting: expect.objectContaining({ sessionNumber: 44 }),
+                matchedRecording: expect.objectContaining({ title: committeeTitle }),
+                candidateVideos: [expect.objectContaining({ videoId: liveCouncil.videoId, title: councilTitle })],
+            }));
+            expect(mockRestartAlert).not.toHaveBeenCalled();
+
+            taskRows([...agendaRows, {
+                councilMeetingId: 'committee', cityId: 'zografou', type: 'transcribe', status: 'succeeded',
+            }]);
+            jest.setSystemTime(new Date('2026-12-09T00:00:00+02:00'));
+            mockListRecentChannelVideos.mockResolvedValue([council, committee]);
+            mockListLiveChannelStreams.mockResolvedValue([]);
+            await pollLivestreamsForRecentMeetings();
+
+            expect(mockRequestTranscribeInternal.mock.calls).toEqual([
+                ['https://www.youtube.com/watch?v=ejHgCPLjU6Y', 'committee', 'zografou'],
+                ['https://www.youtube.com/watch?v=eA7_NPpx-SA', 'council', 'zografou'],
+            ]);
+            expect(mockRestartAlert).not.toHaveBeenCalled();
+        });
     });
 
     it('no-ops when YOUTUBE_API_KEY is unset', async () => {
