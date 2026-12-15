@@ -145,7 +145,7 @@ describe('reverseGeocodePlace', () => {
     it('asks Google nothing for a client past its cap', async () => {
         mockAdmitClient.mockResolvedValue(false);
 
-        expect(await reverseGeocodePlace({ cityId: 'thira', lng: 25.43, lat: 36.41 })).toEqual({ ok: false, reason: 'unavailable' });
+        expect(await reverseGeocodePlace({ cityId: 'thira', lng: 25.43, lat: 36.41 })).toEqual({ ok: false, reason: 'limitExceeded' });
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -202,7 +202,7 @@ describe('reverseGeocodePlace', () => {
     it('writes no error line for a refused lookup, and keeps the refusal out of the cache', async () => {
         fetchMock.mockResolvedValueOnce(geocodeReply({ status: 'OVER_QUERY_LIMIT', results: [] }));
 
-        expect(await reverseGeocodePlace({ cityId: 'thira', lng: 25.43, lat: 36.41 })).toEqual({ ok: false, reason: 'unavailable' });
+        expect(await reverseGeocodePlace({ cityId: 'thira', lng: 25.43, lat: 36.41 })).toEqual({ ok: false, reason: 'limitExceeded' });
         expect(mockCacheOutcomes).toEqual(['threw']);
         expect(console.error).not.toHaveBeenCalled();
     });

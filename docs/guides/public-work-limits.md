@@ -45,7 +45,7 @@ These Google lookups have no cache: the suggestions and the place details of an 
 | `places-autocomplete` | 120 per 10 minutes | 1,000 | `getPlaceSuggestions` | Answers `OVER_QUERY_LIMIT` |
 | `places-details` | 40 per 10 minutes | 300 | `getPlaceDetails` | Answers `OVER_QUERY_LIMIT` |
 | `geocode` | 40 per 10 minutes | 300 | `GET /api/geocode` | 429 |
-| `reverse-geocode` | 20 per 10 minutes | 300 | `reverseGeocodePlace` | Answers `unavailable` |
+| `reverse-geocode` | 20 per 10 minutes | 300 | `reverseGeocodePlace` | Answers `limitExceeded` |
 | `decision-poll` | 10 per hour | 60 | `requestPollDecisionForSubject`, counted on a job start in `src/lib/tasks/pollDecisions.ts`. A click that joins a running poll is not counted | Status `refused` |
 | `magic-link` | 30 per hour | | the `signIn` callback of `src/auth.ts`, before each sign-in email | The sign-in page names the wait |
 | `contact-form` | 5 per hour | | `submitContactForm` | The form answers "Too many requests" |

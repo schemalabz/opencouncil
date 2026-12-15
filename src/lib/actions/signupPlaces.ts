@@ -119,7 +119,7 @@ export async function getNearbySubjects(input: PointInput): Promise<NearbySubjec
 
 export type ReverseGeocodeResult =
     | { ok: true; location: Location }
-    | { ok: false; reason: "outside" | "not_found" | "unavailable" };
+    | { ok: false; reason: "outside" | "not_found" | "unavailable" | "limitExceeded" };
 
 /**
  * A limit refused the lookup of a cell: our daily budget or Google's quota.
@@ -190,7 +190,7 @@ export async function reverseGeocodePlace(input: PointInput): Promise<ReverseGeo
     // A lookup of a new cell is a billed request, and the cells of one
     // municipality are thousands. Counted for a cached cell too: the cap is
     // on how often one client asks, and a person asks a few times.
-    if (!(await admitClient("reverse-geocode"))) return { ok: false, reason: "unavailable" };
+    if (!(await admitClient("reverse-geocode"))) return { ok: false, reason: "limitExceeded" };
 
     const geometry = city.geometry;
     const { language } = getRealmGeocoding(city.realm);
@@ -207,7 +207,8 @@ export async function reverseGeocodePlace(input: PointInput): Promise<ReverseGeo
         )();
         return location ? { ok: true, location } : { ok: false, reason: "not_found" };
     } catch (error) {
-        if (!(error instanceof RefusedCellLookup)) console.error("Reverse geocode error:", error);
+        if (error instanceof RefusedCellLookup) return { ok: false, reason: "limitExceeded" };
+        console.error("Reverse geocode error:", error);
         return { ok: false, reason: "unavailable" };
     }
 }

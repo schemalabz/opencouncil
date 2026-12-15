@@ -42,6 +42,7 @@
     },
     "searchFailed": "Search is not responding right now. Try again in a moment.",
     "locateDenied": "Location access was not allowed. Search for the area above.",
+    "locationSearchLimitExceeded": "The location search limit has been reached. Try again later.",
     "locateFailed": "Your location could not be found. Search for the area above.",
     "locateOutside": {
       "municipality": "Your location is outside {qualifier}. Search for the area above.",

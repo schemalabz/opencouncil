@@ -42,6 +42,7 @@
     },
     "searchFailed": "La recherche ne répond pas pour le moment. Réessayez dans un instant.",
     "locateDenied": "L’accès à votre position n’a pas été autorisé. Recherchez le lieu ci-dessus.",
+    "locationSearchLimitExceeded": "La limite de recherches de lieux est atteinte. Réessaie plus tard.",
     "locateFailed": "Votre position est introuvable. Recherchez le lieu ci-dessus.",
     "locateOutside": {
       "municipality": "Votre position est en dehors de {qualifier}. Recherchez le lieu ci-dessus.",
