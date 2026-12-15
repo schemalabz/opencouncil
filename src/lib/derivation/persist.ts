@@ -1,5 +1,6 @@
 import { replaceDerivedRows } from '@/lib/db/derivationFacts';
 import { deriveMeetingFacts } from './deriveMeetingFacts';
+import { ISSUE_STAGES } from './issueCatalogue';
 import { loadDerivationInput } from './load';
 import { resolveRollCall } from './resolveSession';
 import type { DerivationInput, DerivationOutput, Issue } from './types';
@@ -61,6 +62,15 @@ export function derivationSkipIssue(input: DerivationInput): Issue | null {
 /** Whether the input is one the derivation must not write; `derivationSkipIssue` says why. */
 export function hasNothingToDeriveFrom(input: DerivationInput): boolean {
     return derivationSkipIssue(input) !== null;
+}
+
+/**
+ * The issue that refused the write, when an output of `deriveAndPersist` or of
+ * `explainMeeting` is a refusal. Only `derivationSkipIssue` raises a code of the
+ * `write` step, so the code says it.
+ */
+export function writeRefusal(output: DerivationOutput): Issue | null {
+    return output.issues.find(issue => ISSUE_STAGES[issue.code].includes('write')) ?? null;
 }
 
 export async function deriveAndPersist(cityId: string, meetingId: string, taskId: string | null = null): Promise<DerivationOutput> {

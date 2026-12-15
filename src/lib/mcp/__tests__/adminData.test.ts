@@ -49,7 +49,8 @@ jest.mock('../data', () => ({ projectCityProfile: jest.fn() }));
 jest.mock('../gate', () => ({ requireVisibleMeeting: jest.fn() }));
 jest.mock('../../db/adaLookups', () => ({ getRecentAdaLookups: jest.fn() }));
 jest.mock('../../db/meetingDecisionsView', () => ({ getMeetingDecisionsView: jest.fn() }));
-jest.mock('../../db/decisionLinks', () => ({ getHeldDecision: jest.fn(), linkCandidate: jest.fn(), saveDecision: jest.fn(), unlinkDecision: jest.fn() }));
+jest.mock('../../db/decisionLinks', () => ({ getHeldDecision: jest.fn(), linkCandidate: jest.fn(), saveDecision: jest.fn(), unlinkDecision: jest.fn(), resetReading: jest.fn() }));
+jest.mock('../../derivation/rederive', () => ({ rederiveMeetingOnRequest: jest.fn() }));
 jest.mock('../../db/decisionCandidates', () => ({ dismissCandidate: jest.fn(), undismissCandidate: jest.fn() }));
 jest.mock('../../db/contracts', () => ({ getContract: jest.fn(), getContractCities: jest.fn(), getContracts: jest.fn() }));
 jest.mock('../../db/offerTerms', () => ({
@@ -68,13 +69,16 @@ import { Prisma, Realm } from '@prisma/client';
 import {
     mcpInspectMedia, mcpCompleteUpload, mcpCreateCity, mcpCreateMeeting, mcpCreateTopics, mcpCreateUploadUrl, mcpListRealms, mcpPopulateCity, mcpUpdateCity, mcpStartTask,
     mcpUpdateMeeting, mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody, mcpGetMeetingDecisions, mcpLinkDecision, mcpUnlinkDecision, mcpDismissCandidate,
+    mcpGetDecisionReading, mcpRederiveMeeting, mcpResetDecisionReading,
     mcpGetContractUsage, mcpListContracts, mcpCreateOffer, mcpListOffers, mcpUpdateOffer,
 } from '../adminData';
 import { getContract, getContractCities, getContracts, type Contract, type ContractCity } from '../../db/contracts';
 import { createOfferDirect, getOfferResponder, getOfferTerms, getOfferTermsList, updateOfferDirect, type OfferTerms } from '../../db/offerTerms';
 import { getReportMeetings } from '../../db/reportMeetings';
 import { dismissCandidate, undismissCandidate } from '../../db/decisionCandidates';
-import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision } from '../../db/decisionLinks';
+import { getHeldDecision, linkCandidate, resetReading, saveDecision, unlinkDecision } from '../../db/decisionLinks';
+import { rederiveMeetingOnRequest } from '../../derivation/rederive';
+import { issueMessageEn } from '../../derivation/issueTextEn';
 import { DecisionWriteError } from '../../utils/decisionWriteCause';
 import { getMeetingDecisionsView } from '../../db/meetingDecisionsView';
 import { getRecentAdaLookups } from '../../db/adaLookups';
@@ -147,7 +151,7 @@ beforeEach(() => {
     mockMeetingFindUnique.mockImplementation(({ where }: { where: { cityId_id: { id: string } } }) =>
         Promise.resolve(MEETINGS[where.cityId_id.id] ?? null));
     (requireVisibleMeeting as jest.Mock).mockImplementation((_cityId: string, meetingId: string) =>
-        Promise.resolve({ released: false, administrativeBodyId: MEETINGS[meetingId]?.administrativeBodyId ?? null, editor: true, locale: 'el' }));
+        Promise.resolve({ released: false, dateTime: new Date('2026-10-05T15:00:00Z'), administrativeBodyId: MEETINGS[meetingId]?.administrativeBodyId ?? null, editor: true, locale: 'el' }));
     (requireRealmCity as jest.Mock).mockResolvedValue('greece');
 });
 
@@ -821,6 +825,9 @@ describe('permission matrix', () => {
         create_administrative_body: (id: McpIdentityArg) => mcpCreateAdministrativeBody(id, { cityId: 'argos', name: 'Επιτροπή', name_en: 'Committee', type: 'committee' }),
         update_administrative_body: (id: McpIdentityArg) => mcpUpdateAdministrativeBody(id, { cityId: 'argos', bodyId: 'committee', name: 'Επιτροπή' }),
         get_meeting_decisions: (id: McpIdentityArg) => mcpGetMeetingDecisions(id, { cityId: 'argos', meetingId: 'm1' }),
+        get_decision_reading: (id: McpIdentityArg) => mcpGetDecisionReading(id, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' }),
+        rederive_meeting: (id: McpIdentityArg) => mcpRederiveMeeting(id, { cityId: 'argos', meetingId: 'm1' }),
+        reset_decision_reading: (id: McpIdentityArg) => mcpResetDecisionReading(id, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' }),
         link_decision: (id: McpIdentityArg) => mcpLinkDecision(id, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', candidateId: 'c1' }),
         unlink_decision: (id: McpIdentityArg) => mcpUnlinkDecision(id, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' }),
         dismiss_candidate: (id: McpIdentityArg) => mcpDismissCandidate(id, { cityId: 'argos', meetingId: 'm1', candidateId: 'c1' }),
@@ -829,6 +836,7 @@ describe('permission matrix', () => {
     const writes = () => [
         createMeetingWithEffects, updateMeetingWithEffects, startMeetingTask, createCityDirect, populateCity, applyCityUpdateDirect, startUpload,
         completeUpload, createAdministrativeBodyDirect, editAdministrativeBodyDirect, linkCandidate, saveDecision, unlinkDecision, dismissCandidate, undismissCandidate,
+        rederiveMeetingOnRequest, resetReading,
     ].map(fn => (fn as jest.Mock).mock.calls.length).reduce((a, b) => a + b, 0);
 
     const all = { ...cityScoped, ...superadminOnly };
@@ -1002,7 +1010,9 @@ describe('get_meeting_decisions', () => {
             title: 'Έγκριση τροποποίησης ΟΕΥ', pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΡΩ4Ω9Ρ-ΛΞΛ', candidateBacked: true,
             // 00:30 in Athens on 5 October: the city's calendar date, as the candidates carry it.
             publishDate: new Date('2026-10-04T21:30:00Z'),
-            excerpt: 'long text', extraction: null, extractorVersion: null, createdBy: { name: null, email: 'admin@example.org' },
+            // The page names the session of 30 September, as item 4: neither is this subject of this meeting.
+            meetingDate: new Date('2026-09-30T00:00:00Z'), declaredItemNumber: 4, declaredOutOfAgenda: false,
+            excerpt: 'long text', extraction: { voteResult: null }, extractorVersion: '4', createdBy: { name: null, email: 'admin@example.org' },
         }],
         candidates: [{
             id: 'c1', ada: '9ΩΠΦΩ9Ρ-7ΛΖ', title: 'Αντικατάσταση μέλους', pdfUrl: 'https://diavgeia.gov.gr/doc/9ΩΠΦΩ9Ρ-7ΛΖ',
@@ -1031,7 +1041,8 @@ describe('get_meeting_decisions', () => {
                 subjectId: 's1', agendaItemIndex: 1, outOfAgenda: false, name: 'Τροποποίηση ΟΕΥ',
                 decision: {
                     ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', protocolNumber: 'ΑΔΣ116/2026', title: 'Έγκριση τροποποίησης ΟΕΥ',
-                    pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΡΩ4Ω9Ρ-ΛΞΛ', publishDate: '2026-10-05', read: false,
+                    pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΡΩ4Ω9Ρ-ΛΞΛ', publishDate: '2026-10-05', read: true,
+                    statedSessionDate: '2026-09-30', statedItem: { number: 4, outOfAgenda: false },
                     candidateBacked: true, linkedBy: 'person',
                 },
             },
@@ -1042,6 +1053,8 @@ describe('get_meeting_decisions', () => {
             pdfUrl: 'https://diavgeia.gov.gr/doc/9ΩΠΦΩ9Ρ-7ΛΖ', publishDate: '2026-10-05', proposedSubjectId: 's2',
             confidence: 0.8, linkedElsewhere: null,
         }]);
+        // The date of the meeting on the city's calendar, to compare with the date that the page states.
+        expect(result.meetingDate).toBe('2026-10-05');
         expect(result.adaLookups).toEqual([{
             ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', taskId: 't9', requestedAt: '2026-10-08T20:00:00.000Z',
             outcome: { state: 'found', candidateId: null, organizationLabel: null, linkedTo: null },
@@ -1050,10 +1063,309 @@ describe('get_meeting_decisions', () => {
         expect(JSON.stringify(result)).not.toMatch(/admin@example\.org|long text|derivation|extractedData/);
     });
 
+    it('gives the date of a meeting that is on the next day in the city than in UTC as the date in the city', async () => {
+        asSuperadmin();
+        (getMeetingDecisionsView as jest.Mock).mockResolvedValue(VIEW);
+        (getRecentAdaLookups as jest.Mock).mockResolvedValue([]);
+        // 00:30 in Athens on 5 October.
+        (requireVisibleMeeting as jest.Mock).mockResolvedValueOnce({ released: true, dateTime: new Date('2026-10-04T21:30:00Z'), administrativeBodyId: 'council', locale: 'el' });
+
+        const result = await mcpGetMeetingDecisions(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1' });
+
+        expect(result.meetingDate).toBe('2026-10-05');
+    });
+
+    it('names the member that an issue is about, and gives the sentence of the document behind it', async () => {
+        asSuperadmin();
+        (getRecentAdaLookups as jest.Mock).mockResolvedValue([]);
+        mockPersonFindMany.mockResolvedValue([{ id: 'p7', name: 'Μαρία Παππά' }]);
+        (getMeetingDecisionsView as jest.Mock).mockResolvedValue({
+            ...VIEW,
+            derivation: {
+                ...VIEW.derivation,
+                issues: [
+                    { code: 'CHANGE_NOT_CORROBORATED', source: 'decision', subjectId: 's1', personId: 'p7', rawText: 'αποχώρησε η κ. Παππά', params: { stated: 1, total: 5 } },
+                    { code: 'INCOMPLETE_READ', source: 'decision', subjectId: 's1', params: {} },
+                ],
+            },
+        });
+
+        const { issues } = await mcpGetMeetingDecisions(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1' });
+
+        expect(mockPersonFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: { cityId: 'argos', id: { in: ['p7'] } } }));
+        expect(issues).toEqual([
+            expect.objectContaining({ code: 'CHANGE_NOT_CORROBORATED', subjectId: 's1', member: 'Μαρία Παππά', quote: 'αποχώρησε η κ. Παππά' }),
+            expect.objectContaining({ code: 'INCOMPLETE_READ', severity: 'error', subjectId: 's1', member: null, quote: null }),
+        ]);
+        for (const issue of issues) expect(issue.message).toEqual(expect.any(String));
+    });
+
+    it('names a presiding member with a match from the roster, and keeps the printed name of one without', async () => {
+        asSuperadmin();
+        (getRecentAdaLookups as jest.Mock).mockResolvedValue([]);
+        const roster = [{ id: 'p1', name: 'Παπαδόπουλος Γιώργος' }];
+        mockPersonFindMany.mockImplementation(({ where }: { where: { id: { in: string[] } } }) =>
+            Promise.resolve(roster.filter(p => where.id.in.includes(p.id))));
+        (getMeetingDecisionsView as jest.Mock).mockResolvedValue({
+            ...VIEW,
+            derivation: {
+                ...VIEW.derivation,
+                issues: [{ code: 'PRESIDING_DISAGREES', source: 'decision', params: {
+                    presiding: [{ personId: 'p1', name: 'Γ. Παπαδόπουλος' }, { personId: null, name: 'Κ. Δήμου' }],
+                } }],
+            },
+        });
+
+        const { issues } = await mcpGetMeetingDecisions(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1' });
+
+        expect(issues).toEqual([expect.objectContaining({ code: 'PRESIDING_DISAGREES', member: null })]);
+        expect(issues[0].message).toContain('(Παπαδόπουλος Γιώργος, Κ. Δήμου)');
+        expect(issues[0].message).not.toMatch(/Γ\. Παπαδόπουλος|p1/);
+    });
+
     it('is refused to a city administrator, who uses the decisions page', async () => {
         asCityAdmin('argos');
         await expect(mcpGetMeetingDecisions(ADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1' })).rejects.toThrow(ForbiddenError);
         expect(getMeetingDecisionsView).not.toHaveBeenCalled();
+    });
+});
+
+describe('get_decision_reading', () => {
+    const EXTRACTION = {
+        subjectId: 's1', excerpt: 'long text', references: 'long text',
+        rollCall: { layout: 'present_and_absent', composition: [], present: ['Α. Αλφα', 'Β. Βήτα'], absent: [], presentIds: ['p1', 'p2'], absentIds: [] },
+        voteResult: 'κατά πλειοψηφία', voteDetails: [{ personId: 'p2', name: 'Β. Βήτα', vote: 'AGAINST' }], unmatchedMembers: [],
+    };
+    const DECISION = {
+        id: 'd1', subjectId: 's1', ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', protocolNumber: null, title: 'Έγκριση',
+        pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΡΩ4Ω9Ρ-ΛΞΛ', publishDate: null, candidateBacked: true,
+        meetingDate: new Date('2026-10-05T00:00:00Z'), declaredItemNumber: 1, declaredOutOfAgenda: false,
+        extraction: EXTRACTION, extractorVersion: '4', taskId: 't4', createdBy: null,
+    };
+    const DERIVED = {
+        attendance: [
+            { subjectId: 's1', personId: 'p1', status: 'PRESENT', origin: 'stated' },
+            { subjectId: 's1', personId: 'p2', status: 'PRESENT', origin: 'derived' },
+            { subjectId: 's2', personId: 'p1', status: 'PRESENT', origin: 'derived' },
+        ],
+        votes: [
+            { subjectId: 's1', personId: 'p1', voteType: 'FOR', origin: 'inferred' },
+            { subjectId: 's1', personId: 'p2', voteType: 'AGAINST', origin: 'stated' },
+        ],
+        rollCall: [], events: [],
+        issues: [
+            { code: 'TALLY_MISMATCH', source: 'decision', subjectId: 's1', params: { diffs: [] } },
+            { code: 'INCOMPLETE_READ', source: 'decision', subjectId: 's2', params: {} },
+        ],
+    };
+    const STORED = {
+        subjectId: 's1',
+        attendance: [{ personId: 'p1', personName: 'Άννα Αλφα', status: 'PRESENT' }, { personId: 'p2', personName: 'Βασίλης Βήτα', status: 'PRESENT' }],
+        votes: [{ personId: 'p1', personName: 'Άννα Αλφα', voteType: 'FOR' }, { personId: 'p2', personName: 'Βασίλης Βήτα', voteType: 'AGAINST' }],
+    };
+    const view = (over: Record<string, unknown> = {}) => ({
+        subjects: [
+            { id: 's1', name: 'Τροποποίηση ΟΕΥ', agendaSectionIndex: null, agendaItemIndex: 1, nonAgendaReason: null },
+            { id: 's2', name: 'Παραχώρηση χώρου', agendaSectionIndex: null, agendaItemIndex: null, nonAgendaReason: 'outOfAgenda' },
+        ],
+        decisions: [DECISION], candidates: [], extractedData: [STORED], derivation: DERIVED, ...over,
+    });
+    const read = (subjectId = 's1') => mcpGetDecisionReading(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId });
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        asSuperadmin();
+        mockPersonFindMany.mockResolvedValue([{ id: 'p1', name: 'Άννα Αλφα' }, { id: 'p2', name: 'Βασίλης Βήτα' }]);
+        (getMeetingDecisionsView as jest.Mock).mockResolvedValue(view());
+    });
+
+    it('answers with what the reader stored from the page, without the long texts', async () => {
+        const result = await read();
+
+        expect(getMeetingDecisionsView).toHaveBeenCalledWith('argos', 'm1');
+        expect(result.subject).toEqual({ agendaItemIndex: 1, outOfAgenda: false, name: 'Τροποποίηση ΟΕΥ' });
+        expect(result.decision).toMatchObject({ ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', read: true, statedSessionDate: '2026-10-05', statedItem: { number: 1, outOfAgenda: false } });
+        expect(result.meetingDate).toBe('2026-10-05');
+        expect(result.reading).toEqual({
+            extractorVersion: '4',
+            stated: {
+                rollCall: EXTRACTION.rollCall, voteResult: 'κατά πλειοψηφία',
+                voteDetails: [{ personId: 'p2', name: 'Β. Βήτα', vote: 'AGAINST' }], unmatchedMembers: [],
+            },
+        });
+        expect(JSON.stringify(result)).not.toMatch(/long text/);
+    });
+
+    it('gives the date of a meeting that is on the next day in the city than in UTC as the date in the city', async () => {
+        // 00:30 in Athens on 5 October.
+        (requireVisibleMeeting as jest.Mock).mockResolvedValueOnce({ released: true, dateTime: new Date('2026-10-04T21:30:00Z'), administrativeBodyId: 'council', locale: 'el' });
+        expect((await read()).meetingDate).toBe('2026-10-05');
+    });
+
+    it('gives the item that the page states when it states that the subject is out of the agenda and gives no number', async () => {
+        (getMeetingDecisionsView as jest.Mock).mockResolvedValue(view({ decisions: [{ ...DECISION, declaredItemNumber: null, declaredOutOfAgenda: true }] }));
+        expect((await read()).decision).toMatchObject({ statedItem: { number: null, outOfAgenda: true } });
+    });
+
+    it('answers with the derived rows of the subject alone, each with the name of the person and its origin', async () => {
+        const result = await read();
+
+        expect(result.derived).toEqual({
+            refusal: null,
+            attendance: [
+                { personId: 'p1', person: 'Άννα Αλφα', status: 'PRESENT', origin: 'stated' },
+                { personId: 'p2', person: 'Βασίλης Βήτα', status: 'PRESENT', origin: 'derived' },
+            ],
+            votes: [
+                { personId: 'p1', person: 'Άννα Αλφα', vote: 'FOR', origin: 'inferred' },
+                { personId: 'p2', person: 'Βασίλης Βήτα', vote: 'AGAINST', origin: 'stated' },
+            ],
+        });
+        expect(result.issues).toEqual([expect.objectContaining({ code: 'TALLY_MISMATCH', subjectId: 's1' })]);
+    });
+
+    it('says that the rows on the site are the derived rows, and does not repeat them', async () => {
+        expect((await read()).stored).toEqual({ current: true, attendance: null, votes: null });
+    });
+
+    it('gives the rows on the site when they are not the derived rows', async () => {
+        const stale = { ...STORED, votes: [{ personId: 'p1', personName: 'Άννα Αλφα', voteType: 'FOR' }, { personId: 'p2', personName: 'Βασίλης Βήτα', voteType: 'FOR' }] };
+        (getMeetingDecisionsView as jest.Mock).mockResolvedValue(view({ extractedData: [stale] }));
+
+        const { stored } = await read();
+
+        expect(stored.current).toBe(false);
+        expect(stored.votes).toEqual([
+            { personId: 'p1', person: 'Άννα Αλφα', vote: 'FOR' },
+            { personId: 'p2', person: 'Βασίλης Βήτα', vote: 'FOR' },
+        ]);
+        expect(stored.attendance).toHaveLength(2);
+    });
+
+    it('says why the derivation writes nothing, and compares no rows with a refusal', async () => {
+        const refusing = { code: 'NO_ROLL_CALL', source: null, params: { reason: 'noRollCall' } } as const;
+        // The refusal is the issue of the write step, not the first issue.
+        const issues = [{ code: 'TALLY_MISMATCH', source: 'decision', subjectId: 's1', params: { diffs: [] } } as const, refusing];
+        (getMeetingDecisionsView as jest.Mock).mockResolvedValue(view({ derivation: { attendance: [], votes: [], rollCall: [], events: [], issues } }));
+
+        const result = await read();
+
+        expect(result.derived).toEqual({ refusal: { code: 'NO_ROLL_CALL', message: issueMessageEn(refusing) }, attendance: [], votes: [] });
+        expect(result.stored.current).toBeNull();
+        expect(result.stored.votes).toHaveLength(2);
+    });
+
+    it('answers a null reading for a decision that is not read', async () => {
+        (getMeetingDecisionsView as jest.Mock).mockResolvedValue(view({ decisions: [{ ...DECISION, extraction: null, extractorVersion: null }] }));
+        const result = await read();
+        expect(result.decision).toMatchObject({ read: false });
+        expect(result.reading).toBeNull();
+    });
+
+    it('answers a null decision for a subject that holds none', async () => {
+        const result = await read('s2');
+        expect(result).toMatchObject({ decision: null, reading: null });
+        expect(result.derived.attendance).toEqual([{ personId: 'p1', person: 'Άννα Αλφα', status: 'PRESENT', origin: 'derived' }]);
+        // The site holds no row of the subject yet, so the derived row is not on it.
+        expect(result.stored).toEqual({ current: false, attendance: [], votes: [] });
+    });
+
+    it('answers a subject that takes no decision in the meeting with not found', async () => {
+        await expect(read('other')).rejects.toThrow(NotFoundError);
+    });
+
+    it('is refused to a city administrator', async () => {
+        asCityAdmin('argos');
+        await expect(mcpGetDecisionReading(ADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' })).rejects.toThrow(ForbiddenError);
+        expect(getMeetingDecisionsView).not.toHaveBeenCalled();
+    });
+});
+
+describe('rederive_meeting', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        asSuperadmin();
+    });
+
+    it('writes the derived rows of the meeting again, through the write of the decisions page', async () => {
+        (rederiveMeetingOnRequest as jest.Mock).mockResolvedValue({
+            attendance: [{}, {}, {}], votes: [{}, {}], rollCall: [{}], events: [],
+            issues: [{ code: 'TALLY_MISMATCH', source: 'decision', subjectId: 's1', params: { diffs: [] } }, { code: 'INCOMPLETE_READ', source: 'decision', subjectId: 's2', params: {} }],
+        });
+
+        const result = await mcpRederiveMeeting(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1' });
+
+        expect(rederiveMeetingOnRequest).toHaveBeenCalledWith('argos', 'm1');
+        expect(result).toMatchObject({
+            written: true, refusal: null,
+            rows: { subjectAttendance: 3, subjectVotes: 2, meetingAttendance: 1, attendanceEvents: 0 },
+            issueCounts: { error: 1, warning: 1, info: 0 },
+        });
+    });
+
+    it('says why the derivation refused, and that nothing was written', async () => {
+        const refusing = { code: 'NO_STORED_FACTS', source: null, params: { missing: 2, total: 5 } } as const;
+        // The refusal is the issue of the write step, not the first issue.
+        (rederiveMeetingOnRequest as jest.Mock).mockResolvedValue({
+            attendance: [], votes: [], rollCall: [], events: [],
+            issues: [{ code: 'TALLY_MISMATCH', source: 'decision', subjectId: 's1', params: { diffs: [] } }, refusing],
+        });
+
+        const result = await mcpRederiveMeeting(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1' });
+
+        expect(result).toMatchObject({
+            written: false,
+            refusal: { code: 'NO_STORED_FACTS', message: issueMessageEn(refusing) },
+            issueCounts: { error: 1, warning: 1, info: 0 },
+        });
+    });
+});
+
+describe('the decision writes check the meeting before they write', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        asSuperadmin();
+        (requireVisibleMeeting as jest.Mock).mockRejectedValue(new NotFoundError('Meeting not found'));
+    });
+
+    const subject = { cityId: 'argos', meetingId: 'm1', subjectId: 's1' };
+    it.each([
+        ['rederive_meeting', () => mcpRederiveMeeting(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1' }), [rederiveMeetingOnRequest]],
+        ['reset_decision_reading', () => mcpResetDecisionReading(SUPERADMIN_TOKEN, subject), [resetReading]],
+        ['link_decision', () => mcpLinkDecision(SUPERADMIN_TOKEN, { ...subject, candidateId: 'c1' }), [linkCandidate, saveDecision]],
+        ['unlink_decision', () => mcpUnlinkDecision(SUPERADMIN_TOKEN, subject), [unlinkDecision]],
+        ['dismiss_candidate', () => mcpDismissCandidate(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', candidateId: 'c1' }), [dismissCandidate, undismissCandidate]],
+    ])('%s writes nothing for a meeting that the caller cannot see', async (_tool, call, writes) => {
+        await expect(call()).rejects.toThrow(NotFoundError);
+        for (const write of writes) expect(write).not.toHaveBeenCalled();
+    });
+});
+
+describe('reset_decision_reading', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        asSuperadmin();
+    });
+
+    it('clears the reading of the decision of a subject of the meeting, and asks for a poll', async () => {
+        (resetReading as jest.Mock).mockResolvedValue({ ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ' });
+
+        const result = await mcpResetDecisionReading(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' });
+
+        expect(resetReading).toHaveBeenCalledWith('argos', 'm1', 's1');
+        expect(result).toMatchObject({ subjectId: 's1', reset: true, ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ' });
+        expect(result.next).toMatch(/pollDecisions/);
+    });
+
+    it('says that nothing was cleared for a subject without a decision', async () => {
+        (resetReading as jest.Mock).mockResolvedValue(null);
+        await expect(mcpResetDecisionReading(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1' }))
+            .resolves.toMatchObject({ reset: false, ada: null });
+    });
+
+    it('answers a subject outside the meeting with not found', async () => {
+        (resetReading as jest.Mock).mockRejectedValueOnce(new DecisionWriteError({ code: 'subjectNotFound' }, 'Subject not found'));
+        await expect(mcpResetDecisionReading(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 'x' })).rejects.toThrow(NotFoundError);
     });
 });
 
@@ -1076,13 +1388,15 @@ describe('link_decision', () => {
         (getHeldDecision as jest.Mock).mockResolvedValue({
             id: 'd1', ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', protocolNumber: 'ΑΔΣ116/2026', title: 'Έγκριση',
             pdfUrl: 'https://d/1', publishDate: new Date('2026-10-04T21:30:00Z'), extraction: null, extractorVersion: null,
-            candidateBacked: true,
+            meetingDate: null, declaredItemNumber: null, declaredOutOfAgenda: null, candidateBacked: true,
         });
         const result = await mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', candidateId: 'c1' });
 
         expect(result.decision).toEqual({
             ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', protocolNumber: 'ΑΔΣ116/2026', title: 'Έγκριση',
             pdfUrl: 'https://d/1', publishDate: '2026-10-05', read: false, candidateBacked: true,
+            // A decision linked by URL has no candidate that gives the date of its session, and no reading yet.
+            statedSessionDate: null, statedItem: null,
         });
     });
 

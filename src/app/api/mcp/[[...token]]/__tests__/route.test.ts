@@ -5,6 +5,8 @@
 // the tools. This file sends real HTTP requests through both. Only the data
 // layer and the database are stubs.
 jest.mock('@/lib/realm.server', () => ({ getRealm: jest.fn().mockResolvedValue('greece') }));
+// A deployment that is not production: the connection must say so.
+jest.mock('@/env.mjs', () => ({ env: { DEPLOYMENT_ENV: 'staging' } }));
 jest.mock('@/lib/db/prisma', () => ({ __esModule: true, default: {} }));
 jest.mock('@/lib/db/mcpTokens', () => ({ validateUserMcpToken: jest.fn() }));
 jest.mock('@/lib/db/highlights-core', () => ({ getUserCityRights: jest.fn(), meetingHasBodyIn: jest.fn() }));
@@ -92,7 +94,7 @@ describe('/api/mcp route (mcp-handler)', () => {
         jest.clearAllMocks();
     });
 
-    it('answers initialize with the server info and the instructions', async () => {
+    it('answers initialize with the server info and the instructions, and names its deployment in both', async () => {
         const response = await send('initialize', {
             protocolVersion: PROTOCOL_VERSION,
             capabilities: {},
@@ -101,8 +103,8 @@ describe('/api/mcp route (mcp-handler)', () => {
 
         expect(response.status).toBe(200);
         const { result } = await rpc(response);
-        expect(result?.serverInfo).toMatchObject({ name: 'opencouncil' });
-        expect(typeof result?.instructions).toBe('string');
+        expect(result?.serverInfo).toMatchObject({ name: 'opencouncil-staging' });
+        expect(result?.instructions).toMatch(/^This server is the staging deployment of OpenCouncil\. Its data and its writes can be real\./);
     });
 
     it('lists only the public tools to an anonymous caller', async () => {

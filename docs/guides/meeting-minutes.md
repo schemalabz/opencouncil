@@ -101,7 +101,7 @@ Where a fact is missing, unresolved or contradicted, the derivation returns an i
 - At the end of each poll callback that returns readings (`handlePollDecisionsResult()`).
 - After an edit of a reading commits: a link that replaces a document, an unlink, a reset, or a candidate that moves to another subject (`src/lib/derivation/rederive.ts`).
 - After a person confirms or starts a body's conventions record, for every meeting of that body (`rederiveMeetingsOfBody()`). The route schedules the work with `after()`, so the response does not wait. It reads no page ([below](#a-body-with-no-record)).
-- When a superadmin clicks «Επανυπολογισμός» on the decisions page. The button is the `rederive` action of the meeting decisions route. It rewrites the rows without a poll. The button shows only in audit mode, because nothing else runs the derivation after a change to the people or to the transcript.
+- When a superadmin clicks «Επανυπολογισμός» on the decisions page. The button is the `rederive` action of the meeting decisions route. It rewrites the rows without a poll. The button shows only in audit mode, because nothing else runs the derivation after a change to the people or to the transcript. The MCP tool `rederive_meeting` does the same for a superadmin (`rederiveMeetingOnRequest()` serves both).
 
 A failure in the first three cases is logged, not thrown: the edit stands, and the rows keep their last snapshot.
 

@@ -5,10 +5,10 @@ jest.mock('next/cache', () => ({ revalidateTag: jest.fn(), revalidatePath: jest.
 
 import { revalidateTag } from 'next/cache'
 import prisma from '@/lib/db/prisma'
-import { getHeldDecision, linkCandidate, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks'
+import { getHeldDecision, linkCandidate, resetReading, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks'
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause'
 import { resetDatabase } from '../helpers/test-db'
-import { createCity, createMeeting, createSubject } from '../helpers/factories'
+import { createCity, createMeeting, createPerson, createSubject } from '../helpers/factories'
 
 const cityId = 'c1'
 
@@ -95,6 +95,55 @@ describe('unlinkDecision', () => {
     })
 })
 
+describe('resetReading', () => {
+    const readS1 = async () => {
+        await saveDecision(cityId, 'm1', { subjectId: 's1', pdfUrl: 'https://vrilissia.gr/171.pdf', decisionNumber: '171/2025' })
+        await prisma.decision.update({
+            where: { subjectId: 's1' },
+            data: { extraction: { voteResult: 'Ομόφωνα' }, extractorVersion: '4', voteResultPhrase: 'Ομόφωνα', declaredItemNumber: 1 },
+        })
+    }
+    /** A derived attendance row of a subject, as the derivation writes one for each subject of the order. */
+    const attendanceRow = async (subjectId: string) => {
+        const person = await createPerson(cityId, { name: 'Άννα Αλεξίου' })
+        await prisma.subjectAttendance.create({ data: { subjectId, personId: person.id, status: 'PRESENT', source: 'decision' } })
+    }
+    const rowsOf = (subjectId: string) => prisma.subjectAttendance.count({ where: { subjectId } })
+
+    it('clears the reading and the derived rows, keeps the link, and refreshes the cache', async () => {
+        await readS1()
+        await attendanceRow('s1')
+        jest.mocked(revalidateTag).mockClear()
+
+        expect(await resetReading(cityId, 'm1', 's1')).toMatchObject({ decisionNumber: '171/2025', pdfUrl: 'https://vrilissia.gr/171.pdf' })
+
+        expect(await prisma.decision.findUnique({ where: { subjectId: 's1' } })).toMatchObject({
+            pdfUrl: 'https://vrilissia.gr/171.pdf', decisionNumber: '171/2025',
+            extraction: null, extractorVersion: null, voteResultPhrase: null, declaredItemNumber: null,
+        })
+        expect(await rowsOf('s1')).toBe(0)
+        expect(revalidateTag).toHaveBeenCalledWith(`city:${cityId}:meetings`, 'max')
+    })
+
+    it('leaves a subject without a decision as it is', async () => {
+        await attendanceRow('s2')
+        jest.mocked(revalidateTag).mockClear()
+
+        expect(await resetReading(cityId, 'm1', 's2')).toBeNull()
+
+        expect(await rowsOf('s2')).toBe(1)
+        expect(revalidateTag).not.toHaveBeenCalled()
+    })
+
+    it('refuses a subject of another meeting, and clears nothing', async () => {
+        await readS1()
+
+        expect(await causeOf(resetReading(cityId, 'm2', 's1'))).toEqual({ code: 'subjectNotFound' })
+
+        expect(await prisma.decision.findUnique({ where: { subjectId: 's1' } })).toMatchObject({ extractorVersion: '4' })
+    })
+})
+
 describe('getHeldDecision', () => {
     it('says whether a candidate backs the decision that a subject holds', async () => {
         const candidate = await prisma.decisionCandidate.create({ data: { cityId, ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', readStatus: 'ok', councilMeetingId: 'm1' } })
@@ -151,6 +200,30 @@ describe('replacing the decision a subject holds', () => {
         const second = await saveDecision(cityId, 'm1', { subjectId: 's1', pdfUrl: 'https://d/2' })
         expect(second.id).toBe(first.id)
         expect(second.pdfUrl).toBe('https://d/2')
+    })
+
+    describe('the session date that the document states', () => {
+        const linkWithSessionDate = async () => {
+            await saveDecision(cityId, 'm1', { subjectId: 's1', ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', decisionNumber: '270/2026' })
+            await prisma.decision.update({ where: { subjectId: 's1' }, data: { meetingDate: new Date('2026-09-30T00:00:00Z') } })
+        }
+        const sessionDate = async () => (await prisma.decision.findUniqueOrThrow({ where: { subjectId: 's1' } })).meetingDate
+
+        it('goes with the old document when another PDF takes its place in place', async () => {
+            await linkWithSessionDate()
+
+            await saveDecision(cityId, 'm1', { subjectId: 's1', pdfUrl: 'https://vrilissia.gr/116.pdf', decisionNumber: '116/2026' })
+
+            expect(await sessionDate()).toBeNull()
+        })
+
+        it('stays when a number of the same document is corrected', async () => {
+            await linkWithSessionDate()
+
+            await saveDecision(cityId, 'm1', { subjectId: 's1', ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', decisionNumber: '269/2026' })
+
+            expect(await sessionDate()).toEqual(new Date('2026-09-30T00:00:00Z'))
+        })
     })
 })
 

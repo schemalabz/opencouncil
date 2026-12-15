@@ -71,7 +71,11 @@ A person works on the decisions page. An assistant works through the MCP tools, 
 | Replace the decision of an item | One confirmed action | One transaction, after the user confirms |
 | Correct the number of a linked decision | Only for a PDF that a person added | Yes |
 | Settle two items that claim one ΑΔΑ | One step | Two steps: unlink, then link |
-| Reset or force a reading | Superadmin | No |
+| See what was read from one decision, and the attendance and the votes derived from it | Yes. The origin of each row and the sentences of the document: superadmin, in audit mode | Yes |
+| Derive the attendance and the votes of the meeting again | Superadmin, in audit mode | Yes |
+| Reset the reading of one decision | Superadmin | Yes |
+| Reset the readings of the whole meeting | Superadmin | No |
+| Force a new reading of every decision of the meeting | Superadmin | No |
 | Start a poll | City admin | City admin |
 
 On both paths, an ΑΔΑ reaches an item only through a candidate.
@@ -86,6 +90,7 @@ On both paths, an ΑΔΑ reaches an item only through a candidate.
 | A link through the MCP tools | The answer says whether the document is read, and it asks for a poll when it is not. |
 | An unlink | The reading goes with the link. The meeting is derived again without it. |
 | A replace, or a move to another item | The same as an unlink and a new link. The next poll reads the document again. |
+| A reset of a reading | The link stays. The reading goes, and the meeting is derived again without it. The next poll reads the document again. The task server keeps the answers of its reader, so the same reader gives the same reading. |
 | A correction of the number | The link and the reading stay. The meeting is derived again at once, so the attendance and the votes follow the new number. |
 
 ## A link to the wrong item

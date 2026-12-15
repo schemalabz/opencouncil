@@ -79,6 +79,25 @@ export function issuePerson(issue: Issue, nameOf: (personId: string) => string |
 }
 
 /**
+ * The ids of the people that `issuePerson` and `nameIssue` ask a name for, so
+ * that a caller with no list of the city's people loads only those. The two
+ * functions themselves collect the ids, so a code that starts to name a person
+ * in its params is collected without a change here.
+ */
+export function issuePersonIds(issues: readonly Issue[]): string[] {
+    const ids: string[] = [];
+    const collect = (personId: string) => {
+        ids.push(personId);
+        return undefined;
+    };
+    for (const issue of issues) {
+        issuePerson(issue, collect);
+        nameIssue(issue, { person: collect, subject: () => undefined });
+    }
+    return ids;
+}
+
+/**
  * `issuePerson` as a label: «Μέλος: …».
  *
  * @translationNamespace admin.decisionsPage
