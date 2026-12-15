@@ -6,7 +6,9 @@
 // `node --require`, before Next. The
 // HTTP instrumentation has to patch `http` before Next creates its server, and
 // Next creates it before it runs src/instrumentation.ts, so the setup cannot
-// live there. Without NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN it loads nothing else.
+// live there. Without NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN it loads no OpenTelemetry
+// module. With STALL_WATCHDOG=1 it also starts the stall watchdog
+// (stall-watchdog.cjs), with or without the token.
 
 const { isMainThread } = require('node:worker_threads');
 
@@ -32,8 +34,21 @@ const RUNTIME_WARN_MEMORY_PERCENT = 85;
 const RUNTIME_EVENT_NAME = 'process.runtime.sample';
 const MB = 2 ** 20;
 
+// The stall watchdog, when STALL_WATCHDOG=1 and it started: the request hooks
+// record the requests in flight in its table.
+let stallWatchdog = null;
+
 // `--require` also reaches worker threads. Only the main thread sends telemetry.
 if (isMainThread) {
+    if (process.env.STALL_WATCHDOG === '1') {
+        // A missing or broken watchdog must never stop the app from starting.
+        try {
+            const watchdog = require('./stall-watchdog.cjs');
+            if (watchdog.startStallWatchdog()) stallWatchdog = watchdog;
+        } catch (error) {
+            process.stderr.write(`[stall] watchdog off: ${error?.stack ?? error}\n`);
+        }
+    }
     // The browser's project token. This file is not bundled, so Next does not inline
     // the value at build time: the variable must be set at run time too.
     const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
@@ -50,7 +65,6 @@ if (isMainThread) {
 }
 
 function start(token) {
-    const { hostname } = require('node:os');
     const { context, diag, DiagLogLevel, logs, SeverityNumber, trace } = require('@opentelemetry/api');
     const { AsyncLocalStorageContextManager } = require('@opentelemetry/context-async-hooks');
     const { OTLPLogExporter } = require('@opentelemetry/exporter-logs-otlp-http');
@@ -61,8 +75,7 @@ function start(token) {
     const { BatchLogRecordProcessor, LoggerProvider } = require('@opentelemetry/sdk-logs');
     const { TracerProvider } = require('@opentelemetry/sdk-trace');
     const { logSafePath } = require('./src/lib/utils/logSafePath.cjs');
-    const { POSTHOG_EU_INGEST } = require('./src/lib/utils/posthogHosts.cjs');
-    const { defaultDeploymentEnv } = require('./src/lib/utils/deploymentEnv.cjs');
+    const { logsTarget } = require('./src/lib/utils/logsTarget.cjs');
     const { connectingAddress } = require('./src/lib/utils/clientAddress.cjs');
 
     // Export failures (a wrong token, a 413, PostHog unreachable) go to stderr, not
@@ -76,22 +89,10 @@ function start(token) {
     // With Node's default of 10, a synchronous error would lose the frames that matter.
     if (Error.stackTraceLimit < 20) Error.stackTraceLimit = 20;
 
-    const deploymentEnv = process.env.DEPLOYMENT_ENV ?? defaultDeploymentEnv(process.env.NODE_ENV);
-    // OpenTelemetry's standard variable: the Notis `start` script sets `notis`.
-    const serviceName = process.env.OTEL_SERVICE_NAME || 'opencouncil';
-    const url = process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT || `${POSTHOG_EU_INGEST}/i/v1/logs`;
+    const { url, serviceName, deploymentEnv, resourceAttributes } = logsTarget();
 
     const loggerProvider = new LoggerProvider({
-        resource: resourceFromAttributes({
-            'service.name': serviceName,
-            'deployment.environment.name': deploymentEnv,
-            // The container's hostname: tells apart the lines of two instances, or of an
-            // instance and its replacement during a deploy.
-            'service.instance.id': hostname(),
-            // The commit of the build, as /api/health reports it: lets PostHog compare
-            // the logs before and after a deploy.
-            ...(process.env.NEXT_PUBLIC_BUILD_COMMIT_SHA && { 'service.version': process.env.NEXT_PUBLIC_BUILD_COMMIT_SHA }),
-        }),
+        resource: resourceFromAttributes(resourceAttributes),
         logRecordLimits: { attributeValueLengthLimit: MAX_ATTRIBUTE_CHARS },
         processors: [
             { onEmit: truncateBody, forceFlush: async () => {}, shutdown: async () => {} },
@@ -139,6 +140,7 @@ function start(token) {
                     requestCounts.started += 1;
                     // A request that stalls the server never ends, so only this line names it.
                     process.stdout.write(`[request] ${span.spanContext().spanId} start ${request.method} ${path}\n`);
+                    stallWatchdog?.requestStarted(span.spanContext().spanId, request.method, path);
                 },
                 // A response that closes before it finished: the client went away, or the
                 // server never answered. The span still reports the default status, 200.
@@ -148,6 +150,7 @@ function start(token) {
             }),
         ],
     });
+    stallWatchdog?.requestsRecorded();
 
     // Hold every exit until the last records are sent, or FLUSH_TIMEOUT_MS passes:
     // Next's SIGTERM handler, which drains the server and then calls process.exit,
@@ -172,6 +175,7 @@ function start(token) {
         // Only the HTTP server spans that requestHook marked; Next's own spans end here too.
         if (typeof path !== 'string') return;
         requestCounts.ended += 1;
+        stallWatchdog?.requestEnded(span.spanContext().spanId);
         const method = String(span.attributes['http.request.method'] ?? '');
         // 0 when the response failed with an error before it had a status.
         const status = Number(span.attributes['http.response.status_code'] ?? 0);

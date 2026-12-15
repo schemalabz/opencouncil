@@ -150,6 +150,24 @@ When the preview is created, the `opencouncil-preview-create` script detects thi
   - A log alert, **Personal data in logs**, fires on one matching record in 60 minutes. Its filter is Message matches regex `\{\{REDACTED\}\}|\+[1-9][0-9]{9,14}|(^|[^0-9])69[0-9]{8}([^0-9]|$)`, which is the scrubbing marker, an international phone number, or a Greek mobile number. PostHog cannot send it to Discord, so `/dpo-check` reads its history each month.
 
   When the alert fires, fix the log line in the code. The same line is also in Better Stack, which does not scrub.
+- **Stall watchdog** (off by default): a stalled instance writes no more log lines. With `STALL_WATCHDOG=1`, `telemetry.cjs` starts a worker thread (`stall-watchdog.cjs`, `stall-watchdog-worker.cjs`) that watches a heartbeat of the main thread. When the heartbeat stops for `STALL_WATCHDOG_THRESHOLD_MS` (default 10,000 ms, minimum 1,000 ms), the worker writes a report. In 6 days of production `[runtime]` samples, the longest event loop delay was 3.5 s. A process writes at most 3 reports.
+
+  The report is a set of lines that start with `[stall]`, in this order:
+  - `detected`: the report id, how long the main thread is blocked, the uptime;
+  - one `request` line for each request in flight, oldest first, then the summary line `requests in flight: …`. The requests come from the hooks of `telemetry.cjs`, so they need `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`. Without it, the line is `requests: not recorded (telemetry is off)`;
+  - `process`: `VmRSS`, `VmSize`, the number of threads and of memory mappings, from `/proc`;
+  - the CPU time of each thread in a window of about 2 s, in clock ticks at 100 Hz (the header gives the ticks of one core), busiest first. A thread that started in the window shows `new`;
+  - the JavaScript stack of the main thread, top 25 frames, or `main thread did not pause`. The stack step is skipped above 85% memory (`no stack: memory at …`), because `Debugger.enable` can cost about 140 MB;
+  - `recovered after N ms`, or `killing the process` with `STALL_WATCHDOG_KILL_AFTER_MS`. The kill comes when the report is complete: at the configured time, or up to 17 s after the detection when the deliveries and the pause wait for their timeouts, and then up to 6 s for the delivery of the kill line. The kill is a `SIGKILL`: it drops the requests in flight on the instance, so a request that can block the main thread for that long can then restart the instance.
+
+  The worker writes each line to stdout. With `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, it also sends the lines as log records to the endpoint of `telemetry.cjs`, with the attribute `stall.report_id`. It sends them in three parts, in the order of the risk of each step: first `detected` and the requests, which need only shared memory; then `process` and the threads, which read `/proc`; then the stack, because the stack step can crash a broken process. The last line that arrived tells how far the worker came. With `DISCORD_WEBHOOK_URL`, it posts one alert of at most 600 characters, without request paths, to the admin alerts channel, with the first part.
+
+  How to read a report:
+  - A stack: the main thread runs JavaScript. The top frames name the function.
+  - No stack, and a thread with CPU time: the time is in native code. The thread name tells where: `MainThread` (a synchronous native call, the garbage collector), `tokio-runtime-w` (the Prisma engine), `libuv-worker` (the thread pool), `libvips worker` (images).
+  - No report, while App Platform shows 100% CPU: the worker did not run, or its output did not leave the instance.
+
+  In PostHog: `SELECT timestamp, body FROM logs WHERE body LIKE '[stall]%' ORDER BY timestamp`.
 - **What the logs miss**:
   - PR previews (`node server.js`) and Docker (`npx next start`) do not load `telemetry.cjs`.
   - A request that Node itself refuses, for example a request line with raw non-ASCII characters, gets a 400 before any code runs. It leaves no record and no line.

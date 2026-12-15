@@ -11,6 +11,7 @@ OpenCouncil sends real-time admin alerts to Discord for key events:
 - 🔔 **Citizen notification signup** - When users sign up for citizen notifications
 - 📬 **Notifications created** - Summary when notifications are created for a meeting
 - 📤 **Notifications sent** - Summary of delivery results (emails, messages, failures)
+- **Server stalled** - When `STALL_WATCHDOG=1` and the main thread of an instance stops (see `docs/infrastructure.md`, "Logs"). The stalled instance itself sends this alert, from `stall-watchdog-worker.cjs`.
 
 *Note: Reviewer names/emails are included in review completion alerts for accountability.*
 
