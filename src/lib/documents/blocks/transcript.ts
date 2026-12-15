@@ -1,6 +1,6 @@
 import { HeadingLevel, Paragraph, TextRun } from 'docx';
 import { getShortName } from '@/lib/formatters/name';
-import { formatTimestamp } from '@/lib/utils';
+import { formatTimestamp } from '@/lib/formatters/time';
 import { getSpeakerLabels } from '@/lib/utils/roles';
 import { block } from '../block';
 

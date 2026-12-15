@@ -1,6 +1,6 @@
 import { AlignmentType, Paragraph, TextRun } from 'docx';
 import type { MinutesSpeakerEntry, MinutesTranscriptEntry } from '@/lib/minutes/types';
-import { formatTimestamp } from '@/lib/utils';
+import { formatTimestamp } from '@/lib/formatters/time';
 import type { SpeechForm } from '../choices';
 import { FONT_SIZE, greekCapitals } from './style';
 
