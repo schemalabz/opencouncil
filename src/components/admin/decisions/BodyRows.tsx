@@ -3,11 +3,14 @@
 import { useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
+import { NewTabMark } from '@/components/ui/new-tab-mark';
+import { getLocalizedName } from '@/lib/formatters/name';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { BadgePicker } from '@/components/ui/badge-picker';
 import type { BodyDecisionHealth, CityDecisionHealth } from '@/lib/db/decisionHealth';
 import { diavgeiaSearchUrl } from '@/components/meetings/decisions/pdfUrl';
 import { readDiavgeiaUnitEntries } from '@/lib/utils/diavgeiaUnitScope';
+import { RECENT_SESSIONS } from '@/lib/db/decisionHealthDerive';
 import { CoverageStrip } from './CoverageStrip';
 import { QueueBadges } from './QueueBadges';
 import { ROW_GRID } from './rowLayout';
@@ -37,7 +40,7 @@ export function BodyRows({ city, selected, onSelect }: {
     const locale = useLocale();
     const [details, setDetails] = useState(false);
     const bodyLabel = (row: BodyDecisionHealth) =>
-        row.body === null ? t('bodies.noBody') : (locale === 'el' ? row.body.name : row.body.name_en);
+        row.body === null ? t('bodies.noBody') : getLocalizedName(row.body, locale);
     const toggleRow = (row: BodyDecisionHealth) =>
         onSelect(isSelected(row, selected) ? null : { bodyId: row.body?.id ?? null });
 
@@ -97,12 +100,19 @@ export function BodyRows({ city, selected, onSelect }: {
                                                 <b>{row.linkedSubjects.toLocaleString(locale)}</b>
                                                 <span className="text-muted-foreground"> / {row.eligibleSubjects.toLocaleString(locale)}</span>
                                             </span>
-                                            <CoverageStrip content={row.contentLinks} linked={row.linkedSubjects} eligible={row.eligibleSubjects} />
+                                            <CoverageStrip coverage={row} />
                                         </>
                                     )}
                                 </span>
-                                <span className="hidden text-sm tabular-nums text-muted-foreground sm:block">
-                                    {row.eligibleSubjects > 0 && `${row.polledMeetings} / ${row.meetings}`}
+                                <span className="hidden flex-col gap-1 sm:flex">
+                                    {row.recent.eligibleSubjects > 0 && (
+                                        <>
+                                            <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                                                {t('row.recent', { count: RECENT_SESSIONS })}
+                                            </span>
+                                            <CoverageStrip coverage={row.recent} />
+                                        </>
+                                    )}
                                 </span>
                                 <span className="flex items-center justify-end gap-3 text-xs tabular-nums">
                                     <QueueBadges queues={row} />
@@ -134,6 +144,7 @@ function ConfigLine({ row, organizationUid }: { row: BodyDecisionHealth; organiz
                         <a key={entry} href={diavgeiaSearchUrl(organizationUid, scope)} target="_blank" rel="noopener noreferrer"
                             title={t('bodies.openInDiavgeia')} onClick={e => e.stopPropagation()} className="hover:text-foreground hover:underline">
                             {entry}
+                            <NewTabMark label={t('newTab')} />
                         </a>
                     ) : (
                         <span key={entry} title={error ?? undefined}

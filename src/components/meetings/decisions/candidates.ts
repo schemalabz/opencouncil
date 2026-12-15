@@ -1,4 +1,5 @@
 import { isPendingDecision } from '@/components/meetings/decisions/timeline';
+import { isRecordSubject } from '@/lib/utils/subjects';
 
 /** What routing needs from an unplaced candidate. */
 interface RoutableCandidate {
@@ -69,6 +70,64 @@ export function routeCandidates<C extends RoutableCandidate, S extends RoutableS
 }
 
 /**
+ * What a meeting has waiting, split the way its decisions page shows it. It
+ * leaves out the raw tray of `RoutedCandidates`: the tray still holds the
+ * candidates shown as conflicts, so a count of it counts each conflict twice.
+ */
+export interface MeetingDocumentQueues<C> {
+    /** The candidate proposing itself on a subject's row, by subject id. */
+    proposalBySubject: Map<string, C>;
+    /** One per subject that already holds a disputed ΑΔΑ: the holder, and the candidate claiming it. */
+    conflicts: Array<{ holderId: string; candidate: C }>;
+    /** The tray, without the candidates already shown as a conflict. */
+    unplaced: C[];
+}
+
+/**
+ * The documents a meeting has waiting, counted once: one conflict per subject
+ * that holds a disputed ΑΔΑ, and the tray without the candidates that those
+ * conflicts already show. A proposal sits on its subject's row and is neither.
+ *
+ * The meeting's decisions page and the decisions overview both route a
+ * meeting's waiting documents with this function. Given the same candidates
+ * and subjects, the two pages cannot disagree about which documents of the
+ * meeting are conflicts and which wait. The one exception is in
+ * deriveMeetingDocuments.
+ */
+export function meetingDocumentQueues<C extends RoutableCandidate & { id: string }, S extends RoutableSubject>(
+    candidates: readonly C[],
+    recordSubjects: readonly S[],
+    hasDecision: (subjectId: string) => boolean,
+): MeetingDocumentQueues<C> {
+    const routed = routeCandidates(candidates, recordSubjects, hasDecision);
+    const conflicts = [...routed.conflictsByHolder.entries()].map(([holderId, candidate]) => ({ holderId, candidate }));
+    const shownAsConflict = new Set(conflicts.map(c => c.candidate.id));
+    return {
+        proposalBySubject: routed.proposalBySubject,
+        conflicts,
+        unplaced: routed.trayCandidates.filter(c => !shownAsConflict.has(c.id)),
+    };
+}
+
+/**
+ * `meetingDocumentQueues` over the subjects a meeting's decisions page lists:
+ * its record subjects (`isRecordSubject`), withdrawn ones included. The page
+ * calls this. The integration test that compares the overview with the page
+ * calls it too, so the test filters subjects as the page does; it loads its
+ * own candidates and subjects. See `meetingDocumentQueues` for the parity.
+ */
+export function meetingPageQueues<
+    C extends RoutableCandidate & { id: string },
+    S extends RoutableSubject & { agendaItemIndex: number | null; nonAgendaReason: string | null },
+>(
+    candidates: readonly C[],
+    subjects: readonly S[],
+    hasDecision: (subjectId: string) => boolean,
+): MeetingDocumentQueues<C> {
+    return meetingDocumentQueues(candidates, subjects.filter(isRecordSubject), hasDecision);
+}
+
+/**
  * Above this the resolver's own confidence is worth a word, below it nothing.
  *
  * The number itself never reaches the page: "90%" next to a yes/no question
@@ -110,10 +169,10 @@ export function splitWaitingSubjects<S extends RoutableSubject>(
 
 /** What the card's badge shows: every subject waiting, plus every decision waiting. */
 export function attentionCount(
-    routed: Pick<RoutedCandidates<unknown>, 'trayCandidates' | 'conflictsByHolder'>,
+    queues: Pick<MeetingDocumentQueues<unknown>, 'unplaced' | 'conflicts'>,
     waiting: WaitingSubjects<unknown>,
 ): number {
-    return waiting.proposed.length + waiting.plain.length + routed.trayCandidates.length + routed.conflictsByHolder.size;
+    return waiting.proposed.length + waiting.plain.length + queues.unplaced.length + queues.conflicts.length;
 }
 
 /**
@@ -126,13 +185,13 @@ const SECONDS_PER_ITEM = { proposal: 20, plainSubject: 40, tray: 40, conflict: 4
 export type WorkEstimate = { kind: 'underMinute' } | { kind: 'minutes'; minutes: number };
 
 export function estimateWork(
-    routed: Pick<RoutedCandidates<unknown>, 'trayCandidates' | 'conflictsByHolder'>,
+    queues: Pick<MeetingDocumentQueues<unknown>, 'unplaced' | 'conflicts'>,
     waiting: WaitingSubjects<unknown>,
 ): WorkEstimate {
     const seconds = waiting.proposed.length * SECONDS_PER_ITEM.proposal
         + waiting.plain.length * SECONDS_PER_ITEM.plainSubject
-        + routed.trayCandidates.length * SECONDS_PER_ITEM.tray
-        + routed.conflictsByHolder.size * SECONDS_PER_ITEM.conflict;
+        + queues.unplaced.length * SECONDS_PER_ITEM.tray
+        + queues.conflicts.length * SECONDS_PER_ITEM.conflict;
     if (seconds < 60) return { kind: 'underMinute' };
     return { kind: 'minutes', minutes: Math.ceil(seconds / 60) };
 }

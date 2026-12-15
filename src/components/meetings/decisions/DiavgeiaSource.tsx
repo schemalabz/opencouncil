@@ -2,6 +2,7 @@
 
 import { Fragment } from 'react';
 import { useTranslations } from 'next-intl';
+import { NewTabMark } from '@/components/ui/new-tab-mark';
 import { diavgeiaSearchUrl } from '@/components/meetings/decisions/pdfUrl';
 import type { ReadDiavgeiaUnitEntry } from '@/lib/utils/diavgeiaUnitScope';
 import { authorityKey } from '@/lib/utils/authority';
@@ -60,6 +61,7 @@ export function DiavgeiaSourceLink({ diavgeiaUid, pollScope, dated, authorityTyp
             {dated ? COMMA : ' '}
             <a href={diavgeiaSearchUrl(diavgeiaUid)} target="_blank" rel="noopener noreferrer" className={LINK}>
                 {t('scope.org', { org: diavgeiaUid })}
+                <NewTabMark label={t('newTab')} />
             </a>
             {pollScope.length === 0 && (
                 <>
@@ -87,6 +89,7 @@ export function DiavgeiaSourceLink({ diavgeiaUid, pollScope, dated, authorityTyp
                             {scope.signer
                                 ? t('scope.unitSigner', { unit: scope.unit, signer: scope.signer })
                                 : t('scope.unit', { unit: scope.unit })}
+                            <NewTabMark label={t('newTab')} />
                         </a>
                     )}
                 </Fragment>

@@ -5,33 +5,31 @@
  * components; `decisionHealth.ts` re-exports it alongside the queries.
  */
 
+import { ownWork, type CoverageMeasures } from './decisionHealthDerive';
+
 export type CityState = 'outOfScope' | 'blocked' | 'needsTriage' | 'draining' | 'notStarted' | 'drained';
 
-export interface CityStateInput {
+export interface CityStateInput extends CoverageMeasures {
     inScope: boolean;
     /** Meetings whose most recent poll attempt failed. */
     failedMeetings: number;
     unplacedCandidates: number;
-    /** Unread backfill rows are counted but are not triage work. */
-    unplacedUnread: number;
     conflicts: number;
-    polledMeetings: number;
-    meetings: number;
 }
 
 /**
  * `drained` does not mean every subject has a decision — roughly a quarter of
- * agenda items produce no published act — it means polling is complete and
- * nothing is waiting for a human.
+ * agenda items produce no published act — it means polling is complete,
+ * nothing is waiting for a human, and no work that we know is ours remains: no
+ * gap of ours, and no linked decision without a reading. A subject with no act
+ * found does not hold a city back: this page cannot tell whose work it is.
  */
 export function cityState(c: CityStateInput): CityState {
     if (!c.inScope) return 'outOfScope';
     if (c.failedMeetings > 0) return 'blocked';
-    // Unread backfill rows are excluded: the UI shows them as a note, not as
-    // work, and a state must never demand attention with nothing actionable.
-    if (c.unplacedCandidates - c.unplacedUnread > 0 || c.conflicts > 0) return 'needsTriage';
+    if (c.unplacedCandidates > 0 || c.conflicts > 0) return 'needsTriage';
     if (c.polledMeetings === 0) return 'notStarted';
-    if (c.polledMeetings < c.meetings) return 'draining';
+    if (c.polledMeetings < c.meetings || ownWork(c) > 0) return 'draining';
     return 'drained';
 }
 

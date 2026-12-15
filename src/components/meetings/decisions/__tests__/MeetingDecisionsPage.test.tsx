@@ -472,7 +472,7 @@ describe('MeetingDecisionsPage — where the decisions come from', () => {
         // with prose, which hid them from everyone. They now continue the
         // last-check sentence, each id still its own link.
         await renderPage();
-        const link = screen.getByRole('link', { name: 'στον οργανισμό 50026' });
+        const link = screen.getByRole('link', { name: 'στον οργανισμό 50026 (ανοίγει σε νέα καρτέλα)' });
         expect(link).toHaveAttribute('href', expect.stringContaining('50026'));
         expect(screen.getByText(/Δεν έχει ελεγχθεί ακόμη/)).toBeInTheDocument();
     });

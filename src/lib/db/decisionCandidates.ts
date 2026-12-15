@@ -1,6 +1,6 @@
 import prisma from "./prisma";
 import { localCalendarDate } from "@/lib/formatters/time";
-import { shapeCandidates, type MeetingCandidate } from "./decisionCandidateShape";
+import { shapeCandidates, type AdaHolder, type MeetingCandidate } from "./decisionCandidateShape";
 import { DecisionWriteError, SUBJECT_HAS_DECISION_MESSAGE } from "@/lib/utils/decisionWriteCause";
 import { clearDecisionDerivedFacts, removeDecisionInTx } from "./decisions";
 import { rederiveMeetingsOfSubjects } from "@/lib/derivation/rederive";
@@ -47,20 +47,30 @@ export async function getUnresolvedCandidatesForMeeting(cityId: string, meetingI
     if (rows.length === 0) return [];
 
     const [holders, city] = await Promise.all([
-        prisma.decision.findMany({
-            where: { ada: { in: rows.map(r => r.ada) } },
-            select: { ada: true, subjectId: true, subject: { select: { name: true } } },
-        }),
+        findAdaHolders(rows.map(r => r.ada)),
         prisma.city.findUniqueOrThrow({ where: { id: cityId }, select: { timezone: true } }),
     ]);
 
-    return shapeCandidates(
-        rows,
-        holders
-            .filter((h): h is typeof h & { ada: string } => h.ada !== null)
-            .map(h => ({ ada: h.ada, subjectId: h.subjectId, subjectName: h.subject.name })),
-        city.timezone,
-    );
+    return shapeCandidates(rows, holders, city.timezone);
+}
+
+/**
+ * The decisions that hold any of these ΑΔΑ, in any city: an admin can type
+ * any ΑΔΑ on a decision. The meeting page and the decisions overview both
+ * look holders up here (see `meetingDocumentQueues` for the parity).
+ */
+export async function findAdaHolders(adas: readonly string[]): Promise<AdaHolder[]> {
+    if (adas.length === 0) return [];
+    const holders = await prisma.decision.findMany({
+        where: { ada: { in: [...new Set(adas)] } },
+        select: { ada: true, subjectId: true, subject: { select: { name: true, cityId: true, councilMeetingId: true } } },
+    });
+    return holders
+        .filter((h): h is typeof h & { ada: string } => h.ada !== null)
+        .map(h => ({
+            ada: h.ada, subjectId: h.subjectId, subjectName: h.subject.name,
+            cityId: h.subject.cityId, councilMeetingId: h.subject.councilMeetingId,
+        }));
 }
 
 /**

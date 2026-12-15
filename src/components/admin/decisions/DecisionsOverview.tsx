@@ -1,16 +1,28 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 import { CalendarX2, Inbox, Info, Swords } from 'lucide-react';
-import { Link } from '@/i18n/routing';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { getLocalizedName } from '@/lib/formatters/name';
 import type { CityDecisionHealth } from '@/lib/db/decisionHealth';
-import type { DecisionReadIssueCount } from '@/lib/db/decisions';
 import { cityState } from '@/lib/db/decisionHealthState';
+import { coverageBands, COVERAGE_BAND_ORDER, type CoverageBand } from '@/lib/db/decisionHealthDerive';
 import { convergenceTotals, sortCities } from './convergence';
 import { CityRow, type OpenRequest } from './CityRow';
-import { CoverageStrip } from './CoverageStrip';
+import { BAND_CLASS, CoverageStrip } from './CoverageStrip';
+
+/**
+ * The shortest time between two refreshes. A reader can switch windows many
+ * times in a few seconds; each refresh derives every city again on the server.
+ */
+const REFRESH_MIN_INTERVAL_MS = 5_000;
+
+const LEGEND_VALUE: Record<CoverageBand, string> = {
+    read: 'text-green-700', unread: '',
+    ourGap: 'text-amber-700', theirGap: 'text-muted-foreground',
+};
 
 /**
  * The decisions overview: subjects converging with Diavgeia documents, then one
@@ -18,31 +30,70 @@ import { CoverageStrip } from './CoverageStrip';
  * loads on expansion; all actions except conflict resolution link out to the
  * per-meeting decisions page.
  */
-export type OverviewRange = '30' | '90' | 'all';
-
-export function DecisionsOverview({ cities, range, readIssues = [] }: {
-    cities: CityDecisionHealth[];
-    range: OverviewRange;
-    /** Per meeting, the documents read with an incomplete read or an unmatched name. */
-    readIssues?: DecisionReadIssueCount[];
-}) {
+export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) {
     const t = useTranslations('admin.decisionsOverview');
     const locale = useLocale();
     const totals = convergenceTotals(cities);
-    const realUnplaced = totals.unplaced - totals.unplacedUnread;
+    const heroBands = coverageBands(totals);
     /** Set by the hero queue lines: which city to expand, on which filter. */
     const [openRequest, setOpenRequest] = useState<(OpenRequest & { cityId: string }) | null>(null);
+
+    // The meeting rows open their pages in a new tab, and the work happens
+    // there. Coming back to the page (from another tab or another window)
+    // refreshes the page once: the server counts through the router, and the
+    // open cities through `refreshKey`. One listener for the page, so ten
+    // open cities cost one refresh, not ten.
+    // Only a real departure counts: a click on the PDF frame of the confirm
+    // sheet also takes the focus from the window, and a click back on the
+    // sheet gives it back while the reader is still deciding. A departure to
+    // another visible window that starts from the PDF frame is not seen: a
+    // cross-origin frame tells the parent nothing. A departure to another tab
+    // is seen, because the page goes hidden.
+    const router = useRouter();
+    const [refreshKey, setRefreshKey] = useState(0);
+    const lastRefreshAt = useRef(0);
+    const leftPage = useRef(false);
+    useEffect(() => {
+        let blurCheck: ReturnType<typeof setTimeout> | undefined;
+        const onReturn = () => {
+            if (!leftPage.current) return;
+            leftPage.current = false;
+            const now = Date.now();
+            if (now - lastRefreshAt.current < REFRESH_MIN_INTERVAL_MS) return;
+            lastRefreshAt.current = now;
+            setRefreshKey(key => key + 1);
+            router.refresh();
+        };
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'hidden') leftPage.current = true;
+            else onReturn();
+        };
+        // At `blur` the focus has not moved yet; one task later the document
+        // still has it when the reader clicked into a frame of the page. The
+        // check can run later than that task, after the reader came back, so
+        // it reads the focus as it is when it runs.
+        const onBlur = () => {
+            clearTimeout(blurCheck);
+            blurCheck = setTimeout(() => {
+                if (!document.hasFocus()) leftPage.current = true;
+            }, 0);
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('blur', onBlur);
+        window.addEventListener('focus', onReturn);
+        return () => {
+            clearTimeout(blurCheck);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('blur', onBlur);
+            window.removeEventListener('focus', onReturn);
+        };
+    }, [router]);
 
     const inScope = cities.filter(c => c.inScope);
     const active = sortCities(inScope.filter(c => cityState(c) !== 'notStarted'));
     const notStarted = inScope.filter(c => cityState(c) === 'notStarted');
     const outOfScope = cities.filter(c => !c.inScope);
-    const cityLabel = (c: CityDecisionHealth) => (locale === 'el' ? c.cityName : c.cityNameEn);
-    const readIssuesByCity = new Map<string, DecisionReadIssueCount[]>();
-    for (const row of readIssues) {
-        const rows = readIssuesByCity.get(row.cityId);
-        if (rows) rows.push(row); else readIssuesByCity.set(row.cityId, [row]);
-    }
+    const cityLabel = (c: CityDecisionHealth) => getLocalizedName({ name: c.cityName, name_en: c.cityNameEn }, locale);
 
     return (
         <div className="mx-auto max-w-5xl px-4 py-8">
@@ -51,20 +102,7 @@ export function DecisionsOverview({ cities, range, readIssues = [] }: {
                     <h1 className="text-xl font-semibold">{t('title')}</h1>
                     <p className="mt-0.5 text-sm text-muted-foreground">{t('subtitle')}</p>
                 </div>
-                <div className="flex items-center gap-1.5">
-                    <nav className="flex rounded-lg border p-0.5 text-xs">
-                        {(['30', '90', 'all'] as const).map(w => (
-                            <Link
-                                key={w}
-                                href={w === '30' ? '/admin/decisions' : `/admin/decisions?window=${w}`}
-                                className={`rounded-md px-2.5 py-1 ${range === w ? 'bg-muted font-semibold' : 'text-muted-foreground hover:text-foreground'}`}
-                            >
-                                {t(w === 'all' ? 'window.all' : `window.d${w}`)}
-                            </Link>
-                        ))}
-                    </nav>
-                    <InfoTip text={t('window.note')} />
-                </div>
+                <p className="max-w-52 text-xs text-muted-foreground">{t('scopeNote')}</p>
             </div>
 
             {/* Ratio + queues: the coverage ratio is the page's one big
@@ -77,16 +115,22 @@ export function DecisionsOverview({ cities, range, readIssues = [] }: {
                         <span className="text-2xl font-light tabular-nums text-muted-foreground">/ {totals.eligibleSubjects.toLocaleString(locale)}</span>
                         <span className="text-sm text-muted-foreground">{t('hero.withDecision')}</span>
                     </div>
-                    <CoverageStrip className="mt-3 h-1.5" content={totals.contentLinks} linked={totals.linkedSubjects} eligible={totals.eligibleSubjects} />
+                    <CoverageStrip className="mt-3 h-1.5" coverage={totals} />
+                    {/* The legend names the bar's bands in the bar's own order,
+                        from the same strings the bar's own tooltips use. */}
                     <dl className="mt-3 space-y-1 text-sm">
-                        <div className="flex items-baseline justify-between gap-6">
-                            <dt className="text-muted-foreground"><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-green-600" aria-hidden />{t('hero.withContent')}</dt>
-                            <dd className="font-semibold tabular-nums text-green-700">{totals.contentLinks.toLocaleString(locale)}</dd>
-                        </div>
-                        <div className="flex items-baseline justify-between gap-6">
-                            <dt className="text-muted-foreground"><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-muted" aria-hidden />{t('hero.withoutDecision')}</dt>
-                            <dd className="font-semibold tabular-nums">{totals.withoutDecision.toLocaleString(locale)}</dd>
-                        </div>
+                        {COVERAGE_BAND_ORDER.map(band => (
+                            <div key={band} className="flex items-baseline justify-between gap-6">
+                                <dt className="flex items-center gap-1.5 text-muted-foreground">
+                                    <span className={`inline-block h-2 w-2 rounded-full ${BAND_CLASS[band]}`} aria-hidden />
+                                    {t(`bandLabel.${band}`)}
+                                    <InfoTip text={t(`bandExplain.${band}`)} />
+                                </dt>
+                                <dd className={`font-semibold tabular-nums ${LEGEND_VALUE[band]}`}>
+                                    {heroBands[band].toLocaleString(locale)}
+                                </dd>
+                            </div>
+                        ))}
                     </dl>
                 </div>
                 <div className="min-w-52">
@@ -96,7 +140,7 @@ export function DecisionsOverview({ cities, range, readIssues = [] }: {
                         // and each line jumps to the first city carrying that queue.
                         const queues = [
                             { key: 'conflicts', Icon: Swords, filter: 'conflicts' as const, count: totals.conflicts, cls: 'text-amber-600', tip: null, has: (c: CityDecisionHealth) => c.conflicts > 0 },
-                            { key: 'unplaced', Icon: Inbox, filter: 'unplaced' as const, count: realUnplaced, cls: '', tip: null, has: (c: CityDecisionHealth) => c.unplacedCandidates - c.unplacedUnread > 0 },
+                            { key: 'unplaced', Icon: Inbox, filter: 'unplaced' as const, count: totals.unplaced, cls: '', tip: null, has: (c: CityDecisionHealth) => c.unplacedCandidates > 0 },
                             { key: 'unplaceable', Icon: CalendarX2, filter: 'noSession' as const, count: totals.unplaceable, cls: '', tip: t('hero.unplaceableExplain'), has: (c: CityDecisionHealth) => c.unplaceable.total > 0 },
                         ].filter(q => q.count > 0);
                         return queues.length === 0 ? (
@@ -130,8 +174,7 @@ export function DecisionsOverview({ cities, range, readIssues = [] }: {
                 <div>
                     {active.map(c => (
                         <CityRow key={c.cityId} city={c} state={cityState(c)} label={cityLabel(c)}
-                            readIssues={readIssuesByCity.get(c.cityId) ?? []}
-                            openRequest={openRequest?.cityId === c.cityId ? openRequest : null} />
+                            openRequest={openRequest?.cityId === c.cityId ? openRequest : null} refreshKey={refreshKey} />
                     ))}
                 </div>
             </section>
@@ -141,7 +184,7 @@ export function DecisionsOverview({ cities, range, readIssues = [] }: {
                     {notStarted.length > 0 && (
                         <p>
                             <span className="mr-2 text-xs font-semibold uppercase tracking-widest">{t('cities.notStarted')}: </span>
-                            {notStarted.map(c => `${cityLabel(c)} (${t('taxonomy.subjectCount', { count: c.eligibleSubjects })})`).join(' · ')}
+                            {notStarted.map(c => `${cityLabel(c)} (${t('subjectCount', { count: c.eligibleSubjects })})`).join(' · ')}
                         </p>
                     )}
                     {outOfScope.length > 0 && (

@@ -35,6 +35,25 @@ export interface AdaHolder {
     ada: string;
     subjectId: string;
     subjectName: string;
+    /**
+     * The city and the meeting of the holding subject, so a page can link to
+     * it. The holder can be in another city: an admin can type any ΑΔΑ.
+     */
+    cityId: string;
+    councilMeetingId: string;
+}
+
+/**
+ * The holder of a candidate's ΑΔΑ when that holding is a conflict: a subject
+ * other than the one the candidate suggests holds it. A holder that is the
+ * suggested subject is a stale claim (an admin linked it by hand), not a
+ * conflict. The meeting page and the decisions overview both decide with this
+ * (see `meetingDocumentQueues` for the parity).
+ */
+export function conflictingHolder<H extends { subjectId: string }>(
+    holder: H | undefined, suggestedSubjectId: string | null,
+): H | null {
+    return holder && holder.subjectId !== suggestedSubjectId ? holder : null;
 }
 
 /**
@@ -47,11 +66,7 @@ export interface AdaHolder {
 export function shapeCandidates(rows: CandidateRow[], holders: AdaHolder[], timeZone: string): MeetingCandidate[] {
     const holderByAda = new Map(holders.map(h => [h.ada, h]));
     return rows.map(r => {
-        // A holder that IS the candidate's own suggested subject is a stale
-        // claim (the admin linked it manually), not an actionable conflict —
-        // parity with getConflictingCandidates in decisionCandidates.ts.
-        const rawHolder = holderByAda.get(r.ada);
-        const holder = rawHolder && rawHolder.subjectId !== r.subjectId ? rawHolder : undefined;
+        const holder = conflictingHolder(holderByAda.get(r.ada), r.subjectId);
         return {
             id: r.id,
             ada: r.ada,

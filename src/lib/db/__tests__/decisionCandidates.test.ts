@@ -21,10 +21,19 @@ function row(ada: string, overrides: Partial<Parameters<typeof shapeCandidates>[
 
 describe('shapeCandidates', () => {
     it('marks a candidate whose ADA is held by another subject as conflicting', () => {
-        const holders: AdaHolder[] = [{ ada: 'A1', subjectId: 'sub-9', subjectName: 'Έγκριση προϋπολογισμού' }];
+        const holders: AdaHolder[] = [{ ada: 'A1', subjectId: 'sub-9', subjectName: 'Έγκριση προϋπολογισμού', cityId: 'c', councilMeetingId: 'm-9' }];
         const shaped = shapeCandidates([row('A1'), row('A2')], holders, ATHENS);
         expect(shaped[0].conflict).toEqual({ subjectId: 'sub-9', subjectName: 'Έγκριση προϋπολογισμού' });
         expect(shaped[1].conflict).toBeNull();
+    });
+
+    it('does not mark a candidate whose own suggested subject holds the ADA: that is a stale claim', () => {
+        const holders: AdaHolder[] = [
+            { ada: 'A1', subjectId: 'sub-1', subjectName: 'Έγκριση προϋπολογισμού', cityId: 'c', councilMeetingId: 'm' },
+            { ada: 'A2', subjectId: 'sub-9', subjectName: 'Έγκριση απολογισμού', cityId: 'c', councilMeetingId: 'm' },
+        ];
+        const shaped = shapeCandidates([row('A1', { subjectId: 'sub-1' }), row('A2', { subjectId: 'sub-1' })], holders, ATHENS);
+        expect(shaped.map(c => c.conflict)).toEqual([null, { subjectId: 'sub-9', subjectName: 'Έγκριση απολογισμού' }]);
     });
 
     it('passes candidate fields through unchanged', () => {

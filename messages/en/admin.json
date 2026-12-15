@@ -815,21 +815,22 @@
           "NO_ROLL_CALL": "The derivation computes who was present for each subject from the attendance at the start. Without it, nobody would be present for any subject, and the save would empty the rows instead of correcting them."
         }
       }
-    }
+    },
+    "newTab": "opens in a new tab"
   },
   "decisionsOverview": {
     "title": "Decisions",
     "subtitle": "Linking meeting subjects to the decisions published on Diavgeia",
+    "scopeNote": "Coverage reads meetings over 30 days old. Pending work counts over all time.",
     "detailError": "Loading the details failed",
     "loadingDetail": "Loading details…",
     "openMeeting": "Open meeting",
+    "newTab": "opens in a new tab",
     "hero": {
       "withDecision": "subjects with a decision",
-      "withContent": "with decision text",
-      "withoutDecision": "without a decision",
       "unplaced": "unplaced decisions",
-      "unplaceable": "without a session",
-      "unplaceableExplain": "Read decisions that declare a session missing from our data — often an emergency one.",
+      "unplaceable": "without a meeting",
+      "unplaceableExplain": "Read decisions that declare a meeting missing from our data — often an emergency one.",
       "conflicts": "conflicts",
       "pending": "Pending",
       "nonePending": "Nothing pending"
@@ -850,37 +851,29 @@
     },
     "row": {
       "withDecision": "with a decision",
-      "quality": "{content} with decision text",
-      "meetings": "meetings",
+      "ourGap": "{count} unmatched, ours to fix",
+      "unread": "{count} not read yet",
+      "recent": "last {count} meetings",
       "stuck": "{count, plural, one {# meeting failing} other {# meetings failing}}",
       "conflicts": "{count, plural, one {# conflict} other {# conflicts}}",
       "unplaced": "{count, plural, one {# unplaced decision} other {# unplaced decisions}}",
-      "unplaceable": "{count, plural, one {# decision without a session} other {# decisions without a session}}",
+      "unplaceable": "{count, plural, one {# decision without a meeting} other {# decisions without a meeting}}",
       "lastPoll": "polled",
-      "noMeetingsInRange": "no meetings in this range — pending work only",
+      "noMeetingsInRange": "no mature meetings — pending work only",
       "diavgeia": "Diavgeia"
     },
     "sections": {
-      "withoutDecision": "Subjects without a decision",
-      "nothingWaiting": "Nothing waiting",
-      "unreadBackfill": "{count, plural, one {# unread row from the backfill — no action needed} other {# unread rows from the backfill — no action needed}}"
+      "nothingWaiting": "Nothing waiting"
     },
     "missing": {
       "sameDayOtherBody": "same day, other body",
-      "nearbySessionMissing": "nearby session",
-      "sessionUnknown": "unknown session",
-      "hint": "Once the session is added, the matching decisions link up on the next pollDecisions."
-    },
-    "taxonomy": {
-      "notProcessed": "in meetings the current pipeline has not processed",
-      "candidatesUnmatched": "candidates were present, none matched",
-      "nothingFetched": "no published act (probable)",
-      "duplicateSubject": "duplicate subject in the same meeting",
-      "subjectCount": "{count, plural, one {# subject} other {# subjects}}",
-      "partial": "showing {listed} of {count}, the most recent"
+      "nearbySessionMissing": "nearby meeting",
+      "sessionUnknown": "unknown meeting",
+      "hint": "Once the meeting is added, the matching decisions link up on the next pollDecisions."
     },
     "conflict": {
       "claims": "claimed by “{subject}”",
+      "heldBy": "already linked to “{subject}”",
       "claimantMeeting": "Claimant's meeting",
       "holderMeeting": "Holder's meeting",
       "reassigned": "Decision moved",
@@ -888,33 +881,56 @@
       "noop": "Already resolved — nothing changed",
       "failed": "Resolution failed"
     },
-    "window": {
-      "d30": "Last 30 days",
-      "d90": "Last 90 days",
-      "all": "Full view",
-      "note": "Pending work always counts over all time."
-    },
     "filters": {
       "pending": "All",
-      "pendingDesc": "Everything waiting for action — conflicts, unplaced, and no-session decisions together.",
+      "pendingDesc": "Every meeting with work: waiting decisions, a failed poll, a gap that is ours or decisions not read yet — {meetings, plural, one {# meeting} other {# meetings}}.",
       "conflicts": "Conflicts",
-      "conflictsDesc": "The same decision is claimed by one subject while already linked to another.",
+      "conflictsDesc": "Waiting decisions that are already linked to another subject, across {meetings, plural, one {# meeting} other {# meetings}}.",
       "unplaced": "Unplaced",
-      "unplacedDesc": "Read decisions of the session that matched no subject automatically.",
-      "noSession": "No session",
-      "noSessionDesc": "Read decisions declaring a session missing from our data."
+      "unplacedDesc": "Decisions not placed on a subject yet, across {meetings, plural, one {# meeting} other {# meetings}}.",
+      "noSession": "No meeting",
+      "noSessionDesc": "Read decisions that declare a meeting we do not hold. They belong to no meeting."
     },
     "bodies": {
       "noBody": "(no body)",
       "orgWide": "whole organization",
       "orgWideExplain": "Without units, polling searches the whole organization: more unrelated results and more candidates that do not match.",
-      "noMeetingsInRange": "no meetings in this range",
-      "orphansHidden": "Decisions without a session belong to no body — they show only in the city view.",
+      "noMeetingsInRange": "no mature meetings",
+      "orphansHidden": "Decisions without a meeting belong to no body — they show only in the city view.",
       "details": "Body details",
       "openInDiavgeia": "Open in Diavgeia",
       "all": "All bodies"
     },
-    "readIssues": "{count, plural, one {# read issue} other {# read issues}}"
+    "meetings": {
+      "tooFresh": "too recent to measure",
+      "notCounted": "not counted in coverage",
+      "noSubjects": "no eligible subjects",
+      "more": "+{count} more",
+      "surplusExplain": "{count, plural, one {# more unplaced decision than subjects without one} other {# more unplaced decisions than subjects without one}}. The agenda is probably missing items.",
+      "capped": "Showing the {shown} with the most work."
+    },
+    "noSession": {
+      "title": "Decisions without a meeting"
+    },
+    "subjectCount": "{count, plural, one {# subject} other {# subjects}}",
+    "bandLabel": {
+      "read": "matched, read",
+      "unread": "matched, not read yet",
+      "ourGap": "unmatched — ours to fix",
+      "theirGap": "no act found"
+    },
+    "bandExplain": {
+      "read": "The subject has its decision, and we read its attendance and votes from the document.",
+      "unread": "The subject has its decision. We have no reading of its attendance and votes yet. A poll of the meeting reads the document.",
+      "ourGap": "The subject has no decision and the cause is on our side: a duplicate subject in the meeting holds the decision, the meeting was never processed, or a fetched document matched no subject.",
+      "theirGap": "We polled the meeting in the Diavgeia units we watch and found no act for this subject. The act may not be published, or it may be in another unit."
+    },
+    "bandCause": {
+      "notProcessed": "{count, plural, one {# subject: the meeting was never processed} other {# subjects: the meeting was never processed}}",
+      "candidatesUnmatched": "{count, plural, one {# subject: a fetched document matched no subject} other {# subjects: a fetched document matched no subject}}",
+      "duplicateSubject": "{count, plural, one {# subject: a duplicate subject in the meeting holds the decision} other {# subjects: a duplicate subject in the meeting holds the decision}}",
+      "nothingFetched": "{count, plural, one {# subject: the poll found no act} other {# subjects: the poll found no act}}"
+    }
   },
   "conventions": {
     "rollCallLayout": {

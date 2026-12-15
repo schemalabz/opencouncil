@@ -5,18 +5,20 @@ import { useRouter } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 import { CalendarX2, ChevronDown, ChevronRight, ExternalLink, Inbox, Loader2, Swords } from 'lucide-react';
 import { Link } from '@/i18n/routing';
+import { NewTabMark } from '@/components/ui/new-tab-mark';
 import { useToast } from '@/hooks/use-toast';
 import { formatCalendarDate } from '@/lib/formatters/time';
 import { RelativeTime } from '@/components/RelativeTime';
 import type { CityDecisionHealth, CityState } from '@/lib/db/decisionHealth';
-import type { DecisionReadIssueCount } from '@/lib/db/decisions';
 import type { CityDecisionDetail } from '@/lib/db/decisionHealthDetail';
 import type { CandidateConflict } from '@/lib/db/decisionCandidates';
 import { ConfirmSheet } from '@/components/meetings/decisions/ConfirmSheet';
 import { diavgeiaDocUrl, diavgeiaSearchUrl } from '@/components/meetings/decisions/pdfUrl';
 import { resolveCandidateConflict } from '@/lib/actions/decisions';
 import { fetchCityDecisionDetail } from './actions';
-import { buildDateGroups, type ListFilter } from './dateGroups';
+import { buildMeetingGroups, documentCounts, orphanDocumentCount, type ListFilter } from './meetingGroups';
+import { MeetingRows } from './MeetingRows';
+import { coverageBands, MEETING_ROW_CAP, RECENT_SESSIONS } from '@/lib/db/decisionHealthDerive';
 import { CoverageStrip } from './CoverageStrip';
 import { narrowDetailToBody } from './bodyFilter';
 import { BodyRows, type BodySelection } from './BodyRows';
@@ -42,8 +44,9 @@ interface SheetState {
     conflict?: CandidateConflict;
     /** The meeting the document belongs to, when known — the panel links to it. */
     meetingId?: string | null;
-    /** Reassign mode: the meeting of the subject holding the decision today. */
+    /** The meeting of the subject holding the decision today, and its city: the holder can be in another city. */
     holderMeetingId?: string | null;
+    holderCityId?: string | null;
 }
 
 /** A hero queue line asking this row to open on a specific filter. */
@@ -52,10 +55,10 @@ export interface OpenRequest {
 }
 
 /** One city on the decisions overview; detail loads on first expansion. */
-export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
+export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
     city: CityDecisionHealth; state: CityState; label: string; openRequest?: OpenRequest | null;
-    /** The city's meetings holding documents read incompletely or with an unmatched name. */
-    readIssues?: DecisionReadIssueCount[];
+    /** Changes when the page refreshes its numbers; the row then drops the detail it loaded before. */
+    refreshKey?: number;
 }) {
     const t = useTranslations('admin.decisionsOverview');
     const locale = useLocale();
@@ -66,28 +69,38 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
     const [loading, setLoading] = useState(false);
     const [sheet, setSheet] = useState<SheetState | null>(null);
     const [filter, setFilter] = useState<ListFilter>('pending');
-    const [subjectsOpen, setSubjectsOpen] = useState(false);
     const [selectedBody, setSelectedBody] = useState<BodySelection | null>(null);
     const [resolving, startResolve] = useTransition();
 
     const containerRef = useRef<HTMLDivElement>(null);
+    const bands = coverageBands(city);
 
-    // The scope the expansion reads: the selected body's coverage, or the city's.
-    const scope = selectedBody === null
-        ? city
-        : city.bodies.find(b => (b.body?.id ?? null) === selectedBody.bodyId) ?? city;
-    const unlinked = scope.eligibleSubjects - scope.linkedSubjects;
+    // Loads can overlap: a refresh can start while the first load is in
+    // flight, and their responses can arrive in either order. Only the newest
+    // load writes; an older one, its result and its error are dropped.
+    const latestLoad = useRef(0);
+    const loadDetail = async (context: string, onError?: () => void) => {
+        const load = ++latestLoad.current;
+        try {
+            const fresh = await fetchCityDecisionDetail(city.cityId);
+            if (load === latestLoad.current) setDetail(fresh);
+        } catch (e) {
+            console.error(`fetchCityDecisionDetail failed ${context}`, e);
+            if (load === latestLoad.current) onError?.();
+        } finally {
+            if (load === latestLoad.current) setLoading(false);
+        }
+    };
+
+    const failOpen = () => {
+        toast({ title: t('detailError'), variant: 'destructive' });
+        setOpen(false);
+    };
 
     const ensureDetail = async () => {
         if (detail || loading) return;
         setLoading(true);
-        try { setDetail(await fetchCityDecisionDetail(city.cityId)); }
-        catch (e) {
-            console.error('fetchCityDecisionDetail failed', e);
-            toast({ title: t('detailError'), variant: 'destructive' });
-            setOpen(false);
-        }
-        finally { setLoading(false); }
+        await loadDetail('on open', failOpen);
     };
 
     const toggle = async () => {
@@ -108,6 +121,24 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the hero sends a new request
     }, [openRequest]);
 
+    // The page refreshes its server counts when the reader comes back to the
+    // page (from another tab or another window; see DecisionsOverview). An
+    // open city fetches its rows again with them; a closed one forgets the
+    // rows it loaded, and any load in flight, and fetches when it opens. A
+    // close after the refresh does not cancel it: the reopened city shows the
+    // fresh rows.
+    const seenRefreshKey = useRef(refreshKey);
+    useEffect(() => {
+        if (seenRefreshKey.current === refreshKey) return;
+        seenRefreshKey.current = refreshKey;
+        // With no rows yet, this load replaced the first one: its failure is the open's failure.
+        if (open) { void loadDetail('on return', detail ? undefined : failOpen); return; }
+        latestLoad.current++;
+        setDetail(null);
+        setLoading(false);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the page refreshes
+    }, [refreshKey]);
+
     const viewDoc = (doc: { title: string | null; decisionNumber: string | null; pdfUrl: string; ada: string }, meetingId?: string | null) =>
         setSheet({ action: 'view', title: doc.title, decisionNumber: doc.decisionNumber, pdfUrl: doc.pdfUrl, ada: doc.ada, meetingId });
 
@@ -127,14 +158,7 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
             setSheet(null);
             // The resolution is committed; a refresh failure must not report it
             // as failed. router.refresh() re-renders the server counts too.
-            try {
-                const fresh = await fetchCityDecisionDetail(city.cityId);
-                setDetail(fresh);
-                // The selected filter's queue may have just emptied; an empty
-                // list behind a vanished filter chip reads as "all gone".
-                if (filter === 'conflicts' && fresh.conflicts.length === 0) setFilter('pending');
-            }
-            catch (e) { console.error('fetchCityDecisionDetail failed after resolve', e); }
+            await loadDetail('after resolve');
             router.refresh();
         });
     };
@@ -160,6 +184,7 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                                 title={t('bodies.openInDiavgeia')} onClick={e => e.stopPropagation()}
                                 className="font-mono text-[10px] text-muted-foreground hover:text-foreground hover:underline">
                                 {t('row.diavgeia')} {city.diavgeiaUid}
+                                <NewTabMark label={t('newTab')} />
                             </a>
                         )}
                     </span>
@@ -173,18 +198,31 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                                 <b>{city.linkedSubjects.toLocaleString(locale)}</b>
                                 <span className="text-muted-foreground"> / {city.eligibleSubjects.toLocaleString(locale)} {t('row.withDecision')}</span>
                             </span>
-                            <CoverageStrip content={city.contentLinks} linked={city.linkedSubjects} eligible={city.eligibleSubjects} />
-                            <span className="text-xs tabular-nums text-muted-foreground">
-                                {t('row.quality', { content: city.contentLinks.toLocaleString(locale) })}
-                            </span>
+                            <CoverageStrip coverage={city} />
+                            {/* The work that is ours, as numbers: the bar shows the
+                                proportion, and a thin band hides a count worth acting on. */}
+                            {(bands.ourGap > 0 || bands.unread > 0) && (
+                                <span className="flex flex-wrap gap-x-2 text-xs tabular-nums text-muted-foreground">
+                                    {bands.ourGap > 0 && (
+                                        <span className="text-amber-700">
+                                            {t('row.ourGap', { count: bands.ourGap })}
+                                        </span>
+                                    )}
+                                    {bands.unread > 0 && <span>{t('row.unread', { count: bands.unread })}</span>}
+                                </span>
+                            )}
                         </>
                     )}
                 </span>
-                <span className="hidden flex-col sm:flex">
-                    {city.eligibleSubjects > 0 && (
+                {/* The record beside the present: an all-time ratio cannot show a
+                    city that holds a healthy record and is failing now. */}
+                <span className="hidden flex-col gap-1 sm:flex">
+                    {city.recent.eligibleSubjects > 0 && (
                         <>
-                            <span className="text-sm tabular-nums">{city.polledMeetings} / {city.meetings}</span>
-                            <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('row.meetings')}</span>
+                            <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                                {t('row.recent', { count: RECENT_SESSIONS })}
+                            </span>
+                            <CoverageStrip coverage={city.recent} />
                         </>
                     )}
                     {city.lastPollAt && (
@@ -201,53 +239,34 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
             {open && (
                 <div className="px-5 pb-4 pt-1">
                     <BodyRows city={city} selected={selectedBody} onSelect={setSelectedBody} />
-                    {/* Documents we hold and read, but not cleanly: the fix is on the
-                        meeting's own decisions page, so each row links straight to it. */}
-                    {readIssues.length > 0 && (
-                        <ul className="mb-2 space-y-0.5">
-                            {[...readIssues].sort((a, b) => b.sessionDate.localeCompare(a.sessionDate)).map(r => (
-                                <li key={r.councilMeetingId} className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                                    <span>{formatCalendarDate(r.sessionDate, locale)}{' · '}{t('readIssues', { count: r.count })}</span>
-                                    <Link className="shrink-0 text-[#fc550a] hover:underline" href={`/${city.cityId}/${r.councilMeetingId}/decisions`}>
-                                        {t('openMeeting')} <ExternalLink className="inline h-3 w-3" />
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
                     {loading && <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t('loadingDetail')}</div>}
                     {detail && (() => {
                         const shown = selectedBody === null ? detail : narrowDetailToBody(detail, selectedBody.bodyId);
-                        const noSessionDocs = shown.missingSessions.reduce((n, g) => n + g.documents.length, 0);
-                        const pendingCount = shown.conflicts.length + shown.unplaced.length + noSessionDocs;
+                        const noSessionDocs = orphanDocumentCount(shown);
+                        // Every chip counts decisions. This page is about decisions;
+                        // a meeting is where they sit, not a thing to add to them.
+                        // How many meetings hold them is said in words below. The
+                        // counts sum the meeting rows, so a chip always equals
+                        // the documents its rows hold.
+                        const counts = documentCounts(shown.meetings);
+                        const pendingCount = counts.conflicts + counts.unplaced + noSessionDocs;
                         const filters = [
                             { key: 'pending' as const, Icon: null, label: t('filters.pending'), count: pendingCount },
-                            { key: 'conflicts' as const, Icon: Swords, label: t('filters.conflicts'), count: shown.conflicts.length },
-                            { key: 'unplaced' as const, Icon: Inbox, label: t('filters.unplaced'), count: shown.unplaced.length },
+                            { key: 'conflicts' as const, Icon: Swords, label: t('filters.conflicts'), count: counts.conflicts },
+                            { key: 'unplaced' as const, Icon: Inbox, label: t('filters.unplaced'), count: counts.unplaced },
                             { key: 'noSession' as const, Icon: CalendarX2, label: t('filters.noSession'), count: noSessionDocs },
                         ].filter(f => f.key === 'pending' || f.count > 0);
                         // The stored filter may point at a queue that emptied
                         // since; falling back beats an empty list with no chip.
                         const effective: ListFilter = filters.some(f => f.key === filter) ? filter : 'pending';
-                        const showUnplaced = effective === 'pending' || effective === 'unplaced';
+                        const groups = buildMeetingGroups(shown.meetings, effective);
+                        // The cap trims the rendered rows only; every number above counts all of them.
+                        const shownGroups = groups.slice(0, MEETING_ROW_CAP);
                         const showNoSession = effective === 'pending' || effective === 'noSession';
-                        const grouped = buildDateGroups(shown, effective);
+                        const bodyOf = (bodyId: string | null) => city.bodies.find(b => b.body?.id === bodyId)?.body ?? null;
                         return (
                             <div>
-                                {shown.failedMeetings.length > 0 && (
-                                    <div className="mb-2 rounded-[4px] border border-red-200 bg-red-50/50 px-2 py-1.5 text-xs">
-                                        <span className="mr-1 font-semibold text-red-700">{t('row.stuck', { count: shown.failedMeetings.length })}:</span>
-                                        {shown.failedMeetings.map((m, i) => (
-                                            <span key={m.id}>
-                                                {i > 0 && ' · '}
-                                                <Link className="hover:underline" href={`/${city.cityId}/${m.id}`}>
-                                                    {formatCalendarDate(m.sessionDate, locale)}
-                                                </Link>
-                                            </span>
-                                        ))}
-                                    </div>
-                                )}
-                                {pendingCount === 0 ? (
+                                {pendingCount === 0 && groups.length === 0 ? (
                                     <p className="py-1 text-sm text-muted-foreground">{t('sections.nothingWaiting')}</p>
                                 ) : (
                                     <>
@@ -261,66 +280,86 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                                                 </button>
                                             ))}
                                         </div>
-                                        <p className="mt-1.5 text-[11px] text-muted-foreground">{t(`filters.${effective}Desc`)}</p>
-                                        <ul className="mt-2">
-                                            {grouped.map(g => (
-                                                <li key={g.date} className="border-b border-border/60 pb-1">
-                                                    <div className="px-1 pt-1.5 text-[11px] text-muted-foreground">
-                                                        {formatCalendarDate(g.date, locale)}
-                                                        {g.missingKind && <span className="ml-1">({t(`missing.${g.missingKind}`)})</span>}
-                                                    </div>
-                                                    <ul>
-                                                        {g.rows.map(r => r.kind === 'conflict' ? (
-                                                            <li key={`c-${r.cf.candidateId}`}>
-                                                                <button type="button"
-                                                                    onClick={() => setSheet({
-                                                                        action: 'reassign',
-                                                                        title: r.cf.existingDecision?.title ?? null,
-                                                                        decisionNumber: null,
-                                                                        pdfUrl: r.cf.existingDecision?.pdfUrl ?? diavgeiaDocUrl(r.cf.ada),
-                                                                        ada: r.cf.ada,
-                                                                        subjectName: r.cf.claimingSubject.name,
-                                                                        conflict: r.cf,
-                                                                        meetingId: r.cf.claimingSubject.councilMeetingId,
-                                                                        holderMeetingId: r.cf.existingDecision?.currentSubject.councilMeetingId,
-                                                                    })}
-                                                                    className="flex w-full items-baseline gap-2 bg-amber-50/40 px-1 py-1 text-left text-xs hover:bg-amber-50">
-                                                                    <Swords className="h-3.5 w-3.5 shrink-0 self-center text-amber-700" aria-hidden />
-                                                                    <span className="shrink-0 font-mono">{r.cf.ada}</span>
-                                                                    <span className="min-w-0 flex-1 truncate">{r.cf.existingDecision?.title}</span>
-                                                                    <span className="shrink-0 text-amber-700">{t('conflict.claims', { subject: r.cf.claimingSubject.name })}</span>
-                                                                </button>
-                                                            </li>
-                                                        ) : r.kind === 'unplaced' ? (
-                                                            <li key={`u-${r.u.id}`}>
-                                                                <button type="button"
-                                                                    className="flex w-full items-baseline gap-2 px-1 py-1 text-left text-xs hover:bg-muted/40"
-                                                                    onClick={() => viewDoc(r.u, r.u.councilMeetingId)}>
-                                                                    <Inbox className="h-3.5 w-3.5 shrink-0 self-center text-muted-foreground" aria-hidden />
-                                                                    <span className="shrink-0 font-mono">{r.u.decisionNumber ?? r.u.ada}</span>
-                                                                    <span className="min-w-0 truncate">{r.u.title ?? r.u.ada}</span>
-                                                                </button>
-                                                            </li>
-                                                        ) : (
-                                                            <li key={`o-${r.d.ada}`}>
-                                                                <button type="button"
-                                                                    className="flex w-full items-baseline gap-2 px-1 py-1 text-left text-xs hover:bg-muted/40"
-                                                                    onClick={() => viewDoc(r.d)}>
-                                                                    <CalendarX2 className="h-3.5 w-3.5 shrink-0 self-center text-muted-foreground" aria-hidden />
-                                                                    <span className="shrink-0 font-mono">{r.d.decisionNumber ?? r.d.ada}</span>
-                                                                    <span className="min-w-0 truncate">{r.d.title ?? r.d.ada}</span>
-                                                                </button>
-                                                            </li>
-                                                        ))}
-                                                    </ul>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                        {showUnplaced && selectedBody === null && city.unplacedUnread > 0 && (
-                                            <p className="mt-2 text-xs text-muted-foreground">{t('sections.unreadBackfill', { count: city.unplacedUnread })}</p>
+                                        <p className="mt-1.5 text-[11px] text-muted-foreground">
+                                            {/* The sentence states how many meetings hold this work,
+                                                not how many rows fit below; the cap note says that. */}
+                                            {t(`filters.${effective}Desc`, { meetings: groups.length })}
+                                        </p>
+
+                                        {groups.length > shownGroups.length && (
+                                            <p className="mt-1 text-[11px] text-muted-foreground">
+                                                {t('meetings.capped', { shown: shownGroups.length })}
+                                            </p>
                                         )}
+
+                                        {shownGroups.length > 0 && (
+                                            <MeetingRows
+                                                cityId={city.cityId}
+                                                timezone={shown.timezone}
+                                                groups={shownGroups}
+                                                bodyOf={selectedBody === null ? bodyOf : undefined}
+                                                onViewDoc={viewDoc}
+                                                onConflict={({ document, holder, claim: cf }, meetingId) => cf ? setSheet({
+                                                    action: 'reassign',
+                                                    title: cf.existingDecision?.title ?? null,
+                                                    decisionNumber: null,
+                                                    pdfUrl: cf.existingDecision?.pdfUrl ?? diavgeiaDocUrl(cf.ada),
+                                                    ada: cf.ada,
+                                                    subjectName: cf.claimingSubject.name,
+                                                    conflict: cf,
+                                                    meetingId: cf.claimingSubject.councilMeetingId,
+                                                    holderMeetingId: cf.existingDecision?.currentSubject.councilMeetingId,
+                                                    holderCityId: cf.existingDecision?.currentSubject.cityId,
+                                                }) : setSheet({
+                                                    // Nothing here can resolve it; the sheet names the
+                                                    // subject that holds the ΑΔΑ and links to its meeting.
+                                                    action: 'view',
+                                                    title: document.title,
+                                                    decisionNumber: document.decisionNumber,
+                                                    pdfUrl: document.pdfUrl,
+                                                    ada: document.ada,
+                                                    subjectName: holder.subjectName,
+                                                    meetingId,
+                                                    holderMeetingId: holder.councilMeetingId,
+                                                    holderCityId: holder.cityId,
+                                                })}
+                                            />
+                                        )}
+
+                                        {/* Off the spine on purpose: a document that declares a
+                                            session we do not hold belongs to no meeting and no
+                                            body, so its only structure is the date it declares. */}
                                         {showNoSession && noSessionDocs > 0 && (
-                                            <p className="mt-2 text-[11px] text-muted-foreground">{t('missing.hint')}</p>
+                                            <div className="mt-3 border-t border-border/60 pt-2">
+                                                <h3 className="flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                                    <CalendarX2 className="h-3.5 w-3.5" aria-hidden />
+                                                    {t('noSession.title')} ({noSessionDocs.toLocaleString(locale)})
+                                                </h3>
+                                                <ul className="mt-1">
+                                                    {shown.missingSessions.map(g => (
+                                                        <li key={g.date} className="pb-1">
+                                                            <div className="px-1 pt-1.5 text-[11px] text-muted-foreground">
+                                                                {formatCalendarDate(g.date, locale)}
+                                                                <span className="ml-1">({t(`missing.${g.kind}`)})</span>
+                                                            </div>
+                                                            <ul>
+                                                                {g.documents.map(d => (
+                                                                    <li key={d.ada}>
+                                                                        <button type="button"
+                                                                            className="flex w-full items-baseline gap-2 px-1 py-1 text-left text-xs hover:bg-muted/40"
+                                                                            onClick={() => viewDoc(d)}>
+                                                                            <CalendarX2 className="h-3.5 w-3.5 shrink-0 self-center text-muted-foreground" aria-hidden />
+                                                                            <span className="shrink-0 font-mono">{d.decisionNumber ?? d.ada}</span>
+                                                                            <span className="min-w-0 truncate">{d.title ?? d.ada}</span>
+                                                                        </button>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                                <p className="mt-2 px-1 text-[11px] text-muted-foreground">{t('missing.hint')}</p>
+                                            </div>
                                         )}
                                     </>
                                 )}
@@ -328,41 +367,15 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                                 {selectedBody !== null && city.unplaceable.total > 0 && (
                                     <p className="mt-1.5 text-[11px] text-muted-foreground">{t('bodies.orphansHidden')}</p>
                                 )}
-
-                                {/* The subject-side residue, tucked away exactly like the
-                                    meeting page tucks its unfiled documents. */}
-                                {unlinked > 0 && (
-                                    <div className="mt-3 border-t border-border/60 pt-2">
-                                        <button type="button" onClick={() => setSubjectsOpen(!subjectsOpen)}
-                                            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                                            {subjectsOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                                            {t('sections.withoutDecision')} ({unlinked.toLocaleString(locale)})
-                                        </button>
-                                        {subjectsOpen && (
-                                            <div className="mt-2 max-w-xl pl-4">
-                                                <TaxonomyList label={t('taxonomy.notProcessed')} cityId={city.cityId}
-                                                    count={scope.unmatchedTaxonomy.notProcessed}
-                                                    meetings={shown.unmatched.notProcessed} openLabel={t('openMeeting')} />
-                                                <TaxonomyList label={t('taxonomy.candidatesUnmatched')} cityId={city.cityId}
-                                                    count={scope.unmatchedTaxonomy.candidatesUnmatched}
-                                                    meetings={groupSubjectsByMeeting(shown.unmatched.candidatesUnmatched)} openLabel={t('openMeeting')} />
-                                                <TaxonomyList label={t('taxonomy.nothingFetched')} cityId={city.cityId}
-                                                    count={scope.unmatchedTaxonomy.nothingFetched}
-                                                    meetings={groupSubjectsByMeeting(shown.unmatched.nothingFetched)} openLabel={t('openMeeting')} />
-                                                <TaxonomyList label={t('taxonomy.duplicateSubject')} cityId={city.cityId}
-                                                    count={scope.unmatchedTaxonomy.duplicateSubject}
-                                                    meetings={groupSubjectsByMeeting(shown.unmatched.duplicateSubject)} openLabel={t('openMeeting')} />
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
                             </div>
                         );
                     })()}
                 </div>
             )}
 
-            {sheet && (
+            {sheet && (() => {
+                const holderCityId = sheet.holderCityId ?? city.cityId;
+                return (
                 <ConfirmSheet
                     open
                     onOpenChange={o => { if (!o && !resolving) setSheet(null); }}
@@ -385,8 +398,8 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                                     <ExternalLink className="h-3 w-3" />
                                 </Link>
                             )}
-                            {sheet.holderMeetingId && sheet.holderMeetingId !== sheet.meetingId && (
-                                <Link href={`/${city.cityId}/${sheet.holderMeetingId}/decisions`}
+                            {sheet.holderMeetingId && (sheet.holderMeetingId !== sheet.meetingId || holderCityId !== city.cityId) && (
+                                <Link href={`/${holderCityId}/${sheet.holderMeetingId}/decisions`}
                                     className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline">
                                     {t('conflict.holderMeeting')}
                                     <ExternalLink className="h-3 w-3" />
@@ -395,59 +408,8 @@ export function CityRow({ city, state, label, openRequest, readIssues = [] }: {
                         </>
                     ) : undefined}
                 />
-            )}
-        </div>
-    );
-}
-
-/** The actionable unit of the subject-side residue is the meeting. */
-function groupSubjectsByMeeting(subjects: Array<{ councilMeetingId: string; sessionDate: string }>) {
-    const meetings = new Map<string, { councilMeetingId: string; sessionDate: string; subjects: number }>();
-    for (const s of subjects) {
-        const m = meetings.get(s.councilMeetingId) ?? { councilMeetingId: s.councilMeetingId, sessionDate: s.sessionDate, subjects: 0 };
-        m.subjects += 1;
-        meetings.set(s.councilMeetingId, m);
-    }
-    return [...meetings.values()];
-}
-
-function TaxonomyList({ label, count, meetings, cityId, openLabel }: {
-    label: string; count: number; cityId: string;
-    meetings: Array<{ councilMeetingId: string; sessionDate: string; subjects: number }>; openLabel: string;
-}) {
-    const t = useTranslations('admin.decisionsOverview');
-    const locale = useLocale();
-    const [open, setOpen] = useState(false);
-    if (count === 0) return null;
-    const rows = [...meetings].sort((a, b) => b.sessionDate.localeCompare(a.sessionDate));
-    // The lists are capped city-wide before a body narrows them, so a bucket can
-    // list fewer subjects than its count. Say so rather than let the reader
-    // assume the list is complete.
-    const listed = rows.reduce((n, m) => n + m.subjects, 0);
-    return (
-        <div className="mb-1.5">
-            <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-baseline justify-between gap-2 text-left text-xs hover:underline">
-                <span>{label}</span>
-                <span className="tabular-nums text-muted-foreground">{count}</span>
-            </button>
-            {open && (
-                <ul className="mt-1 space-y-0.5 pl-1">
-                    {listed < count && (
-                        <li className="text-xs text-muted-foreground/80">{t('taxonomy.partial', { listed, count })}</li>
-                    )}
-                    {rows.map(m => (
-                        <li key={m.councilMeetingId} className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                            <span>
-                                {formatCalendarDate(m.sessionDate, locale)}
-                                {' · '}{t('taxonomy.subjectCount', { count: m.subjects })}
-                            </span>
-                            <Link className="shrink-0 text-[#fc550a] hover:underline" href={`/${cityId}/${m.councilMeetingId}/decisions`}>
-                                {openLabel} <ExternalLink className="inline h-3 w-3" />
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-            )}
+                );
+            })()}
         </div>
     );
 }

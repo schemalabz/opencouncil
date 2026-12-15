@@ -214,8 +214,8 @@ describe('QuestionsCard', () => {
     it('says when Diavgeia was last checked, and where it looks, beside the button', () => {
         renderCard();
         expect(screen.getByText(/Τελευταίος έλεγχος στη Διαύγεια: 16 Σεπτεμβρίου 2026/)).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'στον οργανισμό 50026' })).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'στη μονάδα 84655' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'στον οργανισμό 50026 (ανοίγει σε νέα καρτέλα)' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'στη μονάδα 84655 (ανοίγει σε νέα καρτέλα)' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Έλεγχος τώρα/ })).toBeInTheDocument();
     });
 
