@@ -16,6 +16,7 @@ import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import proxy, { config } from '@/proxy';
 import { auth } from '@/auth';
 import { isCityOfRealm } from '@/lib/db/cityRealm';
+import { localePrefixOf } from '@/i18n/config';
 
 const get = (path: string, host = 'opencouncil.gr', cookie?: string) =>
     proxy(new NextRequest(`https://${host}${path}`, { headers: { host, ...(cookie ? { cookie } : {}) } }));
@@ -30,12 +31,14 @@ beforeEach(() => {
 });
 
 /** The fixed 404 page, with its link home. See cityIdCandidate for why the proxy answers. */
-async function expectNotFoundPage(res: Response | undefined, home: string) {
+async function expectNotFoundPage(res: Response | undefined, home: string, title?: string) {
     expect(res!.status).toBe(404);
     expect(res!.headers.get('content-type')).toBe('text/html; charset=utf-8');
     // No cache keeps it: a city created later must not stay a 404.
     expect(res!.headers.get('cache-control')).toBe('private, no-store');
-    expect(await res!.text()).toContain(`<a href="${home}">`);
+    const html = await res!.text();
+    expect(html).toContain(`<a class="btn primary" href="${home}">`);
+    if (title !== undefined) expect(html).toContain(`<h2>${title}</h2>`);
 }
 
 describe('proxy on a path with a dot', () => {
@@ -86,7 +89,24 @@ describe('proxy on a first segment that is not a page', () => {
 
     // A reader of the Latin script gets a link that keeps the script.
     it('links a 404 under /lat to the Latin home page', async () => {
-        await expectNotFoundPage(await get('/lat/athina', 'opencouncil.rs'), '/lat');
+        await expectNotFoundPage(await get('/lat/athina', 'opencouncil.rs'), '/lat', 'Stranica nije pronađena');
+    });
+
+    // The texts come from the NotFoundPage catalog of the locale of the path,
+    // or of the realm when the path has no locale prefix.
+    it.each([
+        ['/athina', 'opencouncil.gr', 'Η σελίδα δεν βρέθηκε'],
+        ['/en/athina', 'opencouncil.gr', 'Page Not Found'],
+        ['/paris', 'opencouncil.fr', 'Page introuvable'],
+        ['/beograd', 'opencouncil.rs', 'Страница није пронађена'],
+        ['/.env', 'opencouncil.fr', 'Page introuvable'],
+    ])('answers %s on %s in the language of the reader', async (path, host, title) => {
+        await expectNotFoundPage(await get(path, host), localePrefixOf(path) || '/', title);
+    });
+
+    it('gives the contact phone of the realm', async () => {
+        expect(await (await get('/athina'))!.text()).toContain('href="tel:+302111980212"');
+        expect(await (await get('/beograd', 'opencouncil.rs'))!.text()).toContain('0800 301167');
     });
 
     it('answers 404 for a city of another realm', async () => {

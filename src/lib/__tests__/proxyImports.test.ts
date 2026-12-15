@@ -8,6 +8,6 @@ for (const heavy of ['@/lib/utils', '@/lib/auth', '@/lib/db/cities', '@/lib/cach
     });
 }
 
-it.each(['@/lib/db/cityRealm', '@/lib/pageSegments', '@/lib/dottedPaths'])('loads %s without the heavy modules', (module) => {
+it.each(['@/lib/db/cityRealm', '@/lib/pageSegments', '@/lib/dottedPaths', '@/lib/notFoundPage'])('loads %s without the heavy modules', (module) => {
     expect(() => require(module)).not.toThrow();
 });
