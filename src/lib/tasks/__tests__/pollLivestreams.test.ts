@@ -256,14 +256,23 @@ describe('pollLivestreamsForRecentMeetings', () => {
             ...VIDEO, broadcastStartedAt: '2026-06-10T18:00:00Z', broadcastEndedAt: '2026-06-10T18:03:11Z',
             durationSec: 191,
         };
-        const restart = { videoId: 'v2', broadcastStartedAt: '2026-06-10T18:06:46Z' };
+        const restart = { ...VIDEO, videoId: 'v2', broadcastStartedAt: '2026-06-10T18:06:46Z' };
+
+        function matchFirstCandidate() {
+            mockAiChat.mockImplementation(async (_system: string, prompt: string) => ({
+                result: {
+                    decision: 'match', videoId: JSON.parse(prompt).candidateVideos[0].videoId,
+                    confidence: 0.95, reasoning: 'aligned',
+                },
+            }));
+        }
 
         beforeEach(() => {
             jest.useFakeTimers({ now: new Date('2026-06-10T18:07:00Z') });
             mockMeetingFindMany.mockResolvedValue([meeting()]);
             taskRows(processAgendaDone());
             mockListRecentChannelVideos.mockResolvedValue([initial]);
-            aiDecision({ decision: 'match', videoId: 'v1', confidence: 0.95, reasoning: 'aligned' });
+            matchFirstCandidate();
         });
 
         afterEach(() => jest.useRealTimers());
@@ -292,8 +301,7 @@ describe('pollLivestreamsForRecentMeetings', () => {
         it('blocks a short replacement already in uploads, even when the matcher picks that replacement', async () => {
             const finished = { ...VIDEO, ...restart, broadcastEndedAt: '2026-06-10T18:08:46Z' };
             mockListRecentChannelVideos.mockResolvedValue([finished, initial]);
-            aiDecision({ decision: 'match', videoId: 'v2', confidence: 0.95, reasoning: 'aligned' });
-            jest.setSystemTime(new Date('2026-06-10T18:22:00Z'));
+            jest.setSystemTime(new Date('2026-06-10T18:25:00Z'));
             await pollLivestreamsForRecentMeetings();
             expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
             expect(mockRestartAlert).toHaveBeenCalledTimes(1);
@@ -307,12 +315,17 @@ describe('pollLivestreamsForRecentMeetings', () => {
             expect(mockRequestTranscribeInternal).toHaveBeenCalledTimes(1);
         });
 
-        it('does not treat a live-search failure as an empty result', async () => {
-            jest.setSystemTime(new Date('2026-06-10T18:22:00Z'));
+        it('alerts after four consecutive live-search failures', async () => {
             mockListLiveChannelStreams.mockRejectedValue(new Error('quota exceeded'));
-            const result = await pollLivestreamsForRecentMeetings();
-            expect(result.errors).toBe(1);
+            for (let attempt = 1; attempt <= 4; attempt++) {
+                jest.setSystemTime(new Date(Date.parse('2026-06-10T18:07:00Z') + attempt * 900_000));
+                mockCacheIncrWindow.mockResolvedValue({ count: attempt, resetInMs: 1000 });
+                const result = await pollLivestreamsForRecentMeetings();
+                expect(result.errors).toBe(1);
+                expect(mockFailingAlert).toHaveBeenCalledTimes(attempt === 4 ? 1 : 0);
+            }
             expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+            expect(mockFailingAlert).toHaveBeenCalledWith([expect.objectContaining({ error: 'quota exceeded' })]);
         });
 
         it('reports the stream IDs without alerting or claiming the marker in a dry run', async () => {
@@ -325,21 +338,82 @@ describe('pollLivestreamsForRecentMeetings', () => {
             expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
         });
 
-        it('alerts with all three parts of a restarted meeting', async () => {
-            jest.setSystemTime(new Date('2026-06-10T20:55:00Z'));
-            const first = { ...initial, broadcastEndedAt: '2026-06-10T20:53:00Z' };
-            const middle = { ...VIDEO, videoId: 'v2', broadcastStartedAt: '2026-06-10T20:56:24Z', broadcastEndedAt: '2026-06-10T21:04:24Z' };
-            const final = { ...VIDEO, videoId: 'v3', broadcastStartedAt: '2026-06-10T21:12:54Z', broadcastEndedAt: '2026-06-10T22:41:54Z' };
-            mockListRecentChannelVideos.mockResolvedValue([first]);
+        it.each([[0, true], [5, true], [10, true], [20, false]])(
+            'replays the July 22 Chania polls with a %i-minute uploads delay (restart detected: %s)',
+            async (delay, detected) => {
+                const date = '2026-07-22';
+                const parts = [
+                    ['E086AuZdc6s', '12:55:35', '15:48:56'],
+                    ['QccCnGYPIWY', '15:52:19', '15:59:52'],
+                    ['diXX_x6QsRc', '16:08:23', '17:37:39'],
+                ].map(([videoId, start, end]) => ({
+                    ...VIDEO, videoId, startedAt: `${date}T${start}Z`,
+                    broadcastStartedAt: `${date}T${start}Z`, broadcastEndedAt: `${date}T${end}Z`,
+                }));
+                mockMeetingFindMany.mockResolvedValue([meeting({ dateTime: new Date(`${date}T13:00:00Z`) })]);
+                for (let time = Date.parse(`${date}T15:45:00Z`); time <= Date.parse(`${date}T16:15:00Z`); time += 900_000) {
+                    jest.setSystemTime(time);
+                    mockListRecentChannelVideos.mockResolvedValue(parts.filter(part =>
+                        Date.parse(part.broadcastEndedAt) + delay * 60_000 <= time));
+                    mockListLiveChannelStreams.mockResolvedValue(parts.filter(part =>
+                        Date.parse(part.broadcastStartedAt) <= time && time < Date.parse(part.broadcastEndedAt)));
+                    await pollLivestreamsForRecentMeetings();
+                    if (time < Date.parse(`${date}T16:15:00Z`)) expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+                }
+                expect(mockRequestTranscribeInternal).toHaveBeenCalledTimes(detected ? 0 : 1);
+                expect(mockRestartAlert).toHaveBeenCalledTimes(detected ? 1 : 0);
+                if (detected) expect(mockRestartAlert).toHaveBeenCalledWith(expect.objectContaining({
+                    channelUrl: CHANNEL,
+                    videoUrls: parts.map(({ videoId }) => `https://www.youtube.com/watch?v=${videoId}`),
+                }));
+            },
+        );
+
+        it('ignores a 40-second false start before the full recording', async () => {
+            const full = { ...restart, broadcastStartedAt: '2026-06-10T18:02:00Z', broadcastEndedAt: '2026-06-10T19:30:00Z' };
+            mockListRecentChannelVideos.mockResolvedValue([
+                { ...initial, durationSec: 40, broadcastEndedAt: '2026-06-10T18:00:40Z' }, full,
+            ]);
+            jest.setSystemTime(new Date('2026-06-10T19:45:00Z'));
             await pollLivestreamsForRecentMeetings();
-            expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
-            jest.setSystemTime(new Date('2026-06-10T23:00:00Z'));
-            mockListRecentChannelVideos.mockResolvedValue([final, middle, first]);
-            await pollLivestreamsForRecentMeetings();
-            expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
-            expect(mockRestartAlert).toHaveBeenCalledWith(expect.objectContaining({
-                videoUrls: ['v1', 'v2', 'v3'].map(id => `https://www.youtube.com/watch?v=${id}`),
+            expect(mockRequestTranscribeInternal).toHaveBeenCalledWith('https://www.youtube.com/watch?v=v2', 'm1', 'athens');
+            expect(mockRestartAlert).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['Zografou', '2026-12-08', ['ejHgCPLjU6Y', '44η Δημοτική Επιτροπή', '19:29', '20:19'], ['eA7_NPpx-SA', '18ο Δημοτικό Συμβούλιο', '20:29', '23:38']],
+            ['Argos', '2026-11-10', ['Vmn5DBL6uxo', '31η συνεδρίαση Δημοτικού Συμβουλίου', '14:12', '16:20'], ['C3LkSdelLNs', '32η συνεδρίαση Δημοτικού Συμβουλίου', '16:22', '16:35']],
+        ])('transcribes each of two separate meetings in %s from its own stream', async (_city, date, first, second) => {
+            const recordings = [first, second].map(([videoId, title, start, end]) => ({
+                videoId, title, publishedAt: `${date}T${end}:00+02:00`,
+                broadcastStartedAt: `${date}T${start}:00+02:00`, broadcastEndedAt: `${date}T${end}:00+02:00`,
             }));
+            mockMeetingFindMany.mockResolvedValue(recordings.map((video, index) => meeting({
+                id: `m${index + 1}`, dateTime: new Date(video.broadcastStartedAt), name: video.title,
+                sessionNumber: Number.parseInt(video.title, 10),
+                administrativeBody: {
+                    name: video.title.includes('Επιτροπή') ? 'Δημοτική Επιτροπή' : 'Δημοτικό Συμβούλιο',
+                    youtubeChannelUrl: CHANNEL,
+                },
+            })));
+            taskRows([...processAgendaDone('m1'), ...processAgendaDone('m2')]);
+            mockListRecentChannelVideos.mockResolvedValue(recordings);
+            mockAiChat.mockImplementation(async (_system: string, raw: string) => {
+                const prompt = JSON.parse(raw);
+                const own = recordings.find(video => Number.parseInt(video.title, 10) === prompt.meeting.sessionNumber)!;
+                const candidate = prompt.candidateVideos.find((video: { videoId: string }) => video.videoId === own.videoId);
+                return { result: {
+                    decision: candidate ? 'match' : 'no_match', videoId: candidate?.videoId ?? null,
+                    confidence: 0.95, reasoning: 'body or session number',
+                } };
+            });
+            jest.setSystemTime(new Date(Date.parse(recordings[1].broadcastEndedAt) + 900_000));
+            await pollLivestreamsForRecentMeetings();
+            expect(mockRequestTranscribeInternal).toHaveBeenCalledTimes(2);
+            recordings.forEach((video, index) => expect(mockRequestTranscribeInternal).toHaveBeenCalledWith(
+                `https://www.youtube.com/watch?v=${video.videoId}`, `m${index + 1}`, 'athens',
+            ));
+            expect(mockRestartAlert).not.toHaveBeenCalled();
         });
     });
 

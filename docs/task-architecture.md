@@ -198,8 +198,8 @@ automatically.
 
 Before transcribing a finished broadcast, the poller waits until 15 minutes after
 its actual end and checks for a restart. It reads uploads fresh and checks live
-search once per channel when a broadcast is due. Nearby broadcasts on that
-channel go to an operator for review. A Valkey marker keeps the meeting out of
+search once per channel when a broadcast is due. Nearby broadcasts that match
+the same meeting go to an operator for review. A Valkey marker keeps the meeting out of
 automatic transcription and prevents duplicate restart alerts. If live lookup
 fails, the poller leaves the meeting for a later run.
 
@@ -211,8 +211,8 @@ fails, the poller leaves the meeting for a later run.
 
 **Setup:** alongside the `poll-decisions` trigger, schedule:
 ```bash
-# Every 15 minutes
-*/15 * * * * curl -s -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/poll-livestreams
+# Every 10 minutes
+*/10 * * * * curl -s -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/poll-livestreams
 ```
 
 **Key files:**

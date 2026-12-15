@@ -58,7 +58,7 @@ function meetingKey(cityId: string, meetingId: string): string {
     return `${cityId}:${meetingId}`;
 }
 
-type Broadcast = Pick<YouTubeVideo, 'videoId' | 'broadcastStartedAt' | 'broadcastEndedAt'>;
+type Broadcast = YouTubeVideo;
 
 function restartGroup(match: Broadcast, streams: Broadcast[]): Broadcast[] {
     const group = new Map([[match.videoId, match]]);
@@ -110,6 +110,7 @@ Rules:
 - "no_match": no video corresponds to this meeting (it may not be uploaded yet). Use this when unsure rather than guessing. Set videoId to null.
 - "multiple_meetings": the best-matching video appears to cover MORE THAN ONE council meeting in a single stream (e.g. a "Λογοδοσία" special session combined with a "Τακτική Συνεδρίαση", or two numbered sessions in one title). Do NOT pick such a video as a match — these are handled manually. Set videoId to the offending video and explain.
 - Greek council titles often include a session number and a date (e.g. "21η Τακτική Συνεδρίαση 10/06/2026"). Use the title, the start time and the length to judge alignment.
+- When a matched recording is supplied for comparison, evaluate only the candidate video. It may be another part or false start of that same meeting. A different body, session number, or meeting kind is evidence of a different meeting, even if the broadcasts are close in time.
 - Keep the reasoning to one or two sentences.`;
 
 /**
@@ -144,6 +145,7 @@ export async function matchMeetingToVideo(
         sessionNumber?: number | null;
     },
     videos: YouTubeVideo[],
+    matchedRecording?: YouTubeVideo,
 ): Promise<LivestreamMatchDecision> {
     if (videos.length === 0) {
         return { decision: 'no_match', confidence: 1, reasoning: 'No video on the channel can be the recording of this meeting.' };
@@ -162,6 +164,11 @@ export async function matchMeetingToVideo(
             administrativeBody: meeting.administrativeBodyName,
             agendaSubjects: meeting.subjectNames.slice(0, 20),
         },
+        ...(matchedRecording && { matchedRecording: {
+            title: matchedRecording.title,
+            startedAt: matchedRecording.broadcastStartedAt,
+            endedAt: matchedRecording.broadcastEndedAt,
+        } }),
         candidateVideos: videos.map(v => ({
             videoId: v.videoId,
             title: v.title,
@@ -417,8 +424,7 @@ export async function pollLivestreamsForRecentMeetings(
 
             const channelRecordings = await getChannelVideos(channelUrl);
             const videos = plausibleRecordings(meeting.dateTime, channelRecordings);
-            const decision = await matchMeetingToVideo(
-                {
+            const meetingContext = {
                     name: meetingLabelInCity(meeting, 'el'),
                     name_en: meetingLabelInCity(meeting, 'en'),
                     dateTime: meeting.dateTime,
@@ -427,9 +433,8 @@ export async function pollLivestreamsForRecentMeetings(
                     sessionNumber: meeting.sessionNumber,
                     administrativeBodyName: meeting.administrativeBody!.name,
                     subjectNames: meeting.subjects.map(s => s.name),
-                },
-                videos,
-            );
+            };
+            const decision = await matchMeetingToVideo(meetingContext, videos);
             matcherAnswered = true;
 
             // Guard: only honor a videoId the channel actually returned.
@@ -487,26 +492,34 @@ export async function pollLivestreamsForRecentMeetings(
 
                 if (matchedVideo.broadcastEndedAt) {
                     const base = { cityId, meetingId, decision: 'match' as const, videoId: matchedVideo.videoId, confidence: decision.confidence };
-                    let group = restartGroup(matchedVideo, channelRecordings);
-                    if (group.length === 1) {
-                        // Measure the window from the broadcast end, not the first poll
-                        // that sees the archive. At the 15-minute cron this delays a
-                        // single stream by at most one tick.
-                        if (now.getTime() < Date.parse(matchedVideo.broadcastEndedAt) + RESTART_WINDOW_MS) {
-                            skipped++;
-                            results.push({ ...base, action: 'awaiting_restart_window' });
-                            continue;
-                        }
-                        const channelId = channelIds.get(channelUrl)!;
-                        if (!liveStreams.has(channelId)) liveStreams.set(channelId, listLiveChannelStreams(channelId));
-                        group = restartGroup(matchedVideo, [...channelRecordings, ...await liveStreams.get(channelId)!]);
+                    if (now.getTime() < Date.parse(matchedVideo.broadcastEndedAt) + RESTART_WINDOW_MS) {
+                        skipped++;
+                        results.push({ ...base, action: 'awaiting_restart_window' });
+                        continue;
                     }
+                    const channelId = channelIds.get(channelUrl)!;
+                    if (!liveStreams.has(channelId)) liveStreams.set(channelId, listLiveChannelStreams(channelId));
+                    matcherAnswered = false;
+                    const live = await liveStreams.get(channelId)!;
+                    matcherAnswered = true;
+                    const nearby = restartGroup(matchedVideo, [...videos, ...plausibleRecordings(meeting.dateTime, live)]);
+                    const sameMeeting = [matchedVideo];
+                    for (const candidate of nearby) {
+                        if (candidate.videoId === matchedVideo.videoId) continue;
+                        matcherAnswered = false;
+                        const association = await matchMeetingToVideo(meetingContext, [candidate], matchedVideo);
+                        matcherAnswered = true;
+                        if (association.decision === 'match' && association.videoId === candidate.videoId &&
+                            association.confidence >= MATCH_CONFIDENCE_THRESHOLD) sameMeeting.push(candidate);
+                    }
+                    const group = restartGroup(matchedVideo, sameMeeting);
                     if (group.length > 1) {
                         const restartVideoIds = group.map(stream => stream.videoId);
                         if (!dryRun && await claimAlertWindow(restartKey, ALERT_DEDUP_TTL_SECONDS)) {
                             await sendLivestreamRestartAlert({
                                 cityId, cityName: meeting.city.name, meetingId,
                                 meetingName: meetingLabelInCity(meeting, 'el'),
+                                channelUrl,
                                 videoUrls: restartVideoIds.map(watchUrl),
                             });
                         }
@@ -586,8 +599,8 @@ export async function pollLivestreamsForRecentMeetings(
             const msg = error instanceof Error ? error.message : String(error);
             console.error(`[pollLivestreams] error for ${cityId}/${meetingId}:`, msg);
             results.push({ cityId, meetingId, decision: 'error', action: 'error', error: msg });
-            // A failure after the matcher answered is not the matcher's. A failed transcribe
-            // start counts against the retry budget, which has its own alert.
+            // Discovery and matching failures share a counter. Dispatch failures
+            // count against the transcribe retry budget instead.
             if (!matcherAnswered) matcherFailure = msg;
         } finally {
             // In finally, because the branches above leave the loop body with continue.

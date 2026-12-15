@@ -1048,6 +1048,7 @@ export async function sendLivestreamRestartAlert(data: {
     cityName: string;
     meetingId: string;
     meetingName: string;
+    channelUrl: string;
     videoUrls: string[];
 }): Promise<void> {
     const meetingAdminUrl = await meetingUrl(data, '/admin');
@@ -1059,6 +1060,7 @@ export async function sendLivestreamRestartAlert(data: {
             { name: 'Municipality', value: data.cityName, inline: true },
             { name: 'Meeting', value: data.meetingName, inline: false },
             { name: 'Streams', value: truncateField(data.videoUrls.join('\n')), inline: false },
+            { name: 'Channel', value: data.channelUrl, inline: false },
             { name: 'Admin Panel', value: `[Open Meeting Admin](${meetingAdminUrl})`, inline: false },
         ],
     });

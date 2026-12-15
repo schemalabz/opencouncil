@@ -242,9 +242,7 @@ export async function listRecentChannelVideos(channelId: string, { fresh = false
 }
 
 /** Search only when a finished broadcast is about to be transcribed. */
-export async function listLiveChannelStreams(
-    channelId: string,
-): Promise<Pick<YouTubeVideo, 'videoId' | 'broadcastStartedAt' | 'broadcastEndedAt'>[]> {
+export async function listLiveChannelStreams(channelId: string): Promise<YouTubeVideo[]> {
     const search = await ytFetch<{ items?: { id?: { videoId?: string } }[] }>('search', {
         part: 'snippet',
         type: 'video',
@@ -258,10 +256,14 @@ export async function listLiveChannelStreams(
     // Search can change while we fetch details. Keep actual end times so a
     // restart that just ended still counts even before it appears in uploads.
     const details = await ytFetch<VideosListResponse>('videos', {
-        part: 'liveStreamingDetails', id: ids.join(','),
+        part: 'snippet,liveStreamingDetails,contentDetails', id: ids.join(','),
     });
     return (details.items ?? []).flatMap(video => video.id && video.liveStreamingDetails?.actualStartTime ? [{
         videoId: video.id,
+        title: video.snippet?.title ?? '',
+        publishedAt: video.snippet?.publishedAt ?? '',
+        startedAt: video.liveStreamingDetails.actualStartTime,
+        durationSec: parseIsoDurationSeconds(video.contentDetails?.duration) || undefined,
         broadcastStartedAt: video.liveStreamingDetails.actualStartTime,
         broadcastEndedAt: video.liveStreamingDetails.actualEndTime,
     }] : []);
