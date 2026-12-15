@@ -65,39 +65,28 @@ Our development methodology is founded on a **co-creation partnership** between 
 
 This workflow is designed to be flexible. A single contributor can take a task from start to finish, or different contributors can collaborate on separate steps. Anyone is welcome to initiate any part of the process.
 
+### How We Plan Work
+
+All work is tracked in GitHub Issues. Each issue has three issue fields: Stage, Priority and Pillar. The [`create-issue`](https://github.com/schemalabz/claude-plugins/blob/main/plugins/workflow/skills/create-issue/SKILL.md) skill of the team plugin defines the stages and what an issue contains at each stage. This document does not repeat it.
+
+The PM triages each new issue. Only the PM sets an issue to Roadmap or Ready, or sets its priority.
+
+**The roadmap** is the set of issues with Stage Roadmap or Ready, ordered by priority. A large goal is a short, general parent issue. Its sub-issues hold the specific work.
+
 ### How to Contribute: From Idea to Issue
 
-All work is tracked via GitHub Issues. Whether an idea comes from our public roadmap or a new proposal from a contributor, it must become a well-defined issue before development can begin. This ensures every task is clearly specified.
+- **To pick up work**: choose a Ready issue. Comment on it before you start, so that two people do not do the same work.
+- **To propose something new**: write the issue with the `create-issue` skill. It starts as Proposal.
 
-There are two primary sources for contributions:
+### Planning
 
-1.  **Our Public Roadmap**: Our [GitHub Projects board](https://github.com/orgs/schemalabz/projects/1) contains our high-level roadmap. When an item from the backlog is ready to be worked on, we move it to the "Ready" column. This signals that it's ready to be fleshed out into a full GitHub Issue.
-
-2.  **New Proposals**: If you have a new feature idea, a bug report, or a suggestion not on our roadmap, you can propose it directly.
-
-#### The Issue Creation Process
-
-Both roadmap items and new proposals are transformed into a formal GitHub Issue through a collaborative process between a contributor and an AI co-pilot.
-
-1.  A contributor takes a raw idea—either from the roadmap's "Ready" column or their own proposal.
-2.  They work through the idea with an AI assistant.
-3.  Through a collaborative dialogue, the AI helps the contributor clarify their thoughts, link it to a Feature Pillar (an existing Architectural Guide), and formulate a clear description.
-4.  The final output is a perfectly formatted GitHub Issue, ready to be created. Once the issue is created, it is ready to be picked up for development.
-
-### Collaborative Planning: The PRD
-
-This step is most useful for complex features or changes. A well-defined GitHub Issue is expanded into a detailed, actionable plan called a Product Requirements Document (PRD). This is a co-creation process where a contributor acts as the creative lead and an AI co-pilot serves as a co-creator.
-
-1.  A contributor selects a GitHub Issue.
-2.  Working with an AI assistant and providing the Issue content, they begin drafting the PRD.
-3.  The AI reads the Issue, the linked Architectural Guide, and proactively gathers context from the codebase.
-4.  The AI drafts a complete PRD, and the human-AI team iterates on it until the plan is solid.
+Write a plan with your AI assistant before you write code. Each step of the plan names the gates that it answers. The plan is a working text: do not commit it. When the plan finds a gap in the issue, change the issue first.
 
 ### Implementation: AI Pair Programming
 
-With a plan from a PRD or a simple Issue, the next step is to translate it into production-ready code and documentation. This is done collaboratively, with a human developer acting as the lead/reviewer and an AI pair programmer assisting with implementation.
+With a plan, the next step is to translate it into production-ready code and documentation. This is done collaboratively, with a human developer acting as the lead/reviewer and an AI pair programmer assisting with implementation.
 
-1.  With a finalized plan, the developer pairs with their AI assistant to implement it.
+1.  The developer pairs with their AI assistant to implement it.
 2.  The AI proposes a technical strategy, and together they tackle the implementation file-by-file.
 3.  The AI writes the code, the human reviews, provides direction, and tests.
 4.  As the final step, they collaboratively update any relevant Architectural Guide.
@@ -156,8 +145,8 @@ Once your code and documentation changes are complete, you are ready to submit a
 
 1.  **Branch Naming:** Create a descriptive branch name.
     -   Examples: `feature/transcript-tags`, `fix/login-bug`.
-    -   If your Pull Request is based on a PRD, name your branch after the PRD file (e.g., `add-review-flag-to-utterances`) for a clear link between the plan and implementation.
 2.  **PR Title:** Write a clear and concise title that summarizes the change.
 3.  **Link to the Issue:** In the PR description, include the phrase `Closes #[issue_number]` to automatically link your PR to the GitHub Issue that it resolves.
 4.  **PR Description:** A good description is vital for reviewers. Write a comprehensive one — your AI assistant can help. If your change starts new processing of personal data, add a `## Privacy` section: the comment at the top of `src/app/[locale]/(other)/privacy/page.tsx` says when and what to write.
-5.  **Draft PRs:** If your work is still in progress but you'd like to get early feedback, please open a "Draft" Pull Request.
+5.  **Gate evidence:** When the issue has a `## Gates` section, the PR description answers each gate in a `## Gate evidence` section. [`CLAUDE.md`](./CLAUDE.md#contributor-guidelines) gives the form.
+6.  **Draft PRs:** If your work is still in progress but you'd like to get early feedback, please open a "Draft" Pull Request.
