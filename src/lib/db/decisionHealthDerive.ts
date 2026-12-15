@@ -238,6 +238,11 @@ export function coverageBands(c: CoverageMeasures): CoverageBands {
     return bands;
 }
 
+/** The unmatched causes that draw in a band, read from the map that draws them. */
+export function bandCauses(band: CoverageBand): UnmatchedCause[] {
+    return UNMATCHED_CAUSES.filter(cause => CAUSE_BAND[cause] === band);
+}
+
 /**
  * The subjects of a scope that wait on us: our gap, plus the linked decisions
  * without a reading. The city state, the city order and the worklist all read

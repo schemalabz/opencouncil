@@ -922,8 +922,14 @@
     "bandExplain": {
       "read": "Le sujet a sa décision et nous avons lu ses présences et ses votes dans le document.",
       "unread": "Le sujet a sa décision. Nous n'avons pas encore de lecture de ses présences et de ses votes. Une recherche de la séance lit le document.",
-      "ourGap": "Le sujet n'a pas de décision et la cause est de notre côté : un document récupéré n'a correspondu à aucun sujet, la séance n'a jamais été traitée, ou un sujet en double détient la décision.",
+      "ourGap": "Le sujet n'a pas de décision et la cause est de notre côté : un sujet en double de la séance détient la décision, la séance n'a jamais été traitée, ou un document récupéré n'a correspondu à aucun sujet.",
       "theirGap": "Nous avons interrogé la séance dans les unités Diavgeia que nous suivons et n'avons trouvé aucun acte pour ce sujet. L'acte n'a peut-être pas été publié, ou il l'a été dans une autre unité."
+    },
+    "bandCause": {
+      "notProcessed": "{count, plural, one {# sujet : la séance n'a jamais été traitée} other {# sujets : la séance n'a jamais été traitée}}",
+      "candidatesUnmatched": "{count, plural, one {# sujet : un document récupéré n'a correspondu à aucun sujet} other {# sujets : un document récupéré n'a correspondu à aucun sujet}}",
+      "duplicateSubject": "{count, plural, one {# sujet : un sujet en double de la séance détient la décision} other {# sujets : un sujet en double de la séance détient la décision}}",
+      "nothingFetched": "{count, plural, one {# sujet : la recherche n'a trouvé aucun acte} other {# sujets : la recherche n'a trouvé aucun acte}}"
     }
   },
   "conventions": {

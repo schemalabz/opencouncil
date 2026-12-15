@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from 'next-intl';
-import { coverageBands, COVERAGE_BAND_ORDER, type CoverageMeasures } from '@/lib/db/decisionHealthDerive';
+import { bandCauses, coverageBands, COVERAGE_BAND_ORDER, type CoverageMeasures } from '@/lib/db/decisionHealthDerive';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 /** The band colours, shared with the hero legend. */
@@ -24,6 +24,9 @@ export const BAND_CLASS = {
  * not open the tooltip (Radix ignores touch pointers on a trigger), so on a
  * touch screen the explanation is out of reach. The counts stay in the bar's
  * aria-label.
+ *
+ * A band that more than one cause draws in lists each cause with its count:
+ * the causes of our gap each need a different action.
  */
 export function CoverageStrip({ coverage, surplus = 0, className }: {
     coverage: CoverageMeasures;
@@ -58,11 +61,23 @@ export function CoverageStrip({ coverage, surplus = 0, className }: {
                     </TooltipTrigger>
                     <TooltipContent className="max-w-72 text-xs">
                         <ul className="space-y-1">
-                            {COVERAGE_BAND_ORDER.map(band => (
-                                <li key={band}>
-                                    <b>{bands[band].toLocaleString(locale)} {t(`bandLabel.${band}`)}</b> — {t(`bandExplain.${band}`)}
-                                </li>
-                            ))}
+                            {COVERAGE_BAND_ORDER.map(band => {
+                                const causes = bandCauses(band);
+                                return (
+                                    <li key={band}>
+                                        <b>{bands[band].toLocaleString(locale)} {t(`bandLabel.${band}`)}</b> — {t(`bandExplain.${band}`)}
+                                        {causes.length > 1 && bands[band] > 0 && (
+                                            <ul className="mt-0.5 list-disc pl-4">
+                                                {causes.map(cause => (
+                                                    <li key={cause}>
+                                                        {t(`bandCause.${cause}`, { count: coverage.unmatchedTaxonomy[cause] })}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </TooltipContent>
                 </Tooltip>

@@ -922,8 +922,14 @@
     "bandExplain": {
       "read": "The subject has its decision, and we read its attendance and votes from the document.",
       "unread": "The subject has its decision. We have no reading of its attendance and votes yet. A poll of the meeting reads the document.",
-      "ourGap": "The subject has no decision and the cause is on our side: a fetched document matched no subject, the meeting was never processed, or a duplicate subject holds the decision.",
+      "ourGap": "The subject has no decision and the cause is on our side: a duplicate subject in the meeting holds the decision, the meeting was never processed, or a fetched document matched no subject.",
       "theirGap": "We polled the meeting in the Diavgeia units we watch and found no act for this subject. The act may not be published, or it may be in another unit."
+    },
+    "bandCause": {
+      "notProcessed": "{count, plural, one {# subject: the meeting was never processed} other {# subjects: the meeting was never processed}}",
+      "candidatesUnmatched": "{count, plural, one {# subject: a fetched document matched no subject} other {# subjects: a fetched document matched no subject}}",
+      "duplicateSubject": "{count, plural, one {# subject: a duplicate subject in the meeting holds the decision} other {# subjects: a duplicate subject in the meeting holds the decision}}",
+      "nothingFetched": "{count, plural, one {# subject: the poll found no act} other {# subjects: the poll found no act}}"
     }
   },
   "conventions": {

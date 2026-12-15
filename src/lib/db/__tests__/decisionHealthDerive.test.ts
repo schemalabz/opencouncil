@@ -1,5 +1,5 @@
 import {
-    accumulateMeeting, bodyKey, classifyUnmatchedSubject, collectMeetingCandidateStats,
+    accumulateMeeting, bandCauses, bodyKey, classifyUnmatchedSubject, collectMeetingCandidateStats,
     compareBodyRows, compareDecisionNumbers, compareMeetingWork, coverageBands, declaredCalendarDate,
     emptyCoverage, meetingHasWork, meetingQueueSize, sumCoverage,
     isMeasurable, MATURITY_DAYS, meetingKey, nearestMeetingGapDays, recentCoverage,
@@ -216,6 +216,18 @@ describe('coverageBands', () => {
 
     test('a fully read scope leaves both gaps empty', () => {
         expect(coverageBands(measures({}, 5, 5))).toEqual({ read: 5, unread: 0, ourGap: 0, theirGap: 0 });
+    });
+
+    test('the causes of each gap band sum to the band, so the tooltip that lists them adds up', () => {
+        const c = measures({ notProcessed: 2, candidatesUnmatched: 1, nothingFetched: 4, duplicateSubject: 3 }, 10, 8);
+        const b = coverageBands(c);
+        expect(bandCauses('ourGap')).toEqual(expect.arrayContaining(['notProcessed', 'candidatesUnmatched', 'duplicateSubject']));
+        expect(bandCauses('theirGap')).toEqual(['nothingFetched']);
+        for (const band of ['ourGap', 'theirGap'] as const) {
+            expect(bandCauses(band).reduce((sum, cause) => sum + c.unmatchedTaxonomy[cause], 0)).toBe(b[band]);
+        }
+        expect(bandCauses('read')).toEqual([]);
+        expect(bandCauses('unread')).toEqual([]);
     });
 });
 

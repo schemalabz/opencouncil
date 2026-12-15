@@ -261,6 +261,29 @@ describe('CoverageStrip', () => {
         }
     });
 
+    test('the tooltip splits our gap into its causes, each with its count', async () => {
+        const record: CoverageMeasures = {
+            ...emptyCoverage(),
+            meetings: 3, polledMeetings: 3,
+            eligibleSubjects: 20, linkedSubjects: 10, contentLinks: 8,
+            unmatchedTaxonomy: { notProcessed: 2, candidatesUnmatched: 1, duplicateSubject: 3, nothingFetched: 4 },
+        };
+        render(<CoverageStrip coverage={record} />);
+        const bar = screen.getByRole('img');
+        // The causes are in the tooltip only; the label still names the four bands.
+        expect(bar).toHaveAttribute('aria-label', '8 bandLabel.read · 2 bandLabel.unread · 6 bandLabel.ourGap · 4 bandLabel.theirGap');
+        fireEvent.focus(bar);
+        const [ourGap] = await screen.findAllByText('6 bandLabel.ourGap');
+        const causes = [...(ourGap.closest('li')?.querySelectorAll('li') ?? [])].map(li => li.textContent);
+        expect(causes).toHaveLength(3);
+        expect(causes).toEqual(expect.arrayContaining([
+            'bandCause.notProcessed(2)', 'bandCause.candidatesUnmatched(1)', 'bandCause.duplicateSubject(3)',
+        ]));
+        // nothingFetched draws in the grey band: the amber line does not list it.
+        const [theirGap] = await screen.findAllByText('4 bandLabel.theirGap');
+        expect(theirGap.closest('li')?.querySelectorAll('li')).toHaveLength(0);
+    });
+
     test('an empty scope draws no band rather than dividing by zero', () => {
         const { container } = render(<CoverageStrip coverage={emptyCoverage()} />);
         for (const i of container.querySelectorAll('i')) expect(i.getAttribute('style')).toContain('0%');
