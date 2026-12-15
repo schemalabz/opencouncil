@@ -348,10 +348,27 @@ describe('compareMeetingWork', () => {
         expect([older, newer].sort(compareMeetingWork)[0]).toBe(newer);
     });
 
-    test('a failed poll does not move a meeting up, even when everything else ties', () => {
+    test('a failed poll outranks everything else', () => {
         const olderFailed = row('2026-01-01', { unplaced: 1, coverage: gap(2), pollFailed: true });
         const newer = row('2026-09-01', { unplaced: 1, coverage: gap(2) });
-        expect([olderFailed, newer].sort(compareMeetingWork)[0]).toBe(newer);
+        expect([newer, olderFailed].sort(compareMeetingWork)[0]).toBe(olderFailed);
+    });
+
+    test('a failed meeting with no documents sorts before a meeting with 5 waiting documents', () => {
+        const failed = row('2020-01-01', { pollFailed: true });
+        const waiting = row('2026-09-01', { unplaced: 5 });
+        expect([waiting, failed].sort(compareMeetingWork)).toEqual([failed, waiting]);
+    });
+
+    test('failed meetings keep the order of queue, gap, decisions without a reading and date among themselves', () => {
+        const unread = (n: number): CoverageMeasures => ({ ...emptyCoverage(), eligibleSubjects: n, linkedSubjects: n });
+        const queue = row('2020-01-01', { pollFailed: true, unplaced: 2 });
+        const wideGap = row('2020-01-01', { pollFailed: true, coverage: gap(9) });
+        const unreadMany = row('2020-01-01', { pollFailed: true, coverage: unread(8) });
+        const newest = row('2026-09-01', { pollFailed: true });
+        const oldest = row('2019-01-01', { pollFailed: true });
+        expect([oldest, newest, unreadMany, wideGap, queue].sort(compareMeetingWork))
+            .toEqual([queue, wideGap, unreadMany, newest, oldest]);
     });
 });
 
@@ -394,9 +411,9 @@ describe('a failed poll in the worklist', () => {
         expect(meetingHasWork(row('2026-01-01', { pollFailed: true }))).toBe(true);
     });
 
-    test('does not lift a small gap above a large one', () => {
+    test('lifts a small gap above a large one', () => {
         const failedSmall = row('2026-09-01', { pollFailed: true, coverage: gap(1) });
         const largeGap = row('2026-01-01', { coverage: gap(26) });
-        expect([failedSmall, largeGap].sort(compareMeetingWork)[0]).toBe(largeGap);
+        expect([largeGap, failedSmall].sort(compareMeetingWork)[0]).toBe(failedSmall);
     });
 });

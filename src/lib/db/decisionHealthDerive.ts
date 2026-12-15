@@ -353,17 +353,19 @@ export function meetingHasWork(w: MeetingWork): boolean {
 }
 
 /**
- * Waiting documents first, then our gap, then the decisions without a
- * reading, then the newest session. A failed poll puts a meeting on the list
- * but does not move it up: what it costs is the subjects it leaves
- * unprocessed, and our gap already counts those.
+ * A failed latest poll first, then waiting documents, then our gap, then the
+ * decisions without a reading, then the newest session. A failed poll alone
+ * makes the city "blocked", so its meeting is the first row a reader sees.
+ * Ranked by its other work, it can fall below MEETING_ROW_CAP in a city with
+ * many gaps, and the page then does not show why the city is blocked.
  */
 export function compareMeetingWork(
     a: MeetingWork & { sessionDate: string },
     b: MeetingWork & { sessionDate: string },
 ): number {
     const [bandsA, bandsB] = [bandsOf(a), bandsOf(b)];
-    return meetingQueueSize(b) - meetingQueueSize(a)
+    return Number(b.pollFailed) - Number(a.pollFailed)
+        || meetingQueueSize(b) - meetingQueueSize(a)
         || (bandsB?.ourGap ?? 0) - (bandsA?.ourGap ?? 0)
         || (bandsB?.unread ?? 0) - (bandsA?.unread ?? 0)
         || b.sessionDate.localeCompare(a.sessionDate);

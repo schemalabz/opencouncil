@@ -158,12 +158,19 @@ describe('the city worklist', () => {
         expect(d.meetings.map(m => [m.id, m.coverage, m.unplaced])).toEqual([['lg', 'notCounted', 1]]);
     });
 
-    test('a failed latest poll lists the meeting, ranked by queue then gap then date', async () => {
+    test('a failed latest poll lists the meeting, ranked ahead of queue and gap', async () => {
         const d = await load(facts([
             meeting('gap', 40, unlinked(5)),
             meeting('failed', 10, linked(1)),
         ], [], ['failed']));
-        expect(d.meetings.map(m => [m.id, m.pollFailed])).toEqual([['gap', false], ['failed', true]]);
+        expect(d.meetings.map(m => [m.id, m.pollFailed])).toEqual([['failed', true], ['gap', false]]);
+    });
+
+    test('a failed meeting stays inside the rendered cap when more meetings than the cap hold our gap', async () => {
+        const gaps = Array.from({ length: MEETING_ROW_CAP + 1 }, (_, i) => meeting(`gap${i}`, 40 + i, unlinked(1)));
+        const d = await load(facts([...gaps, meeting('failed', 10, linked(1))], [], ['failed']));
+        expect(d.meetings).toHaveLength(MEETING_ROW_CAP + 2);
+        expect(d.meetings.findIndex(m => m.id === 'failed') + 1).toBe(1);
     });
 
     test('a row lists at most DOCS_PER_MEETING_CAP documents and counts them all', async () => {
