@@ -49,7 +49,11 @@ export type CityMeetingRow =
          * Waiting documents beyond the subjects that lack a decision: the
          * agenda is probably missing items. Only read documents that suggest
          * no subject count. A document that names a subject points at an item
-         * the agenda has, and an unread document suggests nothing yet.
+         * the agenda has, and an unread document suggests nothing yet. The
+         * mark has no age condition: a meeting younger than MATURITY_DAYS
+         * compares its documents with its own eligible subjects. A meeting
+         * that is not counted (postponed, cancelled, or of a kind that takes
+         * no decisions) has no agenda to miss items, and its surplus is 0.
          */
         surplus: number;
         conflictDocuments: MeetingConflictDocument[];
@@ -113,9 +117,8 @@ export function deriveMeetingRows(
                 dateTime: m.dateTime, administrativeBodyId: m.administrativeBodyId,
                 sessionDate: m.localDate,
                 coverage,
-                surplus: typeof coverage !== 'string'
-                    ? Math.max(readUnsuggested - (coverage.eligibleSubjects - coverage.linkedSubjects), 0)
-                    : coverage === 'noSubjects' ? readUnsuggested : 0,
+                surplus: coverage === 'notCounted' ? 0
+                    : Math.max(readUnsuggested - m.subjects.filter(s => !s.linked).length, 0),
                 unplaced: docs.unplaced.length,
                 conflicts: docs.conflicts.length,
                 pollFailed: failedMeetingKeys.has(key),

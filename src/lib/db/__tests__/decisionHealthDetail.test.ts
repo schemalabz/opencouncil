@@ -132,6 +132,22 @@ describe('the city worklist', () => {
         expect([read.unplaced, read.surplus]).toEqual([5, 2]);
     });
 
+    test('+N has no age condition: a fresh meeting compares its read documents with its own subjects', async () => {
+        const docs = (readStatus: string) => Array.from({ length: 6 }, (_, i) => candidate(`d${i}`, 'm', { readStatus }));
+        const [read] = (await load(facts([meeting('m', 5, unlinked(1))], docs('ok')))).meetings;
+        expect([read.coverage, read.unplaced, read.surplus]).toEqual(['tooFresh', 6, 5]);
+        const [unread] = (await load(facts([meeting('m', 5, unlinked(1))], docs('unread')))).meetings;
+        expect([unread.coverage, unread.unplaced, unread.surplus]).toEqual(['tooFresh', 6, 0]);
+    });
+
+    test('+N stays 0 on a meeting that is not counted, at any age', async () => {
+        const docs = Array.from({ length: 3 }, (_, i) => candidate(`d${i}`, 'lg'));
+        for (const daysAgo of [5, 40]) {
+            const [lg] = (await load(facts([meeting('lg', daysAgo, unlinked(2), 'accountability')], docs))).meetings;
+            expect([lg.coverage, lg.unplaced, lg.surplus]).toEqual(['notCounted', 3, 0]);
+        }
+    });
+
     test('a read document filed to a meeting that no longer exists is a decision without a meeting', async () => {
         const d = await load(facts([meeting('m', 40, linked(1))], [
             candidate('gone', 'deleted-meeting', { meetingDate: new Date('2025-01-10T00:00:00Z') }),
