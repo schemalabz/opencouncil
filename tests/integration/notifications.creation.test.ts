@@ -8,6 +8,7 @@ import {
     createLocation,
     createMeeting,
     createNotificationPreference,
+    createPerson,
     createSpeakerSegment,
     createSpeakerTag,
     createSubject,
@@ -111,6 +112,33 @@ describe('createNotificationsForMeeting - end-to-end', () => {
         const nInterested = byUser('interested@example.com')
         expect(nInterested.subjects.some((s) => s.subjectId === subjectA.id && s.reason === 'topic')).toBeTruthy()
         expect(nInterested.subjects.some((s) => s.subjectId === subjectB.id && s.reason === 'generalInterest')).toBeTruthy()
+    })
+
+    test('passes each subject its introducer, with the role of the meeting day, to the email', async () => {
+        const city = await createCity({ id: 'intro', supportsNotifications: true })
+        const meeting = await createMeeting(city.id, { id: 'intro_m', dateTime: new Date('2026-03-10T18:00:00Z') })
+        const deputy = await createPerson(city.id, { name: 'Deputy' })
+        const former = await createPerson(city.id, { name: 'Former' })
+        await prisma.role.createMany({
+            data: [
+                { personId: deputy.id, cityId: city.id, name: 'Old title', endDate: new Date('2026-01-01') },
+                { personId: deputy.id, cityId: city.id, name: 'Title that day', startDate: new Date('2026-01-01') },
+                { personId: former.id, cityId: city.id, name: 'Expired title', endDate: new Date('2026-01-01') },
+            ],
+        })
+        await createSubject(meeting.id, city.id, { id: 'intro_1', name: 'First', agendaItemIndex: 1 })
+        await createSubject(meeting.id, city.id, { id: 'intro_2', name: 'Second', agendaItemIndex: 2 })
+        await createSubject(meeting.id, city.id, { id: 'intro_3', name: 'Third', agendaItemIndex: 3 })
+        await prisma.subject.update({ where: { id: 'intro_1' }, data: { personId: deputy.id } })
+        await prisma.subject.update({ where: { id: 'intro_2' }, data: { personId: former.id } })
+        await prisma.subject.updateMany({ where: { cityId: city.id }, data: { topicImportance: 'high' } })
+        const reader = await createUser('intro@example.com')
+        await createNotificationPreference({ userId: reader.id, cityId: city.id })
+
+        await createNotificationsForMeeting(city.id, meeting.id, 'beforeMeeting')
+
+        const [delivery] = await prisma.notificationDelivery.findMany({ where: { notification: { userId: reader.id } } })
+        expect(delivery.body?.split('\n')).toEqual(['First | Deputy | Title that day', 'Second | Former', 'Third'])
     })
 
     /**

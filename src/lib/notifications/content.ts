@@ -1,7 +1,7 @@
 import "server-only";
 
 import { render } from '@react-email/render';
-import { NotificationEmail } from '@/lib/email/templates/NotificationEmail';
+import { NotificationEmail, type NotificationEmailSubject } from '@/lib/email/templates/NotificationEmail';
 import type { Realm } from '@prisma/client';
 import { realmBaseUrl } from '@/lib/utils/realmBaseUrl';
 import { emailLocaleForRealm } from '@/lib/email/emailLocale';
@@ -10,22 +10,12 @@ import { stripMarkdown } from '@/lib/formatters/markdown';
 import { buildUnsubscribeUrl } from '@/lib/notifications/tokens';
 import { formatNumericDate } from '@/lib/formatters/time';
 
-interface NotificationSubject {
-    id: string;
-    name: string;
-    description: string;
-    topic?: {
-        name: string;
-        colorHex: string;
-    } | null;
-}
-
 interface NotificationData {
     id: string;
     userId: string;
     cityId: string;
     type: 'beforeMeeting' | 'afterMeeting';
-    subjects: NotificationSubject[];
+    subjects: NotificationEmailSubject[];
     meeting: {
         dateTime: Date;
         administrativeBody?: {

@@ -3,10 +3,15 @@ import { Section, Heading, Text, Button, Container } from '@react-email/componen
 import { BaseTemplate } from '../components/BaseTemplate';
 import { formatDate } from '@/lib/formatters/time';
 
-interface NotificationSubject {
+export interface NotificationEmailSubject {
     id: string;
     name: string;
     description: string;
+    /** Null when the agenda and the summary name nobody: the email then leaves the line out. */
+    introducedBy: {
+        name: string;
+        role: string | null;
+    } | null;
     topic?: {
         name: string;
         colorHex: string;
@@ -18,7 +23,7 @@ interface NotificationEmailProps {
     meetingDate: Date;
     administrativeBodyName: string;
     cityName: string;
-    subjects: NotificationSubject[];
+    subjects: NotificationEmailSubject[];
     notificationUrl: string;
     unsubscribeUrl: string;
 }
@@ -105,6 +110,19 @@ export const NotificationEmail = ({
                         >
                             {subject.name}
                         </Heading>
+
+                        {subject.introducedBy && (
+                            <Text
+                                style={{
+                                    color: '#374151',
+                                    fontSize: '14px',
+                                    margin: '0 0 8px 0',
+                                    lineHeight: '20px',
+                                }}
+                            >
+                                {`Εισηγητής: ${[subject.introducedBy.name, subject.introducedBy.role].filter(Boolean).join(', ')}`}
+                            </Text>
+                        )}
 
                         <Text
                             style={{
