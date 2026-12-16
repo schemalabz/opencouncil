@@ -461,7 +461,6 @@ export default function ConsultationMap({
                 center={[23.7275, 37.9755]} // Athens fallback
                 zoom={12}
                 pitch={0}
-                animateRotation={false}
                 features={mapFeatures}
                 onFeatureClick={onMapFeatureClick}
                 className="w-full h-full"

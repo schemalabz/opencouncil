@@ -695,7 +695,6 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
             center={cameraRef.current.center}
             zoom={cameraRef.current.zoom}
             pitch={0}
-            animateRotation={false}
             features={features}
             onMapReady={handleMapReady}
             showStreetLabels={!satellite}

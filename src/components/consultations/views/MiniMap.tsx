@@ -35,7 +35,6 @@ export default function MiniMap({ address, items, zone, authorityType }: { addre
                 center={address.coordinates}
                 zoom={17}
                 pitch={0}
-                animateRotation={false}
                 cooperativeGestures
                 showStreetLabels
                 features={features}

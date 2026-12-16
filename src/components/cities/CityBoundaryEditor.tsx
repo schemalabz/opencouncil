@@ -108,7 +108,6 @@ export default function CityBoundaryEditor({ cityId, authorityType, onBoundaryCh
                         authorityType={authorityType}
                         features={features}
                         zoomToGeometry={shown}
-                        animateRotation={false}
                         pitch={0}
                         cooperativeGestures
                     />
