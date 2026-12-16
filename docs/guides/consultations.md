@@ -47,6 +47,8 @@ The regulation JSON file is the core data source for each consultation. It follo
 
 **Geometry** text: every screen names a place the same way. The geoset's `name` says what it is ("Θέσεις κατοίκων"). The geometry's `name` says where it is ("Βουτσινά, δεξιά πλευρά, από Κύπρου προς Αναστάσεως"). `textualDefinition` gives one detail ("περίπου 12 θέσεις"). `description` gives one sentence of meaning.
 
+**Geometry** arrows: the optional `arrows` field of a geometry holds lines of travel. The map repeats an arrow along each line, in the order of its coordinates, from zoom 13. A line with `bothWays: true` gets a two-headed arrow. Use it when direction matters, as on a one-way bicycle lane.
+
 **Geometry** types:
 - `point` — single location with GeoJSON Point
 - `circle` — point with radius

@@ -39,12 +39,19 @@ export interface DifferenceOperation {
 
 export type GeometryDerivation = BufferOperation | DifferenceOperation;
 
+/** A line of travel that the map draws with arrows on a geometry. */
+export interface DirectionArrows {
+    coordinates: [number, number][]; // [lng, lat]; the arrows point along this order
+    bothWays?: boolean; // default false; true draws a two-headed arrow
+}
+
 // Base geometry interface
 interface BaseGeometry {
     name: string;
     id: string; // Should match pattern: ^[a-zA-Z][a-zA-Z0-9_-]*$
     description?: string; // Semantic description (purpose, function, characteristics)
     textualDefinition?: string; // Geographic definition in words (address, boundaries, landmarks)
+    arrows?: DirectionArrows[]; // direction of travel, drawn as arrows on the map
 }
 
 // Static geometry with GeoJSON
