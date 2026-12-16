@@ -288,6 +288,93 @@ function BrowserFrame({
 
 // ─── Outside: flap ──────────────────────────────────────────────────────────
 
+// The quote and the call to action below the partners have a fixed height, so
+// the partners must fit in what is left: 6 rows of crests, or 10 lines of names.
+const CREST_COLUMNS = 3;
+const CREST_ROWS_MAX = 6;
+const CREST_SIZE = 15;
+const CREST_GAP = 4;
+const CREST_NAME_W = (PANEL_W - PANEL_PAD * 2) / CREST_COLUMNS - CREST_SIZE - CREST_GAP - 1;
+const NAME_LINES_MAX = 10;
+
+/**
+ * The type size of a name next to its crest. react-pdf does not break a word,
+ * so a word wider than the column runs into the next crest. Only the longest
+ * names ("Αλεξανδρούπολης") get a smaller size. 0.59 em is the width of one
+ * Greek letter in the brand font, on average in a long word.
+ */
+function crestNameSize(name: string): number {
+    const longestWord = Math.max(...name.split(/\s/).map(word => word.length));
+    return Math.min(7.5, CREST_NAME_W / (longestWord * 0.59));
+}
+
+/**
+ * The partner municipalities. A crest with each name while the rows fit on the
+ * flap, then the names alone as running text. The text stops at its last line
+ * with an ellipsis, because the heading already gives the total.
+ */
+function PartnerList({ partners }: { partners: BrochureData["partners"] }) {
+    if (partners.length > CREST_COLUMNS * CREST_ROWS_MAX) {
+        return (
+            <Text
+                style={{
+                    fontSize: 8.5,
+                    color: C.body,
+                    lineHeight: 1.5,
+                    maxLines: NAME_LINES_MAX,
+                    textOverflow: "ellipsis",
+                }}
+            >
+                {partners.map(partner => partner.name).join("\u00A0· ")}
+            </Text>
+        );
+    }
+    return (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 6 }}>
+            {partners.map(partner => (
+                <View
+                    key={partner.name}
+                    style={{
+                        width: `${100 / CREST_COLUMNS}%`,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: CREST_GAP,
+                    }}
+                >
+                    <View
+                        style={{
+                            width: CREST_SIZE,
+                            height: CREST_SIZE,
+                            alignItems: "center",
+                            justifyContent: "center",
+                        }}
+                    >
+                        {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image */}
+                        <Image
+                            src={partner.logo}
+                            style={{
+                                maxWidth: CREST_SIZE,
+                                maxHeight: CREST_SIZE,
+                                objectFit: "contain",
+                            }}
+                        />
+                    </View>
+                    <Text
+                        style={{
+                            width: CREST_NAME_W,
+                            fontSize: crestNameSize(partner.name),
+                            color: C.body,
+                            lineHeight: 1.15,
+                        }}
+                    >
+                        {partner.name}
+                    </Text>
+                </View>
+            ))}
+        </View>
+    );
+}
+
 function FlapPanel({ data }: { data: BrochureData }) {
     return (
         <Panel style={{ backgroundColor: C.surface }}>
@@ -298,47 +385,12 @@ function FlapPanel({ data }: { data: BrochureData }) {
                     >
                         {greekUpper(`Σε ${data.stats.municipalityCount} δήμους στην Ελλάδα`)}
                     </Text>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8 }}>
-                        {data.partners.map(partner => (
-                            <View
-                                key={partner.name}
-                                style={{
-                                    width: "50%",
-                                    flexDirection: "row",
-                                    alignItems: "center",
-                                    gap: 5,
-                                    paddingRight: 6,
-                                }}
-                            >
-                                <View
-                                    style={{
-                                        width: 17,
-                                        height: 17,
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                    }}
-                                >
-                                    {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image */}
-                                    <Image
-                                        src={partner.logo}
-                                        style={{
-                                            maxWidth: 17,
-                                            maxHeight: 17,
-                                            objectFit: "contain",
-                                        }}
-                                    />
-                                </View>
-                                <Text style={{ flex: 1, fontSize: 7.5, color: C.body, lineHeight: 1.25 }}>
-                                    {partner.name}
-                                </Text>
-                            </View>
-                        ))}
-                    </View>
+                    <PartnerList partners={data.partners} />
                 </View>
             )}
 
-            <View style={{ flex: 1, justifyContent: "center" }}>
-                <Text style={{ fontSize: 30, color: C.accent, marginBottom: 2 }}>“</Text>
+            <View style={{ flex: 1, justifyContent: "center", paddingBottom: 10 }}>
+                <Text style={{ fontSize: 30, color: C.accent, lineHeight: 0.8 }}>“</Text>
                 <Text style={{ fontSize: 14.5, color: C.ink, lineHeight: 1.45, fontWeight: 500 }}>
                     Μέσα στα πρώτα πέντε λεπτά κατάλαβα πως ήταν κάτι το διαφορετικό.
                 </Text>
@@ -596,9 +648,12 @@ function FrontPanel({ data }: { data: BrochureData }) {
                 {stats.map((stat, i) => (
                     <View
                         key={stat.label}
+                        // Grow from the width of the content: equal columns are
+                        // too narrow for a five-digit figure.
                         style={{
-                            flex: 1,
+                            flexGrow: 1,
                             alignItems: "center",
+                            paddingHorizontal: 6,
                             borderLeftWidth: i === 0 ? 0 : 0.5,
                             borderLeftColor: C.line,
                         }}

@@ -72,6 +72,11 @@ export function bodyTypesPhrase(types: AdministrativeBodyType[]): {
  * ALLOWED_LOGO_CONTENT_TYPES in @/types/upload — so legacy SVG logos that
  * predate the restriction are skipped. Re-uploading the logo (the crop step
  * converts to PNG) brings the municipality back into the grid.
+ *
+ * The flap heading already says "δήμους", so the names drop the "Δήμος". The
+ * hyphen of a compound name gets spaces around it, because react-pdf breaks a
+ * line only at a space. The first space does not break, so no line starts with
+ * the hyphen.
  */
 export function toBrochurePartners(
     cities: Array<{ logoImage: string | null; name_municipality: string }>
@@ -81,5 +86,8 @@ export function toBrochurePartners(
             (city): city is { logoImage: string; name_municipality: string } =>
                 !!city.logoImage && !city.logoImage.toLowerCase().endsWith(".svg")
         )
-        .map(city => ({ name: city.name_municipality, logo: city.logoImage }));
+        .map(city => ({
+            name: city.name_municipality.replace(/^Δήμος\s+/, "").replace(/\s*-\s*/g, "\u00A0- "),
+            logo: city.logoImage,
+        }));
 }
