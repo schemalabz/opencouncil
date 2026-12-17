@@ -73,6 +73,18 @@ function meetingData(postponedFromId: string | null) {
 }
 
 describe('GET /api/cities/[cityId]/meetings/[meetingId]', () => {
+    it.each(['videoUrl', 'audioUrl'] as const)('returns the original %s without Mux', async field => {
+        const data = meetingData(null);
+        const url = field === 'videoUrl' ? 'https://cdn/v.mp4' : 'https://cdn/a.mp3';
+        Object.assign(data.meeting, {
+            dateTime: new Date('2000-01-01'), muxPlaybackId: null, videoUrl: null, [field]: url,
+        });
+        mockCore.mockResolvedValue(data);
+        const response = await GET({} as Request, props);
+        expect(response.status).toBe(200);
+        expect((await response.json()).meeting).toMatchObject({ [field]: url, muxPlaybackId: null });
+    });
+
     it.each([null, 'mar12_2026'])('never returns the id of the postponed meeting (link in the row: %s)', async (postponedFromId) => {
         mockCore.mockResolvedValue(meetingData(postponedFromId));
         const response = await GET({} as Request, { params: Promise.resolve({ cityId: 'chania', meetingId: 'mar19_2026' }) });

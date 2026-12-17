@@ -47,6 +47,13 @@ beforeEach(() => {
         where.personId.in.map(personId => ({ personId, embedding: `vp-${personId}` })));
 });
 
+it.each([[2000, true], [2100, undefined]])('requests Mux bypass only for archived meetings (%i)', async (year, expected) => {
+    mockMeetingFindUnique.mockResolvedValue({ ...meeting, dateTime: new Date(Date.UTC(Number(year), 0)) });
+    mockGetConsentedPersonIds.mockResolvedValue(new Set());
+    await requestTranscribeInternal('https://youtu.be/x', 'meeting-1', 'city-1');
+    expect(mockStartTask.mock.calls[0][1].skipMux).toBe(expected);
+});
+
 const sentVoiceprints = () => mockStartTask.mock.calls[0][1].voiceprints;
 
 describe('requestTranscribeInternal and voiceprint consent', () => {

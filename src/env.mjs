@@ -177,6 +177,8 @@ export const env = createEnv({
     GOOGLE_CALENDAR_ENABLED: z.string().optional(),
 
     // Cron Jobs
+    MUX_TOKEN_ID: z.string().optional(),
+    MUX_TOKEN_SECRET: z.string().optional(),
     CRON_SECRET: z.string().optional(),
 
     // Cache (Valkey/Redis)
@@ -253,6 +255,8 @@ export const env = createEnv({
     GOOGLE_CALENDAR_REFRESH_TOKEN: process.env.GOOGLE_CALENDAR_REFRESH_TOKEN,
     GOOGLE_CALENDAR_ID: process.env.GOOGLE_CALENDAR_ID,
     GOOGLE_CALENDAR_ENABLED: process.env.GOOGLE_CALENDAR_ENABLED,
+    MUX_TOKEN_ID: process.env.MUX_TOKEN_ID,
+    MUX_TOKEN_SECRET: process.env.MUX_TOKEN_SECRET,
     CRON_SECRET: process.env.CRON_SECRET,
     CACHE_URL: process.env.CACHE_URL,
     DEV_EMAIL_OVERRIDE: process.env.DEV_EMAIL_OVERRIDE,

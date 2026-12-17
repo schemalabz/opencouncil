@@ -1,3 +1,4 @@
+import { retentionCutoff } from '../meetingRetention';
 import { TranscribeRequest, Voiceprint } from "../apiTypes";
 import { ConflictError, NotFoundError } from "@/lib/api/errors";
 import { startTask } from "./tasks";
@@ -166,6 +167,7 @@ export async function requestTranscribeInternal(youtubeUrl: string, councilMeeti
         voiceprints: voiceprints.length > 0 ? voiceprints : undefined,
         cityLanguage: city.language,
         ...(force && { force }),
+        ...(councilMeeting.dateTime < retentionCutoff(new Date()) && { skipMux: true }),
         ...(fast && { fast }),
     }
 

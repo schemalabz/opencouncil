@@ -60,6 +60,7 @@ export interface TranscribeRequest extends TaskRequest {
     cityLanguage: CityLanguage;
     /** Trade output quality for a sooner transcript: the video keeps its original loudness. */
     fast?: boolean;
+    skipMux?: boolean;
 }
 
 export type TranscriptWithUtteranceDrifts = Transcript & {
@@ -83,7 +84,7 @@ export interface TranscribeResult {
     source?: MediaSourceInfo;
     videoUrl: string;
     audioUrl: string;
-    muxPlaybackId: string;
+    muxPlaybackId: string | null;
     transcript: TranscriptWithSpeakerIdentification;
 }
 

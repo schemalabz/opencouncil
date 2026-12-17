@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
+import { playbackForMeeting } from '@/lib/meetingRetention';
 import MuxVideo from '@mux/mux-video-react';
 import { useVideo } from './VideoProvider';
 import { cn } from '@/lib/utils';
@@ -107,6 +108,7 @@ export const Video: React.FC<{ className?: string, expandable?: boolean, /** a s
 
     // S3 originals to fall back to when the Mux asset can't be played
     // (e.g. the asset was deleted or never provisioned on Mux).
+    const playbackId = playbackForMeeting(meeting);
     const fallbackSrc = meeting.videoUrl ?? meeting.audioUrl ?? null;
 
     // The original is a single bitrate served straight off storage, so it is only
@@ -114,7 +116,6 @@ export const Video: React.FC<{ className?: string, expandable?: boolean, /** a s
     // and turns 200 the moment it can play: watch for that and hand back, rather
     // than stranding the whole visit on the stopgap.
     useEffect(() => {
-        const playbackId = meeting.muxPlaybackId;
         if (!muxFailed || !muxStillEncoding || !playbackId) return;
 
         let cancelled = false;
@@ -134,13 +135,13 @@ export const Video: React.FC<{ className?: string, expandable?: boolean, /** a s
             cancelled = true;
             clearInterval(timer);
         };
-    }, [muxFailed, muxStillEncoding, meeting.muxPlaybackId]);
+    }, [muxFailed, muxStillEncoding, playbackId]);
 
     const renderVideoElement = () => {
         return <VideoElement
             id={meeting.id}
             title={meetingLabel(meetingRecord, 'el', city.timezone)}
-            playbackId={!muxFailed ? meeting.muxPlaybackId : null}
+            playbackId={!muxFailed ? playbackId : null}
             fallbackSrc={fallbackSrc}
             onMuxError={(stillEncoding) => {
                 setMuxStillEncoding(stillEncoding);

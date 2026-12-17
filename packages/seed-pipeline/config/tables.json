@@ -17,7 +17,7 @@
         "ConsultationComment", "ConsultationCommentUpvote", "PendingConsultationComment",
         "ConsultationCommentResponse", "MeetingOperator", "MeetingReviewer", "Offer",
         "VoicePrint", "VoicePrintConsent", "QrCampaign", "PhoneVerification", "PhoneCodeSend",
-        "DocumentSendSetting", "DocumentSend", "DocumentSendMissingSubject"
+        "DocumentSendSetting", "DocumentSend", "DocumentSendMissingSubject", "MuxRetirement"
       ]
     },
     "notis": {

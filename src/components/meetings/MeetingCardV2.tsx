@@ -11,7 +11,7 @@ import { stageSignalsFromPreview } from '@/lib/meetingStage';
 import { presentationKey, publicMeetingPresentation } from '@/lib/meetingPresentation';
 import { TopicIcon } from '@/components/TopicIcon';
 import { localizeText } from '@/lib/serbian';
-import { sortSubjectsByImportance } from '@/lib/utils';
+import { getMeetingMediaType, sortSubjectsByImportance } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 import { surfaceCardClass } from '@/components/ui/surface-card';
 import { AdminOnly } from '@/components/admin/AdminStrip';
@@ -63,6 +63,7 @@ export default function MeetingCardV2({ item: meeting, cityTimezone, now }: Meet
     const date = meeting.dateTime instanceof Date ? meeting.dateTime : new Date(meeting.dateTime);
     const { day, monthYear } = formatDateStamp(date, cityTimezone, locale);
     const stage = presentationKey(publicMeetingPresentation(meeting, stageSignalsFromPreview(meeting), now));
+    const media = getMeetingMediaType(meeting);
     const upcoming = stage === 'upcoming';
     const subjects = sortSubjectsByImportance(meeting.subjects, 'importance');
     const subjectCount = meeting.subjects.length;
@@ -120,6 +121,7 @@ export default function MeetingCardV2({ item: meeting, cityTimezone, now }: Meet
                 {/* Gaps, not dots, between the facts — the ring is its own separator, as an icon would be. */}
                 <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
                     <span>{formatDateTime(date, cityTimezone, 'medium', locale)}</span>
+                    {media && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{t(media)}</span>}
                     {stage !== 'complete' && (
                         <MeetingStageChip
                             stage={stage}

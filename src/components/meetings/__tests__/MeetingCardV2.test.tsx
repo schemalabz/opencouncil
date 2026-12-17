@@ -75,6 +75,15 @@ const NOW = new Date('2024-06-01T00:00:00Z');
 const renderCard = (meeting = makeMeeting(), cityTimezone = 'Europe/Athens', now = NOW) =>
     render(<MeetingCardV2 item={meeting} editable={false} cityTimezone={cityTimezone} now={now} />);
 
+it.each([
+    ['movie.mp4', 'sound.wav', 'withVideo'],
+    [null, 'sound.wav', 'withAudio'],
+    ['sound.mp3?download=1', null, 'withAudio'],
+] as const)('labels the original recording %s / %s without Mux', (videoUrl, audioUrl, label) => {
+    renderCard(makeMeeting({ videoUrl, audioUrl, muxPlaybackId: null }));
+    expect(screen.getByText(label)).toBeInTheDocument();
+});
+
 describe('MeetingCardV2 date line (#514)', () => {
     beforeEach(() => {
         mockLocale = 'el';
