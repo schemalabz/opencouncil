@@ -1,10 +1,11 @@
 'use server'
-import { getAdminRealms, isUserAuthorizedToEdit, withUserAuthorizedToEdit } from "../auth";
+import { getAdminRealms, hasRight, isUserAuthorizedToEdit, withRight, withUserAuthorizedToEdit } from "../auth";
 import prisma from "./prisma";
 import { Prisma, Realm, TaskStatus } from '@prisma/client';
 import { CORE_PROCESSING_TASKS, MeetingTaskType, SUPERADMIN_TASK_TYPES, TASK_CONFIG, taskScope, taskTypesSatisfying } from "@/lib/tasks/types";
 import { getHighlightPermissions } from "./highlights";
 import { findVoiceprintTasks } from "./voiceprintTasks";
+import { redactTaskBody } from "@/lib/tasks/redactTaskBody";
 
 // Derived type for meeting task completion status
 export type MeetingTaskStatus = {
@@ -62,11 +63,16 @@ export async function getRecentTasks(offset: number = 0): Promise<{ tasks: TaskS
 /**
  * The tasks of a meeting, with their bodies. A superadmin-scope task (a
  * voiceprint) is left out for anyone but a superadmin: its body holds a
- * person's voice, and its existence tells that the person consented.
+ * person's voice, and its existence tells that the person consented. Each
+ * body goes through redactTaskBody: an operator without `admin` gets no
+ * voiceprints, and nobody gets the callback token.
  */
 export async function getTasksForMeeting(cityId: string, meetingId: string): Promise<TaskStatus[]> {
-    await withUserAuthorizedToEdit({ councilMeetingId: meetingId, cityId: cityId })
-    const superadmin = await isUserAuthorizedToEdit({});
+    await withRight('tasks.run', { councilMeetingId: meetingId, cityId: cityId })
+    const [superadmin, voiceprints] = await Promise.all([
+        isUserAuthorizedToEdit({}),
+        hasRight('admin', { councilMeetingId: meetingId, cityId: cityId }),
+    ]);
     try {
         const tasks = await prisma.taskStatus.findMany({
             where: {
@@ -79,7 +85,7 @@ export async function getTasksForMeeting(cityId: string, meetingId: string): Pro
             },
         });
 
-        return tasks;
+        return tasks.map(task => ({ ...task, requestBody: redactTaskBody(task.requestBody, { voiceprints }) }));
     } catch (error) {
         console.error('Error fetching tasks:', error);
         throw new Error('Failed to fetch tasks');
@@ -140,7 +146,8 @@ export async function getGenerateHighlightTasksForHighlight(cityId: string, meet
             },
             orderBy: { createdAt: 'desc' },
         });
-        // Filter tasks that contain this highlightId in their requestBody.parts[0].id
+        // Filter tasks that contain this highlightId in their requestBody.parts[0].id.
+        // The creator of a highlight reads these too, so the callback token goes.
         return tasks.filter(task => {
             try {
                 const body = JSON.parse(task.requestBody) as { parts?: Array<{ id?: string }> };
@@ -148,7 +155,7 @@ export async function getGenerateHighlightTasksForHighlight(cityId: string, meet
             } catch {
                 return false;
             }
-        });
+        }).map(task => ({ ...task, requestBody: redactTaskBody(task.requestBody, { voiceprints: false }) }));
     } catch (error) {
         console.error('Error fetching generateHighlight tasks:', error);
         throw new Error('Failed to fetch tasks for highlight');

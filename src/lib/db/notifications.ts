@@ -3,7 +3,7 @@ import "server-only";
 import { NotificationPreference, Petition, City, Topic, User, Location, Prisma, Realm } from '@prisma/client';
 import * as z from 'zod';
 import { auth } from "@/auth";
-import { getCurrentUser, withRight, withUserAuthorizedToEdit } from "@/lib/auth";
+import { getCurrentUser, hasRight, withRight } from "@/lib/auth";
 import { classifyDeliveries, deliveriesWhereForStatus } from '@/lib/notifications/deliveryStatus';
 import { attachGeometryToCities } from "./cities";
 import { getDiscussionSecondsForSubjects } from "./subject";
@@ -1290,14 +1290,17 @@ export async function getNotificationsGroupedByMeeting(filters: {
 }
 
 /**
- * Get all notifications for a specific meeting (used when expanding a meeting row)
+ * The notifications of a meeting: for the expanded row of the admin page, and
+ * for the delivery counts of the send dialog. Only a city admin gets the
+ * readers (the user and the email and phone of each delivery). A sender
+ * without `admin` gets the delivery states alone, which the counts need.
  */
 export async function getNotificationsForMeeting(
     meetingId: string,
     cityId: string,
     type?: 'beforeMeeting' | 'afterMeeting'
 ) {
-    await withUserAuthorizedToEdit({ cityId });
+    await withRight('notification.send', { cityId, councilMeetingId: meetingId });
     const whereClause: Prisma.NotificationWhereInput = {
         meetingId,
         cityId
@@ -1307,7 +1310,7 @@ export async function getNotificationsForMeeting(
         whereClause.type = type;
     }
 
-    return await prisma.notification.findMany({
+    const notifications = await prisma.notification.findMany({
         where: whereClause,
         include: {
             user: {
@@ -1345,6 +1348,13 @@ export async function getNotificationsForMeeting(
             createdAt: 'desc'
         }
     });
+    if (await hasRight('admin', { cityId })) return notifications;
+    return notifications.map(({ user: _user, userId: _userId, deliveries, ...notification }) => ({
+        ...notification,
+        user: null,
+        userId: null,
+        deliveries: deliveries.map(({ email: _email, phone: _phone, ...delivery }) => ({ ...delivery, email: null, phone: null })),
+    }));
 }
 
 /**
@@ -1785,7 +1795,7 @@ export async function deleteNotification(id: string): Promise<void> {
  * ConflictError (409): the body's setting binds the manual path as
  * notificationOutcome binds the automatic one.
  */
-// Caller-gated: both callers authorize a superadmin first.
+// Caller-gated: both callers check `notification.send` on the meeting first.
 export async function requireManualNotificationsAllowed(cityId: string, meetingId: string): Promise<void> {
     const meeting = await prisma.councilMeeting.findUnique({
         where: { cityId_id: { cityId, id: meetingId } },
@@ -1813,8 +1823,7 @@ export async function previewNotificationImpact(
     meetingId: string,
     subjectImportances: Record<string, SubjectImportance>,
 ): Promise<{ totalUsers: number; subjectImpact: Record<string, number> }> {
-    // A superadmin only, as on the send.
-    await withUserAuthorizedToEdit({});
+    await withRight('notification.send', { cityId, councilMeetingId: meetingId });
     await requireManualNotificationsAllowed(cityId, meetingId);
     const { recipients } = await matchMeetingRecipients(cityId, meetingId, subjectImportances);
     const subjectImpact: Record<string, number> = {};
@@ -1841,7 +1850,8 @@ export async function getNotificationMapData(meetingId: string, cityId: string):
         coordinates: [number, number];
     }>;
 }> {
-    await withUserAuthorizedToEdit({ cityId });
+    // The map plots the addresses of readers, so it stays with the city's admins.
+    await withRight('admin', { cityId });
     // Get ALL subjects for this meeting (not just matched ones)
     const allSubjects = await prisma.subject.findMany({
         where: {

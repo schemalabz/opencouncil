@@ -12,7 +12,7 @@ const mockDecisionCandidateFindMany = jest.fn().mockResolvedValue([]);
 const mockStartTask = jest.fn().mockResolvedValue({ id: 'task-1' });
 const mockGetPeopleForMeeting = jest.fn().mockResolvedValue([]);
 const mockTaskStatusFindMany = jest.fn().mockResolvedValue([]);
-const mockWithUserAuthorizedToEdit = jest.fn();
+const mockWithRight = jest.fn();
 const mockGetCurrentUser = jest.fn();
 
 jest.mock('@/lib/db/prisma', () => ({
@@ -30,7 +30,7 @@ jest.mock('@/lib/db/prisma', () => ({
 jest.mock('@/env.mjs', () => ({ env: { NEXTAUTH_URL: 'http://test', TASK_API_URL: 'http://test', TASK_API_KEY: 'key' } }));
 jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
 jest.mock('@/lib/auth', () => ({
-    withUserAuthorizedToEdit: (...args: unknown[]) => mockWithUserAuthorizedToEdit(...args),
+    withRight: (...args: unknown[]) => mockWithRight(...args),
     getCurrentUser: (...args: unknown[]) => mockGetCurrentUser(...args),
 }));
 jest.mock('@/lib/discord', () => ({
@@ -287,13 +287,14 @@ describe('requestPollDecisions — forced re-extraction', () => {
         mockCouncilMeetingFindUnique.mockResolvedValue(meetingWith([SUBJECT], CONVENTIONS));
     });
 
-    // The forced re-extraction is the city admin's, as the poll is.
+    // The poll is the records keeper's. The forced re-extraction is the city admin's.
     it('starts the forced poll for a city admin who is not a superadmin', async () => {
         mockGetCurrentUser.mockResolvedValue({ id: 'u1', isSuperAdmin: false });
 
         await expect(requestPollDecisions(CITY_ID, MEETING_ID, { forceExtract: true }))
             .resolves.toEqual({ status: 'started', taskId: 'task-1' });
-        expect(mockWithUserAuthorizedToEdit).toHaveBeenCalledWith({ cityId: CITY_ID });
+        expect(mockWithRight).toHaveBeenCalledWith('records.edit', { cityId: CITY_ID, councilMeetingId: MEETING_ID });
+        expect(mockWithRight).toHaveBeenCalledWith('admin', { cityId: CITY_ID });
         expect(mockStartTask.mock.calls[0][1]).toMatchObject({ forceExtract: true });
     });
 

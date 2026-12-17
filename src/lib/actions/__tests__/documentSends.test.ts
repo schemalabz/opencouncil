@@ -1,8 +1,10 @@
 /** @jest-environment node */
 const mockAuth = jest.fn();
+const mockRight = jest.fn();
 const mockCurrentUser = jest.fn();
 jest.mock('@/lib/auth', () => ({
     withUserAuthorizedToEdit: (...a: unknown[]) => mockAuth(...a),
+    withRight: (...a: unknown[]) => mockRight(...a),
     getCurrentUser: (...a: unknown[]) => mockCurrentUser(...a),
 }));
 const mockFacts = jest.fn();
@@ -34,6 +36,7 @@ const actions = [
 beforeEach(() => {
     jest.clearAllMocks();
     mockAuth.mockResolvedValue(undefined);
+    mockRight.mockResolvedValue(true);
     mockCurrentUser.mockResolvedValue({ id: 'u1' });
     mockFacts.mockResolvedValue(facts());
     mockSend.mockResolvedValue({ success: true, recipientEmails: ['to@x.org'] });
@@ -47,6 +50,7 @@ describe.each(actions)('%s checks its arguments', (_name, action) => {
     ])('rejects %s before it authorizes or reads', async (_case, cityId, meetingId, kind) => {
         await expect(action(cityId, meetingId, kind as DocumentKind)).rejects.toThrow();
         expect(mockAuth).not.toHaveBeenCalled();
+        expect(mockRight).not.toHaveBeenCalled();
         expect(mockFacts).not.toHaveBeenCalled();
         expect(mockSend).not.toHaveBeenCalled();
     });
@@ -100,16 +104,19 @@ describe('previewDocumentSend', () => {
 });
 
 describe('getDocumentState', () => {
-    it('authorizes an editor of the city, before it reads', async () => {
-        mockAuth.mockRejectedValue(new Error('Not authorized'));
+    // The records keeper and the viewer read the decisions page, and the page
+    // polls this while a send is pending.
+    it('authorizes a reader of the meeting records, before it reads', async () => {
+        mockRight.mockRejectedValue(new Error('Not authorized'));
         await expect(getDocumentState('c1', 'm1', 'minutes')).rejects.toThrow('Not authorized');
-        expect(mockAuth).toHaveBeenCalledWith({ cityId: 'c1' });
+        expect(mockRight).toHaveBeenCalledWith('records.read', { cityId: 'c1', councilMeetingId: 'm1' });
         expect(mockFacts).not.toHaveBeenCalled();
     });
 
     it('returns the state of a document the body sends', async () => {
         expect(await getDocumentState('c1', 'm1', 'minutes')).toMatchObject({ state: 'waiting', waitReason: 'decisions' });
-        expect(mockAuth).toHaveBeenCalledWith({ cityId: 'c1' });
+        expect(mockRight).toHaveBeenCalledWith('records.read', { cityId: 'c1', councilMeetingId: 'm1' });
+        expect(mockAuth).not.toHaveBeenCalled();
     });
 
     it('returns null for a document the body does not send, and for a missing meeting', async () => {

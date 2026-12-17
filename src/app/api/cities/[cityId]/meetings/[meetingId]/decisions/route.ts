@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { getCurrentUser, withUserAuthorizedToEdit } from '@/lib/auth';
+import { getCurrentUser, withRight } from '@/lib/auth';
 import { clearExtractedDataForMeeting } from '@/lib/db/decisions';
 import { linkCandidate, resetReading, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks';
 import { dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
@@ -17,7 +17,7 @@ export async function GET(
 ) {
     const params = await props.params;
     try {
-        await withUserAuthorizedToEdit({ cityId: params.cityId });
+        await withRight('records.read', { cityId: params.cityId, councilMeetingId: params.meetingId });
         return NextResponse.json(await getMeetingDecisionsView(params.cityId, params.meetingId));
     } catch (error) {
         return handleApiError(error, 'Failed to fetch decisions');
@@ -30,7 +30,7 @@ export async function PUT(
 ) {
     const params = await props.params;
     try {
-        await withUserAuthorizedToEdit({ cityId: params.cityId });
+        await withRight('records.edit', { cityId: params.cityId, councilMeetingId: params.meetingId });
 
         const session = await auth();
         const parsed = decisionUpsertSchema.parse(await request.json().catch(() => null));
@@ -57,7 +57,7 @@ export async function DELETE(
 ) {
     const params = await props.params;
     try {
-        await withUserAuthorizedToEdit({ cityId: params.cityId });
+        await withRight('records.edit', { cityId: params.cityId, councilMeetingId: params.meetingId });
 
         const subjectId = new URL(request.url).searchParams.get('subjectId');
         if (!subjectId) {
@@ -89,13 +89,15 @@ export async function POST(
 ) {
     const params = await props.params;
     try {
-        await withUserAuthorizedToEdit({ cityId: params.cityId });
-
+        // Every action is at least the records keeper's, so the guard runs
+        // before the body is read. The extraction operations stay the city
+        // admin's: they discard billed work. The re-derive on request stays a
+        // superadmin's.
+        await withRight('records.edit', { cityId: params.cityId, councilMeetingId: params.meetingId });
         const body = decisionActionSchema.parse(await request.json().catch(() => null));
-
-        // The extraction operations, like the links, are the city admin's: the
-        // guard above holds the `admin` right on the city. The re-derive on
-        // request stays a superadmin's.
+        if (body.action === 'clearExtractedData' || body.action === 'resetExtraction') {
+            await withRight('admin', { cityId: params.cityId });
+        }
         if (body.action === 'rederive') {
             const user = await getCurrentUser();
             if (!user?.isSuperAdmin) {

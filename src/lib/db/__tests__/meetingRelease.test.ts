@@ -1,6 +1,6 @@
 /** @jest-environment node */
 jest.mock('../prisma', () => ({ __esModule: true, default: {} }));
-jest.mock('../../auth', () => ({ withUserAuthorizedToEdit: jest.fn(), isUserAuthorizedToEdit: jest.fn() }));
+jest.mock('../../auth', () => ({ withRight: jest.fn(), hasRight: jest.fn() }));
 jest.mock('../../cache/index', () => ({ createCache: jest.fn() }));
 jest.mock('../subject', () => ({ landingSubjectsTag: (realm: string) => 'realm:' + realm + ':landing-subjects' }));
 jest.mock('../cityRealm', () => ({ getCityRealm: jest.fn().mockResolvedValue('sweden') }));
@@ -15,7 +15,7 @@ import { after } from 'next/server';
 import { revalidateTag, revalidatePath } from 'next/cache';
 import { setMeetingReleased } from '../meetingLifecycle';
 import { setMeetingReleaseDirect, toggleMeetingRelease } from '../meetings';
-import { withUserAuthorizedToEdit } from '../../auth';
+import { withRight } from '../../auth';
 import { notifySubscribersOnRelease } from '../../notifications/meetingNotifications';
 import { LifecycleRuleError } from '../../meetingLifecycleRules';
 
@@ -41,7 +41,7 @@ it('only schedules subscriber work for a new release', async () => {
     expect(notifySubscribersOnRelease).toHaveBeenCalledTimes(1);
     expect(notifySubscribersOnRelease).toHaveBeenCalledWith('laholm', 'sep29_2026');
     expect(revalidateTag).toHaveBeenCalledWith('realm:sweden:landing-subjects', 'max');
-    expect(withUserAuthorizedToEdit).not.toHaveBeenCalled();
+    expect(withRight).not.toHaveBeenCalled();
 });
 it.each([[true, false], [false, true]])('does not notify for released=%s, changed=%s', async (released, changed) => {
     (setMeetingReleased as jest.Mock).mockResolvedValue({ meeting: { released }, changed });
@@ -50,8 +50,9 @@ it.each([[true, false], [false, true]])('does not notify for released=%s, change
     expect(notifySubscribersOnRelease).not.toHaveBeenCalled();
 });
 it('keeps session authorization on the browser wrapper', async () => {
-    (withUserAuthorizedToEdit as jest.Mock).mockRejectedValueOnce(new Error('Forbidden'));
+    (withRight as jest.Mock).mockRejectedValueOnce(new Error('Forbidden'));
     await expect(toggleMeetingRelease('laholm', 'sep29_2026', true)).rejects.toThrow('Forbidden');
+    expect(withRight).toHaveBeenCalledWith('meeting.release', { cityId: 'laholm', councilMeetingId: 'sep29_2026' });
     expect(setMeetingReleased).not.toHaveBeenCalled();
 });
 it('preserves postponement lifecycle errors and schedules no notification', async () => {
