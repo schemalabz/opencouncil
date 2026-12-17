@@ -31,7 +31,7 @@ jest.mock('../BodyRows', () => ({
 jest.mock('../actions', () => ({ fetchCityDecisionDetail: jest.fn() }));
 
 const city: CityDecisionHealth = {
-    cityId: 'c', cityName: 'Πόλη', cityNameEn: 'City', inScope: true, diavgeiaUid: null,
+    cityId: 'c', cityName: 'Πόλη', cityNameEn: 'City', realm: 'greece', siteUrl: 'https://opencouncil.gr', inScope: true, diavgeiaUid: null,
     ...emptyCoverage(), recent: emptyCoverage(),
     unplacedCandidates: 0, conflicts: 0, failedMeetings: 0, bodies: [],
     unplaceable: { sameDayOtherBody: 0, nearbySessionMissing: 0, sessionUnknown: 0, total: 0 },
@@ -194,7 +194,7 @@ describe('CityRow', () => {
         const cityWithCouncil: CityDecisionHealth = { ...city, bodies: [council] };
         const legacy: CityMeetingRow = { ...row(0, 1), name: 'Δημοτικό Συμβούλιο 01/03/26', administrativeBodyId: 'council' };
         const ordinary: CityMeetingRow = { ...row(1, 1), name: null, kind: 'ordinary', sessionNumber: 3, administrativeBodyId: 'council' };
-        const meetingLink = (id: string) => document.querySelector(`a[href="/c/${id}/decisions"]`)?.textContent ?? '';
+        const meetingLink = (id: string) => document.querySelector(`a[href$="/c/${id}/decisions"]`)?.textContent ?? '';
         const openWith = async (meetings: CityMeetingRow[]) => {
             jest.mocked(fetchCityDecisionDetail).mockResolvedValue(detail(meetings));
             render(<CityRow city={cityWithCouncil} state="needsTriage" label="Πόλη" />);

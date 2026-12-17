@@ -18,7 +18,7 @@ import { sortSubjectsByDiscussionOrder } from "@/lib/minutes/builders";
 import { AWAITING_DECISIONS_MEETING_WHERE, decisionPollCandidateWhere } from "@/lib/db/decisionEligibility";
 import { isCustomer } from "@/lib/cityStatus";
 import { upsertDecision, deleteDecision, DECISION_ELIGIBLE_SUBJECT_WHERE } from "@/lib/db/decisions";
-import { getCurrentUser, isUserAuthorizedToEdit, withUserAuthorizedToEdit } from "@/lib/auth";
+import { isUserAuthorizedToEdit, withUserAuthorizedToEdit } from "@/lib/auth";
 import { claimClientWorkAt, claimSharedBudget } from "@/lib/rate-limit/publicWork";
 import { RATE_LIMIT_KEY_PREFIX } from "@/lib/rate-limit/limiter";
 import { claimAlertWindow } from "@/lib/cache/alertWindow";
@@ -63,13 +63,9 @@ export async function requestPollDecisions(
     councilMeetingId: string,
     rawOptions?: PollOptions,
 ): Promise<PollStart> {
+    // The poll and the cache-busting re-extraction (forceExtract), which is
+    // billed, are both the city admin's, as on the decisions page.
     await withUserAuthorizedToEdit({ cityId });
-    if (rawOptions?.forceExtract) {
-        const user = await getCurrentUser();
-        if (!user?.isSuperAdmin) {
-            throw new ForbiddenError('Superadmin required for forced re-extraction');
-        }
-    }
     const start = await startDecisionPoll(cityId, councilMeetingId, rawOptions);
     return start.status === 'started' ? { status: 'started', taskId: start.task.id } : start;
 }

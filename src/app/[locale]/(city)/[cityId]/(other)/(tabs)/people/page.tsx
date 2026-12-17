@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getCurrentUser, getRoleLimitForCity } from "@/lib/auth";
+import { getRoleLimitForCity } from "@/lib/auth";
 import { ALL_SCOPE, isSecondaryBody, readTier, tabTier } from "@/lib/utils/bodyTier";
 import CityPeople from "@/components/cities/CityPeople";
 import { countPeopleOfCityCached, getPartiesForCityCached, getPublicAdministrativeBodiesForCityCached, getCityCached, listPeopleOfCityCached } from "@/lib/cache";
@@ -84,18 +84,13 @@ export default async function PeoplePage(
         cityId
     } = params;
 
-    const [city, partiesWithPersons, administrativeBodies, secondaryCount, roleLimit, currentUser] = await Promise.all([
+    const [city, partiesWithPersons, administrativeBodies, secondaryCount, roleLimit] = await Promise.all([
         getCityCached(cityId),
         getPartiesForCityCached(cityId),
         getPublicAdministrativeBodiesForCityCached(cityId),
         countPeopleOfCityCached(cityId, { tier: 'secondary' }),
         // null for a city admin; the bodies of a body admin; empty for a reader
         getRoleLimitForCity(cityId),
-        // Only a superadmin gets the elected order control, as on /admin/people
-        // before it moved here. This gates the control, not the write: the save
-        // route accepts anyone who may edit the city. Read from the user, the
-        // way the tabs layout above does, rather than through the edit check.
-        getCurrentUser()
     ]);
     if (!city || !partiesWithPersons) {
         notFound();
@@ -110,11 +105,13 @@ export default async function PeoplePage(
         administersSecondary: roleLimit !== null && administrativeBodies.some(body => roleLimit.has(body.id) && isSecondaryBody(body)),
         primaryEmpty: city._count.persons === 0,
     });
-    // The superadmin tools order every member of a body, whatever the tier on
+    // The elected order control and the QR strips are the city admin's, not a
+    // body admin's. They order every member of a body, whatever the tier on
     // show. The same cache entry serves both when the tab shows every tier.
-    const [people, superAdminRoster] = await Promise.all([
+    // The prop keeps its old name.
+    const [people, cityAdminRoster] = await Promise.all([
         listPeopleOfCityCached(cityId, { tier }),
-        currentUser?.isSuperAdmin ? listPeopleOfCityCached(cityId, ALL_SCOPE) : null,
+        roleLimit === null ? listPeopleOfCityCached(cityId, ALL_SCOPE) : null,
     ]);
 
     return (
@@ -125,7 +122,7 @@ export default async function PeoplePage(
             cityId={cityId}
             roleCity={{ language: city.language, authorityType: city.authorityType }}
             canEdit={canEdit}
-            superAdminRoster={superAdminRoster}
+            superAdminRoster={cityAdminRoster}
             editableBodyIds={roleLimit ? [...roleLimit] : undefined}
             secondaryTier={{ available: secondaryAvailable, shown: tier !== 'primary' }}
         />

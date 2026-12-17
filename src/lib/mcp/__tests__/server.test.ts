@@ -31,6 +31,7 @@ import type { McpIdentity } from '../auth';
 import type { McpAdminAccess } from '../adminAccess';
 import * as data from '../data';
 import * as adminData from '../adminData';
+import { actorWith, cityGrant, realmGrant, superadmin } from '@/lib/auth/__tests__/fixtures';
 
 const HIGHLIGHT_TOOLS = [
     'create_highlight', 'generate_highlight_video', 'list_highlights',
@@ -41,9 +42,11 @@ const USER: McpIdentity = { userId: 'u1' };
 const CATEGORIES = ['discovery', 'directory', 'meetings', 'highlights', 'admin'];
 
 const MEETING_ADMIN_TOOLS = ['create_meeting', 'update_meeting', 'create_upload_url', 'complete_upload', 'list_transcript_edits', 'revert_transcript_edit', 'inspect_media', 'start_task'];
-const SUPERADMIN_TOOLS = ['update_city', 'list_realms', 'create_topics', 'create_city', 'populate_city', 'create_administrative_body', 'update_administrative_body', 'get_meeting_decisions', 'get_decision_reading', 'rederive_meeting', 'reset_decision_reading', 'link_decision', 'unlink_decision', 'dismiss_candidate', 'list_contracts', 'get_contract_usage', 'list_offers', 'create_offer', 'update_offer'];
-const CITY_ADMIN: McpAdminAccess = { superadmin: false, cityIds: new Set(['athens']), bodyIds: new Set() };
-const SUPERADMIN: McpAdminAccess = { superadmin: true, cityIds: new Set(), bodyIds: new Set() };
+const REALM_ADMIN_TOOLS = ['update_city', 'list_realms', 'create_topics', 'create_city', 'populate_city'];
+// The tools that came after the roles stay with the superadmin: bodies, decisions, contracts.
+const SUPERADMIN_TOOLS = ['create_administrative_body', 'update_administrative_body', 'get_meeting_decisions', 'get_decision_reading', 'rederive_meeting', 'reset_decision_reading', 'link_decision', 'unlink_decision', 'dismiss_candidate', 'list_contracts', 'get_contract_usage', 'list_offers', 'create_offer', 'update_offer'];
+const CITY_ADMIN: McpAdminAccess = actorWith([cityGrant('athens')]);
+const SUPERADMIN: McpAdminAccess = superadmin();
 
 type RecordedToolConfig = {
     annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
@@ -111,7 +114,7 @@ describe('highlight tools are advertised only on authenticated connections', () 
 describe('admin tools are advertised by admin access', () => {
 
     it('withholds the whole suite from a caller with no admin access', () => {
-        const admin = [...MEETING_ADMIN_TOOLS, ...SUPERADMIN_TOOLS];
+        const admin = [...MEETING_ADMIN_TOOLS, ...REALM_ADMIN_TOOLS, ...SUPERADMIN_TOOLS];
         expect(advertised(null).tools.filter(n => admin.includes(n))).toEqual([]);
         expect(advertised(USER).tools.filter(n => admin.includes(n))).toEqual([]);
         // The identity alone decides nothing: the route resolves the access.
@@ -124,10 +127,16 @@ describe('admin tools are advertised by admin access', () => {
         expect(cityAdmin.filter(n => !base.includes(n))).toEqual(MEETING_ADMIN_TOOLS);
     });
 
-    it('gives a superadmin the city and user tools as well', () => {
+    it('gives a superadmin the city tools as well', () => {
         const base = advertised(USER).tools;
         const superadmin = advertised(USER, { adminAccess: SUPERADMIN }).tools;
-        expect(superadmin.filter(n => !base.includes(n))).toEqual([...MEETING_ADMIN_TOOLS, ...SUPERADMIN_TOOLS]);
+        expect(superadmin.filter(n => !base.includes(n))).toEqual([...MEETING_ADMIN_TOOLS, ...REALM_ADMIN_TOOLS, ...SUPERADMIN_TOOLS]);
+    });
+
+    it('gives a realm administrator the city tools as well: they onboard cities', () => {
+        const base = advertised(USER).tools;
+        const realmAdmin = advertised(USER, { adminAccess: actorWith([realmGrant(Realm.poland)]) }).tools;
+        expect(realmAdmin.filter(n => !base.includes(n))).toEqual([...MEETING_ADMIN_TOOLS, ...REALM_ADMIN_TOOLS]);
     });
 
     it('offers no tool that deletes a meeting', () => {

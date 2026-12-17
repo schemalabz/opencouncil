@@ -75,7 +75,7 @@ export interface CityDecisionDetail {
 
 export async function getCityDecisionDetail(cityId: string): Promise<CityDecisionDetail> {
     const [facts, claims] = await Promise.all([
-        fetchDecisionFacts(cityId),
+        fetchDecisionFacts(null, cityId),
         getConflictingCandidates({ cityId }),
     ]);
 

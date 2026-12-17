@@ -45,7 +45,7 @@ jest.mock('@/lib/tasks/tasks', () => ({ startTask: (...args: unknown[]) => mockS
 jest.mock('@/lib/db/people', () => ({ getPeopleForMeeting: (...args: unknown[]) => mockGetPeopleForMeeting(...args) }));
 
 import { pollDecisionsForMeeting, requestPollDecisions } from '@/lib/tasks/pollDecisions';
-import { BadRequestError, ForbiddenError, NotFoundError } from '@/lib/api/errors';
+import { BadRequestError, NotFoundError } from '@/lib/api/errors';
 import type { PollDecisionsRequest } from '@/lib/apiTypes';
 import { dayBounds } from '@/lib/dates/dayBounds';
 import type { DecisionConventions } from '@/lib/decisionConventions';
@@ -287,13 +287,14 @@ describe('requestPollDecisions — forced re-extraction', () => {
         mockCouncilMeetingFindUnique.mockResolvedValue(meetingWith([SUBJECT], CONVENTIONS));
     });
 
-    it('refuses a city admin who is not a superadmin, and starts no task', async () => {
+    // The forced re-extraction is the city admin's, as the poll is.
+    it('starts the forced poll for a city admin who is not a superadmin', async () => {
         mockGetCurrentUser.mockResolvedValue({ id: 'u1', isSuperAdmin: false });
 
         await expect(requestPollDecisions(CITY_ID, MEETING_ID, { forceExtract: true }))
-            .rejects.toThrow(ForbiddenError);
+            .resolves.toEqual({ status: 'started', taskId: 'task-1' });
         expect(mockWithUserAuthorizedToEdit).toHaveBeenCalledWith({ cityId: CITY_ID });
-        expect(mockStartTask).not.toHaveBeenCalled();
+        expect(mockStartTask.mock.calls[0][1]).toMatchObject({ forceExtract: true });
     });
 
     it('starts the forced poll for a superadmin', async () => {

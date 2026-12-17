@@ -213,7 +213,7 @@ describe('voice data deletion', () => {
         await voiceprint(deleted)
         await voiceprint(other)
 
-        await deletePerson(deleted)
+        await deletePerson(deleted, 'c1')
         await deleteVoiceDataWithoutConsent({ personId: deleted }, 'test')
 
         expect(await allClips()).toEqual([`${APP_BUCKET}/${clipKey('c1', other, 'a')}`])

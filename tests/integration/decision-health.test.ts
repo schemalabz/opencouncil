@@ -73,7 +73,7 @@ describe('getDecisionHealth', () => {
             },
         })
 
-        const rows = await getDecisionHealth('c1')
+        const rows = await getDecisionHealth(null, 'c1')
         expect(rows).toHaveLength(1)
         const c = rows[0]
         expect(c.inScope).toBe(true)
@@ -107,7 +107,7 @@ describe('getDecisionHealth', () => {
             type: 'pollDecisions', status: 'failed', createdAt: new Date('2025-01-12T00:00:00Z'),
         })
 
-        const rows = await getDecisionHealth('c2')
+        const rows = await getDecisionHealth(null, 'c2')
         expect(rows).toHaveLength(1)
         expect(rows[0].inScope).toBe(false)
         expect(rows[0].failedMeetings).toBe(1)
@@ -136,7 +136,7 @@ describe('coverage window', () => {
         })
         await createSubject(future.id, city.id, { name: 'F', agendaItemIndex: 1 })
 
-        const rows = await getDecisionHealth('c1')
+        const rows = await getDecisionHealth(null, 'c1')
         expect(rows[0].meetings).toBe(1)
         expect(rows[0].eligibleSubjects).toBe(1)
     })
@@ -150,7 +150,7 @@ describe('coverage window', () => {
             await createSubject(meeting.id, city.id, { name: scheduleStatus, agendaItemIndex: 1 })
         }
 
-        const rows = await getDecisionHealth('c1')
+        const rows = await getDecisionHealth(null, 'c1')
         expect(rows[0].meetings).toBe(1)
         expect(rows[0].eligibleSubjects).toBe(1)
         // Only the meeting that took place has a gap, so only it is on the worklist.
@@ -185,7 +185,7 @@ describe('recent coverage', () => {
             }
         }
 
-        const [row] = await getDecisionHealth(city.id)
+        const [row] = await getDecisionHealth(null, city.id)
         expect(row.eligibleSubjects).toBe(6)
         expect(row.linkedSubjects).toBe(1)
         expect(row.recent.meetings).toBe(5)
@@ -223,7 +223,7 @@ describe('recent coverage', () => {
             })
         }
 
-        const [row] = await getDecisionHealth(city.id)
+        const [row] = await getDecisionHealth(null, city.id)
         const quiet = row.bodies.find(b => b.body?.id === 'b-quiet')!
         expect(row.recent.linkedSubjects).toBe(0)
         expect(quiet.recent.meetings).toBe(2)
@@ -249,7 +249,7 @@ describe('recent coverage', () => {
         })
         await createSubject(fresh.id, city.id, { name: 'F', agendaItemIndex: 1 })
 
-        const [row] = await getDecisionHealth(city.id)
+        const [row] = await getDecisionHealth(null, city.id)
         expect(row.recent.meetings).toBe(1)
         expect(row.recent.eligibleSubjects).toBe(1)
         expect(row.recent.linkedSubjects).toBe(1)
@@ -281,7 +281,7 @@ describe('queue visibility', () => {
             },
         })
 
-        const rows = await getDecisionHealth('c1')
+        const rows = await getDecisionHealth(null, 'c1')
         expect(rows).toHaveLength(1)
         expect(rows[0].eligibleSubjects).toBe(0)
         expect(rows[0].unplacedCandidates).toBe(1)
@@ -347,7 +347,7 @@ describe('conflict detection', () => {
         expect(byAda.get('ADA-Y')!.claimingSubject.id).toBe(c.id)
         expect(byAda.get('ADA-Y')!.existingDecision!.currentSubject.id).toBe(d.id)
 
-        const rows = await getDecisionHealth('c1')
+        const rows = await getDecisionHealth(null, 'c1')
         expect(rows[0].conflicts).toBe(2)
 
         // The counter-proposal sits on an assigned row, which the meeting page
@@ -434,7 +434,7 @@ describe('waiting documents per meeting', () => {
         expect(lg.coverage).toBe('notCounted')
         expect(lg.unplaced).toBe(1)
 
-        const [cityRow] = await getDecisionHealth(city.id)
+        const [cityRow] = await getDecisionHealth(null, city.id)
         const sum = (f: (m: typeof row) => number) => detail.meetings.reduce((n, m) => n + f(m), 0)
         expect(cityRow.unplacedCandidates).toBe(sum(m => m.unplaced))
         expect(cityRow.conflicts).toBe(sum(m => m.conflicts))
@@ -460,8 +460,8 @@ describe('waiting documents per meeting', () => {
         const [row] = (await getCityDecisionDetail(city.id)).meetings
         expect([row.conflicts, row.unplaced]).toEqual([1, 0])
         expect(row.conflictDocuments[0].holder).toMatchObject({ subjectId: otherSubject.id, cityId: other.id, councilMeetingId: otherMeeting.id })
-        expect((await getDecisionHealth(city.id))[0].conflicts).toBe(1)
-        expect((await getDecisionHealth()).find(r => r.cityId === city.id)!.conflicts).toBe(1)
+        expect((await getDecisionHealth(null, city.id))[0].conflicts).toBe(1)
+        expect((await getDecisionHealth(null)).find(r => r.cityId === city.id)!.conflicts).toBe(1)
     })
 
     test('a read document filed to a deleted meeting counts as a decision without a meeting', async () => {
@@ -474,7 +474,7 @@ describe('waiting documents per meeting', () => {
                 readStatus: 'ok', meetingDate: new Date('2025-03-01T00:00:00Z'),
             },
         })
-        const [row] = await getDecisionHealth(city.id)
+        const [row] = await getDecisionHealth(null, city.id)
         expect([row.unplacedCandidates, row.unplaceable.total]).toEqual([0, 1])
         const detail = await getCityDecisionDetail(city.id)
         expect(detail.missingSessions.flatMap(g => g.documents.map(d => d.ada))).toEqual(['ADA-G'])
@@ -558,8 +558,8 @@ describe('city scope', () => {
             id: 'm1', administrativeBodyId: body.id, dateTime: new Date('2025-01-10T10:00:00Z'),
         })
         await createSubject(m.id, city.id, { name: 'S', agendaItemIndex: 1 })
-        expect(await getDecisionHealth()).toEqual([])
-        expect(await getDecisionHealth(city.id)).toEqual([])
+        expect(await getDecisionHealth(null)).toEqual([])
+        expect(await getDecisionHealth(null, city.id)).toEqual([])
     })
 })
 
@@ -620,7 +620,7 @@ describe('per-body breakdown', () => {
 
     test('one row per body plus the no-body row, in type order, summing to the city', async () => {
         const city = await seedCityWithBodies()
-        const [row] = await getDecisionHealth(city.id)
+        const [row] = await getDecisionHealth(null, city.id)
 
         expect(row.diavgeiaUid).toBe('DIAV-1')
         expect(row.bodies.map(b => b.body?.id ?? null)).toEqual(['b-council', 'b-committee', 'b-community', null])
@@ -669,7 +669,7 @@ describe('per-body breakdown', () => {
         const awaiting = await prisma.councilMeeting.findMany({ where: { cityId: city.id, ...AWAITING_DECISIONS_MEETING_WHERE }, select: { id: true } })
         expect(awaiting.map(m => m.id)).not.toContain('m4')
 
-        const [row] = await getDecisionHealth(city.id)
+        const [row] = await getDecisionHealth(null, city.id)
         expect(row.bodies.map(b => b.body?.id ?? null)).not.toContain('b-youth')
         expect(row.bodies.map(b => b.body?.id ?? null)).toContain('b-youth-primary')
         expect(row).toMatchObject({ meetings: 3, eligibleSubjects: 4 })
@@ -696,7 +696,7 @@ describe('per-body breakdown', () => {
                 meetingDate: new Date(Date.now() - 5 * 86400_000),
             },
         })
-        const [row] = await getDecisionHealth(city.id)
+        const [row] = await getDecisionHealth(null, city.id)
         expect(row.eligibleSubjects).toBe(0)
         expect(row.bodies).toHaveLength(1)
         expect(row.bodies.every(b => b.meetings === 0 && b.eligibleSubjects === 0)).toBe(true)
@@ -712,7 +712,7 @@ describe('per-body breakdown', () => {
         // A presentation: no agenda items, so nothing to poll and nothing to show.
         const talk = await createMeeting(city.id, { id: 'm-talk', dateTime: new Date('2025-01-12T10:00:00Z') })
         await createSubject(talk.id, city.id, { name: 'Slides', agendaItemIndex: null })
-        const [row] = await getDecisionHealth(city.id)
+        const [row] = await getDecisionHealth(null, city.id)
         expect(row.bodies.map(b => b.body?.id ?? null)).toEqual([body.id])
     })
 
@@ -723,7 +723,7 @@ describe('per-body breakdown', () => {
             id: 'm1', administrativeBodyId: body.id, dateTime: new Date('2025-01-10T10:00:00Z'),
         })
         await createSubject(m.id, city.id, { name: 'S', agendaItemIndex: 1 })
-        const [row] = await getDecisionHealth(city.id)
+        const [row] = await getDecisionHealth(null, city.id)
         expect(row.bodies.map(b => b.body?.id ?? null)).toEqual([body.id])
     })
 
@@ -736,7 +736,7 @@ describe('per-body breakdown', () => {
         const detail = await getCityDecisionDetail(city.id)
         expect(Object.fromEntries(detail.meetings.map(m => [m.id, m.administrativeBodyId])))
             .toEqual({ m1: 'b-council', m2: 'b-committee', m3: null })
-        const [row] = await getDecisionHealth(city.id)
+        const [row] = await getDecisionHealth(null, city.id)
         for (const b of row.bodies) {
             const meetings = detail.meetings.filter(m => m.administrativeBodyId === (b.body?.id ?? null))
             expect(b.unplacedCandidates).toBe(meetings.reduce((n, m) => n + m.unplaced, 0))

@@ -1,5 +1,5 @@
 import prisma from './prisma';
-import { Prisma } from '@prisma/client';
+import { Prisma, type Realm } from '@prisma/client';
 import { localCalendarDate } from '../formatters/time';
 import { DECISION_KIND_SELECT, takesNoDecisions } from '@/lib/tasks/pollDecisionsBackoff';
 import { takesPlace } from '@/lib/meetingLifecycleRules';
@@ -19,6 +19,7 @@ import {
     type UnmatchedCause, type UnmeasuredMeeting,
 } from './decisionHealthDerive';
 import { isSecondaryBody, primaryMeetingWhere } from '@/lib/utils/bodyTier';
+import { realmBaseUrl } from '@/lib/utils/realmBaseUrl';
 export { cityState, type CityState, type MissingSessionGroup } from './decisionHealthState';
 
 /**
@@ -50,6 +51,9 @@ export interface CityDecisionHealth extends CoverageMeasures, MeetingQueues {
     cityId: string;
     cityName: string;
     cityNameEn: string;
+    realm: Realm;
+    /** The base URL of the city's own pages: a city lives on its realm's domain, not on the admin host. */
+    siteUrl: string;
     /** False for cities outside the Diavgeia realm — they are out of scope, not failing. */
     inScope: boolean;
     diavgeiaUid: string | null;
@@ -79,7 +83,7 @@ export interface CityDecisionHealth extends CoverageMeasures, MeetingQueues {
 // --- Shared facts fetch (used here and in decisionHealthDetail) ---
 
 const cityFactsSelect = {
-    id: true, name: true, name_en: true, diavgeiaUid: true, timezone: true,
+    id: true, name: true, name_en: true, realm: true, diavgeiaUid: true, timezone: true,
     administrativeBodies: {
         select: { id: true, name: true, name_en: true, type: true, tier: true, diavgeiaUnitIds: true },
     },
@@ -156,11 +160,12 @@ export interface DecisionFacts {
 
 /**
  * One slim fetch of everything the health rollups and the city detail derive
- * from. Customer cities of the Greek realm only: Diavgeia is a Greek register,
- * and a demo city's pipeline is nobody's work queue.
+ * from. Customer cities only: a demo city's pipeline is nobody's work queue.
+ * `realms` limits the cities to the realms the viewer administers (null:
+ * every realm). A city outside the Diavgeia register reports `inScope: false`.
  */
-export async function fetchDecisionFacts(cityId?: string): Promise<DecisionFacts> {
-    const cityWhere = { realm: 'greece', ...CUSTOMER_CITY_WHERE } satisfies Prisma.CityWhereInput;
+export async function fetchDecisionFacts(realms: Realm[] | null, cityId?: string): Promise<DecisionFacts> {
+    const cityWhere = { ...(realms ? { realm: { in: realms } } : {}), ...CUSTOMER_CITY_WHERE } satisfies Prisma.CityWhereInput;
     const [cities, meetingRows, linkedRows, readingRows, candidates, polls] = await Promise.all([
         prisma.city.findMany({
             where: { ...cityWhere, ...(cityId ? { id: cityId } : {}) },
@@ -169,7 +174,7 @@ export async function fetchDecisionFacts(cityId?: string): Promise<DecisionFacts
         prisma.councilMeeting.findMany({
             // A secondary body's meetings take no decisions from Diavgeia, so
             // their subjects are never unlinked and no document belongs there.
-            where: { ...(cityId ? { cityId } : { city: cityWhere }), ...primaryMeetingWhere },
+            where: { ...(cityId ? { cityId, city: cityWhere } : { city: cityWhere }), ...primaryMeetingWhere },
             select: meetingFactsSelect,
         }),
         prisma.decision.findMany({
@@ -396,7 +401,7 @@ export function meetingMeasurement(
  * group by decision number.
  */
 export async function getMissingSessionGroups(cityId: string): Promise<MissingSessionGroup[]> {
-    return deriveMissingSessionGroups(await fetchDecisionFacts(cityId));
+    return deriveMissingSessionGroups(await fetchDecisionFacts(null, cityId));
 }
 
 /**
@@ -431,8 +436,9 @@ function collectMeetingDatesByCity(meetings: MeetingFacts[]): Map<string, string
 
 /**
  * Health for every city with eligible subjects, or one city when `cityId` is given.
- * Cities outside the Diavgeia realm are returned with `inScope: false` so callers
- * can separate "out of scope" from "not started".
+ * `realms` limits the cities to the realms the viewer administers (null: every
+ * realm). Cities outside the Diavgeia register are returned with `inScope: false`
+ * so callers can separate "out of scope" from "not started".
  *
  * Coverage reads every meeting mature enough to judge (see MATURITY_DAYS); a
  * meeting younger than that, and every meeting that has not happened yet, is
@@ -441,10 +447,10 @@ function collectMeetingDatesByCity(meetings: MeetingFacts[]): Map<string, string
  * period, a stock does not. A city holding queue work is always in the result.
  * A city with neither mature eligible meetings nor queue work drops out.
  */
-export async function getDecisionHealth(cityId?: string): Promise<CityDecisionHealth[]> {
+export async function getDecisionHealth(realms: Realm[] | null, cityId?: string): Promise<CityDecisionHealth[]> {
     const now = new Date();
     const [facts, claims] = await Promise.all([
-        fetchDecisionFacts(cityId),
+        fetchDecisionFacts(realms, cityId),
         getConflictingCandidates(cityId ? { cityId } : undefined),
     ]);
     const stats = collectMeetingCandidateStats(facts.candidates);
@@ -462,6 +468,8 @@ export async function getDecisionHealth(cityId?: string): Promise<CityDecisionHe
         cityId: city.id,
         cityName: city.name,
         cityNameEn: city.name_en,
+        realm: city.realm,
+        siteUrl: realmBaseUrl(city.realm),
         inScope: city.diavgeiaUid !== null,
         diavgeiaUid: city.diavgeiaUid,
         ...emptyCoverage(),

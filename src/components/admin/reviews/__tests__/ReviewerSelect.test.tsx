@@ -19,6 +19,7 @@ function renderRow(assignedReviewer: ReviewListItem['assignedReviewer'], reviewe
         meetingId: 'm1',
         cityId: 'athens',
         cityName: 'Athens',
+        siteUrl: 'https://opencouncil.gr',
         administrativeBodyName: null,
         meetingName: 'Meeting',
         meetingDate: new Date('2026-10-01'),

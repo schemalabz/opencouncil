@@ -5,6 +5,8 @@ jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
 jest.mock('@/lib/auth', () => ({
     isUserAuthorizedToEdit: jest.fn().mockResolvedValue(true),
     getCurrentUser: jest.fn().mockResolvedValue({ isSuperAdmin: true }),
+    // null is a superadmin: every realm.
+    getAdminRealms: jest.fn().mockResolvedValue(null),
 }));
 jest.mock('@/lib/db/cities', () => ({
     createCity: jest.fn().mockResolvedValue({ id: 'trikala' }),

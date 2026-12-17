@@ -30,7 +30,10 @@ export type CitySettings = Pick<City, CitySettingsKey>;
 export const citySettingsSelect = selectOf(CITY_SETTINGS_KEYS) satisfies Prisma.CitySelect;
 
 /**
- * The fields of a city that only a superadmin may change: they make a city a
- * customer, or move it to another realm (tenant) or content language.
+ * The fields of a city that the admin of its realm sets when they onboard it:
+ * they make a city a customer, or change its content language.
  */
-export const CITY_SUPERADMIN_KEYS = ['status', 'language', 'realm'] as const satisfies ReadonlyArray<keyof City>;
+export const CITY_REALM_ADMIN_KEYS = ['status', 'language'] as const satisfies ReadonlyArray<keyof City>;
+
+/** The realm names the tenant: only a superadmin moves a city to another one. */
+export const CITY_SUPERADMIN_KEYS = ['realm'] as const satisfies ReadonlyArray<keyof City>;

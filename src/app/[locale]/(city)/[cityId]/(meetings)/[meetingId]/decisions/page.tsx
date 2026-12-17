@@ -18,5 +18,14 @@ export default async function DecisionsPage(props: { params: Promise<{ cityId: s
     ]);
     // The minutes line shows only for a body that sends its minutes (#874)
     const minutesSend = readinessFacts && shownDocumentState(readinessFacts, 'minutes', new Date());
-    return <MeetingDecisionsPage isSuperAdmin={user?.isSuperAdmin ?? false} bodySettings={bodySettings} minutesSend={minutesSend} />;
+    // The destructive extraction actions follow the `admin` right on the
+    // city, which the gate above holds. A send by hand stays a superadmin's.
+    return (
+        <MeetingDecisionsPage
+            isSuperAdmin={editable}
+            canSendDocuments={user?.isSuperAdmin ?? false}
+            bodySettings={bodySettings}
+            minutesSend={minutesSend}
+        />
+    );
 }
