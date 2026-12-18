@@ -16,6 +16,7 @@ import { getFixTranscriptRequestBody } from '@/lib/db/utils';
 import { startTask } from '@/lib/tasks/tasks';
 import { applySpeakerHints } from './speakerHints';
 import { startMinutesCorrectionIfDue } from './fixFromMinutesInternal';
+import { applyMinutesCorrection } from '@/lib/db/minutesCorrections';
 
 export const requestFixTranscriptInternal = async (councilMeetingId: string, cityId: string, options: { force?: boolean } = {}) => {
     const requestBody = await getFixTranscriptRequestBody(councilMeetingId, cityId);
@@ -61,6 +62,9 @@ export async function isSupersededCorrection(taskId: string): Promise<boolean> {
  *
  * A superseded result is ignored whole, text and hints: reprocessing a stored
  * result can reach this with any old task of the meeting.
+ *
+ * A person's text wins over a correction, as in fixFromMinutes: a reviewer's
+ * edit from before the result, or during the write, stays.
  */
 export const handleFixTranscriptResult = async (taskId: string, result: FixTranscriptResult) => {
     if (await isSupersededCorrection(taskId)) {
@@ -69,41 +73,17 @@ export const handleFixTranscriptResult = async (taskId: string, result: FixTrans
     }
 
     const nonExistentIds: string[] = [];
+    let written = 0;
+    let keptForPerson = 0;
 
-    // Update each utterance with its fixed text
     for (const update of result.updateUtterances) {
-        // First check if the utterance exists
-        const utterance = await prisma.utterance.findUnique({
-            where: { id: update.utteranceId }
-        });
-
-        if (!utterance) {
-            nonExistentIds.push(update.utteranceId);
-            continue;
-        }
-
-        // Update the utterance if it exists
-        await prisma.utterance.update({
-            where: { id: update.utteranceId },
-            data: {
-                text: update.text,
-                uncertain: update.markUncertain,
-                lastModifiedBy: 'task'
-            }
-        });
-
-        await prisma.utteranceEdit.create({
-            data: {
-                utteranceId: update.utteranceId,
-                beforeText: utterance.text,
-                afterText: update.text,
-                editedBy: 'task',
-                taskId,
-            }
-        });
+        const outcome = await applyMinutesCorrection(taskId, update);
+        if (outcome === 'written') written++;
+        else if (outcome === 'keptForPerson') keptForPerson++;
+        else nonExistentIds.push(update.utteranceId);
     }
 
-    console.log(`Updated ${result.updateUtterances.length} utterances (${nonExistentIds.length} not found)`);
+    console.log(`Updated ${written} utterances (${keptForPerson} kept for a person's edit, ${nonExistentIds.length} not found)`);
 
     if (nonExistentIds.length > 0) {
         console.warn(`Warning: The following utterance IDs were not found: ${nonExistentIds.join(', ')}`);

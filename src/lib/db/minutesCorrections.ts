@@ -48,7 +48,8 @@ export async function getMinutesTaskContext(taskId: string): Promise<MinutesTask
 export type MinutesCorrectionOutcome = 'written' | 'keptForPerson' | 'utteranceMissing';
 
 /**
- * Write one correction of a fixFromMinutes run with its history row.
+ * Write one correction of a fixTranscript or fixFromMinutes run with its
+ * history row.
  *
  * - A person's text wins: an operator's edit, or a revert of an earlier
  *   correction, is never undone by a run of the minutes.
