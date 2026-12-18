@@ -1,5 +1,5 @@
 "use server";
-import { City, CityStatus, CouncilMeeting, Prisma, Realm } from '@prisma/client';
+import { AuthorityType, City, CityStatus, CouncilMeeting, Prisma, Realm } from '@prisma/client';
 import { revalidateTag } from 'next/cache';
 import prisma from "./prisma";
 import { createCache } from "../cache";
@@ -12,6 +12,7 @@ import { createCityDirect, updateCityGeometryDirect, getCityWithCountsDirect } f
 import { CUSTOMER_CITY_WHERE, OUT_OF_NETWORK_CITY_WHERE, PUBLIC_CITY_WHERE, PUBLIC_THROUGH_SECONDARY_WHERE } from "../cityStatus";
 import { countMeetingHours, releasedMeetingsWhere } from "./meetingsList";
 import { CITY_COUNT_SELECT, CITY_ORDER_BY, cityListTags } from "./cityListing";
+import { cityAnchorSql, simplifiedBoundarySql } from "./cityGeometrySql";
 import {
     PETITION_DISPLAY_THRESHOLD,
     buildPetitionedCities,
@@ -121,17 +122,6 @@ export async function getCity(
         console.error('Error fetching city:', error);
         throw new Error('Failed to fetch city');
     }
-}
-
-/** How coarsely a boundary is drawn. A δήμος polygon runs to ~100KB at full resolution and to a
- *  few KB at this tolerance — finer than the line the map draws it as, at any zoom we draw it. */
-const BOUNDARY_SIMPLIFY_TOLERANCE = 0.001;
-
-/** A city boundary as GeoJSON, simplified for drawing. Shared by every reader that ships a
- *  boundary to a client, so none of them can go back to sending the raw polygon. `column` is
- *  a column reference from this file, never input. */
-function simplifiedBoundarySql(column: string): Prisma.Sql {
-    return Prisma.raw(`ST_AsGeoJSON(ST_SimplifyPreserveTopology(${column}, ${BOUNDARY_SIMPLIFY_TOLERANCE}))`);
 }
 
 /** SQL predicate: the city polygon covers the given [lng, lat] point (WGS84). Shared by the
@@ -250,32 +240,33 @@ export async function getListedAuthoritiesAtPoint(
     `;
 }
 
-/** A cooperating municipality with its centroid + simplified boundary + logo, for the
- *  landing's "Municipalities map" mode (one logo marker per δήμος). */
+/** A cooperating municipality or region with its anchor + simplified boundary + logo, for the
+ *  landing map (one logo marker per authority in the "Municipalities map" mode). */
 export type MapCityRow = {
     id: string;
     name: string;
     nameMunicipality: string;
+    authorityType: AuthorityType;
     logoImage: string | null;
     lng: number;
     lat: number;
     geometry: GeoJSON.Geometry | null;
 };
 
-/** The landing map's boundary projection: centroid + simplified polygon. One definition, shared
+/** The landing map's boundary projection: anchor + simplified polygon. One definition, shared
  *  by the cooperating-cities and petitioned-cities readers so they can never diverge on how a
- *  boundary is projected. Unqualified `geometry` — only "City" carries one in either query. */
+ *  boundary is projected. Unqualified columns — only "City" carries them in either query. */
 const CITY_MAP_PROJECTION = Prisma.sql`
-    ST_X(ST_Centroid(geometry)) AS lng,
-    ST_Y(ST_Centroid(geometry)) AS lat,
-    ${simplifiedBoundarySql('geometry')} AS geometry
+    ST_X(${cityAnchorSql()}) AS lng,
+    ST_Y(${cityAnchorSql()}) AS lat,
+    ${simplifiedBoundarySql()} AS geometry
 `;
 
-/** A city's boundary centroid — the same centroid rule CITY_MAP_PROJECTION uses.
+/** A city's map anchor — the same anchor rule CITY_MAP_PROJECTION uses (see cityAnchorSql).
  *  Null when the city has no geometry. */
 export async function getCityCentroid(cityId: string): Promise<{ lng: number; lat: number } | null> {
     const rows = await prisma.$queryRaw<Array<{ lng: number | null; lat: number | null }>>`
-        SELECT ST_X(ST_Centroid(geometry)) AS lng, ST_Y(ST_Centroid(geometry)) AS lat
+        SELECT ST_X(${cityAnchorSql()}) AS lng, ST_Y(${cityAnchorSql()}) AS lat
         FROM "City" WHERE id = ${cityId}
     `;
     const row = rows[0];
@@ -291,7 +282,7 @@ export async function isCityPublicThroughSecondary(cityId: string): Promise<bool
     return (await prisma.city.count({ where: { id: cityId, ...PUBLIC_THROUGH_SECONDARY_WHERE } })) > 0;
 }
 
-/** Publicly covered municipalities for the landing map — centroid, logo, simplified
+/** Publicly covered municipalities and regions for the landing map — anchor, logo, simplified
  *  boundary. Realm-keyed cache. Server-loaded in page.tsx. */
 export async function getMapCitiesCached(realm: Realm): Promise<MapCityRow[]> {
     return createCache(
@@ -301,13 +292,14 @@ export async function getMapCitiesCached(realm: Realm): Promise<MapCityRow[]> {
                     id: string;
                     name: string;
                     name_municipality: string;
+                    authorityType: AuthorityType;
                     logoImage: string | null;
                     lng: number;
                     lat: number;
                     geometry: string | null;
                 }>
             >`
-                SELECT id, name, name_municipality, "logoImage", ${CITY_MAP_PROJECTION}
+                SELECT id, name, name_municipality, "authorityType", "logoImage", ${CITY_MAP_PROJECTION}
                 FROM "City"
                 WHERE ${publicCityStatusSql()}
                   AND realm = ${realm}::"Realm"
@@ -317,13 +309,16 @@ export async function getMapCitiesCached(realm: Realm): Promise<MapCityRow[]> {
                 id: r.id,
                 name: r.name,
                 nameMunicipality: r.name_municipality,
+                authorityType: r.authorityType,
                 logoImage: r.logoImage,
                 lng: Number(r.lng),
                 lat: Number(r.lat),
                 geometry: r.geometry ? (JSON.parse(r.geometry) as GeoJSON.Geometry) : null,
             }));
         },
-        ['cities', 'map-centroids', realm],
+        // This entry has no TTL. The version part keeps a row of an earlier shape out of a
+        // deployment whose cache namespace is not build-keyed: bump it when MapCityRow changes.
+        ['cities', 'map-centroids', 'v2', realm],
         { tags: ['cities:all', `realm:${realm}:cities:all`] },
     )();
 }
@@ -565,7 +560,7 @@ export async function attachGeometryToCities<T extends Pick<City, 'id'>>(
         ({ id: string, geometry: string | null })[]
     >`SELECT
         c."id" AS id,
-        ${simplifiedBoundarySql('c.geometry')}::text AS geometry
+        ${simplifiedBoundarySql('c')}::text AS geometry
     FROM "City" c
     WHERE c.id IN (${Prisma.join(cities.map(city => city.id))})
     `;
