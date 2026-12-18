@@ -218,30 +218,36 @@ export async function getCityAtPoint(realm: Realm, lng: number, lat: number): Pr
     };
 }
 
+/** A listed authority that covers a point: identity only, no geometry. */
+export type ListedAuthorityAtPoint = Pick<City, 'id' | 'name' | 'authorityType'>;
+
 /**
- * The realm's *listed* municipality whose boundary contains a point — the
+ * The realm's *listed* authorities whose boundary contains a point — the
  * coverage-honest counterpart of getCityAtPoint, for callers that publish
  * "OpenCouncil covers this place". We carry boundaries for far more δήμοι than
  * we list (so the map can highlight any of them), so getCityAtPoint resolves
- * municipalities we don't actually publish; this one answers null for those.
- * Skips the geometry entirely — callers only need identity. Throws on query
- * failure rather than masking it as "not covered".
+ * municipalities we don't actually publish; this one leaves those out.
+ *
+ * A municipality comes before a region, and the smaller boundary comes first
+ * inside each type. The boundary of a region covers the municipalities inside
+ * it, so a point can have a municipality and then its region. The type decides
+ * the order, not the area: a rough region outline can be smaller than a
+ * municipality. Skips the geometry entirely — callers only need identity.
+ * Throws on query failure rather than masking it as "not covered".
  */
-export async function getListedCityAtPoint(
+export async function getListedAuthoritiesAtPoint(
     realm: Realm,
     lng: number,
     lat: number
-): Promise<{ id: string; name: string } | null> {
-    const rows = await prisma.$queryRaw<Array<{ id: string; name: string }>>`
-        SELECT id, name
+): Promise<ListedAuthorityAtPoint[]> {
+    return prisma.$queryRaw<ListedAuthorityAtPoint[]>`
+        SELECT id, name, "authorityType"
         FROM "City"
         WHERE realm = ${realm}::"Realm"
           AND ${publicCityStatusSql()}
           AND ${cityCoversPoint(lng, lat)}
-        ORDER BY ST_Area(geometry) ASC
-        LIMIT 1
+        ORDER BY ${MUNICIPALITY_FIRST_ORDER_SQL}
     `;
-    return rows[0] ?? null;
 }
 
 /** A cooperating municipality with its centroid + simplified boundary + logo, for the

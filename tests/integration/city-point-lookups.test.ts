@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { Realm } from '@prisma/client'
 import prisma from '@/lib/db/prisma'
-import { getCityAtPoint, getCityIdContainingPoint } from '@/lib/db/cities'
+import { getCityAtPoint, getCityIdContainingPoint, getListedAuthoritiesAtPoint } from '@/lib/db/cities'
 import { updateCityGeometryDirect } from '@/lib/db/citiesAdmin'
 import { ensureTestDb, resetDatabase } from '../helpers/test-db'
 import { boxGeometry, createCity } from '../helpers/factories'
@@ -59,6 +59,24 @@ describe('point lookups where a region covers municipalities (#994)', () => {
         test('returns null for a point that only a pending region covers', async () => {
             expect(await getCityIdContainingPoint(IN_PENDING_REGION_ONLY)).toBeNull()
             expect(await getCityIdContainingPoint(OUTSIDE)).toBeNull()
+        })
+    })
+
+    describe('getListedAuthoritiesAtPoint', () => {
+        const at = async ([lng, lat]: [number, number]) =>
+            (await getListedAuthoritiesAtPoint(Realm.greece, lng, lat)).map(authority => authority.id)
+
+        test('lists the municipality first and then its region', async () => {
+            expect(await at(IN_MUNICIPALITY)).toEqual([MUNICIPALITY, REGION])
+        })
+
+        test('lists the municipality first when the region outline is the smaller one', async () => {
+            expect(await at(IN_SMALL_REGION)).toEqual([LARGE_MUNICIPALITY, SMALL_REGION])
+        })
+
+        test('lists the region only for a point that no listed municipality covers', async () => {
+            expect(await at(IN_REGION_ONLY)).toEqual([REGION])
+            expect(await at(IN_PENDING_REGION_ONLY)).toEqual([])
         })
     })
 
