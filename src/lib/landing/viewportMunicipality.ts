@@ -1,4 +1,6 @@
+import type { AuthorityType } from '@prisma/client';
 import { calculateGeometryBounds, isPointInGeometry, type GeometryBounds } from '@/lib/geo';
+import { isRegion } from '@/lib/utils/authority';
 import type { MapViewport } from './landingData';
 
 /** How far from the centre the ring samples sit, as a fraction of the viewport's span. */
@@ -81,4 +83,19 @@ export function pickViewportMunicipality<T extends { geometry: GeoJSON.Geometry 
         }
     }
     return best;
+}
+
+/**
+ * The covered authority the viewport is looking at, for the page bar. A region covers its
+ * municipalities, so the two never compete: a δήμος that the view is on wins, and the region is
+ * the answer only when the view is on no covered δήμος.
+ */
+export function pickViewportAuthority<T extends { geometry: GeoJSON.Geometry | null; authorityType: AuthorityType }>(
+    view: MapViewport,
+    authorities: T[],
+): T | null {
+    return (
+        pickViewportMunicipality(view, authorities.filter((authority) => !isRegion(authority))) ??
+        pickViewportMunicipality(view, authorities.filter(isRegion))
+    );
 }

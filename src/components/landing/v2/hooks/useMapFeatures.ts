@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { MapFeature } from '@/components/map/map';
-import { cityBoundaryFeature } from '@/components/map/cityBoundary';
+import { cityBoundaryFeature, regionBoundaryFeature } from '@/components/map/cityBoundary';
+import { isRegion } from '@/lib/utils/authority';
 import type { LatLng } from '@/lib/google-maps';
 import { PETITION_BLUE } from '@/lib/landing/petitions';
 import type { ClickedMunicipality, LandingMapCity, LandingPetitionedCity } from '@/lib/landing/landingData';
@@ -16,7 +17,7 @@ type Args = {
     cityGeometries: Record<string, GeoJSON.Geometry>;
     /** an out-of-network municipality the user clicked on the map */
     clickedMunicipality: ClickedMunicipality | null;
-    /** cooperating municipalities (for the orange OC outlines) */
+    /** cooperating municipalities (for the orange OC outlines) and regions (for the dashed ones) */
     mapCities: LandingMapCity[];
     /** out-of-network δήμοι with enough petitions — shaded on the Δήμοι view */
     petitionedCities: LandingPetitionedCity[];
@@ -25,7 +26,8 @@ type Args = {
 };
 
 /**
- * The `<Map>` feature layer: orange outlines for OC municipalities, a blue-gray overlay for
+ * The `<Map>` feature layer: orange outlines for OC municipalities, dashed outlines for OC regions
+ * (the base map draws those under every other feature), a blue-gray overlay for
  * the filtered δήμος, a gray shade for a clicked out-of-network one, the petition-blue shades
  * on the Δήμοι view, and the geolocation / searched-address dots. Subject pins are imperative
  * HTML markers, not part of this layer.
@@ -42,11 +44,12 @@ export function useMapFeatures({
 }: Args): MapFeature[] {
     return useMemo(() => {
         const list: MapFeature[] = [];
-        // Outlines for every OC municipality — non-interactive, hidden once one is filtered.
+        // Outlines for every OC municipality and region — non-interactive, hidden once one is filtered.
         if (!filterCityId) {
             for (const c of mapCities) {
                 if (!c.geometry) continue;
-                list.push(cityBoundaryFeature(`__oc-border__${c.id}`, c.geometry));
+                const outline = isRegion(c) ? regionBoundaryFeature : cityBoundaryFeature;
+                list.push(outline(`__oc-border__${c.id}`, c.geometry));
             }
         }
         const cityGeom = filterCityId ? cityGeometries[filterCityId] : null;

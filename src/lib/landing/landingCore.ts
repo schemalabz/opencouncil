@@ -3,6 +3,7 @@ import type { Realm, Topic } from '@prisma/client';
 import { cn } from '@/lib/utils';
 import { calculateGeometryBounds } from '@/lib/geo';
 import { topicStyle } from '@/lib/topicStyle';
+import { isRegion } from '@/lib/utils/authority';
 import { readTier, type TierScope } from '@/lib/utils/bodyTier';
 import type {
     LandingHotSubject,
@@ -288,7 +289,10 @@ export function stylePin(
     el.className = cn(
         // transition-all: the dot↔badge morph is a live size + colour change on the same element
         // (see SubjectPin.setDot), so the box glides between shapes instead of snapping.
-        'flex cursor-pointer items-center justify-center overflow-hidden rounded-full border shadow-md transition-all duration-200',
+        'flex cursor-pointer items-center justify-center overflow-hidden border shadow-md transition-all duration-200',
+        // The colour of a pin is its topic, so the shape tells the authority: a circle for a
+        // subject of a δήμος, a rounded square for a subject of a region.
+        !isRegion(subject) ? 'rounded-full' : dot ? 'rounded-[3px]' : 'rounded-md',
         // A dot ignores `hot` — at this density the extra size would just read as noise.
         dot ? (intense ? 'h-4 w-4' : 'h-3 w-3') : subject.hot ? 'h-9 w-9' : 'h-7 w-7',
         (selected || intense) && 'scale-110',
@@ -333,8 +337,8 @@ export function flyToMunicipality(map: mapboxgl.Map, geometry: GeoJSON.Geometry,
     }
 }
 
-/** The δήμος shown in the page bar. `nameMunicipality` is the genitive form (e.g. "Δήμος Χανίων"). */
-export type DisplayedMunicipality = Pick<LandingMapCity, 'id' | 'name' | 'nameMunicipality' | 'logoImage'>;
+/** The δήμος, or the region, shown in the page bar. `nameMunicipality` is the genitive form (e.g. "Δήμος Χανίων"). */
+export type DisplayedMunicipality = Pick<LandingMapCity, 'id' | 'name' | 'nameMunicipality' | 'logoImage' | 'authorityType'>;
 
 /** View mode — drives the aside panel content and the map's marker layer.
  *  'home' = intro panel; 'subjects' = subjects list + pins; 'municipalities' = δήμοι + logo markers. */

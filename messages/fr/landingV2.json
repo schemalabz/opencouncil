@@ -94,12 +94,16 @@
     "unavailable": "La commune de {name} n'est pas encore disponible — demandez à l'ajouter",
     "notify": "Notifications pour la commune de {name}",
     "notifyMeeting": "Notifications pour la prochaine séance de {name}",
-    "openPage": "Page de la commune",
+    "openPage": {
+      "municipality": "Page de la commune",
+      "region": "Page de la région"
+    },
     "stats": "<n>{subjects}</n> {subjects, plural, one {sujet} other {sujets}} · <n>{meetings}</n> {meetings, plural, one {séance} other {séances}} · <n>{persons}</n> {persons, plural, one {personne} other {personnes}}",
     "notifications": "Notifications",
     "showOnMap": "Sur la carte",
     "searchPlaceholder": "Rechercher une commune",
     "noMatch": "Aucune commune ne correspond à ce nom.",
+    "regionsTitle": "Régions",
     "petitionedTitle": "Demandes d'ajout",
     "petitionedMore": "et {count, plural, one {une autre commune} other {# autres communes}} avec moins de {threshold} demandes",
     "petitionedOverflow": "et {count, plural, one {une autre commune} other {# autres communes}} avec {threshold}+ demandes"
