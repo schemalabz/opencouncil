@@ -711,6 +711,8 @@ export interface ExtractedDecisionData {
 export interface PollDecisionsRequest extends TaskRequest {
     meetingDate: string; // ISO date "YYYY-MM-DD"
     diavgeiaUid: string; // City's Diavgeia org UID (e.g., "6104")
+    /** The kind of authority that the organisation is. The backend does not read it yet: it ignores a field that it does not know. */
+    authorityType?: AuthorityType;
     diavgeiaUnitIds?: string[]; // AdministrativeBody's Diavgeia scopes, each `unit[:signer]` (e.g., ["81689"], ["84655:100010590"])
     mayorId?: string; // Person ID of the city mayor, for presence extraction
     forceExtract?: boolean; // Skip extraction cache and reprocess all PDFs

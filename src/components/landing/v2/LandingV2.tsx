@@ -49,6 +49,7 @@ import { markInfoHintSeen, readInfoHintSeen, readSavedView, writeSavedView } fro
 import { calculateGeometryBounds, isInSupportedMunicipality } from '@/lib/geo';
 import { useRouter } from '@/i18n/routing';
 import { hasExplainPage } from '@/lib/explain/availability';
+import { isRegion } from '@/lib/utils/authority';
 import type { Realm } from '@prisma/client';
 import { NotifyPrompt } from './NotifyPrompt';
 import { DesktopLayout } from './DesktopLayout';
@@ -387,8 +388,9 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
     const filterCityId = filters.cityIds[filters.cityIds.length - 1] ?? null;
     // The δήμος shown in the page bar. An active city filter has priority: the visitor chose it,
     // and the map shows its subjects wherever the camera is. Next comes a δήμος the visitor clicked
-    // on the map, at any zoom. Otherwise it is the covered δήμος the view is looking at, which the
-    // map resolves on every move (see pickViewportMunicipality).
+    // on the map, at any zoom. Otherwise it is the covered δήμος the view is looking at, or the
+    // covered region when the view is on no covered δήμος, which the map resolves on every move
+    // (see pickViewportAuthority).
     const displayedMunicipality = useMemo<DisplayedMunicipality | null>(() => {
         if (filterCityId) {
             const mapCity = mapCities.find((c) => c.id === filterCityId);
@@ -396,7 +398,13 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
             // A listed δήμος without a boundary is not on the map's city list — still a page to open.
             const listed = cities.find((c) => c.id === filterCityId);
             return listed
-                ? { id: listed.id, name: listed.name, nameMunicipality: listed.name_municipality, logoImage: listed.logoImage }
+                ? {
+                      id: listed.id,
+                      name: listed.name,
+                      nameMunicipality: listed.name_municipality,
+                      logoImage: listed.logoImage,
+                      authorityType: listed.authorityType,
+                  }
                 : null;
         }
         if (clickedCoveredCity) return clickedCoveredCity;
@@ -427,7 +435,10 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
         if (!geom) return;
         // floor the zoom past the count threshold so a large δήμος shows its subjects, not a count
         // bubble — the same floor the donut-click path uses (out-of-network clicks pass no floor).
-        if (mapInstance) flyToMunicipality(mapInstance, geom, isMobile, MUNICIPALITY_COUNT_MAX_ZOOM + 1);
+        // A region gets no floor: the floor shows a part of a region only, and the reader asked to
+        // see the region. The fit shows its whole outline, also when that zoom shows count bubbles.
+        const minZoom = isRegion(mapCities.find((c) => c.id === filterCityId)) ? undefined : MUNICIPALITY_COUNT_MAX_ZOOM + 1;
+        if (mapInstance) flyToMunicipality(mapInstance, geom, isMobile, minZoom);
         else setFlyTo(geom);
         // fit when the filter or its geometry changes — not on map remount (basemap toggle)
         // eslint-disable-next-line react-hooks/exhaustive-deps

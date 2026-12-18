@@ -1,4 +1,4 @@
-import { pickViewportMunicipality } from './viewportMunicipality';
+import { pickViewportAuthority, pickViewportMunicipality } from './viewportMunicipality';
 import type { MapViewport } from './landingData';
 
 // An axis-aligned box polygon: [west, south, east, north].
@@ -89,5 +89,28 @@ describe('pickViewportMunicipality', () => {
     it('follows the view, not a fixed zoom: the same δήμος drops out as the view widens', () => {
         expect(pickViewportMunicipality(viewport(5, 5, 20, 20), [a])?.id).toBe('a');
         expect(pickViewportMunicipality(viewport(5, 5, 40, 40), [a])).toBeNull();
+    });
+});
+
+describe('pickViewportAuthority', () => {
+    const municipality = { ...city('municipality', box(0, 0, 10, 10)), authorityType: 'municipality' as const };
+    // The region covers the municipality and a large area around it.
+    const region = { ...city('region', box(-20, -20, 30, 30)), authorityType: 'region' as const };
+
+    it('names the δήμος when the view is on a δήμος inside a region', () => {
+        expect(pickViewportAuthority(viewport(5, 5, 4, 4), [region, municipality])?.id).toBe('municipality');
+        expect(pickViewportAuthority(viewport(5, 5, 4, 4), [municipality, region])?.id).toBe('municipality');
+    });
+
+    it('names the region when the view is on a part of it with no covered δήμος', () => {
+        expect(pickViewportAuthority(viewport(22, 22, 4, 4), [municipality, region])?.id).toBe('region');
+    });
+
+    it('names the region when the δήμος takes up too little of the view', () => {
+        expect(pickViewportAuthority(viewport(5, 5, 40, 40), [municipality, region])?.id).toBe('region');
+    });
+
+    it('returns null when the region also takes up too little of the view', () => {
+        expect(pickViewportAuthority(viewport(5, 5, 400, 400), [municipality, region])).toBeNull();
     });
 });

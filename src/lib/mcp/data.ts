@@ -5,7 +5,7 @@ import { stageSignalsFromPreview } from '@/lib/meetingStage';
 import { searchInRealm } from '@/lib/search/core';
 import { claimSharedBudget } from '@/lib/rate-limit/publicWork';
 import { openDateRange } from '@/lib/search/dateRange';
-import { getCities, getCity, getListedCityAtPoint } from '@/lib/db/cities';
+import { getCities, getCity, getListedAuthoritiesAtPoint, type ListedAuthorityAtPoint } from '@/lib/db/cities';
 import { getHotSubjectsNearPoint, withDistances } from '@/lib/hotSubjects';
 import { countCouncilMeetings, getCouncilMeetingsWithSubjectPreview, type MeetingListOptions } from '@/lib/db/meetingsList';
 import { meetingListTier, type TierScope } from '@/lib/utils/bodyTier';
@@ -21,6 +21,7 @@ import {
 import { getSubject, getDiscussionSecondsForSubjects, getHotSubjectsCached } from '@/lib/db/subject';
 import { cityBaseUrl, currentBaseUrl, currentRealm, rememberCityRealm } from './realm-context';
 import { REALMS } from '@/lib/realm';
+import { isRegion } from '@/lib/utils/authority';
 import { requireRealmRight } from './adminAccess';
 import { listCitiesWithCounts, getCityBoundarySummary } from '@/lib/db/citiesAdmin';
 import type { CityProfile } from './citySchemas';
@@ -910,11 +911,16 @@ export async function mcpListHotSubjects(args: {
 }
 
 /**
- * "What's been discussed around this address" — resolve the municipality by
- * point-in-polygon, then rank its recent subjects the way the embed widget
- * does: subjects pinned within the radius first, municipality-wide (no
+ * "What's been discussed around this address" — resolve the authorities by
+ * point-in-polygon, then rank the recent subjects of each the way the embed
+ * widget does: subjects pinned within the radius first, authority-wide (no
  * location) subjects filling remaining slots, each group ordered by the
  * standard recency/discussion blend.
+ *
+ * The boundary of a region covers the municipalities inside it. The top-level
+ * fields describe the smallest authority at the point, which is the
+ * municipality when one covers it. A region that also covers the point has
+ * its own `region` block, so its subjects never mix with the municipality's.
  */
 export async function mcpListNearbySubjects(args: {
     lat: number;
@@ -927,36 +933,53 @@ export async function mcpListNearbySubjects(args: {
     // than we publish, so the permissive map helper (getCityAtPoint) would
     // resolve δήμοι we don't cover and this tool would claim coverage it
     // doesn't have.
-    const city = await getListedCityAtPoint(currentRealm(), args.lng, args.lat);
-    if (!city) {
+    const [authority, ...larger] = await getListedAuthoritiesAtPoint(currentRealm(), args.lng, args.lat);
+    if (!authority) {
         // A confident "not covered" is often just transposed arguments —
         // probe the swapped point so the answer can self-correct.
-        const swapped = await getListedCityAtPoint(currentRealm(), args.lat, args.lng);
+        const [swapped] = await getListedAuthoritiesAtPoint(currentRealm(), args.lat, args.lng);
         return {
             cityId: null,
             note: swapped
-                ? 'This point is not inside any municipality covered by OpenCouncil — but swapping ' +
+                ? 'This point is not inside any municipality or region covered by OpenCouncil — but swapping ' +
                   `lat and lng lands in ${swapped.name}, so the coordinates may be transposed.`
-                : 'This point is not inside any municipality covered by OpenCouncil.',
+                : 'This point is not inside any municipality or region covered by OpenCouncil.',
             subjects: [],
         };
     }
 
+    const region = larger.find(isRegion);
+    const { cityId, cityName, authorityType, ...subjectsOfAuthority } = await nearbySubjectsOf(authority, args);
+    return {
+        cityId,
+        cityName,
+        authorityType,
+        radiusMeters: args.radiusMeters,
+        ...subjectsOfAuthority,
+        region: region ? await nearbySubjectsOf(region, args) : null,
+    };
+}
+
+/** The nearby subjects of one authority, with the bounds of the meetings that the ranking read. */
+async function nearbySubjectsOf(
+    authority: ListedAuthorityAtPoint,
+    args: { lat: number; lng: number; radiusMeters: number; tier?: TierScope; limit: number },
+) {
     const center: [number, number] = [args.lng, args.lat];
     const { subjects, meetingsScanned, oldestMeetingDate } = await getHotSubjectsNearPoint(
-        city.id,
+        authority.id,
         center,
         args.radiusMeters,
         args.limit,
         { scope: { tier: args.tier } },
     );
     const ranked = await withDistances(subjects, center);
-    const timezone = await getCityTimezone(city.id);
+    const timezone = await getCityTimezone(authority.id);
 
     return {
-        cityId: city.id,
-        cityName: city.name,
-        radiusMeters: args.radiusMeters,
+        cityId: authority.id,
+        cityName: authority.name,
+        authorityType: authority.authorityType,
         // The window is a count of recent meetings, not a time span — these
         // bounds let a consumer report an empty list as "nothing since
         // {oldestMeetingScanned}" instead of the unbounded "nothing".
@@ -968,10 +991,10 @@ export async function mcpListNearbySubjects(args: {
                 name: subject.name,
                 description: subject.description,
                 cityId: meeting.cityId,
-                cityName: city.name,
+                cityName: authority.name,
                 meetingId: meeting.id,
                 meetingDate: meeting.dateTime,
-                // getListedCityAtPoint finds cities of the request's realm only.
+                // getListedAuthoritiesAtPoint finds cities of the request's realm only.
                 meetingName: meetingLabel(meeting, REALMS[currentRealm()].defaultLocale, timezone),
                 administrativeBody: meeting.administrativeBody?.name ?? null,
                 topic: subject.topic?.name ?? null,

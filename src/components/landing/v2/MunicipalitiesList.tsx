@@ -5,13 +5,18 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
 import { isOutOfNetwork } from '@/lib/cityStatus';
+import { partitionByAuthority } from '@/lib/utils/authority';
 import { formatDateTime } from '@/lib/formatters/time';
 import type { LandingListCity, LandingPetitionedCity, UpcomingMeeting } from '@/lib/landing/landingData';
 import { PETITION_DISPLAY_THRESHOLD, petitionFill } from '@/lib/landing/petitions';
 import { CityAvatar, MunicipalityStats } from './controls';
 import { captureLandingAction } from '@/lib/landing/analytics';
 
-/* Δήμοι tab — one card per municipality, the petitioned-δήμοι leaderboard, and a petition CTA.
+/* The title of a group inside the Δήμοι tab's list */
+const LIST_GROUP_TITLE_CLASS = 'px-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground';
+
+/* Δήμοι tab — one card per municipality, the regions as a group with a title of its own, the
+   petitioned-δήμοι leaderboard, and a petition CTA.
    A card opens its δήμος's page; its "Στον χάρτη" chip filters the map to the δήμος instead,
    matching the mobile strip. The lists arrive already narrowed by the tab's search box;
    `noMatch` is true when the search matched nothing in either list, so the tab shows a message
@@ -40,18 +45,26 @@ export function MunicipalitiesList({
     noMatch?: boolean;
 }) {
     const t = useTranslations('landingV2');
+    const { municipalities, regions } = partitionByAuthority(cities);
+    const card = (c: LandingListCity) => (
+        <MunicipalityCard
+            key={c.id}
+            city={c}
+            subjectCount={subjectCountByCity[c.id] ?? 0}
+            next={upcoming.find((m) => m.cityId === c.id)}
+            selected={selectedCityId === c.id}
+            onShowOnMap={onShowOnMap}
+        />
+    );
     return (
         <>
-            {cities.map((c) => (
-                <MunicipalityCard
-                    key={c.id}
-                    city={c}
-                    subjectCount={subjectCountByCity[c.id] ?? 0}
-                    next={upcoming.find((m) => m.cityId === c.id)}
-                    selected={selectedCityId === c.id}
-                    onShowOnMap={onShowOnMap}
-                />
-            ))}
+            {municipalities.map(card)}
+            {regions.length > 0 && (
+                <>
+                    <div className={LIST_GROUP_TITLE_CLASS}>{t('municipality.regionsTitle')}</div>
+                    {regions.map(card)}
+                </>
+            )}
             <PetitionedLeaderboard cities={petitionedCities} belowThreshold={petitionedBelowThreshold} onOpen={onOpenPetitioned} />
             {noMatch && <p className="px-1 py-1 text-sm text-muted-foreground">{t('municipality.noMatch')}</p>}
             <PetitionCta big source="municipalities_list" />
@@ -161,9 +174,7 @@ export function PetitionedLeaderboard({
     if (!cities.length && belowThreshold <= 0) return null;
     return (
         <div className="flex shrink-0 flex-col gap-1.5">
-            <div className="px-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {t('municipality.petitionedTitle')}
-            </div>
+            <div className={LIST_GROUP_TITLE_CLASS}>{t('municipality.petitionedTitle')}</div>
             {cities.map((c, i) => (
                 <PetitionedRow key={c.id} city={c} rank={i + 1} onOpen={onOpen} />
             ))}

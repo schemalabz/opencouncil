@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { ListHeader, RankedListHint, ZoomGroup } from './conceptShared';
 import { type LayoutProps, type LandingView } from '@/lib/landing/landingCore';
 import { matchesMunicipalityName } from '@/lib/landing/landingData';
+import { partitionByAuthority } from '@/lib/utils/authority';
 import { CategoryFilterBar, DateRangePill, FewResultsHint, MapStyleToggle, MunicipalityBar } from './controls';
 import { landingSearchHref, SearchChip, SearchErrorPill, SearchResultsFooter } from './searchSummary';
 import { DesktopSearch } from './SearchPanel';
@@ -85,6 +86,13 @@ export function DesktopLayout({
     const shownPetitioned = municipalityFilter
         ? petitionedCities.filter((c) => matchesMunicipalityName(municipalityFilter, c.name, c.nameMunicipality))
         : petitionedCities;
+    // The number beside "Δήμοι" counts the δήμοι: the regions are a group of their own below them.
+    // A list with regions only shows no number: "Δήμοι (0)" above a region card reads as "no result".
+    const shownByAuthority = partitionByAuthority(shownCities);
+    const municipalityCount =
+        shownByAuthority.municipalities.length === 0 && shownByAuthority.regions.length > 0
+            ? undefined
+            : shownByAuthority.municipalities.length;
 
     // A rail nav click selects the view and (re)opens the panel; re-clicking the active tab
     // collapses it (but not when coming from the info drawer — then it just opens the tab).
@@ -135,7 +143,7 @@ export function DesktopLayout({
                     <div className="flex w-[400px] flex-col">
                         <ListHeader
                             title={infoOpen ? t('info.title') : view === 'home' ? 'OpenCouncil' : view === 'subjects' ? t('nav.subjects') : t('nav.municipalities')}
-                            count={infoOpen ? undefined : view === 'subjects' ? count : view === 'municipalities' ? shownCities.length : undefined}
+                            count={infoOpen ? undefined : view === 'subjects' ? count : view === 'municipalities' ? municipalityCount : undefined}
                             className="bg-card"
                             trailing={
                                 <button
