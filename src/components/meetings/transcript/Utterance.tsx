@@ -24,6 +24,7 @@ import { captureScrollAnchor, restoreScrollAnchor } from "@/lib/utils/scrollAnch
 import { useExcerptHighlighted } from '@/components/sharing/ExcerptRangeHighlight';
 import { useUtteranceMatches } from "./FindReplaceContext";
 import { displayMatchRange } from "@/lib/utils/findReplace";
+import { unsavedEdits } from "./unsavedEdits";
 
 /**
  * Resolve the character offset of a click within a text span.
@@ -90,10 +91,12 @@ type UtteranceChange = {
     text: string;
     startTimestamp: number;
     endTimestamp: number;
-    timestampsChanged: boolean;
 };
 
 const SAVED_INDICATOR_MS = 1500;
+// Focus that leaves the editor with no click behind it (Tab, a focus() call)
+// commits after this long.
+const LEAVE_COMMIT_MS = 300;
 
 // A named function, so the component shows up by name in React's profiler
 // measures; an anonymous memo body is logged under its nearest named ancestor.
@@ -124,6 +127,29 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
     const saveStatusRef = useRef(saveStatus);
     saveStatusRef.current = saveStatus;
     const lastChangeRef = useRef<UtteranceChange | null>(null);
+    // The timestamps the server holds. A save compares against these, not
+    // against the ones on screen: a save that a later one overtook never
+    // wrote its timestamps, and the screen already shows them.
+    const savedTimesRef = useRef({ start: utterance.startTimestamp, end: utterance.endTimestamp });
+    // Counts the saves of this utterance. A save that a later one overtook
+    // writes nothing when it lands: the later save owns the text on screen,
+    // the store and the save state.
+    const saveSeqRef = useRef(0);
+    // Set while the editor box is in the DOM, cleared before it leaves: a blur
+    // that the removal itself fires must not start a second commit.
+    const editorOpenRef = useRef(false);
+    // Set from a pointer press inside the editor box to its release. On Safari
+    // and on Firefox for macOS a click gives a button no focus, so the blur of
+    // the textarea then carries no relatedTarget to check against the box.
+    const pointerInsideRef = useRef(false);
+    // Set while window.confirm is open: the browser may blur the textarea for
+    // its own dialog, and that is no reason to save.
+    const confirmingRef = useRef(false);
+    const cancelLeaveRef = useRef<(() => void) | null>(null);
+    // The commit on leave runs the handleEdit of the render in which it fires,
+    // not of the render in which the focus left: the reviewer may have typed
+    // more in between.
+    const handleEditRef = useRef<() => Promise<void>>(async () => {});
     const t = useTranslations('transcript.utterance');
     const localize = useLocalizeText();
     const excerptHighlighted = useExcerptHighlighted(localUtterance.id);
@@ -140,6 +166,7 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
     // text, and a success writes the new text back into the context itself.
     useEffect(() => {
         if (saveStatusRef.current === 'saving' || saveStatusRef.current === 'failed') return;
+        savedTimesRef.current = { start: utterance.startTimestamp, end: utterance.endTimestamp };
         setLocalUtterance(utterance);
         setEditedText(utterance.text);
         setEditedStartTime(utterance.startTimestamp);
@@ -151,6 +178,28 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
         const timer = setTimeout(() => setSaveStatus('idle'), SAVED_INDICATOR_MS);
         return () => clearTimeout(timer);
     }, [saveStatus]);
+
+    // The flag of a press inside the editor box drops on the release of that
+    // press, and again at the start of the next press, before the box's own
+    // capture handler raises it: the document's capture listener runs first.
+    // A timer would do, but a background page may hold a timer for seconds.
+    useEffect(() => {
+        if (!isEditing) return;
+        const drop = () => { pointerInsideRef.current = false; };
+        document.addEventListener('pointerdown', drop, true);
+        document.addEventListener('pointerup', drop, true);
+        return () => {
+            document.removeEventListener('pointerdown', drop, true);
+            document.removeEventListener('pointerup', drop, true);
+        };
+    }, [isEditing]);
+
+    // An unmounted utterance can show no failed state, so it holds no exit
+    // guard either; a commit that waits for a click has no editor to close.
+    useEffect(() => () => {
+        unsavedEdits.clear(utterance.id);
+        cancelLeaveRef.current?.();
+    }, [utterance.id]);
 
     // Check if this utterance is highlighted in the current editing highlight
     const isHighlighted = editingHighlight?.highlightedUtterances.some(hu => hu.utteranceId === localUtterance.id) || false;
@@ -200,16 +249,12 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
                     shift: e.shiftKey,
                     ctrl: e.ctrlKey || e.metaKey
                 });
-            } else if (isSelected) {
-                // Click on selected utterance: enable editing
+            } else {
+                // Click on a selected or an unselected utterance: seek and edit
                 clickOffsetRef.current = getCaretOffsetFromClick(e, editedText.length);
+                editorOpenRef.current = true;
                 setIsEditing(true);
                 seekToWithoutScroll(localUtterance.startTimestamp);
-            } else {
-                 // Standard click: Seek & Edit
-                 clickOffsetRef.current = getCaretOffsetFromClick(e, editedText.length);
-                 setIsEditing(true);
-                 seekToWithoutScroll(localUtterance.startTimestamp);
             }
         } else {
             seekToWithoutScroll(localUtterance.startTimestamp);
@@ -223,6 +268,8 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
      * any state the caller wants applied in the same pass.
      */
     const closeEditor = (commit?: () => void) => {
+        editorOpenRef.current = false;
+        cancelLeaveRef.current?.();
         const anchor = captureScrollAnchor(rootRef.current);
         flushSync(() => {
             commit?.();
@@ -240,17 +287,24 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
         lastChangeRef.current = change;
         setSaveStatus('saving');
         const { id, speakerSegmentId } = localUtterance;
+        unsavedEdits.mark(id);
+        const seq = ++saveSeqRef.current;
+        const superseded = () => seq !== saveSeqRef.current;
         try {
             // Update text first
             const updatedUtterance = await editUtterance(id, change.text);
+            if (superseded()) return;
 
-            // Then update timestamps if they changed
-            if (change.timestampsChanged) {
+            // Then update timestamps if the server does not hold them yet
+            const { start, end } = savedTimesRef.current;
+            if (change.startTimestamp !== start || change.endTimestamp !== end) {
                 const { utterance: finalUtterance } = await updateUtteranceTimestamps(
                     id,
                     change.startTimestamp,
                     change.endTimestamp
                 );
+                if (superseded()) return;
+                savedTimesRef.current = { start: finalUtterance.startTimestamp, end: finalUtterance.endTimestamp };
                 setLocalUtterance(finalUtterance);
 
                 // Update everything in context in one call
@@ -259,7 +313,8 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
                     text: change.text,
                     startTimestamp: change.startTimestamp,
                     endTimestamp: change.endTimestamp,
-                    lastModifiedBy: finalUtterance.lastModifiedBy
+                    lastModifiedBy: finalUtterance.lastModifiedBy,
+                    updatedAt: finalUtterance.updatedAt
                 });
 
                 // Call onUpdate if provided (for future extensibility)
@@ -268,13 +323,19 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
                 setLocalUtterance(updatedUtterance);
 
                 // Update just the text in context
-                updateUtterance(speakerSegmentId, id, { text: change.text, lastModifiedBy: updatedUtterance.lastModifiedBy });
+                updateUtterance(speakerSegmentId, id, {
+                    text: change.text,
+                    lastModifiedBy: updatedUtterance.lastModifiedBy,
+                    updatedAt: updatedUtterance.updatedAt
+                });
 
                 // Call onUpdate if provided (for future extensibility)
                 onUpdate?.(updatedUtterance);
             }
+            unsavedEdits.clear(id);
             setSaveStatus('saved');
         } catch (error) {
+            if (superseded()) return;
             console.error('Failed to edit utterance:', error);
             setSaveStatus('failed');
             toast({
@@ -289,11 +350,11 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
         if (lastChangeRef.current) void saveChange(lastChangeRef.current);
     };
 
-    const handleEdit = async (e: React.FormEvent | React.MouseEvent) => {
-        e.preventDefault();
-        // Check what changed
-        const textChanged = editedText !== localUtterance.text;
-        const timestampsChanged = editedStartTime !== localUtterance.startTimestamp || editedEndTime !== localUtterance.endTimestamp;
+    const textChanged = editedText !== localUtterance.text;
+    const timestampsChanged = editedStartTime !== localUtterance.startTimestamp || editedEndTime !== localUtterance.endTimestamp;
+
+    const handleEdit = async (e?: React.SyntheticEvent) => {
+        e?.preventDefault();
 
         // Nothing changed - just close the editor
         if (!textChanged && !timestampsChanged) {
@@ -309,15 +370,69 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
             endTimestamp: editedEndTime
         }));
 
-        await saveChange({ text: editedText, startTimestamp: editedStartTime, endTimestamp: editedEndTime, timestampsChanged });
+        await saveChange({ text: editedText, startTimestamp: editedStartTime, endTimestamp: editedEndTime });
     };
+    handleEditRef.current = handleEdit;
 
+    // Escape and the Cancel button. Changed text goes only after the browser's
+    // own confirm: the editor's own dialog would need state and a re-render,
+    // and a declined confirm keeps the text under the cursor.
     const handleCancel = () => {
+        if (textChanged || timestampsChanged) {
+            confirmingRef.current = true;
+            const discard = window.confirm(t('editing.discardConfirm'));
+            confirmingRef.current = false;
+            if (!discard) {
+                rootRef.current?.querySelector('textarea')?.focus();
+                return;
+            }
+        }
         closeEditor(() => {
             setEditedText(localUtterance.text);
             setEditedStartTime(localUtterance.startTimestamp);
             setEditedEndTime(localUtterance.endTimestamp);
         });
+    };
+
+    /**
+     * Focus left the editor for somewhere outside it. The commit waits for the
+     * click that took the focus: the editor is a block that collapses into
+     * running text, so a commit on mousedown would move the text under the
+     * pointer before the click lands on it (a click on a later utterance would
+     * then open the wrong one, or none). Focus that leaves with no click, by
+     * Tab or a focus() call, commits after a short wait, unless it went to a
+     * text field (`waitForClick`): Cmd/Ctrl+F moves the focus into the Find
+     * box, and the reviewer expects the editor to stay open beside it. A
+     * click back into the editor box cancels the commit.
+     */
+    const commitOnLeave = ({ waitForClick }: { waitForClick: boolean }) => {
+        if (cancelLeaveRef.current) return;
+        const run = (e?: Event) => {
+            cancel();
+            if (e?.target instanceof Node && rootRef.current?.contains(e.target)) return;
+            if (editorOpenRef.current) void handleEditRef.current();
+        };
+        const timer = waitForClick ? null : setTimeout(run, LEAVE_COMMIT_MS);
+        const cancel = () => {
+            if (timer !== null) clearTimeout(timer);
+            document.removeEventListener('click', run, true);
+            cancelLeaveRef.current = null;
+        };
+        document.addEventListener('click', run, true);
+        cancelLeaveRef.current = cancel;
+    };
+
+    // On the editor box, so that a Tab out of its last button leaves too:
+    // focusout bubbles, the textarea alone would miss it.
+    const handleEditorBlur = (e: React.FocusEvent<HTMLElement>) => {
+        if (!editorOpenRef.current || confirmingRef.current) return;
+        if (pointerInsideRef.current) return;
+        if (e.relatedTarget instanceof Node && rootRef.current?.contains(e.relatedTarget)) return;
+        // The window lost focus; the element is still the active one.
+        if (document.activeElement === e.target) return;
+        const toTextField = e.relatedTarget instanceof HTMLElement
+            && e.relatedTarget.matches('input, textarea, [contenteditable="true"]');
+        commitOnLeave({ waitForClick: toTextField });
     };
 
     const setStartTimeToCurrentVideo = () => {
@@ -347,7 +462,14 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
         // The id stays on the editor box, so a seek can still find and reveal
         // the utterance while it is open for editing.
         return (
-            <div ref={setRootRef} id={localUtterance.id} className="relative w-full py-1 border border-blue-300 rounded-md p-2 bg-blue-50/30">
+            <div
+                ref={setRootRef}
+                id={localUtterance.id}
+                className="relative w-full py-1 border border-blue-300 rounded-md p-2 bg-blue-50/30"
+                onPointerDownCapture={() => { pointerInsideRef.current = true; }}
+                onBlur={handleEditorBlur}
+                onFocus={() => cancelLeaveRef.current?.()}
+            >
                 {/* Text Editor */}
                 <form onSubmit={handleEdit} className="relative">
                     <textarea

@@ -10,7 +10,8 @@
             "saving": "Enregistrement…",
             "saved": "Enregistré",
             "notSaved": "Non enregistré",
-            "retry": "Réessayer"
+            "retry": "Réessayer",
+            "discardConfirm": "Abandonner vos modifications de cet énoncé ?"
         },
         "contextMenu": {
             "copyText": "Copier le texte",

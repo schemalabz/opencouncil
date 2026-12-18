@@ -10,7 +10,8 @@
             "saving": "Saving…",
             "saved": "Saved",
             "notSaved": "Not saved",
-            "retry": "Retry"
+            "retry": "Retry",
+            "discardConfirm": "Discard your changes to this utterance?"
         },
         "contextMenu": {
             "copyText": "Copy text",
