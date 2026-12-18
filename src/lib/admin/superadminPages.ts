@@ -11,6 +11,7 @@ export const SUPERADMIN_ADMIN_PAGES: ReadonlySet<string> = new Set([
     '/admin/qr',
     '/admin/offers',
     '/admin/reports',
+    '/admin/document-templates',
     '/admin/elasticsearch',
     '/admin/cache',
     '/admin/machines',

@@ -9,6 +9,8 @@ export const documentSendSettingSelect = {
     enabled: true,
     enabledAt: true,
     recipientEmails: true,
+    templateId: true,
+    maxWaitDays: true,
 } satisfies Prisma.DocumentSendSettingSelect;
 
 export type DocumentSendSettingRow = Prisma.DocumentSendSettingGetPayload<{ select: typeof documentSendSettingSelect }>;

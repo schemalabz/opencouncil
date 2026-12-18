@@ -21,6 +21,7 @@ export * from './user';
 export * from './mcpToken';
 export * from './topic';
 export * from './documentSend';
+export * from './documentTemplate';
 
 // Meeting with all related data
 export type MeetingWithAllData = CouncilMeetingWithAdminBodyAndSubjects & {

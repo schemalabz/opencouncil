@@ -6,6 +6,7 @@ import { FileText, Download, Loader2, RefreshCw } from 'lucide-react';
 import { CtaButton } from '@/components/ui/cta-button';
 import { RailCard } from '@/components/ui/rail-card';
 import { cn } from '@/lib/utils';
+import type { MissingValue } from '@/lib/minutes/types';
 
 /** The rail's minutes card: what the document will say, then the ways to get
  * it — a preview, the DOCX a municipality files as its own record, and, in
@@ -17,7 +18,7 @@ import { cn } from '@/lib/utils';
  * will carry, not that the meeting is wrong. It therefore counts the minutes
  * snapshot, which is what the preview and the DOCX render — never the
  * decisions payload, which answers a different request. */
-export function MinutesCard({ available, onPreview, onExport, previewDisabled, readiness, onRederive, isRederiving, showRederive, send }: {
+export function MinutesCard({ available, onPreview, onExport, previewDisabled, readiness, missingValues = [], onRederive, isRederiving, showRederive, send }: {
     /** False for an authority that gets no minutes (authorityHasDocument): the card then says so, and offers no document. */
     available: boolean;
     onPreview: () => void;
@@ -28,6 +29,10 @@ export function MinutesCard({ available, onPreview, onExport, previewDisabled, r
      * and says nothing about the document, rather than describing it from the
      * decisions payload, which is a different request and can be older. */
     readiness: { subjects: number; undecided: number } | null;
+    /** The values that the fixed sentences of the document print without
+     * (`missingFixedValues`). Each sentence prints without the phrase of such
+     * a value, so the card names the value: no other place says it. */
+    missingValues?: MissingValue[];
     onRederive: () => void;
     isRederiving: boolean;
     /** Only a superadmin in audit mode re-derives. A decision edit re-derives
@@ -39,6 +44,7 @@ export function MinutesCard({ available, onPreview, onExport, previewDisabled, r
 }) {
     const tPage = useTranslations('admin.decisionsPage');
     const t = useTranslations('admin.adminActions');
+    const tSentences = useTranslations('admin.MinutesFixedSentences');
 
     const hasSubjects = readiness !== null && readiness.subjects > 0;
     const undecided = (readiness?.undecided ?? 0) > 0;
@@ -87,6 +93,15 @@ export function MinutesCard({ available, onPreview, onExport, previewDisabled, r
                 </div>
             ) : (
                 <p className="text-xs leading-snug text-muted-foreground">{t('minutes.noSubjects')}</p>
+            )}
+
+            {missingValues.length > 0 && (
+                <div className="mt-3 text-[11px] leading-snug text-muted-foreground">
+                    <p>{tSentences('title')}</p>
+                    <ul className="mt-0.5 list-disc pl-4">
+                        {missingValues.map(value => <li key={value}>{tSentences(`values.${value}`)}</li>)}
+                    </ul>
+                </div>
             )}
 
             {/* The city pages' call to action: the export solid, the two quieter

@@ -1,6 +1,6 @@
 import { HeadingLevel, Paragraph, TextRun } from 'docx';
 import { getShortName } from '@/lib/formatters/name';
-import { formatTimestamp } from '@/lib/utils';
+import { formatTimestamp } from '@/lib/formatters/time';
 import { getSpeakerLabels } from '@/lib/utils/roles';
 import { block } from '../block';
 
@@ -8,6 +8,10 @@ import { block } from '../block';
 export const transcript = block({
     type: 'transcript',
     label: { el: 'Απομαγνητοφώνηση', en: 'Transcript' },
+    description: {
+        el: 'Όλες οι ομιλίες της συνεδρίασης, με τη σειρά που ακούστηκαν.',
+        en: 'Every speech of the meeting, in the order of the recording.',
+    },
     settings: {},
     async render(context) {
         const { transcript: segments, people, meeting, roleTitles } = await context.transcript();

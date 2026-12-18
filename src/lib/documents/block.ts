@@ -3,7 +3,7 @@
 import type { MeetingDataForExport } from '@/lib/export/meetings';
 import { meetingLabel } from '@/lib/meetingName';
 import type { DocxElement } from '@/lib/minutes/markdownToDocx';
-import type { MinutesData } from '@/lib/minutes/types';
+import type { MinutesData, MinutesFixedSentences } from '@/lib/minutes/types';
 import type { RoleTitles } from '@/lib/utils/roles';
 
 export type { DocxElement };
@@ -27,12 +27,17 @@ export interface Choice {
 interface ChoiceOption {
     value: string;
     label: Label;
+    /** The blocks that a document must also hold when a block prints with this option. */
+    needs?: readonly string[];
 }
 
 export type Choices = Record<string, Choice>;
 
+/** The values that a choice can have. */
+export type ChoiceValue<C extends Choice> = C['options'][number]['value'];
+
 /** The value of each choice, by the key of the choice. */
-export type ChoiceValues<C extends Choices> = { [K in keyof C]: C[K]['options'][number]['value'] };
+export type ChoiceValues<C extends Choices> = { [K in keyof C]: ChoiceValue<C[K]> };
 
 /** The transcript of a meeting with the people who speak in it. `roleTitles` are in the language of the city. */
 export type TranscriptData = MeetingDataForExport & { roleTitles: RoleTitles };
@@ -56,7 +61,21 @@ export interface Block<C extends Choices = Choices> {
     /** The name that a template holds. Do not change it after a template uses it. */
     type: string;
     label: Label;
+    /** What the block prints, in one sentence. The template page shows it beside the name. */
+    description: Label;
     settings: C;
+    /**
+     * The blocks that a document with this block must also hold, whatever its
+     * settings are. A link to a part that is not in the document prints an
+     * error in Word. A need of one form only is on the option of that form.
+     */
+    needs?: readonly string[];
+    /**
+     * The fixed sentence of the minutes that the block prints. The minutes
+     * card names the missing values of the sentences that the template of a
+     * body prints (`missingFixedValues`).
+     */
+    fixedSentence?: keyof MinutesFixedSentences;
     /** The paragraphs and the tables of the block, for the meeting of the context. Nothing to print is an empty list. */
     render(context: DocumentContext, settings: ChoiceValues<C>): Promise<DocxElement[]>;
 }
@@ -68,9 +87,12 @@ export function block<const C extends Choices>(definition: Block<C>): Block<C> {
 
 /**
  * The value of each choice of a block: the value that the template holds, or
- * the first option. A value that is not an option is an error.
+ * the first option. A value that is not an option is an error, and so is a
+ * value for a choice that the block does not have.
  */
 export function choiceValues(block: Block, held: Record<string, string> = {}): Record<string, string> {
+    const unknown = Object.keys(held).find(key => !(key in block.settings));
+    if (unknown !== undefined) throw new Error(`The block "${block.type}" has no setting "${unknown}"`);
     return Object.fromEntries(Object.entries(block.settings).map(([key, choice]) => {
         const value = held[key] ?? choice.options[0].value;
         if (!choice.options.some(option => option.value === value)) {
@@ -78,6 +100,17 @@ export function choiceValues(block: Block, held: Record<string, string> = {}): R
         }
         return [key, value];
     }));
+}
+
+/**
+ * The blocks that a document must also hold for a block with the settings
+ * that a template holds: the needs of the block, then the needs of the option
+ * of each choice. The template page reads the same function as the server.
+ */
+export function neededBlocks(block: Pick<Block, 'settings' | 'needs'>, held: Record<string, string> = {}): string[] {
+    const ofOptions = Object.entries(block.settings).flatMap(([key, choice]) =>
+        (choice.options.find(option => option.value === held[key]) ?? choice.options[0]).needs ?? []);
+    return [...new Set([...(block.needs ?? []), ...ofOptions])];
 }
 
 /**
@@ -116,3 +149,6 @@ function part<T>(name: string, held: T | undefined, loader: (() => Promise<T>) |
 export function headOfMeeting(meeting: TranscriptData['meeting'], city: TranscriptData['city']): DocumentData['head'] {
     return { title: meetingLabel(meeting, 'el', city.timezone), municipality: city.name_municipality };
 }
+
+/** What the template page shows of a block. It holds no function, so the server can send it to the browser. */
+export type BlockDescriptor = Pick<Block, 'type' | 'label' | 'description' | 'settings'> & { needs: readonly string[] };

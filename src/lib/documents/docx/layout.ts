@@ -1,5 +1,6 @@
 import { Header, PageNumber, Paragraph, Tab, TabStopPosition, TabStopType, TextRun, type IPropertiesOptions, type ISectionOptions } from 'docx';
 import type { DocumentData } from '../block';
+import type { Layout } from '../layouts';
 
 const HEADER_STYLE = { size: 16 /* 8pt */, color: '888888' };
 
@@ -43,6 +44,4 @@ export const LAYOUTS = {
             children,
         }],
     }),
-} satisfies Record<string, (head: DocumentData['head'], children: ISectionOptions['children']) => Pages>;
-
-export type Layout = keyof typeof LAYOUTS;
+} satisfies Record<Layout, (head: DocumentData['head'], children: ISectionOptions['children']) => Pages>;

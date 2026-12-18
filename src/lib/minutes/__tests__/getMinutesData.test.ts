@@ -346,6 +346,158 @@ describe('getMinutesData — a mayor who is a member of the committee', () => {
     });
 });
 
+describe('getMinutesData — the fixed sentences (#1036)', () => {
+    const COMMITTEE = { id: 'committee', name: 'Δημοτική Επιτροπή', type: 'committee', place: 'Αίθουσα Δημοτικής Επιτροπής' };
+    const role = (o: { isHead?: boolean; administrativeBodyId?: string | null }) => ({
+        id: `r-${Math.random()}`, name: null, isHead: o.isHead ?? false, cityId: null, partyId: null,
+        administrativeBodyId: o.administrativeBodyId ?? null, startDate: null, endDate: null, party: null, administrativeBody: null,
+    });
+    const person = (id: string, name: string, isHead = false) =>
+        ({ id, name, name_short: name, roles: [role({ isHead, administrativeBodyId: COMMITTEE.id })] });
+    const meetingRow = (o: object = {}) => ({
+        id: MEETING_ID, cityId: CITY_ID, name: 'Συνεδρίαση', dateTime: new Date('2026-07-21T11:00:00Z'), administrativeBody: COMMITTEE,
+        kind: 'ordinary', urgent: false, sessionNumber: 14, format: 'inPerson', place: null, ...o,
+    });
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockGetCouncilMeetingDirect.mockResolvedValue(meetingRow());
+        mockGetCity.mockResolvedValue({ name: 'Άργος', name_municipality: 'Δήμος Άργους', timezone: 'Europe/Athens', logoImage: null, realm: 'greece', language: 'el', authorityType: 'municipality' });
+        mockGetSubjectsForMeeting.mockResolvedValue([subjectRow({ id: 's1', name: 'Ένα', agendaItemTitle: null, agendaItemIndex: 1 })]);
+        mockUtteranceFindMany.mockResolvedValue([]);
+        mockGetPeopleOfCityForContent.mockResolvedValue([
+            person('p1', 'Τίνα Καφατσάκη', true),
+            person('m1', 'Χρήστος Πετσέλης'),
+        ]);
+        mockGetMeetingAttendance.mockResolvedValue([
+            { personId: 'p1', status: 'PRESENT', person: { name: 'Τίνα Καφατσάκη' } },
+            { personId: 'm1', status: 'PRESENT', person: { name: 'Χρήστος Πετσέλης' } },
+        ]);
+    });
+
+    afterEach(() => {
+        mockGetPeopleOfCityForContent.mockResolvedValue([]);
+        mockGetMeetingAttendance.mockResolvedValue([]);
+    });
+
+    // G12: the app holds no protocol number of an invitation yet, so each meeting is this case.
+    it('prints the values of the meeting, and names the protocol number of the invitation as missing', async () => {
+        const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
+
+        expect(fixedSentences).toEqual({
+            invitation: {
+                text: 'Κατόπιν της πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Τίνα Καφατσάκη, συνήλθε, σε τακτική συνεδρίαση, '
+                    + 'η Δημοτική Επιτροπή του Δήμου Άργους, την 21η Ιουλίου 2026, ημέρα Τρίτη και ώρα 14:00, δια ζώσης, στον χώρο «Αίθουσα Δημοτικής Επιτροπής».',
+                missing: ['invitationProtocol'],
+            },
+            quorumStart: PRESIDENT_STARTS,
+        });
+    });
+
+    it('prints the place of the meeting before the hall of the body, and names each value that the meeting does not hold', async () => {
+        mockGetCouncilMeetingDirect.mockResolvedValue(meetingRow({ kind: null, sessionNumber: null, format: null, place: 'Πολιτιστικό Κέντρο' }));
+        const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
+
+        expect(fixedSentences!.invitation.text).toMatch(/κ\. Τίνα Καφατσάκη, συνήλθε η Δημοτική Επιτροπή του Δήμου Άργους, .* ώρα 14:00, στον χώρο «Πολιτιστικό Κέντρο»\.$/);
+        expect(fixedSentences!.invitation.missing).toEqual(['invitationProtocol', 'meetingKind', 'meetingFormat']);
+        expect(fixedSentences!.quorumStart.text).toMatch(/κήρυξε την έναρξη της συνεδρίασης\.$/);
+        expect(fixedSentences!.quorumStart.missing).toEqual(['sessionNumber']);
+    });
+
+    const STAND_IN_STARTS = {
+        text: 'Αφού διαπιστώθηκε η απαρτία, ο Προεδρεύων κ. Χρήστος Πετσέλης κήρυξε την έναρξη της 14ης συνεδρίασης.',
+        missing: [],
+    };
+    const PRESIDENT_STARTS = {
+        text: 'Αφού διαπιστώθηκε η απαρτία, η Πρόεδρος της Δημοτικής Επιτροπής κ. Τίνα Καφατσάκη κήρυξε την έναρξη της 14ης συνεδρίασης.',
+        missing: [],
+    };
+    const presidentIsAbsent = () => mockGetMeetingAttendance.mockResolvedValue([
+        { personId: 'p1', status: 'ABSENT', person: { name: 'Τίνα Καφατσάκη' } },
+        { personId: 'm1', status: 'PRESENT', person: { name: 'Χρήστος Πετσέλης' } },
+    ]);
+    const documentNamesPresider = (presidedBy: { name: string; personId: string | null }) => {
+        mockGetSubjectsForMeeting.mockResolvedValue([
+            { ...subjectRow({ id: 's1', name: 'Ένα', agendaItemTitle: null, agendaItemIndex: 1 }), decision: { extractorVersion: '4' } },
+        ]);
+        mockGetDecisionReadings.mockResolvedValueOnce(new Map([['s1', { extraction: { presidedBy }, extractorVersion: '4' }]]));
+    };
+
+    // G13: the president is absent at the roll call, and a document names who presided.
+    it('names the president in the invitation, and the person who presided in the start sentence', async () => {
+        presidentIsAbsent();
+        documentNamesPresider({ name: 'ΠΕΤΣΕΛΗΣ ΧΡΗΣΤΟΣ', personId: 'm1' });
+        const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
+
+        expect(fixedSentences!.invitation.text).toContain('πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Τίνα Καφατσάκη, συνήλθε');
+        expect(fixedSentences!.quorumStart).toEqual(STAND_IN_STARTS);
+    });
+
+    // G13 has no condition on the roll call: a president can attend and not preside.
+    it('names the person who presided also when the roll call has the president as present', async () => {
+        documentNamesPresider({ name: 'ΠΕΤΣΕΛΗΣ ΧΡΗΣΤΟΣ', personId: 'm1' });
+        const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
+
+        expect(fixedSentences!.invitation.text).toContain('πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Τίνα Καφατσάκη, συνήλθε');
+        expect(fixedSentences!.quorumStart).toEqual(STAND_IN_STARTS);
+    });
+
+    it('names the person who presided for a meeting with no roll call, and for a body with no president', async () => {
+        mockGetMeetingAttendance.mockResolvedValue([]);
+        documentNamesPresider({ name: 'ΠΕΤΣΕΛΗΣ ΧΡΗΣΤΟΣ', personId: 'm1' });
+        expect((await getMinutesData(CITY_ID, MEETING_ID)).fixedSentences!.quorumStart).toEqual(STAND_IN_STARTS);
+
+        mockGetPeopleOfCityForContent.mockResolvedValue([person('p1', 'Τίνα Καφατσάκη'), person('m1', 'Χρήστος Πετσέλης')]);
+        documentNamesPresider({ name: 'ΠΕΤΣΕΛΗΣ ΧΡΗΣΤΟΣ', personId: 'm1' });
+        expect((await getMinutesData(CITY_ID, MEETING_ID)).fixedSentences!.quorumStart).toEqual(STAND_IN_STARTS);
+    });
+
+    it('names the president when the documents say that the president presided', async () => {
+        documentNamesPresider({ name: 'ΚΑΦΑΤΣΑΚΗ ΤΙΝΑ', personId: 'p1' });
+        const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
+
+        expect(fixedSentences!.quorumStart).toEqual(PRESIDENT_STARTS);
+    });
+
+    // A name with no person can be the president with a different spelling.
+    it('names the president when the president attended and the name in the documents is not on the roster', async () => {
+        documentNamesPresider({ name: 'ΑΓΝΩΣΤΟΣ ΝΙΚΟΣ', personId: null });
+        const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
+
+        expect(fixedSentences!.quorumStart).toEqual(PRESIDENT_STARTS);
+    });
+
+    it('names no person in the start sentence when the person who presided is not on the roster', async () => {
+        presidentIsAbsent();
+        documentNamesPresider({ name: 'ΑΓΝΩΣΤΟΣ ΝΙΚΟΣ', personId: null });
+        const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
+
+        expect(fixedSentences!.quorumStart).toEqual({
+            text: 'Αφού διαπιστώθηκε η απαρτία, κηρύχθηκε η έναρξη της 14ης συνεδρίασης.',
+            missing: ['presidingPerson'],
+        });
+    });
+
+    it('names no person in the start sentence when the president is absent and no document names who presided', async () => {
+        presidentIsAbsent();
+        const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
+
+        expect(fixedSentences!.invitation.text).toContain('κ. Τίνα Καφατσάκη, συνήλθε');
+        expect(fixedSentences!.quorumStart).toEqual({
+            text: 'Αφού διαπιστώθηκε η απαρτία, κηρύχθηκε η έναρξη της 14ης συνεδρίασης.',
+            missing: ['presidingPerson'],
+        });
+    });
+
+    it('names the president as missing for a meeting with no body', async () => {
+        mockGetCouncilMeetingDirect.mockResolvedValue(meetingRow({ administrativeBody: null }));
+        const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
+
+        expect(fixedSentences!.invitation.missing).toEqual(expect.arrayContaining(['bodyName', 'presidentName']));
+        expect(fixedSentences!.quorumStart.missing).toEqual(['presidentName']);
+    });
+});
+
 describe('getMinutesData — a youth council', () => {
     const YOUTH = { id: 'youth', name: 'Δημοτικό Συμβούλιο Νέων', type: 'youthCouncil' };
     const role = (o: { isHead?: boolean; cityId?: string | null; administrativeBodyId?: string | null }) => ({
