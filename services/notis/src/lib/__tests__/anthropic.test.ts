@@ -1,6 +1,6 @@
 import { format, formatWithOptions } from "node:util";
 import Anthropic, { AnthropicError } from "@anthropic-ai/sdk";
-import { messageOnlyLogger, realAnthropic, withoutToolInput } from "../anthropic";
+import { messageOnlyLogger, realAnthropic, withoutModelOutput } from "../anthropic";
 
 jest.mock("@/env.mjs", () => ({ env: { ANTHROPIC_API_KEY: "key" } }));
 
@@ -58,6 +58,9 @@ const BROKEN_TOOL_INPUT = [
   sse("content_block_stop", { type: "content_block_stop", index: 0 }),
 ].join("");
 
+/** An event whose data is not JSON at all: V8 quotes a short text in the SyntaxError. */
+const NOT_JSON_EVENT = [MESSAGE_START, sse("content_block_delta", `${CANARY}, καλημέρα`)].join("");
+
 /** An event whose data is not valid JSON: the SDK logs the data at the error level. */
 const BROKEN_EVENT = [
   MESSAGE_START,
@@ -81,28 +84,47 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe("withoutToolInput", () => {
-  it("drops the model's tool input from the SDK's parse error, and keeps its class", () => {
-    let parseError: unknown;
+describe("withoutModelOutput", () => {
+  const syntaxError = (text: string) => {
     try {
-      JSON.parse(TOOL_INPUT);
+      JSON.parse(text);
     } catch (error) {
-      parseError = error;
+      return error as SyntaxError;
     }
+    throw new Error("valid JSON");
+  };
+
+  it("drops the model's tool input from the SDK's parse error, and keeps its class", () => {
     const error = new AnthropicError(
-      `Unable to parse tool parameter JSON from model. Please retry your request or adjust your prompt. Error: ${parseError}. JSON: ${TOOL_INPUT}`,
+      `Unable to parse tool parameter JSON from model. Please retry your request or adjust your prompt. Error: ${syntaxError(TOOL_INPUT)}. JSON: ${TOOL_INPUT}`,
     );
 
-    expect(withoutToolInput(error)).toBe(error);
-    expect(error).toBeInstanceOf(AnthropicError);
-    expect(error.message).toBe("Unable to parse tool parameter JSON from model.");
-    expect(error.stack).toMatch(/^AnthropicError: Unable to parse tool parameter JSON from model\.\n\s+at /);
-    expect(`${error.stack}`).not.toContain("Μαρία");
+    const result = withoutModelOutput(error);
+
+    expect(result).toBeInstanceOf(AnthropicError);
+    expect((result as Error).message).toBe("Unable to parse tool parameter JSON from model.");
+    expect(formatWithOptions({ depth: Infinity }, result)).not.toContain("Μαρία");
+  });
+
+  it("drops the model's text from the SDK's error for a stream event that is not JSON, and its cause", () => {
+    const cause = syntaxError("Γεια σου Μαρία");
+    // As the SDK wraps an error of JSON.parse.
+    const error = new AnthropicError(cause.message);
+    error.cause = cause;
+    expect(String(error)).toContain("Μαρία");
+
+    const result = withoutModelOutput(error);
+
+    expect(result).toBeInstanceOf(AnthropicError);
+    expect((result as Error).message).toBe("Unable to parse a stream event from the API as JSON.");
+    expect((result as Error).cause).toBeUndefined();
+    expect(formatWithOptions({ depth: Infinity }, result)).not.toContain("Μαρία");
   });
 
   it("leaves any other error as it is", () => {
     const error = new AnthropicError("Connection error.");
-    expect(withoutToolInput(error)).toBe(error);
+    error.cause = new TypeError("fetch failed");
+    expect(withoutModelOutput(error)).toBe(error);
     expect(error.message).toBe("Connection error.");
   });
 });
@@ -162,6 +184,21 @@ describe("realAnthropic.create", () => {
     expect(error).toBeInstanceOf(AnthropicError);
     expect((error as Error).message).toBe("Unable to parse tool parameter JSON from model.");
     expect(`${format(error)}\n${output()}`).not.toContain(CANARY);
+  });
+
+  it("throws the SDK's error for a stream event that is not JSON without the event", async () => {
+    stream = NOT_JSON_EVENT;
+    captureConsole();
+    const plain = await caught(new Anthropic({ apiKey: "key", maxRetries: 0 }).beta.messages.stream(REQUEST as never).finalMessage());
+    // Control: V8 quotes the event in the message of the SDK's own error.
+    expect((plain as Error).message).toContain(CANARY);
+
+    const output = captureConsole();
+    const error = await caught(realAnthropic.create(REQUEST));
+
+    expect(error).toBeInstanceOf(AnthropicError);
+    expect((error as Error).message).toBe("Unable to parse a stream event from the API as JSON.");
+    expect(`${formatWithOptions({ depth: Infinity }, error)}\n${output()}`).not.toContain(CANARY);
   });
 
   it("writes each SDK log call as one message, at every level", async () => {
