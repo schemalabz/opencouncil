@@ -140,6 +140,14 @@ function cityCoversPoint(lng: number, lat: number): Prisma.Sql {
     return Prisma.sql`geometry IS NOT NULL AND ST_Covers(geometry::geometry, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326))`;
 }
 
+/**
+ * SQL order for the authorities that cover one point: a municipality before a region (the
+ * AuthorityType declaration order), then the smaller boundary. The type is the rule. The area
+ * only orders two boundaries of one type, so a region outline that is smaller than a municipality
+ * does not take the point from it (#994).
+ */
+const MUNICIPALITY_FIRST_ORDER_SQL = Prisma.sql`"authorityType" ASC, ST_Area(geometry) ASC, id`;
+
 /** The City table as the raw predicates below name it: the alias of a join, or the table itself. */
 function cityTableSql(alias?: string): Prisma.Sql {
     return Prisma.raw(alias ? `"${alias}"` : '"City"');
@@ -181,6 +189,10 @@ export type CityAtPoint = {
  * The realm's municipality whose boundary contains a point, to highlight a clicked δήμος on the
  * map. Intentionally NOT restricted to listed cities (out-of-network δήμοι must resolve too —
  * unlike getCityIdContainingPoint). Geometry simplified; smallest matching polygon wins.
+ *
+ * Municipalities only. The boundary of a region covers every municipality inside it, so a
+ * click must not resolve to the region: a `pending` region would open the petition popup
+ * for the whole region.
  */
 export async function getCityAtPoint(realm: Realm, lng: number, lat: number): Promise<CityAtPoint | null> {
     const rows = await prisma.$queryRaw<
@@ -190,6 +202,7 @@ export async function getCityAtPoint(realm: Realm, lng: number, lat: number): Pr
                ST_AsGeoJSON(ST_SimplifyPreserveTopology(geometry, 0.0005)) AS geometry
         FROM "City"
         WHERE realm = ${realm}::"Realm"
+          AND "authorityType" = 'municipality'
           AND ${cityCoversPoint(lng, lat)}
         ORDER BY ST_Area(geometry) ASC
         LIMIT 1
@@ -565,6 +578,9 @@ export async function attachGeometryToCities<T extends Pick<City, 'id'>>(
  * The publicly listed city whose boundary contains the given [lng, lat] point,
  * or null when the point falls outside every covered municipality. Used by the
  * embed widget to resolve a geohash to a city when no cityId is provided.
+ *
+ * The boundary of a region covers the municipalities inside it. A point
+ * inside both resolves to the municipality.
  */
 export async function getCityIdContainingPoint([lng, lat]: [number, number]): Promise<string | null> {
     try {
@@ -572,7 +588,7 @@ export async function getCityIdContainingPoint([lng, lat]: [number, number]): Pr
             SELECT id FROM "City"
             WHERE ${publicCityStatusSql()}
               AND ${cityCoversPoint(lng, lat)}
-            ORDER BY id
+            ORDER BY ${MUNICIPALITY_FIRST_ORDER_SQL}
             LIMIT 1
         `;
         return rows[0]?.id ?? null;
