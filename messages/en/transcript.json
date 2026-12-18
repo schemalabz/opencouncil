@@ -6,7 +6,12 @@
             "timestamps": "Timestamps",
             "useCurrent": "Use Current",
             "setStartTime": "Set to current video time ([)",
-            "setEndTime": "Set to current video time (])"
+            "setEndTime": "Set to current video time (])",
+            "saving": "Saving…",
+            "saved": "Saved",
+            "notSaved": "Not saved",
+            "retry": "Retry",
+            "discardConfirm": "Discard your changes to this utterance?"
         },
         "contextMenu": {
             "copyText": "Copy text",
