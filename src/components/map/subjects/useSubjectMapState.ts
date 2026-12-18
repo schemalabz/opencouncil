@@ -14,6 +14,9 @@ import {
     type LandingSubject,
     type MapViewport,
 } from '@/lib/landing/landingData';
+import type { ViewportAuthorities } from '@/lib/landing/viewportMunicipality';
+
+const NO_VIEW_AUTHORITIES: ViewportAuthorities<LandingMapCity> = { municipality: null, region: null };
 
 export type SubjectMapState = {
     /** the opened subject — its preview/tooltip is showing */
@@ -31,8 +34,8 @@ export type SubjectMapState = {
     /** a municipality's non-located subjects + screen position */
     generalBox: GeneralBox | null;
     setGeneralBox: (v: GeneralBox | null) => void;
-    /** the covered δήμος the view shows — null unless `municipalities` was given */
-    viewMunicipality: LandingMapCity | null;
+    /** the covered δήμος and the covered region the view shows — both null unless `municipalities` was given */
+    viewAuthorities: ViewportAuthorities<LandingMapCity>;
     /** set before a programmatic pan so the next moveend doesn't refilter the list */
     suppressViewCaptureRef: MutableRefObject<boolean>;
     pendingCoLocatedRef: MutableRefObject<LandingSubject[] | null>;
@@ -60,7 +63,7 @@ export function useSubjectMapState({
     initialZoom: number;
     /** Which page the map runs on — off-landing the analytics leave the landing_* family. */
     surface?: MapSurface;
-    /** The covered δήμοι with their boundaries. When given, `viewMunicipality` follows the map on
+    /** The covered δήμοι and regions with their boundaries. When given, `viewAuthorities` follows the map on
      *  every move (resolved client-side, no request). Only the landing needs it — a city map
      *  already knows its δήμος. */
     municipalities?: LandingMapCity[];
@@ -74,7 +77,7 @@ export function useSubjectMapState({
     const [mapZoom, setMapZoom] = useState(initialZoom);
     const [coLocated, setCoLocated] = useState<CoLocatedBox | null>(null);
     const [generalBox, setGeneralBox] = useState<GeneralBox | null>(null);
-    const [viewMunicipality, setViewMunicipality] = useState<LandingMapCity | null>(null);
+    const [viewAuthorities, setViewAuthorities] = useState<ViewportAuthorities<LandingMapCity>>(NO_VIEW_AUTHORITIES);
 
     const suppressViewCaptureRef = useRef(false);
     const pendingCoLocatedRef = useRef<LandingSubject[] | null>(null);
@@ -91,9 +94,12 @@ export function useSubjectMapState({
         pendingGeneralRef,
         setMapZoom,
         municipalitiesRef,
-        // Same δήμος → same object, so a pan inside it re-renders nothing.
-        setViewMunicipality: municipalities
-            ? (next) => setViewMunicipality((prev) => (prev?.id === next?.id ? prev : next))
+        // Same δήμος and same region → same object, so a pan inside them re-renders nothing.
+        setViewAuthorities: municipalities
+            ? (next) =>
+                  setViewAuthorities((prev) =>
+                      prev.municipality?.id === next.municipality?.id && prev.region?.id === next.region?.id ? prev : next,
+                  )
             : undefined,
         setCoLocated,
         setGeneralBox,
@@ -131,7 +137,7 @@ export function useSubjectMapState({
         setCoLocated,
         generalBox,
         setGeneralBox,
-        viewMunicipality,
+        viewAuthorities,
         suppressViewCaptureRef,
         pendingCoLocatedRef,
         pendingGeneralRef,

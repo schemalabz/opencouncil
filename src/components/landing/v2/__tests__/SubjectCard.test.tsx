@@ -31,6 +31,7 @@ const subject: LandingSubject = {
     descriptionTruncated: false,
     cityId: 'samothraki',
     cityName: 'Σαμοθράκη',
+    authorityType: 'municipality',
     nameMunicipality: 'Δήμος Σαμοθράκης',
     cityLogo: null,
     meetingId: 'm1',

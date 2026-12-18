@@ -3,7 +3,7 @@
  * Prisma-derived db-layer types, imported (not re-declared) so server/routes/client can't drift.
  */
 
-import type { AdministrativeBodyType } from '@prisma/client';
+import type { AdministrativeBodyType, AuthorityType } from '@prisma/client';
 import { normalizeText } from '@/lib/utils';
 import { haversineDistance } from '@/lib/geo';
 import type { RankingComponent } from '@/lib/ranking/subjects';
@@ -26,7 +26,7 @@ export type LandingPetitionedCity = PetitionedMapCityRow;
 /** Cities the landing lists — a subset of CityMinimalWithCounts. */
 export type LandingListCity = Pick<
     CityMinimalWithCounts,
-    'id' | 'name' | 'name_en' | 'name_municipality' | 'logoImage' | 'status' | '_count'
+    'id' | 'name' | 'name_en' | 'name_municipality' | 'logoImage' | 'status' | 'authorityType' | '_count'
 >;
 
 /** A serialized (Date → string) view of UpcomingMeetingWithCity, derived so it tracks the schema. */
@@ -57,6 +57,8 @@ export type LandingSubject = {
     descriptionTruncated: boolean;
     cityId: string;
     cityName: string;
+    /** the kind of authority that discussed the subject — a region subject has a pin of its own shape */
+    authorityType: AuthorityType;
     /** the municipality in "Δήμος X" form, shown on cards when the subject has no address */
     nameMunicipality: string;
     /** the municipality's logo URL (shown on the subject card), or null */
@@ -90,6 +92,7 @@ export type LandingSubject = {
 export type LandingGeneralCity = {
     cityId: string;
     cityName: string;
+    authorityType: AuthorityType;
     nameMunicipality: string;
     lng: number;
     lat: number;
@@ -102,6 +105,7 @@ export type LandingGeneralCity = {
  *  `logoImage` null → the marker falls back to the city's initial. */
 export type MunicipalitySubjectCount = {
     cityId: string;
+    authorityType: AuthorityType;
     /** plain name — the initial-letter fallback when there's no logo */
     cityName: string;
     /** genitive form (e.g. "Δήμος Χανίων") — used for the marker's accessible label */
@@ -133,6 +137,7 @@ export function aggregateMunicipalityCounts(
         {
             cityId: string;
             cityName: string;
+            authorityType: AuthorityType;
             nameMunicipality: string;
             logoImage: string | null;
             count: number;
@@ -145,6 +150,7 @@ export function aggregateMunicipalityCounts(
     const bump = (s: {
         cityId: string;
         cityName: string;
+        authorityType: AuthorityType;
         nameMunicipality: string;
         cityLogo: string | null;
         members: LandingSubject[];
@@ -163,6 +169,7 @@ export function aggregateMunicipalityCounts(
             acc.set(s.cityId, {
                 cityId: s.cityId,
                 cityName: s.cityName,
+                authorityType: s.authorityType,
                 nameMunicipality: s.nameMunicipality,
                 logoImage: s.cityLogo,
                 count: s.members.length,
@@ -174,15 +181,16 @@ export function aggregateMunicipalityCounts(
         }
     };
     for (const s of located)
-        bump({ cityId: s.cityId, cityName: s.cityName, nameMunicipality: s.nameMunicipality, cityLogo: s.cityLogo, members: [s], lng: s.lng, lat: s.lat });
+        bump({ cityId: s.cityId, cityName: s.cityName, authorityType: s.authorityType, nameMunicipality: s.nameMunicipality, cityLogo: s.cityLogo, members: [s], lng: s.lng, lat: s.lat });
     for (const c of general)
-        bump({ cityId: c.cityId, cityName: c.cityName, nameMunicipality: c.nameMunicipality, cityLogo: c.subjects[0]?.cityLogo ?? null, members: c.subjects, lng: c.lng, lat: c.lat });
+        bump({ cityId: c.cityId, cityName: c.cityName, authorityType: c.authorityType, nameMunicipality: c.nameMunicipality, cityLogo: c.subjects[0]?.cityLogo ?? null, members: c.subjects, lng: c.lng, lat: c.lat });
 
     return Array.from(acc.values()).map((e) => {
         const city = known.get(e.cityId);
         return {
             cityId: e.cityId,
             cityName: e.cityName,
+            authorityType: e.authorityType,
             nameMunicipality: e.nameMunicipality,
             logoImage: city?.logoImage ?? e.logoImage,
             count: e.count,
@@ -220,6 +228,7 @@ export function toGeneralCities(
         .map((row) => ({
         cityId: row.cityId,
         cityName: row.cityName,
+        authorityType: row.authorityType,
         nameMunicipality: row.nameMunicipality,
         lng: row.lng,
         lat: row.lat,
@@ -230,6 +239,7 @@ export function toGeneralCities(
             descriptionTruncated: s.descriptionTruncated,
             cityId: s.cityId,
             cityName: row.cityName,
+            authorityType: row.authorityType,
             nameMunicipality: row.nameMunicipality,
             cityLogo: row.logoImage,
             meetingId: s.councilMeetingId,
@@ -280,6 +290,7 @@ export function toLandingSubjects(
                 descriptionTruncated: s.descriptionTruncated,
                 cityId: s.cityId,
                 cityName: s.cityName,
+                authorityType: s.authorityType,
                 nameMunicipality: s.nameMunicipality,
                 cityLogo: s.logoImage,
                 meetingId: s.councilMeetingId,

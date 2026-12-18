@@ -3,7 +3,9 @@ import type { Realm, Topic } from '@prisma/client';
 import { cn } from '@/lib/utils';
 import { calculateGeometryBounds } from '@/lib/geo';
 import { topicStyle } from '@/lib/topicStyle';
+import { isRegion } from '@/lib/utils/authority';
 import { readTier, type TierScope } from '@/lib/utils/bodyTier';
+import type { AuthorityKinds } from './viewportMunicipality';
 import type {
     LandingHotSubject,
     LandingListCity,
@@ -288,7 +290,10 @@ export function stylePin(
     el.className = cn(
         // transition-all: the dot↔badge morph is a live size + colour change on the same element
         // (see SubjectPin.setDot), so the box glides between shapes instead of snapping.
-        'flex cursor-pointer items-center justify-center overflow-hidden rounded-full border shadow-md transition-all duration-200',
+        'flex cursor-pointer items-center justify-center overflow-hidden border shadow-md transition-all duration-200',
+        // The colour of a pin is its topic, so the shape tells the authority: a circle for a
+        // subject of a δήμος, a rounded square for a subject of a region.
+        !isRegion(subject) ? 'rounded-full' : dot ? 'rounded-[3px]' : 'rounded-md',
         // A dot ignores `hot` — at this density the extra size would just read as noise.
         dot ? (intense ? 'h-4 w-4' : 'h-3 w-3') : subject.hot ? 'h-9 w-9' : 'h-7 w-7',
         (selected || intense) && 'scale-110',
@@ -333,21 +338,41 @@ export function flyToMunicipality(map: mapboxgl.Map, geometry: GeoJSON.Geometry,
     }
 }
 
-/** The δήμος shown in the page bar. `nameMunicipality` is the genitive form (e.g. "Δήμος Χανίων"). */
-export type DisplayedMunicipality = Pick<LandingMapCity, 'id' | 'name' | 'nameMunicipality' | 'logoImage'>;
+/** The δήμος, or the region, shown in the page bar. `nameMunicipality` is the genitive form (e.g. "Δήμος Χανίων"). */
+export type DisplayedMunicipality = Pick<LandingMapCity, 'id' | 'name' | 'nameMunicipality' | 'logoImage' | 'authorityType'>;
 
 /** View mode — drives the aside panel content and the map's marker layer.
- *  'home' = intro panel; 'subjects' = subjects list + pins; 'municipalities' = δήμοι + logo markers. */
-export type LandingView = 'home' | 'subjects' | 'municipalities';
+ *  'home' = intro panel; 'subjects' = subjects list + pins; 'municipalities' = δήμοι + logo markers;
+ *  'regions' = regions + logo markers. */
+export type LandingView = 'home' | 'subjects' | 'municipalities' | 'regions';
 
 /** Where the "?" info drawer was opened from: the desktop rail button, the mobile floating button,
  *  or a nav menu item (either viewport — the event's `device` context tells them apart). Passed only
  *  when opening; the drawer's own × close passes nothing. */
 export type InfoSurface = 'rail' | 'float' | 'menu';
 
-/** Map the shared view onto the desktop tab set: desktop has no 'home', so it collapses to 'subjects'. */
-export function desktopView(view: LandingView): LandingView {
-    return view === 'home' ? 'subjects' : view;
+/**
+ * Map the shared view onto the tab set of the layout.
+ * - Desktop has no 'home', so it collapses to 'subjects'.
+ * - 'regions' is a tab of the desktop rail only, and only when a region is public. Everywhere
+ *   else the regions are a group in the Δήμοι tab, so 'regions' collapses to 'municipalities'.
+ */
+export function layoutView(view: LandingView, { isMobile, hasRegions }: { isMobile: boolean; hasRegions: boolean }): LandingView {
+    if (view === 'regions') return isMobile || !hasRegions ? 'municipalities' : 'regions';
+    if (view === 'home') return isMobile ? 'home' : 'subjects';
+    return view;
+}
+
+/**
+ * The kinds of authority that the view shows: their bubbles, their outlines and their cards. Where
+ * the Περιφέρειες tab exists, the Δήμοι view shows the δήμοι only and the Περιφέρειες view the
+ * regions only. Elsewhere the Δήμοι view shows the regions too, as its list does. The other views
+ * show the two kinds together.
+ */
+export function viewAuthorityKinds(view: LandingView, layout: { isMobile: boolean; hasRegions: boolean }): AuthorityKinds {
+    const shown = layoutView(view, layout);
+    if (shown === 'regions') return 'regions';
+    return shown === 'municipalities' && layout.hasRegions && !layout.isMobile ? 'municipalities' : 'all';
 }
 
 /** The selection + filters restored from the URL on first mount. */
@@ -379,7 +404,7 @@ export function parseInitialUrlState(search: string): InitialUrlState {
     const infoOpen = !subject && viewParam === 'help';
     let view: LandingView;
     if (subject) view = 'subjects';
-    else if (viewParam === 'home' || viewParam === 'subjects' || viewParam === 'municipalities') view = viewParam;
+    else if (viewParam === 'home' || viewParam === 'subjects' || viewParam === 'municipalities' || viewParam === 'regions') view = viewParam;
     else view = 'subjects';
 
     const catParam = p.get('cat');

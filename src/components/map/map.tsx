@@ -39,6 +39,15 @@ export interface MapFeature {
     }
 }
 
+/** A region outline (see regionBoundaryFeature). It has a layer of its own, under the other features. */
+const IS_REGION_FEATURE: mapboxgl.ExpressionSpecification = ['==', ['get', 'featureType'], 'region'];
+/** A line or a polygon that the fill, border and label layers draw: every one but a region outline. */
+const IS_AREA_FEATURE: mapboxgl.ExpressionSpecification = [
+    'all',
+    ['!=', ['geometry-type'], 'Point'],
+    ['!=', ['get', 'featureType'], 'region'],
+];
+
 /** Default OpenCouncil base style. */
 export const DEFAULT_MAP_STYLE = 'mapbox://styles/christosporios/cm4icyrf700f201qw75bv27fa';
 /** Mapbox satellite imagery with roads/labels — used by the landing's basemap toggle. */
@@ -483,12 +492,29 @@ const Map = memo(function Map({
                 }
             });
 
-            // Add layers - ORDER MATTERS: fills first, then borders, then points on top
+            // Add layers - ORDER MATTERS: region outlines first, then fills, then borders, then points on top
+            // A region covers its municipalities. Its outline is a dotted line under every other
+            // feature, and the region is in no fill layer, so it takes no hover and no click.
+            map.current?.addLayer({
+                'id': 'feature-region-borders',
+                'type': 'line',
+                'source': 'features',
+                'filter': IS_REGION_FEATURE,
+                // A dash of length 0 with a round cap is a dot.
+                'layout': { 'line-join': 'round', 'line-cap': 'round' },
+                'paint': {
+                    'line-color': ['get', 'strokeColor'],
+                    'line-width': ['get', 'strokeWidth'],
+                    'line-opacity': ['get', 'strokeOpacity'],
+                    'line-dasharray': [0, 2]
+                }
+            });
+
             map.current?.addLayer({
                 'id': 'feature-fills',
                 'type': 'fill',
                 'source': 'features',
-                'filter': ['!=', ['geometry-type'], 'Point'], // Exclude points from fills
+                'filter': IS_AREA_FEATURE, // Exclude points from fills
                 'paint': {
                     'fill-color': ['get', 'fillColor'],
                     'fill-opacity': ['get', 'fillOpacity']
@@ -500,7 +526,7 @@ const Map = memo(function Map({
                 'id': 'feature-casings',
                 'type': 'line',
                 'source': 'features',
-                'filter': ['all', ['!=', ['geometry-type'], 'Point'], ['>', ['get', 'casingWidth'], 0]],
+                'filter': ['all', IS_AREA_FEATURE, ['>', ['get', 'casingWidth'], 0]],
                 'layout': { 'line-join': 'round', 'line-cap': 'round' },
                 'paint': {
                     'line-color': ['get', 'casingColor'],
@@ -513,7 +539,7 @@ const Map = memo(function Map({
                 'id': 'feature-borders',
                 'type': 'line',
                 'source': 'features',
-                'filter': ['!=', ['geometry-type'], 'Point'], // Exclude points from borders
+                'filter': IS_AREA_FEATURE, // Exclude points from borders
                 'paint': {
                     'line-color': ['get', 'strokeColor'],
                     'line-width': ['get', 'strokeWidth'],
@@ -526,7 +552,7 @@ const Map = memo(function Map({
                 'id': 'feature-labels',
                 'type': 'symbol',
                 'source': 'features',
-                'filter': ['!=', ['geometry-type'], 'Point'],
+                'filter': IS_AREA_FEATURE,
                 'layout': {
                     'text-field': ['get', 'label'],
                     'text-size': 12,

@@ -46,7 +46,7 @@ import {
     type Point,
 } from '@/lib/landing/markerDeclutter';
 import { MUNICIPALITY_SATELLITE_SCALE } from '@/lib/landing/donut';
-import { pickViewportMunicipality } from '@/lib/landing/viewportMunicipality';
+import { pickViewportAuthorities, type ViewportAuthorities } from '@/lib/landing/viewportMunicipality';
 
 /**
  * Capture the map view on every moveend so the list reacts to it. Resolves the δήμος the view
@@ -61,7 +61,7 @@ export function useMapViewCapture({
     pendingGeneralRef,
     setMapZoom,
     municipalitiesRef,
-    setViewMunicipality,
+    setViewAuthorities,
     setCoLocated,
     setGeneralBox,
     setMapView,
@@ -74,12 +74,12 @@ export function useMapViewCapture({
     pendingCoLocatedRef: MutableRefObject<LandingSubject[] | null>;
     pendingGeneralRef: MutableRefObject<LandingGeneralCity | null>;
     setMapZoom: (v: number) => void;
-    /** The covered δήμοι with their boundaries — the candidates for `setViewMunicipality`. A ref,
+    /** The covered δήμοι and regions with their boundaries — the candidates for `setViewAuthorities`. A ref,
      *  so the capture reads the current list without re-subscribing to the map. */
     municipalitiesRef?: MutableRefObject<LandingMapCity[]>;
-    /** Resolve the δήμος the view shows on every move, suppressed ones included — the page bar
+    /** Resolve the δήμος and the region the view shows on every move, suppressed ones included — the page bar
      *  must also follow a programmatic fly-to. Omitted by a map whose δήμος is fixed. */
-    setViewMunicipality?: (v: LandingMapCity | null) => void;
+    setViewAuthorities?: (v: ViewportAuthorities<LandingMapCity>) => void;
     setCoLocated: (v: CoLocatedBox | null) => void;
     setGeneralBox: (v: GeneralBox | null) => void;
     setMapView: (v: MapViewport) => void;
@@ -94,8 +94,8 @@ export function useMapViewCapture({
             const center = mapInstance.getCenter();
             const bounds = mapBounds(mapInstance);
             const viewport: MapViewport | null = bounds ? { ...bounds, clng: center.lng, clat: center.lat } : null;
-            if (viewport && setViewMunicipality) {
-                setViewMunicipality(pickViewportMunicipality(viewport, municipalitiesRef?.current ?? []));
+            if (viewport && setViewAuthorities) {
+                setViewAuthorities(pickViewportAuthorities(viewport, municipalitiesRef?.current ?? []));
             }
             // a "+N" pan finished → open the box at the now-centered point
             if (pendingCoLocatedRef.current) {
@@ -669,6 +669,7 @@ export function useMunicipalitiesViewMarkers({
                           lng: entry.lng,
                           lat: entry.lat,
                           logoImage: entry.city.logoImage,
+                          authorityType: entry.city.authorityType,
                       }
                     : {
                           name: entry.city.name,

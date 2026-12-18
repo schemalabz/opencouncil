@@ -11,35 +11,21 @@ import { PETITION_DISPLAY_THRESHOLD, petitionFill } from '@/lib/landing/petition
 import { CityAvatar, MunicipalityStats } from './controls';
 import { captureLandingAction } from '@/lib/landing/analytics';
 
-/* Δήμοι tab — one card per municipality, the petitioned-δήμοι leaderboard, and a petition CTA.
-   A card opens its δήμος's page; its "Στον χάρτη" chip filters the map to the δήμος instead,
-   matching the mobile strip. The lists arrive already narrowed by the tab's search box;
-   `noMatch` is true when the search matched nothing in either list, so the tab shows a message
-   instead of an empty list. */
-export function MunicipalitiesList({
-    cities,
-    subjectCountByCity,
-    upcoming,
-    selectedCityId,
-    onShowOnMap,
-    petitionedCities,
-    petitionedBelowThreshold,
-    onOpenPetitioned,
-    noMatch,
-}: {
+/* The title of a group inside the Δήμοι tab's list */
+const LIST_GROUP_TITLE_CLASS = 'px-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground';
+
+type CityCardsProps = {
     cities: LandingListCity[];
     subjectCountByCity: Record<string, number>;
     upcoming: UpcomingMeeting[];
     selectedCityId: string | null;
-    /** the "Στον χάρτη" chip — filter the map to that δήμος (a second call clears it) */
+    /** the "Στον χάρτη" chip — filter the map to that δήμος or region (a second call clears it) */
     onShowOnMap: (id: string) => void;
-    petitionedCities: LandingPetitionedCity[];
-    petitionedBelowThreshold: number;
-    onOpenPetitioned: (city: LandingPetitionedCity) => void;
-    /** a name search is active and matches no δήμος and no petitioned δήμος */
-    noMatch?: boolean;
-}) {
-    const t = useTranslations('landingV2');
+};
+
+/* One card per authority. A card opens the page of its δήμος or region; its "Στον χάρτη" chip
+   filters the map to it instead, matching the mobile strip. */
+function CityCards({ cities, subjectCountByCity, upcoming, selectedCityId, onShowOnMap }: CityCardsProps) {
     return (
         <>
             {cities.map((c) => (
@@ -52,6 +38,36 @@ export function MunicipalitiesList({
                     onShowOnMap={onShowOnMap}
                 />
             ))}
+        </>
+    );
+}
+
+/* Περιφέρειες tab — one card per region. Nobody petitions for a region, so the tab has no
+   leaderboard and no petition CTA. */
+export function RegionsList(props: CityCardsProps) {
+    return <CityCards {...props} />;
+}
+
+/* Δήμοι tab — one card per municipality, the petitioned-δήμοι leaderboard, and a petition CTA.
+   The lists arrive already narrowed by the tab's search box; `noMatch` is true when the search
+   matched nothing in either list, so the tab shows a message instead of an empty list. */
+export function MunicipalitiesList({
+    petitionedCities,
+    petitionedBelowThreshold,
+    onOpenPetitioned,
+    noMatch,
+    ...cards
+}: CityCardsProps & {
+    petitionedCities: LandingPetitionedCity[];
+    petitionedBelowThreshold: number;
+    onOpenPetitioned: (city: LandingPetitionedCity) => void;
+    /** a name search is active and matches no δήμος and no petitioned δήμος */
+    noMatch?: boolean;
+}) {
+    const t = useTranslations('landingV2');
+    return (
+        <>
+            <CityCards {...cards} />
             <PetitionedLeaderboard cities={petitionedCities} belowThreshold={petitionedBelowThreshold} onOpen={onOpenPetitioned} />
             {noMatch && <p className="px-1 py-1 text-sm text-muted-foreground">{t('municipality.noMatch')}</p>}
             <PetitionCta big source="municipalities_list" />
@@ -161,9 +177,7 @@ export function PetitionedLeaderboard({
     if (!cities.length && belowThreshold <= 0) return null;
     return (
         <div className="flex shrink-0 flex-col gap-1.5">
-            <div className="px-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {t('municipality.petitionedTitle')}
-            </div>
+            <div className={LIST_GROUP_TITLE_CLASS}>{t('municipality.petitionedTitle')}</div>
             {cities.map((c, i) => (
                 <PetitionedRow key={c.id} city={c} rank={i + 1} onOpen={onOpen} />
             ))}
