@@ -90,6 +90,7 @@ Rules:
 - "match": exactly one video clearly corresponds to this meeting (title and date align). Set videoId and a confidence from 0 to 1 that reflects certainty.
 - "no_match": no video corresponds to this meeting (it may not be uploaded yet). Use this when unsure rather than guessing. Set videoId to null.
 - "multiple_meetings": the best-matching video appears to cover MORE THAN ONE council meeting in a single stream (e.g. a "Λογοδοσία" special session combined with a "Τακτική Συνεδρίαση", or two numbered sessions in one title). Do NOT pick such a video as a match — these are handled manually. Set videoId to the offending video and explain.
+- Sometimes THIS meeting's own title or administrative body names two bodies that sit together (e.g. "Δημοτική και Διαχειριστική Επιτροπή"). That is one meeting. A stream whose title names only one of the two bodies is a normal "match": do not refuse it, and do not lower the confidence for the missing name.
 - Greek council titles often include a session number and a date (e.g. "21η Τακτική Συνεδρίαση 10/06/2026"). Use the title, the start time and the length to judge alignment.
 - Keep the reasoning to one or two sentences.`;
 

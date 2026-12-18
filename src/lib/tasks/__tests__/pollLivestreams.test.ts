@@ -806,3 +806,14 @@ describe('a body with more than one sitting on a day (#579)', () => {
         expect(summary.results.map(r => r.action)).toEqual(['dry_run', 'dry_run']);
     });
 });
+
+describe('a meeting of two bodies that sit together', () => {
+    it('tells the matcher that a stream which names one of the two bodies is a match', async () => {
+        aiDecision({ decision: 'match', videoId: 'v1', confidence: 0.9, reasoning: 'aligned' });
+        await matchMeetingToVideo(
+            { name: 'Δημοτική - Διαχειριστική Επιτροπή', name_en: 'x', dateTime: new Date(), administrativeBodyName: 'b', subjectNames: [] },
+            [VIDEO],
+        );
+        expect(mockAiChat.mock.calls[0][0]).toContain('names only one of the two bodies is a normal "match"');
+    });
+});
