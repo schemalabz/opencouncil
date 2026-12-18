@@ -328,6 +328,10 @@ const COMPUTED_GROUPS: { group: string; members?: MemberSource; why?: string }[]
         members: { file: 'src/lib/db/decisionHealthDerive.ts', type: 'CoverageBand' },
     },
     {
+        group: 'admin.decisionsOverview.bandCount.',
+        members: { file: 'src/lib/db/decisionHealthDerive.ts', type: 'CoverageBand' },
+    },
+    {
         group: 'admin.decisionsOverview.bandExplain.',
         members: { file: 'src/lib/db/decisionHealthDerive.ts', type: 'CoverageBand' },
     },

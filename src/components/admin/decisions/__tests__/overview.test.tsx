@@ -271,16 +271,16 @@ describe('CoverageStrip', () => {
         render(<CoverageStrip coverage={record} />);
         const bar = screen.getByRole('img');
         // The causes are in the tooltip only; the label still names the four bands.
-        expect(bar).toHaveAttribute('aria-label', '8 bandLabel.read · 2 bandLabel.unread · 6 bandLabel.ourGap · 4 bandLabel.theirGap');
+        expect(bar).toHaveAttribute('aria-label', 'bandCount.read(8) · bandCount.unread(2) · bandCount.ourGap(6) · bandCount.theirGap(4)');
         fireEvent.focus(bar);
-        const [ourGap] = await screen.findAllByText('6 bandLabel.ourGap');
+        const [ourGap] = await screen.findAllByText('bandCount.ourGap(6)');
         const causes = [...(ourGap.closest('li')?.querySelectorAll('li') ?? [])].map(li => li.textContent);
         expect(causes).toHaveLength(3);
         expect(causes).toEqual(expect.arrayContaining([
             'bandCause.notProcessed(2)', 'bandCause.candidatesUnmatched(1)', 'bandCause.duplicateSubject(3)',
         ]));
         // nothingFetched draws in the grey band: the amber line does not list it.
-        const [theirGap] = await screen.findAllByText('4 bandLabel.theirGap');
+        const [theirGap] = await screen.findAllByText('bandCount.theirGap(4)');
         expect(theirGap.closest('li')?.querySelectorAll('li')).toHaveLength(0);
     });
 
