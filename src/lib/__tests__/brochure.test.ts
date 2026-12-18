@@ -1,4 +1,4 @@
-import { bodyTypesPhrase, coveredBodyTypesByCity } from "../brochure";
+import { bodyTypesPhrase, coveredBodyTypesByCity, toBrochurePartners } from "../brochure";
 import type { CoverageRow } from "../db/coverage";
 
 describe("bodyTypesPhrase", () => {
@@ -59,5 +59,29 @@ describe("coveredBodyTypesByCity", () => {
             athens: ["council", "community"],
             chania: ["council"],
         });
+    });
+});
+
+describe("toBrochurePartners", () => {
+    const names = (...cities: Array<[string, string | null]>) =>
+        toBrochurePartners(
+            cities.map(([name_municipality, logoImage]) => ({ name_municipality, logoImage }))
+        ).map(partner => partner.name);
+
+    it("drops the leading Δήμος and keeps the name of another authority", () => {
+        expect(names(["Δήμος Χανίων", "a.png"], ["Περιφέρεια Κρήτης", "b.png"])).toEqual([
+            "Χανίων",
+            "Περιφέρεια Κρήτης",
+        ]);
+    });
+
+    it("puts spaces around the hyphen, so that a compound name can wrap", () => {
+        expect(
+            names(["Δήμος Παπάγου-Χολαργού", "a.png"], ["Δήμος Άργους - Μυκηνών", "b.png"])
+        ).toEqual(["Παπάγου\u00A0- Χολαργού", "Άργους\u00A0- Μυκηνών"]);
+    });
+
+    it("skips a city without a raster logo", () => {
+        expect(names(["Δήμος Χανίων", null], ["Δήμος Ρόδου", "rhodes.SVG"])).toEqual([]);
     });
 });
