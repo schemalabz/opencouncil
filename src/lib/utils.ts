@@ -419,7 +419,7 @@ export function relevanceScore(target: string, query: string): number {
 }
 
 export function getMeetingMediaType(meeting: { videoUrl: string | null; audioUrl: string | null }) {
-  if (meeting.videoUrl && !/\.mp3(?:[?#]|$)/i.test(meeting.videoUrl)) return 'withVideo';
+  if (meeting.videoUrl && !/\.(?:mp3|m4a|wav|aac)(?:[?#]|$)/i.test(meeting.videoUrl)) return 'withVideo';
   return meeting.audioUrl || meeting.videoUrl ? 'withAudio' : null;
 }
 

@@ -79,6 +79,10 @@ it.each([
     ['movie.mp4', 'sound.wav', 'withVideo'],
     [null, 'sound.wav', 'withAudio'],
     ['sound.mp3?download=1', null, 'withAudio'],
+    // Rhodes, 14 Dec 2026: the original audio recording is stored in videoUrl.
+    ['rhodes_dec14_2026_recording_807c7505.m4a', 'rhodes_dec14_2026_recording_807c7505_audio_v1.mp3', 'withAudio'],
+    ['sound.WAV#t=10', null, 'withAudio'],
+    ['sound.aac', null, 'withAudio'],
 ] as const)('labels the original recording %s / %s without Mux', (videoUrl, audioUrl, label) => {
     renderCard(makeMeeting({ videoUrl, audioUrl, muxPlaybackId: null }));
     expect(screen.getByText(label)).toBeInTheDocument();
