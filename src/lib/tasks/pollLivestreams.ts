@@ -77,7 +77,7 @@ const MATCH_DECISION_JSON_SCHEMA = jsonSchemaOf(matchDecisionSchema);
 export type LivestreamMatchDecision =
     Omit<z.infer<typeof matchDecisionSchema>, 'videoId'> & { videoId?: string };
 
-const MATCH_SYSTEM_PROMPT = `You match a Greek municipal council meeting to its livestream video on the body's official YouTube channel.
+const MATCH_SYSTEM_PROMPT = `You match a meeting of a Greek local authority to its livestream video on the body's official YouTube channel. The body is a municipal council, a regional council, or a committee of one of them.
 
 You are given one meeting (title, scheduled date/time, administrative body, agenda subjects) and a list of recent videos from the channel (id, title, publish date, start time, length in minutes). Every video started within ${WINDOW_MS / 3_600_000} hours of the meeting.
 
@@ -86,8 +86,8 @@ Decide which single video IS the recording/livestream of THIS specific meeting.
 Rules:
 - "match": exactly one video clearly corresponds to this meeting (title and date align). Set videoId and a confidence from 0 to 1 that reflects certainty.
 - "no_match": no video corresponds to this meeting (it may not be uploaded yet). Use this when unsure rather than guessing. Set videoId to null.
-- "multiple_meetings": the best-matching video appears to cover MORE THAN ONE council meeting in a single stream (e.g. a "Λογοδοσία" special session combined with a "Τακτική Συνεδρίαση", or two numbered sessions in one title). Do NOT pick such a video as a match — these are handled manually. Set videoId to the offending video and explain.
-- Greek council titles often include a session number and a date (e.g. "21η Τακτική Συνεδρίαση 10/06/2026"). Use the title, the start time and the length to judge alignment.
+- "multiple_meetings": the best-matching video appears to cover MORE THAN ONE meeting in a single stream (e.g. a "Λογοδοσία" special session combined with a "Τακτική Συνεδρίαση", or two numbered sessions in one title). Do NOT pick such a video as a match — these are handled manually. Set videoId to the offending video and explain.
+- Greek meeting titles often include a session number and a date (e.g. "21η Τακτική Συνεδρίαση 10/06/2026"). Use the title, the start time and the length to judge alignment.
 - Keep the reasoning to one or two sentences.`;
 
 /**
