@@ -114,8 +114,8 @@ export const NotificationEmail = ({
                         {subject.introducedBy && (
                             <Text
                                 style={{
-                                    color: '#374151',
-                                    fontSize: '14px',
+                                    color: '#6b7280',
+                                    fontSize: '13px',
                                     margin: '0 0 8px 0',
                                     lineHeight: '20px',
                                 }}
