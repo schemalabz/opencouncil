@@ -527,6 +527,8 @@ function registerCityAdminTools(server: McpServer) {
                 + 'Status supported, the realm and the content language change on the admin page of the city only. '
                 + 'GeoJSON uses the same normalization and storage as the city edit form and replaces the existing boundary. '
                 + 'Confirm the source, municipal territorial unit and replacement before writing; never substitute a country outline or bounding box. '
+                + 'The boundary of a region (authorityType: region) is the outline of the whole region, so it covers the boundaries of its municipalities. '
+                + 'A point inside both still resolves to the municipality. '
                 + 'Demo publication makes the city and already released meetings discoverable on its realm; draft meetings stay unreleased. '
                 + 'Demo publication does not enable official support or notifications, and it refuses supported cities. '
                 + 'It also refuses a realm that already has a supported city: a demo is allowed only in a realm with no customer. '
