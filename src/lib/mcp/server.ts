@@ -136,15 +136,20 @@ export function registerOpenCouncilServer(server: McpServer) {
             description:
                 'Recent council subjects around a geographic point — "what has the council discussed ' +
                 'about this neighborhood" (for the decision, follow up with get_subject). ' +
-                'Resolves the covered municipality containing the point, then returns subjects ' +
-                'pinned within the radius first, followed by recent municipality-wide subjects; each ' +
+                'Resolves the covered authority containing the point (authorityType: the municipality, ' +
+                'or the region when no covered municipality contains the point), then returns subjects ' +
+                'pinned within the radius first, followed by recent authority-wide subjects; each ' +
                 'group is ranked by a recency/discussion blend, like the site\'s own nearby widgets. ' +
-                'distanceMeters is the subject\'s distance from the point — null means a ' +
-                'municipality-wide subject with no pinned location, NOT something near the point, so ' +
+                'distanceMeters is the subject\'s distance from the point — null means an ' +
+                'authority-wide subject with no pinned location, NOT something near the point, so ' +
                 'count only non-null distances when saying how much happened "nearby". Results only ' +
-                'cover the municipality\'s recent meetings: meetingsScanned and oldestMeetingScanned ' +
+                'cover the authority\'s recent meetings: meetingsScanned and oldestMeetingScanned ' +
                 'bound the window, so report an empty list as "nothing since {oldestMeetingScanned}", ' +
-                'never as "nothing ever".',
+                'never as "nothing ever". A region covers the municipalities inside it: when a covered ' +
+                'region also contains the point of a municipality, `region` holds the subjects of the ' +
+                'regional council in the same shape (cityId, cityName, authorityType, meetingsScanned, ' +
+                'oldestMeetingScanned, subjects), otherwise `region` is null. The region is a different ' +
+                'authority, so never report its subjects as the municipality\'s. limit applies to each list.',
             inputSchema: z.object({
                 lat: latitude.describe('Latitude (WGS84)'),
                 lng: longitude.describe('Longitude (WGS84)'),
