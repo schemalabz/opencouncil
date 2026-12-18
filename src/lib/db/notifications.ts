@@ -13,6 +13,7 @@ import { PHONE_IN_USE_CODE, PHONE_REJECTION_CODES, normalizeMobilePhone } from "
 import { phoneBelongsToAnotherUser, setAccountPhone } from "./phoneVerification";
 import { ConflictError, NotFoundError, notAuthorizedError } from "@/lib/api/errors";
 import { publicAdministrativeBodyRelation, publicAdministrativeBodySelect } from "./types/administrativeBody";
+import { roleWithRelationsInclude } from "./types/roles";
 import { peopleOnly } from "./types/user";
 import { sendPetitionReceivedAdminAlert, sendUserOnboardedAdminAlert, sendNotificationSignupAdminAlert } from "@/lib/discord";
 import { matchUsersToSubjects } from "@/lib/notifications/matching";
@@ -27,6 +28,10 @@ import { sendMagicLink } from "@/lib/auth/magicLink";
 import { isMachineAccountAddress } from "@/lib/auth/machineAccounts";
 import { meetingDisplayName, meetingLabel } from '@/lib/meetingName';
 import { ALL_SCOPE, isSecondaryBody, meetingAudienceWhere } from '@/lib/utils/bodyTier';
+import { getRoleLabelAt } from '@/lib/utils/roles';
+import { emailLocaleForRealm } from '@/lib/email/emailLocale';
+import type { NotificationEmailSubject } from '@/lib/email/templates/NotificationEmail';
+import { getRoleTitles } from '@/i18n/roleTitles';
 
 /**
  * The order of a notification's subjects in the email and on its page: the
@@ -886,6 +891,31 @@ export async function countEmailRecipientsForMeeting(
     return recipients.filter(({ preference }) => preference.notifyByEmail && !notified.has(preference.userId)).length;
 }
 
+const subjectIntroducerSelect = {
+    id: true,
+    introducedBy: { select: { name: true, roles: roleWithRelationsInclude } },
+} satisfies Prisma.SubjectSelect;
+
+/**
+ * Who introduces each subject of a meeting, for the email: the name, and the
+ * role held on the day of the meeting. A subject without an introducer is not
+ * in the map.
+ */
+async function getIntroducersForEmail(
+    meeting: { id: string; cityId: string; dateTime: Date; city: City }
+): Promise<Map<string, NonNullable<NotificationEmailSubject['introducedBy']>>> {
+    const [subjects, roleTitles] = await Promise.all([
+        prisma.subject.findMany({
+            where: { cityId: meeting.cityId, councilMeetingId: meeting.id, personId: { not: null } },
+            select: subjectIntroducerSelect,
+        }),
+        getRoleTitles(meeting.city, emailLocaleForRealm(meeting.city.realm)),
+    ]);
+    return new Map(subjects.flatMap(({ id, introducedBy }) => introducedBy
+        ? [[id, { name: introducedBy.name, role: getRoleLabelAt(introducedBy.roles, roleTitles, meeting.dateTime) }]]
+        : []));
+}
+
 /**
  * Core notification creation function
  * Creates notifications for a meeting based on subject importance and user preferences
@@ -913,8 +943,12 @@ export async function createNotificationsForMeeting(
 
         console.log(`Creating notifications for ${recipients.length} users`);
 
-        // One query for the meeting: every recipient's email uses the same order.
-        const discussionSeconds = await getDiscussionSecondsForSubjects(meeting.subjects.map(subject => subject.id));
+        // Read once for the meeting: every recipient's email uses the same order
+        // and the same introducers.
+        const [discussionSeconds, introducers] = await Promise.all([
+            getDiscussionSecondsForSubjects(meeting.subjects.map(subject => subject.id)),
+            getIntroducersForEmail(meeting),
+        ]);
 
         // Create notifications and deliveries
         const notificationIds: string[] = [];
@@ -969,6 +1003,7 @@ export async function createNotificationsForMeeting(
                         id: ns.subject.id,
                         name: ns.subject.name,
                         description: ns.subject.description,
+                        introducedBy: introducers.get(ns.subject.id) ?? null,
                         topic: ns.subject.topic ? {
                             name: ns.subject.topic.name,
                             colorHex: ns.subject.topic.colorHex

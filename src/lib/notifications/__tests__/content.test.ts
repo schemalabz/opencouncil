@@ -19,7 +19,7 @@ const notification = {
     userId: 'u-1',
     cityId: 'rennes',
     type: 'beforeMeeting' as const,
-    subjects: [{ id: 's-1', name: 'Budget', description: 'Budget 2026' }],
+    subjects: [{ id: 's-1', name: 'Budget', description: 'Budget 2026', introducedBy: null }],
     meeting: { dateTime: new Date('2026-09-08T18:00:00Z'), administrativeBody: { name: 'Conseil' } },
     city: { name_municipality: 'Rennes', realm: 'france' as const },
 };
