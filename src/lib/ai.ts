@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { messageOnlyLogger } from '@opencouncil/ui/lib/anthropic-logger';
 import dotenv from 'dotenv';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -7,7 +8,7 @@ import { IS_DEV } from './utils';
 
 dotenv.config();
 
-const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, logger: messageOnlyLogger });
 export type ResultWithUsage<T> = { result: T, usage: Anthropic.Messages.Usage };
 
 // Configuration types
@@ -186,11 +187,12 @@ function extractAndParseJSON<T>(content: string, debug: boolean = false): T {
             console.log(`[JSON Extract] Successfully parsed after fixes`);
         }
         return result;
-    } catch (e) {
+    } catch {
         if (debug) {
             console.log(`[JSON Extract] All fixes failed, final content:`, fixedContent.substring(0, 500));
         }
-        throw new Error(`Failed to parse JSON even after fixes: ${e}`);
+        // Without the error of JSON.parse: it quotes the answer, and callers log this one.
+        throw new Error('Failed to parse JSON even after fixes');
     }
 }
 

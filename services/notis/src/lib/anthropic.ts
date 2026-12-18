@@ -1,4 +1,5 @@
-import Anthropic, { AnthropicError, type ClientOptions } from "@anthropic-ai/sdk";
+import Anthropic, { AnthropicError } from "@anthropic-ai/sdk";
+import { messageOnlyLogger } from "@opencouncil/ui/lib/anthropic-logger";
 import { AnthropicLike, ModelRequest, ModelResponse } from "@/agent/types";
 import { env } from "@/env.mjs";
 
@@ -7,19 +8,6 @@ const MCP_BETA = "mcp-client-2025-11-20";
 const CACHE_TTL_BETA = "extended-cache-ttl-2025-04-11";
 
 let client: Anthropic | null = null;
-
-/**
- * The SDK passes the request, the response or a stream chunk as the extra
- * arguments of a log call, and they can hold a reader's conversation. The
- * console gets the message only, at every level, so ANTHROPIC_LOG=debug is
- * safe too.
- */
-export const messageOnlyLogger: NonNullable<ClientOptions["logger"]> = {
-  error: (message: string) => console.error(`[anthropic] ${message}`),
-  warn: (message: string) => console.warn(`[anthropic] ${message}`),
-  info: (message: string) => console.info(`[anthropic] ${message}`),
-  debug: (message: string) => console.debug(`[anthropic] ${message}`),
-};
 
 const TOOL_INPUT_PARSE_ERROR = "Unable to parse tool parameter JSON from model";
 
