@@ -273,7 +273,6 @@ export async function resolveLocationCoordinates(
             () => lookUpPlaceNearCity(input, cityId, geocoding),
             ['search', 'placeNearCity', cityId, geocoding.country, geocoding.language, cacheText(input)],
             // The key holds a place that the reader named, so the log names the cache without it.
-            // Next itself still prints the key when a refresh of a stale entry throws.
             { tags: [`city:${cityId}:geometry`], revalidate: PLACE_CACHE_SECONDS, expected: isBudgetRefusal, logKey: `search:placeNearCity:${cityId}` },
         )();
         return point ? { point, radiusMeters: LOCATION_BOOST_RADIUS_METERS } : undefined;
