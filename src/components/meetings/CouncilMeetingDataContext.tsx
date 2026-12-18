@@ -1,6 +1,6 @@
 "use client"
 import React, { createContext, useContext, ReactNode, useMemo, useState, useCallback, useRef, useEffect } from 'react';
-import { Party, SpeakerTag, LastModifiedBy } from '@prisma/client';
+import { Party, SpeakerTag, Utterance } from '@prisma/client';
 import { assignSpeaker } from '@/lib/actions/speakerTags';
 import type { SpeakerEdit, SpeakerAssignmentScope } from '@/lib/db/speakerTags';
 import { createEmptySpeakerSegmentAfter, createEmptySpeakerSegmentBefore, moveUtterancesToPreviousSegment, moveUtterancesToNextSegment, deleteEmptySpeakerSegment, updateSpeakerSegmentData, EditableSpeakerSegmentData, extractSpeakerSegment, addUtteranceToSegment } from '@/lib/db/speakerSegments';
@@ -10,6 +10,9 @@ import { PersonWithRelations } from '@/lib/db/people';
 import { getPartyFromRoles } from "@/lib/utils";
 import { applyUtteranceDeletions, restoreUtteranceDeletions } from '@/lib/utils/utterance-deletion';
 import type { HighlightWithUtterances } from '@/lib/db/highlights';
+
+/** The fields of an utterance that a save writes back into the state. */
+export type UtteranceUpdates = Partial<Pick<Utterance, 'text' | 'startTimestamp' | 'endTimestamp' | 'lastModifiedBy' | 'updatedAt'>>;
 
 // Actions are mutations + getters that don't depend on transcript identity.
 // They are stable references for the lifetime of the provider, so consumers
@@ -25,7 +28,7 @@ export interface CouncilMeetingActions {
     addUtteranceToSegment: (segmentId: string) => Promise<string>;
     deleteUtterance: (utteranceId: string) => Promise<void>;
     deleteUtterances: (utteranceIds: string[]) => Promise<void>;
-    updateUtterance: (segmentId: string, utteranceId: string, updates: Partial<{ text: string; startTimestamp: number; endTimestamp: number; lastModifiedBy: LastModifiedBy | null }>) => void;
+    updateUtterance: (segmentId: string, utteranceId: string, updates: UtteranceUpdates) => void;
     addHighlight: (highlight: HighlightWithUtterances) => void;
     updateHighlight: (highlightId: string, updates: Partial<HighlightWithUtterances>) => void;
     removeHighlight: (highlightId: string) => void;
@@ -298,7 +301,7 @@ export function CouncilMeetingDataProvider({ children, data }: {
         return deleteUtterancesAction([utteranceId]);
     }, [deleteUtterancesAction]);
 
-    const updateUtterance = useCallback((segmentId: string, utteranceId: string, updates: Partial<{ text: string; startTimestamp: number; endTimestamp: number; lastModifiedBy: LastModifiedBy | null }>) => {
+    const updateUtterance = useCallback((segmentId: string, utteranceId: string, updates: UtteranceUpdates) => {
         setTranscript(prev => prev.map(segment => {
             if (segment.id === segmentId) {
                 const updatedUtterances = segment.utterances.map(u =>

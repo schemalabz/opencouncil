@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useTranslations } from 'next-intl';
 import { MAX_BULK_DELETE_IDS } from '@/lib/utils/utterance-deletion';
 import { calculateUtteranceRange } from '@/lib/selection-utils';
+import { useUnsavedEditsGuard } from './transcript/unsavedEdits';
 import {
     Dialog,
     DialogContent,
@@ -47,6 +48,11 @@ export function EditingProvider({ children }: { children: ReactNode }) {
     const { toast } = useToast();
     const { options } = useTranscriptOptions();
     const t = useTranslations('editing.toasts');
+
+    // The browser's alert before a hard exit while an utterance edit is still
+    // saving or has failed. Here and not in the transcript view: the provider
+    // outlives a switch to another tab of the meeting.
+    useUnsavedEditsGuard();
 
     // Refs read only inside callbacks (not in render output), kept in sync
     // via render-time assignment so toggleSelection / extractSelectedSegment

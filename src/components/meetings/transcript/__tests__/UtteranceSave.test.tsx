@@ -81,7 +81,7 @@ it('runs the same save again from Retry and clears the failure on success', asyn
     await waitFor(() => expect(screen.getByRole('status')).toHaveAttribute('data-save-status', 'saved'));
     expect(mockEditUtterance).toHaveBeenCalledTimes(2);
     expect(mockEditUtterance).toHaveBeenLastCalledWith('u-1', 'foo baz');
-    expect(mockUpdateUtterance).toHaveBeenCalledWith('s-1', 'u-1', { text: 'foo baz', lastModifiedBy: 'user' });
+    expect(mockUpdateUtterance).toHaveBeenCalledWith('s-1', 'u-1', { text: 'foo baz', lastModifiedBy: 'user', updatedAt: undefined });
     expect(screen.queryByText('editing.notSaved')).not.toBeInTheDocument();
 });
 
@@ -95,4 +95,297 @@ it('shows a saving state until the server answers', async () => {
     expect(screen.getByRole('status')).toHaveAttribute('data-save-status', 'saving');
     await act(async () => { resolveSave({ ...utterance, text: 'foo baz', lastModifiedBy: 'user' }); });
     expect(screen.getByRole('status')).toHaveAttribute('data-save-status', 'saved');
+});
+
+describe('two saves in flight', () => {
+    function deferred() {
+        let resolve: (value: Utterance) => void = () => {};
+        let reject: (reason: Error) => void = () => {};
+        const promise = new Promise<Utterance>((res, rej) => { resolve = res; reject = rej; });
+        return { promise, resolve, reject };
+    }
+
+    it('ignores the answer of a save that a later save overtook', async () => {
+        const first = deferred();
+        const second = deferred();
+        mockEditUtterance.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+        renderUtterance();
+
+        editAndSave('foo baz');
+        editAndSave('foo qux');
+        expect(mockEditUtterance).toHaveBeenNthCalledWith(2, 'u-1', 'foo qux');
+
+        await act(async () => { first.resolve({ ...utterance, text: 'foo baz', lastModifiedBy: 'user' }); });
+        expect(document.getElementById('u-1')?.textContent).toBe('foo qux ');
+        expect(screen.getByRole('status')).toHaveAttribute('data-save-status', 'saving');
+        expect(mockUpdateUtterance).not.toHaveBeenCalled();
+
+        await act(async () => { second.resolve({ ...utterance, text: 'foo qux', lastModifiedBy: 'user' }); });
+        expect(screen.getByRole('status')).toHaveAttribute('data-save-status', 'saved');
+        expect(mockUpdateUtterance).toHaveBeenCalledTimes(1);
+        expect(mockUpdateUtterance).toHaveBeenCalledWith('s-1', 'u-1', expect.objectContaining({ text: 'foo qux' }));
+    });
+
+    it('keeps the later text as not saved when the later save fails after the first one succeeded', async () => {
+        const first = deferred();
+        const second = deferred();
+        mockEditUtterance.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+        renderUtterance();
+
+        editAndSave('foo baz');
+        editAndSave('foo qux');
+        await act(async () => { first.resolve({ ...utterance, text: 'foo baz', lastModifiedBy: 'user' }); });
+        await act(async () => { second.reject(new Error('offline')); });
+
+        expect(screen.getByRole('status')).toHaveAttribute('data-save-status', 'failed');
+        expect(document.getElementById('u-1')?.textContent).toBe('foo qux ');
+    });
+
+    it('lets a failure of the overtaken save pass in silence', async () => {
+        const first = deferred();
+        const second = deferred();
+        mockEditUtterance.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+        renderUtterance();
+
+        editAndSave('foo baz');
+        editAndSave('foo qux');
+        await act(async () => { first.reject(new Error('offline')); });
+
+        expect(screen.getByRole('status')).toHaveAttribute('data-save-status', 'saving');
+        expect(toast).not.toHaveBeenCalled();
+
+        await act(async () => { second.resolve({ ...utterance, text: 'foo qux', lastModifiedBy: 'user' }); });
+        expect(screen.getByRole('status')).toHaveAttribute('data-save-status', 'saved');
+    });
+});
+
+describe('leaving the editor', () => {
+    beforeEach(() => {
+        jest.useFakeTimers();
+        mockEditUtterance.mockResolvedValue({ ...utterance, text: 'foo baz', lastModifiedBy: 'user' });
+    });
+    afterEach(() => jest.useRealTimers());
+
+    function openAndType(text: string) {
+        fireEvent.click(document.getElementById('u-1')!);
+        const editor = document.querySelector('textarea')!;
+        fireEvent.change(editor, { target: { value: text } });
+        return editor;
+    }
+
+    it('saves changed text when focus leaves for a click outside the editor', () => {
+        renderUtterance();
+        const editor = openAndType('foo baz');
+
+        act(() => editor.blur());
+        // The editor stays until the click lands, so the click opens the
+        // utterance it was aimed at.
+        expect(document.querySelector('textarea')).not.toBeNull();
+        expect(mockEditUtterance).not.toHaveBeenCalled();
+
+        fireEvent.click(document.body);
+
+        expect(document.querySelector('textarea')).toBeNull();
+        expect(mockEditUtterance).toHaveBeenCalledWith('u-1', 'foo baz');
+        expect(document.getElementById('u-1')?.textContent).toBe('foo baz ');
+    });
+
+    it('saves changed text after a short wait when focus leaves with no click', () => {
+        renderUtterance();
+        const editor = openAndType('foo baz');
+
+        act(() => editor.blur());
+        act(() => { jest.advanceTimersByTime(400); });
+
+        expect(document.querySelector('textarea')).toBeNull();
+        expect(mockEditUtterance).toHaveBeenCalledWith('u-1', 'foo baz');
+    });
+
+    it('commits when Tab leaves the last control of the editor box', () => {
+        renderUtterance();
+        const editor = openAndType('foo baz');
+        const buttons = document.getElementById('u-1')!.querySelectorAll('button');
+        const lastButton = buttons[buttons.length - 1];
+
+        // Tab from the textarea to the first button: still inside the box.
+        act(() => buttons[0].focus());
+        act(() => { jest.advanceTimersByTime(400); });
+        expect(document.querySelector('textarea')).not.toBeNull();
+
+        // Tab out of the last button, onto the page.
+        act(() => lastButton.focus());
+        act(() => lastButton.blur());
+        act(() => { jest.advanceTimersByTime(400); });
+
+        expect(document.querySelector('textarea')).toBeNull();
+        expect(mockEditUtterance).toHaveBeenCalledWith('u-1', 'foo baz');
+        expect(editor).not.toBeInTheDocument();
+    });
+
+    it('stays open when a text field outside takes the focus with no click, as Cmd+F does', () => {
+        const findInput = document.createElement('input');
+        document.body.appendChild(findInput);
+        renderUtterance();
+        const editor = openAndType('foo baz');
+
+        act(() => findInput.focus());
+        expect(document.activeElement).toBe(findInput);
+        act(() => { jest.advanceTimersByTime(400); });
+
+        expect(document.querySelector('textarea')).not.toBeNull();
+        expect(mockEditUtterance).not.toHaveBeenCalled();
+
+        // A click on the page later still commits.
+        fireEvent.click(document.body);
+        expect(document.querySelector('textarea')).toBeNull();
+        expect(mockEditUtterance).toHaveBeenCalledWith('u-1', 'foo baz');
+        findInput.remove();
+    });
+
+    it('cancels the pending commit on a click back into the editor box', () => {
+        renderUtterance();
+        const editor = openAndType('foo baz');
+
+        act(() => editor.blur());
+        fireEvent.click(editor);
+        act(() => { jest.advanceTimersByTime(400); });
+
+        expect(document.querySelector('textarea')).not.toBeNull();
+        expect(mockEditUtterance).not.toHaveBeenCalled();
+    });
+
+    it('closes without a save when nothing changed', () => {
+        renderUtterance();
+        fireEvent.click(document.getElementById('u-1')!);
+
+        act(() => document.querySelector('textarea')!.blur());
+        fireEvent.click(document.body);
+
+        expect(document.querySelector('textarea')).toBeNull();
+        expect(mockEditUtterance).not.toHaveBeenCalled();
+    });
+
+    it('does not commit when focus moves to a control inside the editor', () => {
+        renderUtterance();
+        const editor = openAndType('foo baz');
+        const insideButton = document.getElementById('u-1')!.querySelector('button')!;
+
+        act(() => insideButton.focus());
+        expect(document.activeElement).toBe(insideButton);
+        act(() => { jest.advanceTimersByTime(400); });
+
+        expect(document.querySelector('textarea')).not.toBeNull();
+        expect(mockEditUtterance).not.toHaveBeenCalled();
+    });
+
+    it('does not commit on a pointer press inside the editor that gives no relatedTarget', () => {
+        renderUtterance();
+        const editor = openAndType('foo baz');
+        const clockButton = document.getElementById('u-1')!.querySelectorAll('button')[2];
+
+        // Safari: the button takes no focus, the textarea blurs to the body.
+        fireEvent.pointerDown(clockButton);
+        act(() => editor.blur());
+        act(() => { jest.advanceTimersByTime(400); });
+
+        expect(document.querySelector('textarea')).not.toBeNull();
+        expect(mockEditUtterance).not.toHaveBeenCalled();
+    });
+
+    it('commits on a click outside after a press inside, with no timer between them', () => {
+        renderUtterance();
+        const editor = openAndType('foo baz');
+        const clockButton = document.getElementById('u-1')!.querySelectorAll('button')[2];
+
+        fireEvent.pointerDown(clockButton);
+        fireEvent.pointerUp(clockButton);
+        fireEvent.pointerDown(document.body);
+        act(() => editor.blur());
+        fireEvent.click(document.body);
+
+        expect(document.querySelector('textarea')).toBeNull();
+        expect(mockEditUtterance).toHaveBeenCalledWith('u-1', 'foo baz');
+    });
+
+    it('commits after a short wait when Tab follows a click inside the editor', () => {
+        renderUtterance();
+        const editor = openAndType('foo baz');
+
+        fireEvent.pointerDown(editor);
+        fireEvent.pointerUp(editor);
+        act(() => editor.blur());
+        act(() => { jest.advanceTimersByTime(400); });
+
+        expect(document.querySelector('textarea')).toBeNull();
+        expect(mockEditUtterance).toHaveBeenCalledWith('u-1', 'foo baz');
+    });
+
+    it('does not commit when the window loses focus', () => {
+        renderUtterance();
+        const editor = openAndType('foo baz');
+        editor.focus();
+
+        // The browser blurs the element but keeps it active.
+        fireEvent.blur(editor, { relatedTarget: null });
+        expect(document.activeElement).toBe(editor);
+        act(() => { jest.advanceTimersByTime(400); });
+
+        expect(document.querySelector('textarea')).not.toBeNull();
+        expect(mockEditUtterance).not.toHaveBeenCalled();
+    });
+
+    it('does not run a second commit after Enter closed the editor', () => {
+        renderUtterance();
+        const editor = openAndType('foo baz');
+
+        fireEvent.keyDown(editor, { key: 'Enter' });
+        act(() => editor.blur());
+        fireEvent.click(document.body);
+        act(() => { jest.advanceTimersByTime(400); });
+
+        expect(mockEditUtterance).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('Escape with changed text', () => {
+    const confirm = jest.fn<boolean, [string?]>();
+    beforeEach(() => { window.confirm = confirm; });
+
+    it('asks before it discards and keeps the editor open on a declined confirm', () => {
+        confirm.mockReturnValue(false);
+        renderUtterance();
+        fireEvent.click(document.getElementById('u-1')!);
+        const editor = document.querySelector('textarea')!;
+        fireEvent.change(editor, { target: { value: 'foo baz' } });
+
+        fireEvent.keyDown(editor, { key: 'Escape' });
+
+        expect(confirm).toHaveBeenCalledWith('editing.discardConfirm');
+        expect(document.querySelector('textarea')).toHaveValue('foo baz');
+        expect(mockEditUtterance).not.toHaveBeenCalled();
+    });
+
+    it('discards on an accepted confirm', () => {
+        confirm.mockReturnValue(true);
+        renderUtterance();
+        fireEvent.click(document.getElementById('u-1')!);
+        const editor = document.querySelector('textarea')!;
+        fireEvent.change(editor, { target: { value: 'foo baz' } });
+
+        fireEvent.keyDown(editor, { key: 'Escape' });
+
+        expect(document.querySelector('textarea')).toBeNull();
+        expect(document.getElementById('u-1')?.textContent).toBe('foo bar ');
+        expect(mockEditUtterance).not.toHaveBeenCalled();
+    });
+
+    it('closes without a question when nothing changed', () => {
+        renderUtterance();
+        fireEvent.click(document.getElementById('u-1')!);
+
+        fireEvent.keyDown(document.querySelector('textarea')!, { key: 'Escape' });
+
+        expect(confirm).not.toHaveBeenCalled();
+        expect(document.querySelector('textarea')).toBeNull();
+    });
 });
