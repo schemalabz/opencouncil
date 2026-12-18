@@ -16,6 +16,13 @@ const communities = fs.readFileSync(
   "utf8",
 );
 
+describe("system prompt rules from the 2026-12 Athens budget message", () => {
+  it("keeps a missing vote outcome to itself unless asked", () => {
+    expect(system).toContain("do not remark that it is missing");
+    expect(system).toContain("Only a direct question about the vote gets");
+  });
+});
+
 describe("system prompt rules from the 2026-10 conversation review", () => {
   it("links are copied from tool results, never composed from a name", () => {
     expect(system).toContain("copied, never composed");
