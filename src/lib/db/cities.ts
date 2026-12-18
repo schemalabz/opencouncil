@@ -656,9 +656,10 @@ export async function getAboutPageStats(): Promise<AboutPageStats> {
     try {
         const meetings = releasedMeetingsWhere();
         const [municipalityCount, meetingCount, subjectCount, meetingHours] = await Promise.all([
-            // Count officially supported cities
+            // Count the officially supported municipalities. A region is not one of them:
+            // the pages show this number as "N municipalities".
             prisma.city.count({
-                where: CUSTOMER_CITY_WHERE
+                where: { ...CUSTOMER_CITY_WHERE, authorityType: 'municipality' }
             }),
             prisma.councilMeeting.count({ where: meetings }),
             prisma.subject.count({ where: { councilMeeting: meetings } }),

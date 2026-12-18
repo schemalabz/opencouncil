@@ -18,7 +18,7 @@ import { sortSubjectsByImportance } from '@/lib/utils';
 import { isCustomer } from '@/lib/cityStatus';
 import { PETITION_BLUE, PETITION_DISPLAY_THRESHOLD } from '@/lib/landing/petitions';
 import { CHAT_SURFACE, NOTIS_CHAT } from '@/lib/notis/chat';
-import { authorityKey } from '@/lib/utils/authority';
+import { authorityKey, isRegion } from '@/lib/utils/authority';
 import { getPartyFromRoles, getRoleLabelAt, isActivePartyMember, isRoleActive } from '@/lib/utils/roles';
 import { localizeText } from '@/lib/serbian';
 import { getRealm } from '@/lib/realm.server';
@@ -675,7 +675,7 @@ const NotificationsOGImage = async (locale: string, t: Translator, realm: Realm,
     const [seal, supported] = await Promise.all([
         getImageData(city?.logoImage, SEAL_BOX),
         // The municipalities the picker lists: what the page offers a reader who has not chosen one.
-        city ? null : getAllCitiesMinimalCached(realm).then(cities => cities.filter(c => c.supportsNotifications).length),
+        city ? null : getAllCitiesMinimalCached(realm).then(cities => cities.filter(c => c.supportsNotifications && !isRegion(c)).length),
     ]);
 
     const title = city
