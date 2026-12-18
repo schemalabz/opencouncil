@@ -97,6 +97,18 @@ beforeEach(() => {
   mockSendAutoFixAlert.mockResolvedValue(undefined);
 });
 
+it('preserves Mux and imports the transcript when the date was corrected after skipMux was requested', async () => {
+  const recent = { ...task.councilMeeting, dateTime: new Date(), muxPlaybackId: 'existing' };
+  mockTaskFindUnique.mockResolvedValue({ ...task, councilMeeting: recent });
+  await handleTranscribeResult('task-1', { ...response, muxPlaybackId: null } as never);
+
+  expect(mockRetire).not.toHaveBeenCalled();
+  const { where, data } = mockMeetingUpdate.mock.calls[0][0];
+  expect(where).not.toHaveProperty('muxPlaybackId');
+  expect(data).toEqual({ videoUrl: response.videoUrl, audioUrl: response.audioUrl });
+  expect(mockSpeakerSegmentCreate).toHaveBeenCalled();
+});
+
 it('retires a previous asset before replacing its reference on an archived rerun', async () => {
   const old = { ...task.councilMeeting, dateTime: new Date('2000-01-01'), muxPlaybackId: 'old' };
   mockTaskFindUnique.mockResolvedValue({ ...task, councilMeeting: old });
