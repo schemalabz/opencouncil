@@ -34,10 +34,10 @@ const utterance = {
     speakerSegmentId: 's-1', lastModifiedBy: null,
 } as unknown as Utterance;
 
-function renderUtterance() {
+function renderUtterance(u: Utterance = utterance) {
     return render(
         <TooltipProvider>
-            <UtteranceC utterance={utterance} />
+            <UtteranceC utterance={u} />
         </TooltipProvider>,
     );
 }
@@ -435,5 +435,34 @@ describe('Escape with changed text', () => {
 
         expect(confirm).not.toHaveBeenCalled();
         expect(document.querySelector('textarea')).toBeNull();
+    });
+});
+
+describe('a new utterance prop while the editor is open', () => {
+    function rerenderWith(rerender: ReturnType<typeof render>['rerender'], u: Utterance) {
+        rerender(
+            <TooltipProvider>
+                <UtteranceC utterance={u} />
+            </TooltipProvider>,
+        );
+    }
+
+    it('keeps the text the reviewer typed', () => {
+        const { rerender } = renderUtterance();
+        fireEvent.click(document.getElementById('u-1')!);
+        fireEvent.change(document.querySelector('textarea')!, { target: { value: 'foo baz' } });
+
+        rerenderWith(rerender, { ...utterance });
+
+        expect(document.querySelector('textarea')).toHaveValue('foo baz');
+    });
+
+    it('shows the new text when the reviewer typed nothing yet', () => {
+        const { rerender } = renderUtterance();
+        fireEvent.click(document.getElementById('u-1')!);
+
+        rerenderWith(rerender, { ...utterance, text: 'foo bar, by another reviewer' });
+
+        expect(document.querySelector('textarea')).toHaveValue('foo bar, by another reviewer');
     });
 });

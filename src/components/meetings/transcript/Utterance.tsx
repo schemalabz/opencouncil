@@ -127,6 +127,8 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
     const saveStatusRef = useRef(saveStatus);
     saveStatusRef.current = saveStatus;
     const lastChangeRef = useRef<UtteranceChange | null>(null);
+    const localUtteranceRef = useRef(localUtterance);
+    localUtteranceRef.current = localUtterance;
     // The timestamps the server holds. A save compares against these, not
     // against the ones on screen: a save that a later one overtook never
     // wrote its timestamps, and the screen already shows them.
@@ -164,13 +166,17 @@ const UtteranceC = React.memo(function UtteranceC({ utterance, onUpdate }: Utter
     // Update local state when prop changes. A save that is still running or
     // that failed keeps the reviewer's text: the prop holds the server's old
     // text, and a success writes the new text back into the context itself.
+    // An open editor keeps each field the reviewer changed: the refresh after
+    // mount lands while they type.
     useEffect(() => {
         if (saveStatusRef.current === 'saving' || saveStatusRef.current === 'failed') return;
+        const open = editorOpenRef.current;
+        const before = localUtteranceRef.current;
         savedTimesRef.current = { start: utterance.startTimestamp, end: utterance.endTimestamp };
         setLocalUtterance(utterance);
-        setEditedText(utterance.text);
-        setEditedStartTime(utterance.startTimestamp);
-        setEditedEndTime(utterance.endTimestamp);
+        setEditedText(prev => open && prev !== before.text ? prev : utterance.text);
+        setEditedStartTime(prev => open && prev !== before.startTimestamp ? prev : utterance.startTimestamp);
+        setEditedEndTime(prev => open && prev !== before.endTimestamp ? prev : utterance.endTimestamp);
     }, [utterance]);
 
     useEffect(() => {

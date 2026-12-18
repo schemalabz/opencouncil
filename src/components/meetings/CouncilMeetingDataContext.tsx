@@ -54,6 +54,25 @@ const CouncilMeetingActionsContext = createContext<CouncilMeetingActions | undef
 type CouncilMeetingMeta = Omit<CouncilMeetingDataContext, 'transcript'>;
 const CouncilMeetingMetaContext = createContext<CouncilMeetingMeta | undefined>(undefined);
 
+/**
+ * The payload, with each utterance that the state holds in a newer version
+ * replaced by that version. A segment's own fields come from the payload.
+ */
+function keepNewerUtterances(payload: Transcript, state: Transcript): Transcript {
+    const inState = new Map(state.flatMap(segment => segment.utterances.map(u => [u.id, u] as const)));
+    return payload.map(segment => {
+        let changed = false;
+        const utterances = segment.utterances.map(u => {
+            const held = inState.get(u.id);
+            // A missing date on either side lets the payload win.
+            if (!held || !(new Date(held.updatedAt).getTime() > new Date(u.updatedAt).getTime())) return u;
+            changed = true;
+            return held;
+        });
+        return changed ? { ...segment, utterances } : segment;
+    });
+}
+
 export function CouncilMeetingDataProvider({ children, data }: {
     children: ReactNode,
     data: MeetingData
@@ -63,6 +82,30 @@ export function CouncilMeetingDataProvider({ children, data }: {
     const [speakerTags, setSpeakerTags] = useState(data.speakerTags);
     const [transcript, setTranscript] = useState(data.transcript);
     const [highlights, setHighlights] = useState(data.highlights);
+
+    // The server payload changes after router.refresh(). The state starts
+    // from the first payload and adopts each later one: a payload that
+    // nobody adopts leaves an edit from before the refresh on screen, and the
+    // edit the reviewer saved from another page off it. A save that landed
+    // after the refresh read the database is newer than the payload, so the
+    // state keeps it: `updatedAt` on both sides comes from the server.
+    // Ids of utterances whose deletion the server confirmed. A segment the
+    // server returns can still hold one of them when its request reached the
+    // server before the deletion committed, so we filter them out. A refresh
+    // payload can too.
+    const deletedUtteranceIdsRef = useRef(new Set<string>());
+    const withoutDeletedUtterances = useCallback(<TSegment extends Transcript[number]>(segment: TSegment): TSegment => {
+        const deleted = new Set(segment.utterances.filter(u => deletedUtteranceIdsRef.current.has(u.id)).map(u => u.id));
+        if (deleted.size === 0) return segment;
+        return applyUtteranceDeletions([segment], new Map([[segment.id, deleted]]))[0];
+    }, []);
+
+    useEffect(() => {
+        setTranscript(prev => keepNewerUtterances(data.transcript, prev).map(withoutDeletedUtterances));
+    }, [data.transcript, withoutDeletedUtterances]);
+    useEffect(() => { setSpeakerTags(data.speakerTags); }, [data.speakerTags]);
+    useEffect(() => { setHighlights(data.highlights); }, [data.highlights]);
+
     const speakerTagsMap = useMemo(() => new Map(speakerTags.map(tag => [tag.id, tag])), [speakerTags]);
     const speakerSegmentsMap = useMemo(() => new Map(transcript.map(segment => [segment.id, segment])), [transcript]);
     const highlightsMap = useMemo(() => new Map(highlights.map(h => [h.id, h])), [highlights]);
@@ -141,16 +184,6 @@ export function CouncilMeetingDataProvider({ children, data }: {
         });
         setSpeakerTags(prev => [...prev, newSegment.speakerTag]);
     }, [cityId, meetingId]);
-
-    // Ids of utterances whose deletion the server confirmed. A segment the
-    // server returns can still hold one of them when its request reached the
-    // server before the deletion committed, so we filter them out.
-    const deletedUtteranceIdsRef = useRef(new Set<string>());
-    const withoutDeletedUtterances = useCallback(<TSegment extends Transcript[number]>(segment: TSegment): TSegment => {
-        const deleted = new Set(segment.utterances.filter(u => deletedUtteranceIdsRef.current.has(u.id)).map(u => u.id));
-        if (deleted.size === 0) return segment;
-        return applyUtteranceDeletions([segment], new Map([[segment.id, deleted]]))[0];
-    }, []);
 
     const moveUtterancesToPrevious = useCallback(async (utteranceId: string, currentSegmentId: string) => {
         const result = await moveUtterancesToPreviousSegment(utteranceId, currentSegmentId);

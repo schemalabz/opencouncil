@@ -6,6 +6,8 @@ import type { MeetingData } from '@/lib/getMeetingData';
 
 const passthrough = ({ children }: { children: React.ReactNode }) => children;
 
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
+
 jest.mock('../VideoProvider', () => ({ VideoProvider: passthrough }));
 jest.mock('../options/OptionsContext', () => ({ TranscriptOptionsProvider: passthrough }));
 // Pulls the speaker tag server actions, and with them Prisma.

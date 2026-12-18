@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useMemo, createContext, useContext } from 'react'
+import { useRouter } from 'next/navigation'
 import { BarDataProvider } from '@/components/meetings/bar/BarDataContext';
 import { BarHighlightProvider } from '@/components/meetings/bar/BarHighlightContext';
 import { BarModeProvider } from '@/components/meetings/bar/PlaybackBar';
@@ -29,6 +30,16 @@ export const useLayout = () => useContext(LayoutContext);
 
 export default function CouncilMeetingWrapper({ meetingData, rights, canCreateHighlights, children }: CouncilMeetingWrapperProps) {
     const [isWide, setIsWide] = useState(false);
+    const router = useRouter();
+    const editsAllowed = rights.includes('admin');
+
+    // On a return to the meeting (back, or a prefetched link) the client
+    // router serves the layout from its cache, with the transcript as it was
+    // before the reviewer's last edits. Only a reviewer can have such edits,
+    // so only a reviewer pays for the second fetch.
+    useEffect(() => {
+        if (editsAllowed) router.refresh();
+    }, [editsAllowed, router]);
 
     const memoizedUtterances = useMemo(() => {
         return meetingData.transcript.map((u) => u.utterances).flat()

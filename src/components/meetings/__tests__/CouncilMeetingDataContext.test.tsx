@@ -241,3 +241,132 @@ describe('deleteUtterances', () => {
         expect(utteranceIds()).toEqual(['u-2']);
     });
 });
+
+describe('a new server payload', () => {
+    it('replaces the transcript that the first payload seeded', () => {
+        const { rerender } = render(
+            <CouncilMeetingDataProvider data={data}>
+                <Harness />
+            </CouncilMeetingDataProvider>,
+        );
+        act(() => {
+            actions.updateUtterance('segment-a', 'u-1', { text: 'local edit' });
+        });
+        expect(transcript[0].utterances[0].text).toBe('local edit');
+
+        const refreshed = {
+            ...data,
+            transcript: [
+                {
+                    ...data.transcript[0],
+                    utterances: [
+                        { ...data.transcript[0].utterances[0], text: 'saved on the server' },
+                        data.transcript[0].utterances[1],
+                    ],
+                },
+            ],
+        } as unknown as MeetingData;
+        rerender(
+            <CouncilMeetingDataProvider data={refreshed}>
+                <Harness />
+            </CouncilMeetingDataProvider>,
+        );
+
+        expect(transcript[0].utterances[0].text).toBe('saved on the server');
+    });
+
+    it('keeps an utterance that a save wrote after the payload was read', () => {
+        const at = (iso: string) => new Date(iso);
+        const seeded = {
+            ...data,
+            transcript: [{
+                ...data.transcript[0],
+                utterances: data.transcript[0].utterances.map(u => ({ ...u, updatedAt: at('2026-01-01T10:00:00Z') })),
+            }],
+        } as unknown as MeetingData;
+        const { rerender } = render(
+            <CouncilMeetingDataProvider data={seeded}>
+                <Harness />
+            </CouncilMeetingDataProvider>,
+        );
+        act(() => {
+            actions.updateUtterance('segment-a', 'u-1', { text: 'saved at 10:02', updatedAt: at('2026-01-01T10:02:00Z') });
+        });
+
+        // A refresh that read the database at 10:01 carries the old text.
+        const stale = {
+            ...seeded,
+            transcript: [{
+                ...seeded.transcript[0],
+                utterances: [
+                    { ...seeded.transcript[0].utterances[0], text: 'one', updatedAt: at('2026-01-01T10:01:00Z') },
+                    { ...seeded.transcript[0].utterances[1], text: 'two, by another reviewer', updatedAt: at('2026-01-01T10:01:00Z') },
+                ],
+            }],
+        } as unknown as MeetingData;
+        rerender(
+            <CouncilMeetingDataProvider data={stale}>
+                <Harness />
+            </CouncilMeetingDataProvider>,
+        );
+        expect(transcript[0].utterances[0].text).toBe('saved at 10:02');
+        expect(transcript[0].utterances[1].text).toBe('two, by another reviewer');
+
+        // A payload read after the save carries the save, or a later edit.
+        const fresh = {
+            ...stale,
+            transcript: [{
+                ...stale.transcript[0],
+                utterances: [
+                    { ...stale.transcript[0].utterances[0], text: 'edited again at 10:03', updatedAt: at('2026-01-01T10:03:00Z') },
+                    stale.transcript[0].utterances[1],
+                ],
+            }],
+        } as unknown as MeetingData;
+        rerender(
+            <CouncilMeetingDataProvider data={fresh}>
+                <Harness />
+            </CouncilMeetingDataProvider>,
+        );
+        expect(transcript[0].utterances[0].text).toBe('edited again at 10:03');
+    });
+
+    it('keeps a confirmed deletion out of a payload that still holds the utterance', async () => {
+        global.fetch = jest.fn().mockResolvedValue({ ok: true });
+        const { rerender } = render(
+            <CouncilMeetingDataProvider data={data}>
+                <Harness />
+            </CouncilMeetingDataProvider>,
+        );
+        await act(async () => {
+            await actions.deleteUtterances(['u-1']);
+        });
+
+        // The refresh read the database before the deletion committed.
+        rerender(
+            <CouncilMeetingDataProvider data={{ ...data, transcript: [{ ...data.transcript[0] }] } as MeetingData}>
+                <Harness />
+            </CouncilMeetingDataProvider>,
+        );
+
+        expect(utteranceIds()).toEqual(['u-2']);
+    });
+
+    it('keeps the state when the parent re-renders with the same payload', () => {
+        const { rerender } = render(
+            <CouncilMeetingDataProvider data={data}>
+                <Harness />
+            </CouncilMeetingDataProvider>,
+        );
+        act(() => {
+            actions.updateUtterance('segment-a', 'u-1', { text: 'local edit' });
+        });
+        rerender(
+            <CouncilMeetingDataProvider data={data}>
+                <Harness />
+            </CouncilMeetingDataProvider>,
+        );
+
+        expect(transcript[0].utterances[0].text).toBe('local edit');
+    });
+});
