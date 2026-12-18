@@ -551,7 +551,6 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                                         center={location.coordinates ? [location.coordinates.x, location.coordinates.y] : undefined}
                                         zoom={15}
                                         features={mapFeatures}
-                                        animateRotation={false}
                                     />
                                 </div>
                                 </MountOnVisible>

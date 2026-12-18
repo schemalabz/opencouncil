@@ -50,7 +50,6 @@ interface MapProps {
     authorityType: AuthorityType
     center?: [number, number] // Longitude, latitude coordinates
     zoom?: number
-    animateRotation?: boolean
     pitch?: number
     /** Base style URL; defaults to DEFAULT_MAP_STYLE. Change it (with a remount) to switch basemaps. */
     mapStyle?: string
@@ -76,7 +75,6 @@ interface MapProps {
     zoomPadding?: number | { top: number; bottom: number; left: number; right: number }
 }
 
-const ANIMATE_ROTATION_SPEED = 1000;
 const CLICK_TOLERANCE_PX = 6;
 
 const guessCenterFromFeatures = (features: MapFeature[]): [number, number] => {
@@ -90,7 +88,6 @@ const Map = memo(function Map({
     className,
     center = undefined,
     zoom = 10,
-    animateRotation = true,
     pitch = 45,
     mapStyle = DEFAULT_MAP_STYLE,
     features = [],
@@ -114,7 +111,6 @@ const Map = memo(function Map({
     const map = useRef<mapboxgl.Map | null>(null)
     const popup = useRef<mapboxgl.Popup | null>(null)
     const popupRoot = useRef<ReturnType<typeof createRoot> | null>(null)
-    const animationFrame = useRef<number | null>(null)
     const featuresRef = useRef(features)
     const isInitialized = useRef(false)
     const [mapReady, setMapReady] = useState(false)
@@ -139,12 +135,6 @@ const Map = memo(function Map({
         return guessCenterFromFeatures(features);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []); // Empty dependency array - only calculate once
-
-    const rotateCamera = useCallback((timestamp: number) => {
-        if (!map.current) return
-        map.current.rotateTo((timestamp / ANIMATE_ROTATION_SPEED) % 360, { duration: 0 })
-        animationFrame.current = requestAnimationFrame(rotateCamera)
-    }, [])
 
     // Put every layer back to its data-driven paint and forget the hovered feature.
     const resetHoverPaint = useCallback(() => {
@@ -465,10 +455,6 @@ const Map = memo(function Map({
             setMapReady(true);
             if (map.current) onMapReady?.(map.current);
 
-            if (animateRotation) {
-                animationFrame.current = requestAnimationFrame(rotateCamera);
-            }
-
             // Initialize source and layers
             map.current?.addSource('features', {
                 type: 'geojson',
@@ -653,9 +639,6 @@ const Map = memo(function Map({
         });
 
         return () => {
-            if (animationFrame.current) {
-                cancelAnimationFrame(animationFrame.current);
-            }
             if (popupRoot.current) {
                 popupRoot.current.unmount();
             }
@@ -1111,7 +1094,6 @@ const Map = memo(function Map({
         prevProps.authorityType === nextProps.authorityType &&
         prevProps.center === nextProps.center &&
         prevProps.zoom === nextProps.zoom &&
-        prevProps.animateRotation === nextProps.animateRotation &&
         prevProps.pitch === nextProps.pitch &&
         prevProps.editingMode === nextProps.editingMode &&
         prevProps.showStreetLabels === nextProps.showStreetLabels &&

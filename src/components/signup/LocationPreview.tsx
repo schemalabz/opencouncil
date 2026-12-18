@@ -168,7 +168,6 @@ function FullMap({ city, locations }: { city: CityWithGeometry; locations: Locat
                 features={features}
                 center={view.center}
                 zoom={view.zoom}
-                animateRotation={false}
                 pitch={0}
                 zoomToGeometry={zoomTarget}
                 zoomPadding={80}

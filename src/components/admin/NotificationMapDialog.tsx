@@ -179,7 +179,6 @@ export function NotificationMapDialog({
                             features={mapFeatures}
                             center={mapCenter}
                             zoom={13}
-                            animateRotation={false}
                             pitch={0}
                         />
                     )}

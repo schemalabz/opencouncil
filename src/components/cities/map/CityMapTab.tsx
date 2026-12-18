@@ -225,7 +225,6 @@ export function CityMapTab({
                         center={center}
                         zoom={INITIAL_ZOOM}
                         pitch={0}
-                        animateRotation={false}
                         features={features}
                         onMapReady={handleMapReady}
                         zoomToGeometry={geometry}

@@ -134,7 +134,6 @@ export function MeetingMap() {
                 features={features}
                 center={city.geometry ? undefined : fallbackView.center}
                 zoom={city.geometry ? undefined : fallbackView.zoom}
-                animateRotation={false}
                 zoomToGeometry={city.geometry}
                 zoomPadding={isMobile ? 40 : 120}
                 onMapReady={handleMapReady}
