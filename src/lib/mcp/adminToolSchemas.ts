@@ -99,7 +99,7 @@ const citySettingFields = {
 export const updateCityToolInput = z.object({
     cityId: cityIdSchema,
     status: z.literal('demo').optional().meta({ description: 'Publish a pending city as a public demo, or leave a demo unchanged. Supported cities are refused. Send separately from geojson.' }),
-    geojson: z.string().min(1).optional().meta({ description: 'The complete verified municipal boundary GeoJSON text, not a URL. '
+    geojson: z.string().min(1).optional().meta({ description: 'The complete verified boundary GeoJSON text of the municipality, or of the whole region for a region, not a URL. '
         + 'Use WGS84 [longitude, latitude] coordinates. Accepts Polygon, MultiPolygon, Feature or FeatureCollection; '
         + 'polygonal features are combined and non-polygonal features ignored. Replaces the existing boundary. Send separately from status.' }),
     ...z.object(citySettingFields).partial().shape,
