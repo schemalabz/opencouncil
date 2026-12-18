@@ -6,7 +6,11 @@
             "timestamps": "Horodatages",
             "useCurrent": "Utiliser l'actuel",
             "setStartTime": "Définir à l'horodatage actuel de la vidéo ([)",
-            "setEndTime": "Définir à l'horodatage actuel de la vidéo (])"
+            "setEndTime": "Définir à l'horodatage actuel de la vidéo (])",
+            "saving": "Enregistrement…",
+            "saved": "Enregistré",
+            "notSaved": "Non enregistré",
+            "retry": "Réessayer"
         },
         "contextMenu": {
             "copyText": "Copier le texte",
