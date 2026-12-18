@@ -190,11 +190,22 @@ automatically.
    id + listing are cached in Valkey, so meetings sharing a channel cost one lookup per run.
 3. Asks Claude to match each meeting to a single video. The matcher **refuses to match a video
    that appears to cover more than one council meeting** (e.g. a combined Λογοδοσία + Τακτική
-   Συνεδρίαση stream) — those are handled manually.
-4. On a confident single match (`confidence ≥ 0.8`): calls the internal transcribe path and posts
-   a "Livestream auto-matched" Discord alert (in addition to the standard transcribe "started"
-   alert). On a multi-meeting detection: posts a "needs manual handling" alert **once**,
-   deduplicated via a Valkey marker (`oc:livestream:multi-alert:{cityId}:{meetingId}`).
+   Συνεδρίαση stream).
+4. A council often streams two or three sittings of one evening in one video, and the title names
+   only one of them. The titles do not say which case it is. So the run **never starts a sitting
+   whose body has another sitting on the same day** in the city. The run counts every sitting that
+   takes place and is recorded: also one that has no agenda yet, and one that already has a
+   transcription.
+5. On a confident single match (`confidence ≥ 0.8`) for a body with one sitting on that day: calls
+   the internal transcribe path and posts a "Livestream auto-matched" Discord alert (in addition to
+   the standard transcribe "started" alert).
+6. On a confident match for a body with more sittings on that day, and on a multi-meeting
+   detection: starts nothing, and posts a "needs manual handling" alert that names the sittings.
+   The alert goes out **once per body and day**, deduplicated via a Valkey marker
+   (`oc:livestream:multi-alert:{cityId}:{meetingId}`, with the id of the first sitting of the day).
+   After the alert, the run does not ask the matcher again for the sittings of that day.
+
+The check is in the cron only. An admin can start a transcription from any video.
 
 **Requirements:**
 - `YOUTUBE_API_KEY` (Google Cloud, "YouTube Data API v3"). When unset, the cron no-ops.

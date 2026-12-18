@@ -926,11 +926,6 @@ export async function sendLivestreamMatchedAlert(data: {
 }
 
 /**
- * Send admin alert when the poll-livestreams cron found a video that appears to
- * cover MORE THAN ONE council meeting (e.g. a combined λογοδοσία + τακτική stream).
- * These are handled manually — fired once per meeting (dedup via Valkey at the call site).
- */
-/**
  * Posted when the poller gives up on a matched video after exhausting its automatic attempts.
  *
  * Carries the distinct failure messages rather than only the latest, because the shape of that set is
@@ -1043,20 +1038,33 @@ export async function sendLivestreamMatcherFailingAlert(meetings: LivestreamMatc
     });
 }
 
+/**
+ * Send admin alert when the poll-livestreams cron found a video that may be the recording of
+ * MORE THAN ONE council meeting (e.g. a combined λογοδοσία + τακτική stream), or a video of a
+ * body that has more than one sitting on the day. The poller starts none of them.
+ * Fired once per day of sittings (dedup via Valkey at the call site).
+ */
 export async function sendLivestreamMultipleMeetingsAlert(data: {
     cityId: string;
     cityName: string;
-    meetingId: string;
-    meetingName: string;
     channelUrl: string;
-    videoUrl?: string;
+    video?: { url: string; title: string };
+    /** The sittings that the video may hold, in time order. */
+    meetings: { meetingId: string; meetingName: string }[];
     reasoning: string;
 }): Promise<void> {
-    const meetingAdminUrl = await meetingUrl(data, '/admin');
+    const meetingLines = await Promise.all(data.meetings.map(async m => {
+        const adminUrl = await meetingUrl({ cityId: data.cityId, meetingId: m.meetingId }, '/admin');
+        return `- [${truncateField(m.meetingName, 100)}](${adminUrl})`;
+    }));
 
     await sendAdminAlert({
         title: `⚠️ Livestream needs manual handling - ${data.cityId}`,
-        description: `A candidate video appears to cover multiple meetings for ${data.meetingId}`,
+        description: data.meetings.length > 1
+            ? `This body has ${data.meetings.length} meetings on one day. One video often holds all of them, so the poller does not start a transcription on such a day. ` +
+              `Wait for the last stream to end. Then start each meeting from the admin panel: from its own video, or from its part of the shared video.`
+            : `The video appears to be the recording of more than one meeting, so the poller did not start a transcription. ` +
+              `Cut the video and start the transcription from the admin panel.`,
         color: 0xf39c12, // Yellow/orange
         fields: [
             {
@@ -1065,13 +1073,13 @@ export async function sendLivestreamMultipleMeetingsAlert(data: {
                 inline: true,
             },
             {
-                name: 'Meeting',
-                value: data.meetingName,
+                name: data.meetings.length > 1 ? 'Meetings' : 'Meeting',
+                value: truncateField(meetingLines.join('\n')),
                 inline: false,
             },
-            ...(data.videoUrl ? [{
+            ...(data.video ? [{
                 name: 'Candidate Video',
-                value: data.videoUrl,
+                value: `[${truncateField(data.video.title, 256)}](${data.video.url})`,
                 inline: false,
             }] : []),
             {
@@ -1082,11 +1090,6 @@ export async function sendLivestreamMultipleMeetingsAlert(data: {
             {
                 name: 'Reasoning',
                 value: truncateField(data.reasoning),
-                inline: false,
-            },
-            {
-                name: 'Admin Panel',
-                value: `[Open Meeting Admin](${meetingAdminUrl})`,
                 inline: false,
             },
         ],
