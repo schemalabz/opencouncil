@@ -54,6 +54,25 @@ const CouncilMeetingActionsContext = createContext<CouncilMeetingActions | undef
 type CouncilMeetingMeta = Omit<CouncilMeetingDataContext, 'transcript'>;
 const CouncilMeetingMetaContext = createContext<CouncilMeetingMeta | undefined>(undefined);
 
+/**
+ * The payload, with each utterance that the state holds in a newer version
+ * replaced by that version. A segment's own fields come from the payload.
+ */
+function keepNewerUtterances(payload: Transcript, state: Transcript): Transcript {
+    const inState = new Map(state.flatMap(segment => segment.utterances.map(u => [u.id, u] as const)));
+    return payload.map(segment => {
+        let changed = false;
+        const utterances = segment.utterances.map(u => {
+            const held = inState.get(u.id);
+            // A missing date on either side lets the payload win.
+            if (!held || !(new Date(held.updatedAt).getTime() > new Date(u.updatedAt).getTime())) return u;
+            changed = true;
+            return held;
+        });
+        return changed ? { ...segment, utterances } : segment;
+    });
+}
+
 export function CouncilMeetingDataProvider({ children, data }: {
     children: ReactNode,
     data: MeetingData
@@ -63,6 +82,19 @@ export function CouncilMeetingDataProvider({ children, data }: {
     const [speakerTags, setSpeakerTags] = useState(data.speakerTags);
     const [transcript, setTranscript] = useState(data.transcript);
     const [highlights, setHighlights] = useState(data.highlights);
+
+    // The server payload changes after router.refresh(). The state starts
+    // from the first payload and adopts each later one: a payload that
+    // nobody adopts leaves an edit from before the refresh on screen, and the
+    // edit the reviewer saved from another page off it. A save that landed
+    // after the refresh read the database is newer than the payload, so the
+    // state keeps it: `updatedAt` on both sides comes from the server.
+    useEffect(() => {
+        setTranscript(prev => keepNewerUtterances(data.transcript, prev));
+    }, [data.transcript]);
+    useEffect(() => { setSpeakerTags(data.speakerTags); }, [data.speakerTags]);
+    useEffect(() => { setHighlights(data.highlights); }, [data.highlights]);
+
     const speakerTagsMap = useMemo(() => new Map(speakerTags.map(tag => [tag.id, tag])), [speakerTags]);
     const speakerSegmentsMap = useMemo(() => new Map(transcript.map(segment => [segment.id, segment])), [transcript]);
     const highlightsMap = useMemo(() => new Map(highlights.map(h => [h.id, h])), [highlights]);
