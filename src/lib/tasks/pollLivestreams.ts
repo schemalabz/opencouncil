@@ -12,12 +12,15 @@ import { claimAlertWindow } from "../cache/alertWindow";
 import { requestTranscribeInternal } from "./transcribeInternal";
 import { sendLivestreamMatchedAlert, sendLivestreamMatcherFailingAlert, sendLivestreamMultipleMeetingsAlert, sendLivestreamRetriesExhaustedAlert, type LivestreamMatcherFailure } from "../discord";
 import type { MeetingKind } from "@prisma/client";
-import { meetingLabelInCity } from "@/lib/meetingName";
+import { localCalendarDate } from "@/lib/formatters/time";
+import { meetingLabel, meetingLabelInCity } from "@/lib/meetingName";
 import { PUBLIC_RECORDING_WHERE, TAKES_PLACE_WHERE } from "@/lib/meetingLifecycleRules";
 import { CUSTOMER_CITY_WHERE } from "@/lib/cityStatus";
 
 /** ±12h around a meeting's scheduled time — the window in which its livestream appears. */
 const WINDOW_MS = 12 * 60 * 60 * 1000;
+/** How far outside the window another sitting of a candidate's calendar day can be. */
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** Only auto-trigger transcription at/above this match confidence; below → treat as no match. */
 const MATCH_CONFIDENCE_THRESHOLD = 0.8;
 /** Safety cap on transcriptions triggered per cron invocation. */
@@ -251,6 +254,11 @@ async function recordMatcherOutcome(
  * transcribe is succeeded or in flight (a failed-only meeting is retried, up to
  * MAX_AUTO_TRANSCRIBE_ATTEMPTS attempts on the same video).
  *
+ * A council often streams two or three sittings of one evening in one video, and the title names
+ * only one of them (#579). The titles do not say which case it is, so the run never starts a
+ * sitting whose body has another sitting on the same day. It asks for a human once per day
+ * instead, when the matcher finds a video for one of them.
+ *
  * Called by the poll-livestreams cron. Pass { dryRun: true } to log decisions without
  * triggering transcription or posting alerts.
  */
@@ -343,6 +351,34 @@ export async function pollLivestreamsForRecentMeetings(
         return { ...empty, candidates: 0 };
     }
 
+    // Every sitting of a candidate's body around the window, candidate or not: a sitting that is
+    // already transcribed, or has no agenda yet, still shares the day with a candidate.
+    const bodySittings = await prisma.councilMeeting.findMany({
+        where: {
+            administrativeBodyId: { in: [...new Set(candidates.flatMap(m => m.administrativeBodyId ?? []))] },
+            dateTime: { gte: new Date(windowStart.getTime() - DAY_MS), lte: new Date(windowEnd.getTime() + DAY_MS) },
+            ...TAKES_PLACE_WHERE,
+            ...PUBLIC_RECORDING_WHERE,
+        },
+        select: {
+            id: true, administrativeBodyId: true, dateTime: true,
+            name: true, name_en: true, kind: true, urgent: true, sessionNumber: true,
+            administrativeBody: { select: { name: true, name_en: true } },
+        },
+        orderBy: { dateTime: 'asc' },
+    });
+
+    /** The sittings of the meeting's body on its calendar day in the city, the meeting among them, in time order. */
+    function sittingsOfDay(meeting: (typeof candidates)[number]) {
+        const timezone = meeting.city.timezone;
+        const day = localCalendarDate(meeting.dateTime, timezone);
+        const others = bodySittings.filter(m =>
+            m.id !== meeting.id &&
+            m.administrativeBodyId === meeting.administrativeBodyId &&
+            localCalendarDate(m.dateTime, timezone) === day);
+        return [meeting, ...others].sort((a, b) => a.dateTime.getTime() - b.dateTime.getTime());
+    }
+
     // Resolve + list videos once per distinct channel (quota-friendly).
     const channelVideos = new Map<string, YouTubeVideo[]>();
     const channelErrors = new Map<string, string>();
@@ -378,8 +414,20 @@ export async function pollLivestreamsForRecentMeetings(
         const channelUrl = meeting.administrativeBody!.youtubeChannelUrl!;
         let matcherAnswered = false;
         let matcherFailure: string | undefined;
+        const sittings = sittingsOfDay(meeting);
+        const sharesDay = sittings.length > 1;
+        // One alert for the sittings of a day, so its key names the first of them.
+        const multiAlertKey = `oc:livestream:multi-alert:${cityId}:${sittings[0].id}`;
 
         try {
+            // The alert for this day is out and nothing starts by itself, so the matcher has no
+            // more to say.
+            if (sharesDay && !dryRun && await cacheHas(multiAlertKey)) {
+                multipleMeetings++;
+                results.push({ cityId, meetingId, decision: 'multiple_meetings', action: 'alerted_multiple_skipped' });
+                continue;
+            }
+
             const videos = plausibleRecordings(meeting.dateTime, await getChannelVideos(channelUrl));
             const decision = await matchMeetingToVideo(
                 {
@@ -401,11 +449,9 @@ export async function pollLivestreamsForRecentMeetings(
                 ? videos.find(v => v.videoId === decision.videoId)
                 : undefined;
 
-            if (
-                decision.decision === 'match' &&
-                matchedVideo &&
-                decision.confidence >= MATCH_CONFIDENCE_THRESHOLD
-            ) {
+            const confident = decision.decision === 'match' && decision.confidence >= MATCH_CONFIDENCE_THRESHOLD;
+
+            if (confident && matchedVideo && !sharesDay) {
                 const videoUrl = watchUrl(matchedVideo.videoId);
                 const attempts = transcribeFailures.get(meetingKey(cityId, meetingId)) ?? 0;
 
@@ -483,31 +529,33 @@ export async function pollLivestreamsForRecentMeetings(
                 }
 
                 results.push({ cityId, meetingId, decision: 'match', videoId: matchedVideo.videoId, confidence: decision.confidence, action: 'transcribe_triggered' });
-            } else if (decision.decision === 'multiple_meetings') {
+            } else if ((confident && matchedVideo) || decision.decision === 'multiple_meetings') {
+                // The matcher says that the video holds more than one meeting, or the video is
+                // of a body that has another sitting on this day.
                 multipleMeetings++;
-                const dedupKey = `oc:livestream:multi-alert:${cityId}:${meetingId}`;
-                const alreadyAlerted = await cacheHas(dedupKey);
+                const base = { cityId, meetingId, decision: decision.decision, videoId: decision.videoId, confidence: decision.confidence };
 
                 if (dryRun) {
-                    results.push({ cityId, meetingId, decision: 'multiple_meetings', videoId: decision.videoId, action: 'dry_run' });
-                } else if (alreadyAlerted) {
-                    results.push({ cityId, meetingId, decision: 'multiple_meetings', videoId: decision.videoId, action: 'alerted_multiple_skipped' });
+                    results.push({ ...base, action: 'dry_run' });
+                } else if (await cacheHas(multiAlertKey)) {
+                    results.push({ ...base, action: 'alerted_multiple_skipped' });
                 } else {
-                    const videoUrl = matchedVideo ? watchUrl(matchedVideo.videoId) : undefined;
                     await sendLivestreamMultipleMeetingsAlert({
                         cityId,
                         cityName: meeting.city.name,
-                        meetingId,
-                        meetingName: meetingLabelInCity(meeting, 'el'),
                         channelUrl,
-                        videoUrl,
+                        video: matchedVideo && { url: watchUrl(matchedVideo.videoId), title: matchedVideo.title },
+                        meetings: sittings.map(m => ({
+                            meetingId: m.id,
+                            meetingName: meetingLabel(m, 'el', meeting.city.timezone),
+                        })),
                         reasoning: decision.reasoning,
                     });
                     // Marked once the send has settled. Note this is not proof of delivery: the
                     // webhook transport logs an HTTP or network failure without rejecting, so a
                     // dropped alert still suppresses its repeats for the marker's lifetime.
-                    await cacheSetJSON(dedupKey, 1, ALERT_DEDUP_TTL_SECONDS);
-                    results.push({ cityId, meetingId, decision: 'multiple_meetings', videoId: decision.videoId, action: 'alerted_multiple' });
+                    await cacheSetJSON(multiAlertKey, 1, ALERT_DEDUP_TTL_SECONDS);
+                    results.push({ ...base, action: 'alerted_multiple' });
                 }
             } else {
                 // no_match, or a match below the confidence threshold → retry next run.

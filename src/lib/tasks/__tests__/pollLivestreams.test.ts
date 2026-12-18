@@ -72,8 +72,9 @@ function meeting(overrides: Record<string, unknown> = {}) {
         name: '21η Τακτική Συνεδρίαση 10/06/2026',
         name_en: '21st Regular Council Session',
         dateTime: new Date('2026-06-10T18:00:00Z'),
+        administrativeBodyId: 'council',
         administrativeBody: { name: 'Δημοτικό Συμβούλιο', youtubeChannelUrl: CHANNEL },
-        city: { name: 'Athens' },
+        city: { name: 'Athens', timezone: 'Europe/Athens' },
         subjects: [{ name: 'Subject A' }, { name: 'Subject B' }],
         ...overrides,
     };
@@ -525,7 +526,7 @@ describe('pollLivestreamsForRecentMeetings', () => {
     it('resolves + lists each channel only once across meetings sharing it', async () => {
         mockMeetingFindMany.mockResolvedValue([
             meeting({ id: 'm1' }),
-            meeting({ id: 'm2', name: '22η Ειδική Συνεδρίαση 18/06/2026' }),
+            meeting({ id: 'm2', name: '22η Ειδική Συνεδρίαση 18/06/2026', administrativeBodyId: 'committee' }),
         ]);
         mockTaskFindMany.mockResolvedValue([
             { councilMeetingId: 'm1', cityId: 'athens', type: 'processAgenda', status: 'succeeded' },
@@ -681,5 +682,127 @@ describe('pollLivestreamsForRecentMeetings', () => {
         expect(mockCacheIncrWindow).not.toHaveBeenCalled();
         expect(mockCacheDelete).not.toHaveBeenCalled();
         expect(mockFailingAlert).not.toHaveBeenCalled();
+    });
+});
+
+describe('a body with more than one sitting on a day (#579)', () => {
+    const special = () => meeting({ id: 'm1', name: 'Ειδική Συνεδρίαση Λογοδοσίας', dateTime: new Date('2026-06-10T15:00:00Z') });
+    const regular = () => meeting({ id: 'm2', name: '21η Τακτική Συνεδρίαση', dateTime: new Date('2026-06-10T16:00:00Z') });
+    const bothReady = () => taskRows([...processAgendaDone('m1'), ...processAgendaDone('m2')]);
+    const confidentMatch = () => aiDecision({ decision: 'match', videoId: 'v1', confidence: 0.95, reasoning: 'aligned' });
+
+    it('starts no sitting, and names every sitting of the day in one alert', async () => {
+        mockMeetingFindMany.mockResolvedValue([regular(), special()]);
+        bothReady();
+        confidentMatch();
+        // The marker is there once the first sitting has written it.
+        mockCacheHas.mockImplementation(async () => mockCacheSetJSON.mock.calls.length > 0);
+
+        const summary = await pollLivestreamsForRecentMeetings();
+
+        expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+        expect(mockMultiAlert).toHaveBeenCalledTimes(1);
+        expect(mockMultiAlert.mock.calls[0][0]).toMatchObject({
+            video: { url: 'https://www.youtube.com/watch?v=v1', title: VIDEO.title },
+            meetings: [expect.objectContaining({ meetingId: 'm1' }), expect.objectContaining({ meetingId: 'm2' })],
+        });
+        expect(mockCacheSetJSON).toHaveBeenCalledWith('oc:livestream:multi-alert:athens:m1', 1, expect.any(Number));
+        expect(summary.results.map(r => r.action)).toEqual(['alerted_multiple', 'alerted_multiple_skipped']);
+        expect(summary.multipleMeetings).toBe(2);
+    });
+
+    it('does not ask the matcher again once the alert of the day is out', async () => {
+        mockMeetingFindMany.mockResolvedValue([regular(), special()]);
+        bothReady();
+        mockCacheHas.mockImplementation(async (key: string) => key === 'oc:livestream:multi-alert:athens:m1');
+
+        const summary = await pollLivestreamsForRecentMeetings();
+
+        expect(mockAiChat).not.toHaveBeenCalled();
+        expect(mockMultiAlert).not.toHaveBeenCalled();
+        expect(summary.results.map(r => r.action)).toEqual(['alerted_multiple_skipped', 'alerted_multiple_skipped']);
+    });
+
+    it('counts a sitting that is not a candidate: one that already has a transcription', async () => {
+        mockMeetingFindMany.mockResolvedValue([regular(), special()]);
+        taskRows([
+            ...processAgendaDone('m2'),
+            ...processAgendaDone('m1'),
+            { councilMeetingId: 'm1', cityId: 'athens', type: 'transcribe', status: 'succeeded' },
+        ]);
+        confidentMatch();
+
+        const summary = await pollLivestreamsForRecentMeetings();
+
+        expect(summary.candidates).toBe(1);
+        expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+        expect(mockMultiAlert).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for the sittings of the candidate bodies a day around the window, cancelled ones left out', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        taskRows(processAgendaDone());
+        confidentMatch();
+        const before = Date.now();
+
+        await pollLivestreamsForRecentMeetings();
+
+        const where = mockMeetingFindMany.mock.calls[1][0].where;
+        expect(where.administrativeBodyId).toEqual({ in: ['council'] });
+        expect(before - where.dateTime.gte.getTime()).toBeGreaterThanOrEqual(36 * 3_600_000);
+        expect(where.dateTime.lte.getTime() - before).toBeGreaterThanOrEqual(36 * 3_600_000);
+        expect(where.scheduleStatus).toBeDefined();
+        expect(where.noRecording).toBe(false);
+    });
+
+    it('starts a sitting when the other sitting of its body is on another day in the city', async () => {
+        mockMeetingFindMany.mockResolvedValue([
+            // 22:30 UTC on 10 June is 01:30 on 11 June in Athens; 20:30 UTC is still 10 June.
+            meeting({ id: 'm1', dateTime: new Date('2026-06-10T22:30:00Z') }),
+            meeting({ id: 'm2', dateTime: new Date('2026-06-10T20:30:00Z') }),
+        ]);
+        taskRows(processAgendaDone('m1'));
+        confidentMatch();
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockRequestTranscribeInternal).toHaveBeenCalledWith('https://www.youtube.com/watch?v=v1', 'm1', 'athens');
+        expect(mockMultiAlert).not.toHaveBeenCalled();
+    });
+
+    it('starts a sitting when the other meeting of the day is of another body', async () => {
+        mockMeetingFindMany.mockResolvedValue([
+            regular(),
+            meeting({ id: 'c1', administrativeBodyId: 'committee', dateTime: new Date('2026-06-10T09:00:00Z') }),
+        ]);
+        taskRows(processAgendaDone('m2'));
+        confidentMatch();
+
+        await pollLivestreamsForRecentMeetings();
+
+        expect(mockRequestTranscribeInternal).toHaveBeenCalledWith('https://www.youtube.com/watch?v=v1', 'm2', 'athens');
+    });
+
+    it('stays silent while the matcher finds no video for the sittings', async () => {
+        mockMeetingFindMany.mockResolvedValue([regular(), special()]);
+        bothReady();
+        aiDecision({ decision: 'no_match', videoId: null, confidence: 0.9, reasoning: 'not yet' });
+
+        const summary = await pollLivestreamsForRecentMeetings();
+
+        expect(mockMultiAlert).not.toHaveBeenCalled();
+        expect(summary.skipped).toBe(2);
+    });
+
+    it('sends no alert in a dry run', async () => {
+        mockMeetingFindMany.mockResolvedValue([regular(), special()]);
+        bothReady();
+        confidentMatch();
+
+        const summary = await pollLivestreamsForRecentMeetings({ dryRun: true });
+
+        expect(mockMultiAlert).not.toHaveBeenCalled();
+        expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+        expect(summary.results.map(r => r.action)).toEqual(['dry_run', 'dry_run']);
     });
 });
