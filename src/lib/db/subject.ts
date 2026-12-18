@@ -9,6 +9,7 @@ import {
     Prisma,
     Realm,
     AdministrativeBodyType,
+    AuthorityType,
 } from '@prisma/client';
 import { PersonWithRelations } from '@/lib/db/people';
 import { extractUtteranceIds } from '@/lib/utils/references';
@@ -22,6 +23,7 @@ import { getContributionCount } from '@/lib/utils';
 import { roleWithRelationsInclude } from './types/roles';
 import { subjectDecisionSelect, type SubjectDecision } from './types/decision';
 import { subjectHighlightsInclude, type SubjectHighlight } from './types/highlight';
+import { cityAnchorSql } from './cityGeometrySql';
 // Import from the leaf (not the `../cache` barrel, which re-exports cache/queries → auth → env
 // and would drag that heavy server-only chain into this widely-imported module).
 import { createCache } from '../cache/index';
@@ -37,7 +39,7 @@ const LANDING_SUBJECTS_TTL = 900; // 15 min
 export const landingSubjectsTag = (realm: Realm) => `realm:${realm}:landing-subjects`;
 /** The shape of a cached subject row. Bump it when the row's fields change, so a deployment whose
  *  cache namespace is not build-keyed never serves rows of the previous shape for a TTL. */
-const LANDING_ROW_VERSION = 'v3';
+const LANDING_ROW_VERSION = 'v4';
 
 /** Deterministic cache-key fragment for a filter set (arrays sorted so order can't split keys). */
 function subjectFilterKey(f: MapSubjectFilters): string {
@@ -297,6 +299,8 @@ export type MapSubjectRow = {
     cityName: string;
     nameMunicipality: string;
     logoImage: string | null;
+    /** municipality or region: the map draws the subjects of a region with their own marker */
+    authorityType: AuthorityType;
     /** IANA timezone of the city, so meeting dates render in the city's local day */
     cityTimezone: string;
     councilMeetingId: string;
@@ -326,14 +330,15 @@ type SubjectRowBase = Omit<GeneralSubjectRow, 'descriptionPreview' | 'descriptio
  *  shows one. */
 export type HotSubjectRow = SubjectRowBase & { description: string };
 
-/** A municipality's non-located subjects + its centroid, for the "general subjects" marker.
- *  Carries the city's display fields (name/genitive/logo) so the client renders straight from the
- *  row instead of re-joining against the loaded city list. */
+/** A municipality's or region's non-located subjects + its map anchor, for the "general
+ *  subjects" marker. Carries the city's display fields (name/genitive/logo) so the client renders
+ *  straight from the row instead of re-joining against the loaded city list. */
 export type GeneralCityRow = {
     cityId: string;
     cityName: string;
     /** genitive municipality form, e.g. "Δήμος Χαλανδρίου" */
     nameMunicipality: string;
+    authorityType: AuthorityType;
     logoImage: string | null;
     lng: number;
     lat: number;
@@ -352,7 +357,7 @@ const mapSubjectInclude = {
             administrativeBody: { select: { name: true, name_en: true, type: true } },
             // City display fields travel on every row so the client needn't reconcile against
             // the loaded city list (Subject reaches City only through councilMeeting).
-            city: { select: { name: true, name_municipality: true, logoImage: true, timezone: true } },
+            city: { select: { name: true, name_municipality: true, authorityType: true, logoImage: true, timezone: true } },
         },
     },
     topic: { select: { name: true, name_en: true, colorHex: true, icon: true } },
@@ -429,6 +434,7 @@ function toSubjectRowBase(s: MapSubjectPayload, discussionSeconds: Map<string, n
         cityName: s.councilMeeting.city.name,
         nameMunicipality: s.councilMeeting.city.name_municipality,
         logoImage: s.councilMeeting.city.logoImage,
+        authorityType: s.councilMeeting.city.authorityType,
         cityTimezone: s.councilMeeting.city.timezone,
         councilMeetingId: s.councilMeetingId,
         meetingDate: s.councilMeeting?.dateTime?.toISOString(),
@@ -534,12 +540,12 @@ export async function getGeneralSubjects(realm: Realm, filters: MapSubjectFilter
         else byCity.set(s.cityId, [s]);
     }
 
-    // One centroid per city (PostGIS; City geometry is SRID 4326 → ST_X=lng, ST_Y=lat).
-    // The city's display fields ride on the subject rows (see mapSubjectInclude).
+    // One anchor per city, by the rule the map cities use (PostGIS; City geometry is SRID 4326 →
+    // ST_X=lng, ST_Y=lat). The city's display fields ride on the subject rows (see mapSubjectInclude).
     const centroids = await prisma.$queryRaw<{ id: string; lng: number; lat: number }[]>`
         SELECT id,
-               ST_X(ST_Centroid(geometry)) AS lng,
-               ST_Y(ST_Centroid(geometry)) AS lat
+               ST_X(${cityAnchorSql()}) AS lng,
+               ST_Y(${cityAnchorSql()}) AS lat
         FROM "City"
         WHERE id IN (${Prisma.join([...byCity.keys()])}) AND geometry IS NOT NULL
     `;
@@ -556,6 +562,7 @@ export async function getGeneralSubjects(realm: Realm, filters: MapSubjectFilter
                 cityId,
                 cityName: rows[0].cityName,
                 nameMunicipality: rows[0].nameMunicipality,
+                authorityType: rows[0].authorityType,
                 logoImage: rows[0].logoImage,
                 lng: Number(c.lng),
                 lat: Number(c.lat),
