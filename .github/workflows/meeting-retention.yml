@@ -1,0 +1,41 @@
+name: Meeting recording retention
+on:
+  schedule:
+    - cron: '17 3 1 * *'
+
+permissions: {}
+concurrency: meeting-recording-retention
+
+jobs:
+  cleanup:
+    if: github.repository == 'schemalabz/opencouncil' && vars.MEETING_RETENTION_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Process archived meetings
+        env:
+          ENDPOINT: ${{ vars.MEETING_RETENTION_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        shell: node {0}
+        run: |
+          const { ENDPOINT, CRON_SECRET } = process.env;
+          async function run() {
+            const url = new URL(ENDPOINT);
+            if (url.protocol !== 'https:' || !CRON_SECRET) throw Error('Invalid retention configuration');
+            url.search = 'dryRun=false';
+            let failures = 0;
+            while (true) {
+              const response = await fetch(url, {
+                method: 'POST', redirect: 'error', signal: AbortSignal.timeout(75000),
+                headers: { Authorization: 'Bearer ' + CRON_SECRET },
+              });
+              if (!response.ok) throw Error('Cleanup returned ' + response.status);
+              const { checked, cleared, failed, start, next } = await response.json();
+              console.log({ checked, cleared, failed });
+              failures += failed;
+              if (next === null) break;
+              url.search = new URLSearchParams({ dryRun: 'false', start, cityId: next.cityId, id: next.id });
+            }
+            if (failures) throw Error(failures + ' meeting(s) need review');
+          }
+          run().catch(error => { console.error(error.message); process.exitCode = 1; });

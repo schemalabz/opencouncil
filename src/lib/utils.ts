@@ -3,7 +3,6 @@ import { SubjectWithRelations } from "./db/subject";
 // @ts-ignore
 import { default as greekKlitiki } from "greek-name-klitiki";
 import { Transcript } from "./db/transcript";
-import { VideoIcon, AudioLines, FileText, Ban, LucideIcon } from "lucide-react";
 import { rankSubjects } from "./ranking/subjects";
 
 // Export time formatters from the new location
@@ -419,46 +418,9 @@ export function relevanceScore(target: string, query: string): number {
   return 0;
 }
 
-/**
- * Get media type information for a meeting
- * Returns the type of media available with label and icon component
- */
-export function getMeetingMediaType(meeting: {
-  videoUrl?: string | null;
-  audioUrl?: string | null;
-  muxPlaybackId?: string | null;
-  agendaUrl?: string | null;
-  subjects?: any[];
-}): { label: string; icon: LucideIcon } {
-  // Video state - if there's a video and mux playback id
-  if (meeting.videoUrl && meeting.muxPlaybackId && !meeting.videoUrl.endsWith('mp3')) {
-    return {
-      label: "Bίντεο",
-      icon: VideoIcon
-    };
-  }
-
-  // Audio state - if there's audio and mux playback id
-  if (meeting.audioUrl && meeting.muxPlaybackId) {
-    return {
-      label: "Ήχος",
-      icon: AudioLines
-    };
-  }
-
-  // Agenda state - if there's an agenda and at least one subject but no media
-  if (meeting.agendaUrl && meeting.subjects && meeting.subjects.length > 0 && !meeting.muxPlaybackId) {
-    return {
-      label: "Διάταξη",
-      icon: FileText
-    };
-  }
-
-  // Empty state - default case
-  return {
-    label: "Κενή",
-    icon: Ban
-  };
+export function getMeetingMediaType(meeting: { videoUrl: string | null; audioUrl: string | null }) {
+  if (meeting.videoUrl && !/\.(?:mp3|m4a|wav|aac)(?:[?#]|$)/i.test(meeting.videoUrl)) return 'withVideo';
+  return meeting.audioUrl || meeting.videoUrl ? 'withAudio' : null;
 }
 
 /**

@@ -1,5 +1,10 @@
 /** @jest-environment node */
 
+const mockRetire = jest.fn();
+jest.mock('../../muxCleanup', () => ({
+  retireMeetingAsset: (...args: unknown[]) => mockRetire(...args),
+}));
+
 const mockRequestFixTranscriptInternal = jest.fn();
 const mockRequestFixTranscript = jest.fn();
 const mockSendAutoFixAlert = jest.fn();
@@ -90,6 +95,31 @@ beforeEach(() => {
   mockSpeakerSegmentCreate.mockResolvedValue({ id: 'segment-1' });
   mockRequestFixTranscriptInternal.mockResolvedValue({ id: 'fix-task-1' });
   mockSendAutoFixAlert.mockResolvedValue(undefined);
+});
+
+it('preserves Mux and imports the transcript when the date was corrected after skipMux was requested', async () => {
+  const recent = { ...task.councilMeeting, dateTime: new Date(), muxPlaybackId: 'existing' };
+  mockTaskFindUnique.mockResolvedValue({ ...task, councilMeeting: recent });
+  await handleTranscribeResult('task-1', { ...response, muxPlaybackId: null } as never);
+
+  expect(mockRetire).not.toHaveBeenCalled();
+  const { where, data } = mockMeetingUpdate.mock.calls[0][0];
+  expect(where).not.toHaveProperty('muxPlaybackId');
+  expect(data).toEqual({ videoUrl: response.videoUrl, audioUrl: response.audioUrl });
+  expect(mockSpeakerSegmentCreate).toHaveBeenCalled();
+});
+
+it('retires a previous asset before replacing its reference on an archived rerun', async () => {
+  const old = { ...task.councilMeeting, dateTime: new Date('2000-01-01'), muxPlaybackId: 'old' };
+  mockTaskFindUnique.mockResolvedValue({ ...task, councilMeeting: old });
+  await handleTranscribeResult('task-1', { ...response, muxPlaybackId: null } as never);
+  expect(mockRetire).toHaveBeenCalledWith(
+    { cityId: CITY_ID, id: MEETING_ID, muxPlaybackId: 'old' }, expect.any(Date), false);
+  expect(mockRetire.mock.invocationCallOrder[0]).toBeLessThan(mockMeetingUpdate.mock.invocationCallOrder[0]);
+  expect(mockMeetingUpdate.mock.calls[0][0].where.muxPlaybackId).toBeNull();
+  expect(mockMeetingUpdate.mock.calls[0][0].data).toMatchObject({
+    videoUrl: response.videoUrl, audioUrl: response.audioUrl, muxPlaybackId: null,
+  });
 });
 
 describe('handleTranscribeResult — fixTranscript auto-chain', () => {

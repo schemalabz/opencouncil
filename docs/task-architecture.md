@@ -362,6 +362,45 @@ The `TaskStatus` component (`src/components/meetings/admin/TaskStatus.tsx`) prov
 
 This approach provides clear feedback, prevents user confusion, and handles both idempotent and non-idempotent tasks appropriately.
 
+### Monthly meeting recording cleanup
+
+The player uses the original recording once the meeting is strictly older than
+one calendar year in UTC. February 29 clamps to February 28. Deploy the worker
+with `skipMux` support first. Apply the `MuxRetirement` migration before deploying
+the app. Configure the app's server-only `MUX_TOKEN_ID`
+and `MUX_TOKEN_SECRET` in the same Mux environment as the worker, with video
+read and write permissions. Never use production credentials for previews.
+Transcription callbacks can retire a previous asset even when cron is disabled.
+
+`POST /api/cron/cleanup-meeting-assets` requires the existing `CRON_SECRET`
+bearer token. It defaults to a dry run. Only `?dryRun=false` enables deletion.
+Check the dry run first. A page returns `checked`, `cleared`, `failed`, the
+fixed run timestamp `start` and a `next` cursor. To continue, pass `start` and
+the cursor's `cityId` and `id` as query parameters until `next` is null.
+Each request starts up to ten meetings and stops starting work after 20 seconds.
+Review the per-meeting logs for failures even on HTTP 200.
+
+To enable automatic runs, configure the upstream repository's Actions secret
+`CRON_SECRET` to match the app and set `MEETING_RETENTION_URL` to the trusted
+production HTTPS endpoint including the path above. The scheduled workflow
+runs at 03:17 UTC on the first of each month. It follows the cursor and reports
+partial failure after the last page. Verify the first scheduled run in Actions
+and against the Mux asset list. Do not configure a second scheduler.
+
+Only assets referenced by archived meetings are considered. A highlight or
+recent meeting keeps its asset, and only archived references are detached.
+The asset lock serializes deletion attempts. Before deletion, the app commits
+the verified asset ID, playback IDs and a hash of the Mux token ID to the private
+MuxRetirement table. It checks references again under the lock. Clearing the
+meeting references and removing the recovery record share one transaction.
+
+If the remote deletion succeeds but the database commit fails, the next run
+or transcription callback can finish that transaction. A playback 404 alone
+never clears a reference. The app requires a matching recovery record for the
+same token ID and a separate 404 for the recorded asset. A token rotation or
+an unrecorded deletion requires manual verification of the Mux environment
+and asset history. Retry a failed page with the same start and cursor.
+
 ## 7. Error Handling
 
 -   If the initial `fetch` call from the Next.js app to the task server fails, the task status is immediately set to `"failed"`.

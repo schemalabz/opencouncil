@@ -455,6 +455,13 @@ model Person {
   @@index([cityId])
 }
 
+/// Verified playback aliases retained only while a Mux deletion is pending.
+model MuxRetirement {
+  assetId     String   @id
+  playbackIds String[]
+  tokenHash   String
+}
+
 model CouncilMeeting {
   id        String   @default(cuid())
   name      String?  // legacy, written by nothing; read only when kind is null (lib/meetingName.ts)

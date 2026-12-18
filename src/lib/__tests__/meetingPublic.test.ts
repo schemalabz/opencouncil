@@ -22,6 +22,13 @@ const row = {
     administrativeBody: { name: 'Δημοτικό Συμβούλιο', name_en: 'Municipal Council', place: 'Δημαρχείο Χανίων' },
 };
 
+it('returns the playable original after Mux cleanup', () => {
+    const videoUrl = 'https://example.org/original.mp4';
+    const payload = toPublicApiMeeting({ ...row, videoUrl, muxPlaybackId: null },
+        { timezone: 'Europe/Athens', postponedFromDate: null });
+    expect(payload).toMatchObject({ videoUrl, muxPlaybackId: null });
+});
+
 describe('public meeting projections', () => {
     it('gives the API the labels, the titles, the place and the original date, and never the id of a linked meeting', () => {
         const payload = toPublicApiMeeting(row, { timezone: 'Europe/Athens', postponedFromDate: new Date('2026-03-12T16:00:00Z') });

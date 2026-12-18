@@ -1,4 +1,6 @@
 import "server-only";
+import { retentionCutoff } from '../meetingRetention';
+import { retireMeetingAsset } from '../muxCleanup';
 import { TranscribeResult } from "../apiTypes";
 import { CouncilMeeting, SpeakerSegment } from "@prisma/client";
 import { Utterance as ApiUtterance } from "../apiTypes";
@@ -88,7 +90,16 @@ export async function handleTranscribeResult(taskId: string, response: Transcrib
 
     const existingSegmentsCount = task.councilMeeting.speakerSegments.length;
 
-    await updateMeetingVideo(task.councilMeeting, videoUrl, audioUrl, muxPlaybackId);
+    // A rerun can precede the scheduled cleanup. Keep the old reference on failure.
+    const previous = task.councilMeeting;
+    const cutoff = retentionCutoff(new Date());
+    if (muxPlaybackId === null && previous.muxPlaybackId && previous.dateTime < cutoff) {
+        const { cityId, id } = previous;
+        await retireMeetingAsset({ cityId, id, muxPlaybackId: previous.muxPlaybackId }, cutoff, false);
+    }
+    // A date correction after skipMux was requested can make the meeting recent again.
+    const preserveMux = muxPlaybackId === null && previous.dateTime >= cutoff;
+    await updateMeetingVideo(previous, videoUrl, audioUrl, preserveMux ? undefined : muxPlaybackId);
 
     // Pre-compute speaker segments and utterance mappings before transaction
     // This reduces time spent inside the transaction
@@ -340,9 +351,10 @@ let getSpeakerSegmentsFromUtterances = (utterances: ApiUtterance[]): SpeakerSegm
     return speakerSegments;
 }
 
-let updateMeetingVideo = async (meeting: CouncilMeeting, videoUrl: string, audioUrl: string, muxPlaybackId: string) => {
+let updateMeetingVideo = async (meeting: CouncilMeeting, videoUrl: string, audioUrl: string, muxPlaybackId?: string | null) => {
     const updatedMeeting = await prisma.councilMeeting.update({
         where: {
+            ...(muxPlaybackId === null && { muxPlaybackId: null }),
             cityId_id: {
                 cityId: meeting.cityId,
                 id: meeting.id
@@ -351,7 +363,7 @@ let updateMeetingVideo = async (meeting: CouncilMeeting, videoUrl: string, audio
         data: {
             videoUrl,
             audioUrl,
-            muxPlaybackId
+            ...(muxPlaybackId !== undefined && { muxPlaybackId })
         }
     });
 
