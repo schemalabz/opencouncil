@@ -33,6 +33,10 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const stallLines = (child: Child) => child.stdout().split('\n').filter(line => line.startsWith('[stall] '));
 const isStall = (entry: Export) => entry.scopes.includes(STALL_SCOPE);
 
+// The fixture lists its threads from /proc, and the watchdog reads the process and
+// thread lines from /proc: only Linux has it. The watchdog itself also runs without it.
+const itOnLinux = process.platform === 'linux' ? it : it.skip;
+
 interface Alert { content: string; stdout: string }
 
 /** A local webhook that keeps each body, with the stdout of the child when it arrived. */
@@ -53,7 +57,7 @@ async function startWebhook(stdout: () => string): Promise<{ server: Server; url
 }
 
 describe('the stall watchdog, off by default', () => {
-    it('starts no thread and writes no [stall] line', async () => {
+    itOnLinux('starts no thread and writes no [stall] line', async () => {
         const { child, port } = await startListening({});
         try {
             const threads = (await get(port, '/threads')).body.split(',');
@@ -114,7 +118,7 @@ describe('the stall watchdog, with an endless loop in a request handler', () => 
         expect(stallLines(child!)).toContainEqual('[stall] requests in flight: 1 listed, oldest first; 0 more in flight that did not fit the table');
     });
 
-    it('names the main thread as the top thread, and the function in the stack', () => {
+    itOnLinux('names the main thread as the top thread, and the function in the stack', () => {
         const threads = stallLines(child!).filter(line => line.startsWith('[stall] thread '));
         expect(threads[0]).toMatch(/^\[stall\] thread \d+ \(MainThread, main\) R user \d+ system \d+$/);
         expect(stallLines(child!)).toContainEqual(expect.stringMatching(/^\[stall\] {3}at spinInHandler \(.*stall-watchdog\.fixture\.cjs:\d+:\d+\)$/));
@@ -129,7 +133,7 @@ describe('the stall watchdog, with an endless loop in a request handler', () => 
         expect(stallRecords().every(record => record.severityNumber === 17 && /^\d{19}$/.test(record.timeUnixNano ?? ''))).toBe(true);
     });
 
-    it('sends the requests before it reads /proc, and the threads before the stack step starts', () => {
+    itOnLinux('sends the requests before it reads /proc, and the threads before the stack step starts', () => {
         const deliveries = receiver.exports.filter(isStall).map(entry => entry.records.map(record => String(value(record.body))));
         expect(deliveries[0][0]).toMatch(/^\[stall\] detected: /);
         expect(deliveries[0][deliveries[0].length - 1]).toMatch(/^\[stall\] requests in flight: /);
@@ -179,7 +183,7 @@ describe('the stall watchdog, with a block that ends', () => {
 });
 
 describe('the stall watchdog, without a token and with a webhook URL that is not valid', () => {
-    it('stays on, and says that the requests are not recorded', async () => {
+    itOnLinux('stays on, and says that the requests are not recorded', async () => {
         const { child, port } = await startListening({
             STALL_WATCHDOG: '1',
             STALL_WATCHDOG_THRESHOLD_MS: '1000',
@@ -199,7 +203,7 @@ describe('the stall watchdog, without a token and with a webhook URL that is not
 });
 
 describe('the stall watchdog, with a native call that the inspector cannot interrupt', () => {
-    it('writes "did not pause", and the main thread goes on without a pause when the call returns', async () => {
+    itOnLinux('writes "did not pause", and the main thread goes on without a pause when the call returns', async () => {
         const { child, port } = await startListening({ STALL_WATCHDOG: '1', STALL_WATCHDOG_THRESHOLD_MS: '1000' });
         try {
             await sleep(ARM_MS);
@@ -221,7 +225,7 @@ describe('the stall watchdog, with a native call that the inspector cannot inter
 });
 
 describe('the stall watchdog, with a busy but healthy process', () => {
-    it('writes no report, and a SIGTERM ends the process without a [stall] line', async () => {
+    itOnLinux('writes no report, and a SIGTERM ends the process without a [stall] line', async () => {
         const { child, port } = await startListening({ STALL_WATCHDOG: '1', STALL_WATCHDOG_THRESHOLD_MS: '3000' });
         try {
             expect((await get(port, '/threads')).body.split(',')).toContain('stall-watchdog');
