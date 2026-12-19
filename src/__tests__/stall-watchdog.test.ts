@@ -208,9 +208,8 @@ describe('the stall watchdog, with a native call that the inspector cannot inter
         try {
             await sleep(ARM_MS);
             // Detection after 1-2 s, the thread sample takes 2 s, the pause waits 5 s: the call
-            // must last more than 9 s. The fixture sizes it from a short sample, which a
-            // loaded runner makes too short, so the request asks for much more.
-            await get(port, '/native?ms=18000');
+            // must last more than 9 s. The rest is for a loaded runner that delays the watchdog.
+            await get(port, '/native?ms=14000');
             await waitFor(() => stallLines(child).some(line => line.startsWith('[stall] recovered after')), 10_000);
             // A pause that came now would hold this request.
             expect((await get(port, '/threads')).status).toBe(200);
