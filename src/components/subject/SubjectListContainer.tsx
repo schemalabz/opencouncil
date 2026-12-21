@@ -175,7 +175,7 @@ export function SubjectListContainer({
       // shrink and regrow when this skeleton hands over to the caller's.
       <div className="flex flex-col gap-4">
         {Array.from({ length: Math.max(subjects.length, 1) }).map((_, i) => (
-          <Skeleton key={i} className="h-[136px] w-full rounded-lg" />
+          <Skeleton key={i} className="h-[190px] w-full rounded-2xl sm:h-[150px]" />
         ))}
       </div>
     ) : (

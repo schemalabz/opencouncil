@@ -23,10 +23,9 @@ interface HotTopicLeadProps {
  *
  * It sits inside the same list as the rows below rather than in a card of its
  * own: the ranking is one sequence, and lifting the leader into a separate
- * container would read as two lists that happen to be adjacent. It carries its
- * illustration the same way they do, filling the entry. Its scrim is dark where
- * theirs are light: the entry the page is claiming matters reads as the primary
- * block of the list, and inverting it is what says "this one is open".
+ * container would read as two lists that happen to be adjacent. Its illustration
+ * fills the entry, where a row's is a small picture: that is what says "this one
+ * is open".
  */
 export function HotTopicLead({ card, rank, cityId, timezone, locale }: HotTopicLeadProps) {
     const t = useTranslations('cityOverview');
@@ -42,14 +41,14 @@ export function HotTopicLead({ card, rank, cityId, timezone, locale }: HotTopicL
                 <span className="absolute inset-0 z-0" aria-hidden>
                     <SubjectImage subjectId={subject.id} alt="" topic={subject.topic} />
                 </span>
-                {/* The open entry inverts: a dark scrim where the rows carry a light one,
-                    so the entry the page is claiming matters reads as the primary block
-                    of the list and its picture comes through at full strength. */}
-                <span className="absolute inset-0 z-0 bg-black/65" aria-hidden />
+                {/* The scrim opens only to the right of the text column, which ends at 36rem
+                    of the card (its max width, the rank and the padding). A narrower card
+                    never reaches that stop, so its scrim stays dark. */}
+                <span className="absolute inset-0 z-0 bg-black/65 sm:bg-transparent sm:bg-linear-to-r/srgb sm:from-black/80 sm:via-black/65 sm:via-[length:36rem] sm:to-black/20" aria-hidden />
                 <div className="relative z-10 flex items-start gap-3">
                     <HotTopicRank rank={rank} className="pt-1 text-white/60" />
 
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 sm:max-w-[32rem]">
                         {/* The topic names the leader only, so it sits inside the leader's own
                             column. As a band across the container top it read as a heading for
                             the whole ranking — seven subjects under one topic. */}
@@ -70,7 +69,7 @@ export function HotTopicLead({ card, rank, cityId, timezone, locale }: HotTopicL
                         <HotTopicFacts card={card} timezone={timezone} locale={locale} size="md" inverted />
 
                         {description && (
-                            <p className="mt-2.5 max-w-[68ch] text-sm leading-relaxed text-white/85 line-clamp-2">
+                            <p className="mt-2.5 text-sm leading-relaxed text-white/85 line-clamp-2">
                                 {description}
                             </p>
                         )}
@@ -89,8 +88,8 @@ export function HotTopicLead({ card, rank, cityId, timezone, locale }: HotTopicL
                     </div>
 
                     {/* The debate time keeps its own column where there is width for one. */}
-                    <div className="hidden shrink-0 pl-2 sm:block">
-                        <span className="text-sm font-bold tabular-nums text-white">
+                    <div className="ml-auto hidden shrink-0 pl-2 sm:block">
+                        <span className="rounded-full bg-black/60 px-2.5 py-1 text-sm font-bold tabular-nums text-white">
                             {t('discussionMinutes', { minutes: stats.minutes })}
                         </span>
                     </div>

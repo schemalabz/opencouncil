@@ -79,13 +79,9 @@ export function HotTopicFacts({ card, timezone, locale, size, inverted = false }
 /**
  * One subject below the leader.
  *
- * The subject's illustration fills the row, faded almost out by a scrim in the
- * card's own colour: the row keeps its dark text on a light surface, and the
- * picture reads as a tint behind it. The row used to draw a tinted band as wide
- * a fraction of itself as the subject's debate time was of the longest in the
- * list; the illustration now occupies that same strip, and two washes behind
- * one line of text read as noise. The debate time is the figure at the row's
- * end.
+ * The subject's illustration is a small picture at the start of the row, with the
+ * topic on its corner, and the text is on the plain card. The debate time, which
+ * the list is ranked on, is the figure at the row's end.
  *
  * No avatars here — they would put a handful of full person records per row into
  * the payload for a list that is read as a ranking, not as a set of profiles.
@@ -98,34 +94,30 @@ export function HotTopicRow({ card, rank, timezone, locale, onOpen }: HotTopicRo
         <button
             type="button"
             onClick={onOpen}
-            className="group relative flex w-full items-center gap-3 overflow-hidden border-t border-border px-4 py-3 text-left"
+            className="group flex w-full items-center gap-2.5 border-t border-border px-4 py-3 text-left transition-colors hover:bg-muted/50 sm:gap-3"
         >
-            <span className="absolute inset-0 z-0" aria-hidden>
-                <SubjectImage subjectId={subject.id} alt="" topic={subject.topic} />
+            <HotTopicRank rank={rank} />
+            <span className="relative block h-12 w-14 shrink-0 overflow-hidden rounded-[8px] sm:h-14 sm:w-[84px]" aria-hidden>
+                <SubjectImage
+                    subjectId={subject.id}
+                    alt=""
+                    topic={subject.topic}
+                    className="transition-transform duration-500 motion-safe:group-hover:scale-[1.06]"
+                />
+                <TopicIcon
+                    color={subject.topic?.colorHex}
+                    icon={subject.topic?.icon}
+                    size="sm"
+                    className="absolute bottom-1 left-1"
+                />
             </span>
-            {/* The scrim is what keeps the text legible against every image the model
-                draws, bright or dark: one wash in the card's own colour, rather than
-                an opacity on the image, which would wash the light images out and
-                leave the dark ones opaque. It thins on hover, which is the row's only
-                affordance now that it carries no hover tint of its own. */}
-            <span
-                className="absolute inset-0 z-0 bg-card/80 transition-colors duration-200 group-hover:bg-card/70"
-                aria-hidden
-            />
-            <HotTopicRank rank={rank} className="relative z-10" />
-            <TopicIcon
-                color={subject.topic?.colorHex}
-                icon={subject.topic?.icon}
-                size="sm"
-                className="relative z-10"
-            />
-            <span className="relative z-10 min-w-0 flex-1">
+            <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 text-[15px] leading-snug sm:block sm:truncate">
                     {localizeText(subject.name, locale)}
                 </span>
                 <HotTopicFacts card={card} timezone={timezone} locale={locale} size="sm" />
             </span>
-            <span className="relative z-10 hidden shrink-0 text-sm font-bold tabular-nums sm:block">
+            <span className="hidden shrink-0 text-sm font-bold tabular-nums sm:block">
                 {t('discussionMinutes', { minutes: stats.minutes })}
             </span>
         </button>
