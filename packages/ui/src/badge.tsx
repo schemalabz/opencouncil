@@ -36,7 +36,7 @@ export interface BadgeProps
 function Badge({ className, variant, asChild = false, ...props }: BadgeProps) {
   const Comp = asChild ? Slot : "span"
   return (
-    <Comp className={cn(badgeVariants({ variant }), className)} {...props} />
+    <Comp data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props} />
   )
 }
 
