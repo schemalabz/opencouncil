@@ -1,0 +1,202 @@
+/*
+ * The look of the back office.
+ *
+ * Every rule hangs off [data-admin-shell], which the admin layout renders, and
+ * is matched from <html>: dialogs, sheets and menus are portaled to <body>,
+ * outside the shell, and have to wear the same clothes. Public pages never
+ * match, so nothing here can reach them.
+ *
+ * The rules target the `data-slot` of a primitive together with the utility
+ * that draws its default look (`[data-slot='badge'].bg-primary`). `cn` drops
+ * that utility when a call site passes its own, so an instance that chose a
+ * colour or a padding keeps it.
+ */
+
+html:has([data-admin-shell]) {
+    --radius: 0.625rem;
+    --border: 30 9% 90%;
+    --input: 30 8% 86%;
+    --muted: 40 14% 96.5%;
+    --secondary: 40 14% 95%;
+    --muted-foreground: 25 5% 42%;
+    --ring: 24 9.8% 10%;
+    --sidebar-background: 40 20% 97%;
+    --sidebar-foreground: 24 6% 32%;
+    --sidebar-accent: 34 14% 92.5%;
+    --sidebar-accent-foreground: 24 9.8% 10%;
+    --sidebar-border: 30 9% 90%;
+    --chart-1: 24 100% 50%;
+
+    /* The brand face ships one weight. Without this the browser smears it into a
+       fake bold; hierarchy comes from size and colour instead. */
+    font-synthesis-weight: none;
+}
+
+/* The face widens "." and "," to a full figure in tabular style: list markers
+   read as "1 ." without this. */
+html:has([data-admin-shell]) li::marker {
+    font-variant-numeric: normal;
+}
+
+/* With no fake bold, emphasis in quiet copy is the full ink. */
+html:has([data-admin-shell]) :is(strong, [role='dialog'] .font-semibold) {
+    color: hsl(var(--foreground));
+}
+
+/* The site-wide h2 is 24px and centred, and unlayered, so no utility on a
+   heading could win against it. Hand admin headings back to their utilities. */
+html:has([data-admin-shell]) h2:not(.prose h2) {
+    font-size: revert-layer;
+    line-height: revert-layer;
+    text-align: revert-layer;
+}
+
+html:has([data-admin-shell]) a:hover:where([data-slot='button'], [data-sidebar]) {
+    text-decoration: none;
+}
+
+/* Sidebar: part of the paper the page sheet lies on. */
+html:has([data-admin-shell]) [data-sidebar='sidebar'].bg-white {
+    background: transparent;
+}
+
+/* Cards: one hairline. The public card's gradient frame, which lights up on
+   hover, says "open me" — these are containers, not links. */
+html:has([data-admin-shell]) [data-slot='card'] {
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.75rem;
+    box-shadow: none;
+}
+html:has([data-admin-shell]) [data-slot='card-frame'] {
+    padding: 0;
+    background: none;
+    animation: none !important;
+}
+html:has([data-admin-shell]) [data-slot='card'] [data-slot='card'] {
+    border-radius: 0.5rem;
+}
+html:has([data-admin-shell]) [data-slot='card-title'].text-2xl {
+    font-size: 1.0625rem;
+    line-height: 1.5rem;
+    letter-spacing: -0.005em;
+}
+/* These rules win over every utility, so each skips the side that a call site sets itself. */
+html:has([data-admin-shell]) :is([data-slot='card-header'], [data-slot='card-content']).p-6 {
+    padding-inline: 1.25rem;
+}
+html:has([data-admin-shell]) [data-slot='card-header'].p-6:not([class*='pt-'], [class*='py-']) {
+    padding-top: 1.125rem;
+}
+html:has([data-admin-shell]) [data-slot='card-header'].p-6:not([class*='pb-'], [class*='py-']) {
+    padding-bottom: 0.875rem;
+}
+html:has([data-admin-shell]) [data-slot='card-content'].p-6:not([class*='pb-'], [class*='py-']) {
+    padding-bottom: 1.25rem;
+}
+
+/* Tables */
+html:has([data-admin-shell]) [data-slot='table-head'].h-12 {
+    height: 2.25rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+html:has([data-admin-shell]) [data-slot='table-head'].px-4 {
+    padding-inline: var(--admin-cell-x, 0.75rem);
+}
+html:has([data-admin-shell]) [data-slot='table-cell'].p-4 {
+    padding-inline: var(--admin-cell-x, 0.75rem);
+}
+html:has([data-admin-shell]) [data-slot='table-cell'].p-4:not([class*='py-']) {
+    padding-block: 0.625rem;
+}
+html:has([data-admin-shell]) [data-slot='table-row'] {
+    border-color: hsl(var(--border) / 0.75);
+}
+
+/* Buttons: ink for the one thing to do; orange is kept for work that waits. */
+html:has([data-admin-shell]) [data-slot='button'].bg-orange {
+    background: hsl(var(--primary));
+    box-shadow: none;
+}
+html:has([data-admin-shell]) [data-slot='button'].bg-orange:hover {
+    background: hsl(24 8% 22%);
+    opacity: 1;
+}
+html:has([data-admin-shell]) [data-slot='button'].bg-accent {
+    background: hsl(var(--secondary));
+    box-shadow: none;
+}
+html:has([data-admin-shell]) [data-slot='button'].bg-background:hover {
+    background: hsl(var(--muted));
+}
+html:has([data-admin-shell]) [data-slot='button'].hover\:bg-background:hover {
+    background: hsl(var(--foreground) / 0.06);
+}
+html:has([data-admin-shell]) [data-slot='button'].h-10:not(.w-10) {
+    height: 2.25rem;
+    padding-block: 0;
+}
+html:has([data-admin-shell]) [data-slot='button'].h-9 {
+    height: 2rem;
+}
+html:has([data-admin-shell]) [data-slot='table-cell'] [data-slot='button'].h-10:not(.w-10) {
+    height: 2rem;
+    padding-inline: 0.75rem;
+}
+/* A red block on every row reads as an alarm. Solid red is for the confirm step. */
+html:has([data-admin-shell]) [data-slot='table-cell'] [data-slot='button'].bg-destructive:not([data-confirm]) {
+    background: transparent;
+    color: var(--color-red-700);
+}
+html:has([data-admin-shell]) [data-slot='table-cell'] [data-slot='button'].bg-destructive:not([data-confirm]):hover {
+    background: var(--color-red-50);
+}
+
+/* Badges: tinted, not filled. */
+html:has([data-admin-shell]) [data-slot='badge'] {
+    padding-inline: 0.5rem;
+}
+html:has([data-admin-shell]) [data-slot='badge']:not(.whitespace-normal) {
+    white-space: nowrap;
+}
+html:has([data-admin-shell]) [data-slot='badge'].bg-primary {
+    background: hsl(var(--primary) / 0.08);
+    color: hsl(var(--foreground));
+}
+html:has([data-admin-shell]) [data-slot='badge'].bg-destructive {
+    background: var(--color-red-50);
+    color: var(--color-red-700);
+}
+
+/* Fields */
+html:has([data-admin-shell]) input:is(.h-10),
+html:has([data-admin-shell]) button[role='combobox'].h-10 {
+    height: 2.25rem;
+}
+html:has([data-admin-shell]) :is(input, textarea, button[role='combobox']):not([type='checkbox']):focus-visible {
+    border-color: hsl(var(--foreground) / 0.4);
+    box-shadow: 0 0 0 3px hsl(var(--foreground) / 0.08);
+}
+
+/* Dialogs centre their content on the public site. Here they hold forms. */
+html:has([data-admin-shell]) [role='dialog'].justify-items-center {
+    justify-items: stretch;
+    text-align: left;
+}
+
+/* Progress: one thin green line, the colour of finished work everywhere. */
+html:has([data-admin-shell]) [role='progressbar'].h-4 {
+    height: 0.375rem;
+}
+html:has([data-admin-shell]) [role='progressbar'] > .bg-primary {
+    background: var(--color-green-600);
+}
+
+/* A wide table scrolls inside its card on a small screen instead of crushing its columns. */
+@layer components {
+    @media (max-width: 1023px) {
+        html:has([data-admin-shell]) [data-slot='table'] {
+            min-width: 44rem;
+        }
+    }
+}
