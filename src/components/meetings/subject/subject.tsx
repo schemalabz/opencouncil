@@ -12,7 +12,6 @@ import { DecisionDocumentSheet } from "@/components/meetings/decisions/DecisionD
 import { DecisionCard } from "./DecisionCard";
 import { PersonBadge } from "@/components/persons/PersonBadge";
 import { Link } from "@/i18n/routing";
-import { ColorPercentageRing } from "@/components/ui/color-percentage-ring";
 import { cn, sortSubjectsByAgendaIndex, subjectToMapFeature } from "@/lib/utils";
 import { categorizeSubjects } from "@/lib/utils/subjects";
 import { hasExplainPage } from "@/lib/explain/availability";
@@ -28,6 +27,8 @@ import { AIGeneratedBadge } from "@/components/AIGeneratedBadge";
 import { GroupedDiscussionNotice } from "./grouped-discussion-notice";
 import { ContributionCard } from "./ContributionCard";
 import { VotingSection } from "./VotingSection";
+import { DiscussionBand, DiscussionStats } from "./DiscussionStats";
+import { StatementSpeakers } from "./StatementSpeakers";
 import { formatDate, formatRelativeTime } from "@/lib/formatters/time";
 import { calculateVoteResult } from "@/lib/utils/votes";
 import { useTranslations, useLocale } from "next-intl";
@@ -37,7 +38,6 @@ import { useMeetingStage } from "@/components/meetings/stage/useMeetingStage";
 import { PendingNote } from "@/components/meetings/stage/PendingNote";
 import { presentationPendingKind } from "@/lib/meetingPresentation";
 import { useVideo } from "@/components/meetings/VideoProvider";
-import type { Statistics } from "@/lib/statistics";
 import { TopicPill } from "@/components/TopicPill";
 import useSWR from "swr";
 import { useSession } from "next-auth/react";
@@ -118,12 +118,9 @@ export default function Subject({ subjectId, highlightedContributionId, related,
         discussedIn
     } = subject;
 
-    const colorPercentages = subject.statistics?.parties?.map(p => ({
-        color: p.item.colorHex,
-        percentage: (p.speakingSeconds / subject.statistics!.speakingSeconds) * 100
-    })) || [];
-
     const totalMinutes = Math.round(subject.statistics?.speakingSeconds ? subject.statistics.speakingSeconds / 60 : 0);
+    // Under half a minute there is no discussion to draw.
+    const discussion = totalMinutes > 0 ? subject.statistics : undefined;
     const agendaLabel = getAgendaFullLabel(t, subject);
 
     // Where the subject's discussion starts in the video — the first identified
@@ -159,10 +156,13 @@ export default function Subject({ subjectId, highlightedContributionId, related,
             ...extra,
         });
     const firstSpeakerId = contributions?.find(c => c.speakerId)?.speakerId ?? null;
-    const { data: subjectStart } = useSWR<{ startTimestamp: number; endTimestamp: number }>(
+    const { data: subjectStart, error: subjectStartError } = useSWR<{ startTimestamp: number; endTimestamp: number }>(
         firstSpeakerId ? `/api/subject/${subject.id}/first-utterance/${firstSpeakerId}` : null,
         (url: string) => fetch(url).then(res => res.ok ? res.json() : null),
     );
+
+    // Undefined until the answer comes; null when the subject has no start.
+    const subjectStartPending = !!firstSpeakerId && subjectStart === undefined && !subjectStartError;
 
     // Memoize map features to prevent unnecessary recalculations
     const mapFeatures = useMemo(() => {
@@ -197,7 +197,8 @@ export default function Subject({ subjectId, highlightedContributionId, related,
     // card below: jump the video to where this subject starts. Rendered under
     // the title on a phone and at the top of the rail, beside the image, on a
     // wide screen.
-    // Sized so both fit one line of the 316px rail: the pair is one control.
+    // Sized so both fit one line of the 316px rail: the pair is one control. On a
+    // phone they share the line in halves, at a height that a thumb can hit.
     const actions = subjectStart ? (
         <div className="flex gap-1.5">
             <button
@@ -206,7 +207,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                     captureSubjectAction('play_discussion');
                     seekToAndPlay(subjectStart.startTimestamp);
                 }}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-foreground px-2.5 text-[12.5px] font-bold text-background transition-opacity hover:opacity-90"
+                className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-foreground px-2.5 text-[13.5px] lg:h-9 lg:flex-none lg:text-[12.5px] font-bold text-background transition-opacity hover:opacity-90"
             >
                 <Play className="h-3.5 w-3.5" aria-hidden />
                 {t("watchDiscussion")}
@@ -214,7 +215,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
             <Link
                 href={`/${meeting.cityId}/${meeting.id}/transcript?t=${Math.floor(subjectStart.startTimestamp)}`}
                 onClick={() => captureSubjectAction('open_transcript')}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2.5 text-[12.5px] font-semibold text-foreground hover:no-underline"
+                className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2.5 text-[13.5px] lg:h-9 lg:flex-none lg:text-[12.5px] font-semibold text-foreground hover:no-underline"
             >
                 <FileText className="h-4 w-4" aria-hidden />
                 {t("transcript")}
@@ -303,13 +304,17 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                 header bar, at the size that bar gives a page label. The topic names
                 itself above it. The three sit on the foot of the illustration, on a
                 gradient, as they do on the landing card. The illustration runs edge to
-                edge as a banner: a fixed height, cropped from the middle, so a wide
-                screen gets a wide picture and not a tall one. Its text keeps to the
-                reading column below, so the title starts where the summary does.
+                edge as a banner: a low minimum height, cropped from the middle, so the
+                summary starts on the first screen. A long title makes the banner taller.
+                Its text keeps to the reading column below, so the title starts where the
+                summary does. The band on its foot is the discussion: each party's share
+                of the time.
                 `group` + `relative` is what the admin overlay hangs off. */}
-            <header className="group relative h-56 w-full overflow-hidden bg-muted md:h-72 lg:h-80 xl:h-96">
+            <header className="group relative flex min-h-52 w-full flex-col justify-end overflow-hidden bg-muted md:min-h-64 lg:min-h-72">
                 <SubjectImage subjectId={subject.id} alt="" topic={topic} version={imageVersion} loading="eager" className="absolute inset-0" />
-                <div className="absolute inset-x-0 bottom-0 bg-linear-to-t/srgb from-black/85 via-black/50 to-transparent pt-20 text-white">
+                {/* The middle stop is at the first line of the text, at the end of the top
+                    padding: the gradient fades only above the text, however long the title is. */}
+                <div className="relative bg-linear-to-t/srgb from-black/85 via-black/55 via-[percentage:calc(100%-2.5rem)] to-transparent pt-10 text-white md:via-[percentage:calc(100%-5rem)] md:pt-20">
                     <div className="relative mx-auto max-w-6xl px-3 pb-5 pr-12 md:px-6 md:pb-6 md:pr-16">
                         {topic && (
                             <TopicPill label={getLocalizedName(topic, locale)} icon={topic.icon} colorHex={topic.colorHex} />
@@ -340,6 +345,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                         <AIDisclosure className="absolute bottom-5 right-3 md:bottom-6 md:right-6" />
                     </div>
                 </div>
+                {discussion && <DiscussionBand statistics={discussion} className="absolute inset-x-0 bottom-0 h-1.5 bg-white/30" />}
                 {isSuperAdmin && (
                     <SubjectImageAdminControls subjectId={subject.id} onChanged={() => setImageVersion(Date.now())}>
                         {/* The metadata dialog's trigger rides in the same strip, as one more tool. */}
@@ -359,7 +365,9 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                 space-y: the phone-only actions are display:none on a wide screen,
                 and space-y would still count them. */}
             <div className="mx-auto flex max-w-6xl flex-col gap-6 px-3 py-4 md:px-6 md:py-6">
-                {actions && <div className="lg:hidden">{actions}</div>}
+                {/* Holds the buttons' line while their target loads, so the summary under
+                    it does not jump when they appear. */}
+                {(actions || subjectStartPending) && <div className="h-11 lg:hidden">{actions}</div>}
                 <div className={TWO_COLUMN_GRID}>
                     {/* A flex gap, not space-y: the phone-only strips are display:none on a
                         wide screen, and space-y would still count them and push the summary
@@ -377,28 +385,6 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                             <GroupedDiscussionNotice primarySubject={discussedIn} />
                         )}
 
-                        {totalMinutes > 0 && (
-                            <div className={cn(surfaceCardClass, "p-3.5 lg:hidden")}>
-                                <DiscussionStats statistics={subject.statistics} totalMinutes={totalMinutes} colorPercentages={colorPercentages} locale={locale} compact />
-                            </div>
-                        )}
-
-                        {/* The page's key record must not sit below every statement on a
-                            phone: the rail stacks last there, so the decision takes the same
-                            compact top slot the stats do. Shut, it is the ΑΔΑ and a chevron;
-                            open, it is the whole record the rail shows. */}
-                        {decision && !noDecisions && (
-                            <DecisionCard
-                                decision={decision}
-                                locale={locale}
-                                collapsible
-                                className="lg:hidden"
-                                onView={() => {
-                                    captureSubjectAction('decision_pdf', { surface: 'mobile_strip' });
-                                    setDocumentOpen(true);
-                                }}
-                            />
-                        )}
                         {decision && (
                             <DecisionDocumentSheet
                                 open={documentOpen}
@@ -413,7 +399,12 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                         {description ? (
                             <section>
                                 <SectionHead title={t("summary")} />
-                                <div className="mt-2 max-w-[70ch] text-[14.5px] leading-[1.65] text-foreground/85">
+                                {/* The first paragraph says what the subject is, so it reads
+                                    as the lead: larger, and in the full ink. */}
+                                <div className={cn(
+                                    "mt-3 max-w-[70ch] [&>.prose]:text-base [&>.prose]:leading-[1.65] [&>.prose]:text-foreground/85 md:[&>.prose]:text-[15px]",
+                                    "[&>.prose>:first-child]:mt-0 [&>.prose>:first-child]:text-[17px] [&>.prose>:first-child]:leading-[1.6] [&>.prose>:first-child]:text-foreground md:[&>.prose>:first-child]:text-lg",
+                                )}>
                                     <FormattedTextDisplay
                                         text={description}
                                         meetingId={meeting.id}
@@ -427,6 +418,32 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                                 <SectionHead title={t("summary")} />
                                 <PendingNote what="summary" kind={pending} deadline={deadline} className="mt-4" />
                             </section>
+                        )}
+
+                        {/* The rail stacks last on a phone, so the decision and the figures
+                            of the discussion get their own slot here: after the summary,
+                            which is what the reader came for, and before the statements.
+                            Shut, the decision is the ΑΔΑ and a chevron; open, it is the
+                            whole record the rail shows. */}
+                        {(discussion || (decision && !noDecisions)) && (
+                            <div className="flex flex-col gap-3.5 lg:hidden">
+                                {decision && !noDecisions && (
+                                    <DecisionCard
+                                        decision={decision}
+                                        locale={locale}
+                                        collapsible
+                                        onView={() => {
+                                            captureSubjectAction('decision_pdf', { surface: 'mobile_strip' });
+                                            setDocumentOpen(true);
+                                        }}
+                                    />
+                                )}
+                                {discussion && (
+                                    <div className={cn(surfaceCardClass, "p-4")}>
+                                        <DiscussionStats statistics={discussion} />
+                                    </div>
+                                )}
+                            </div>
                         )}
 
                         {subject.context && (
@@ -444,21 +461,31 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                                                 : "noStatementsNotRecorded",
                                     )}</p>
                             ) : (
-                                <div className="siblings:border-t siblings:border-b-0 siblings:border-border">
-                                    {contributions.map(contribution => (
-                                        <ContributionCard
-                                            roleCity={city}
-                                            key={contribution.id}
-                                            contribution={contribution}
-                                            highlighted={contribution.id === highlightedContributionId}
-                                            subjectId={subject.id}
-                                            meeting={meeting}
-                                            speaker={contribution.speakerId ? getPerson(contribution.speakerId) ?? null : null}
-                                            isIntroducer={!!contribution.speakerId && contribution.speakerId === introducedBy?.id}
-                                            speakerUnverified={!taskStatus.reviewedByPerson}
-                                        />
-                                    ))}
-                                </div>
+                                <>
+                                    <StatementSpeakers
+                                        contributions={contributions}
+                                        getPerson={getPerson}
+                                        subjectId={subject.id}
+                                        cityId={meeting.cityId}
+                                        meetingId={meeting.id}
+                                        speakerUnverified={!taskStatus.reviewedByPerson}
+                                    />
+                                    <div className="siblings:border-t siblings:border-b-0 siblings:border-border">
+                                        {contributions.map(contribution => (
+                                            <ContributionCard
+                                                roleCity={city}
+                                                key={contribution.id}
+                                                contribution={contribution}
+                                                highlighted={contribution.id === highlightedContributionId}
+                                                subjectId={subject.id}
+                                                meeting={meeting}
+                                                speaker={contribution.speakerId ? getPerson(contribution.speakerId) ?? null : null}
+                                                isIntroducer={!!contribution.speakerId && contribution.speakerId === introducedBy?.id}
+                                                speakerUnverified={!taskStatus.reviewedByPerson}
+                                            />
+                                        ))}
+                                    </div>
+                                </>
                             )}
                         </section>
 
@@ -467,9 +494,9 @@ export default function Subject({ subjectId, highlightedContributionId, related,
 
                     <aside className="flex min-w-0 flex-col gap-3.5">
                         {actions && <div className="hidden lg:block">{actions}</div>}
-                        {totalMinutes > 0 && (
+                        {discussion && (
                             <RailCard title={t("discussionCard")} className="hidden lg:block">
-                                <DiscussionStats statistics={subject.statistics} totalMinutes={totalMinutes} colorPercentages={colorPercentages} locale={locale} />
+                                <DiscussionStats statistics={discussion} />
                             </RailCard>
                         )}
 
@@ -634,59 +661,6 @@ function SectionHead({ title, count, aiNotice = true }: { title: string; count?:
                 {count !== undefined && <span className="ml-1.5 font-normal text-muted-foreground">({count})</span>}
             </h2>
             {aiNotice && <AIGeneratedBadge />}
-        </div>
-    );
-}
-
-/**
- * The discussion at a glance: the party-split ring around the total, and each
- * party's own minutes as a legend — the old swatch row named the parties but
- * not how long each actually held the floor.
- */
-function DiscussionStats({
-    statistics,
-    totalMinutes,
-    colorPercentages,
-    locale,
-    compact = false,
-}: {
-    statistics: Statistics | undefined;
-    totalMinutes: number;
-    colorPercentages: { color: string; percentage: number }[];
-    locale: string;
-    compact?: boolean;
-}) {
-    const t = useTranslations("Subject");
-    const parties = [...(statistics?.parties ?? [])].sort((a, b) => b.speakingSeconds - a.speakingSeconds);
-    const speakerCount = statistics?.people?.length ?? 0;
-
-    return (
-        <div>
-            <div className="flex items-center gap-4">
-                <ColorPercentageRing data={colorPercentages} size={compact ? 64 : 84} thickness={compact ? 9 : 11}>
-                    <div className="flex flex-col items-center">
-                        <div className={compact ? "text-base font-semibold leading-none" : "text-xl font-semibold leading-none"}>
-                            {totalMinutes}′
-                        </div>
-                        <div className="mt-0.5 text-[9px] text-muted-foreground">{t("minutes")}</div>
-                    </div>
-                </ColorPercentageRing>
-                <div className="min-w-0 flex-1">
-                    {parties.map(p => (
-                        <div key={p.item.id} className="flex items-center gap-2 py-[3px] text-[11.5px]">
-                            <span className="h-[9px] w-[9px] shrink-0 rounded-[3px]" style={{ backgroundColor: p.item.colorHex }} aria-hidden />
-                            <span className="min-w-0 flex-1 truncate">{getLocalizedName(p.item, locale)}</span>
-                            <span className="tabular-nums text-muted-foreground">{Math.round(p.speakingSeconds / 60)}′</span>
-                        </div>
-                    ))}
-                </div>
-            </div>
-            {!compact && speakerCount > 0 && (
-                <div className="mt-2.5 border-t border-border pt-2.5 text-[11.5px] text-muted-foreground">
-                    {t("speakers", { count: speakerCount })}
-                    {statistics?.parties?.length ? <> · {t("partiesCount", { count: statistics.parties.length })}</> : null}
-                </div>
-            )}
         </div>
     );
 }
