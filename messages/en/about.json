@@ -43,8 +43,74 @@
       }
     },
     "scheduleCall": "Book a presentation",
+    "seePrice": "See the price for your municipality",
     "becomePilot": "Become the first pilot municipality",
     "frameAlt": "A meeting subject page on OpenCouncil"
+  },
+  "story": {
+    "meeting": {
+      "body": "Municipal Council of Chania",
+      "date": "25 November 2026",
+      "legend": "Each line is one contribution, in the colour of its subject."
+    },
+    "subjects": {
+      "kicker": "Subjects",
+      "title": "The meeting splits into 27 subjects.",
+      "text": "Together with what was raised before the agenda. The length shows how long each one was discussed.",
+      "labels": {
+        "roadSafety": "Road safety in Argoulides",
+        "schools": "Partnership for 12 schools",
+        "barracks": "Former Markopoulos barracks",
+        "market": "Municipal Market opening",
+        "christmas": "Christmas programme",
+        "sports": "Akrotiri sports grounds"
+      }
+    },
+    "page": {
+      "kicker": "Subject page",
+      "title": "Every subject has its own page.",
+      "topic": "Culture",
+      "subject": "Chania’s Municipal Market reopens",
+      "text": "With what was said, as text and as video, and with what was decided.",
+      "link": "See the subject",
+      "summary": {
+        "title": "Summary",
+        "text": "The restoration works are complete. The opening is on 4 December. It will be a food market, as it was designed in 1913."
+      },
+      "video": {
+        "title": "Video",
+        "text": "About 20 minutes, out of a 3-hour meeting"
+      },
+      "map": {
+        "title": "On the map",
+        "text": "Municipal Market of Chania"
+      },
+      "decision": {
+        "title": "Related decision",
+        "text": "471/2026, unanimous. Relocation of a kiosk at the Municipal Market"
+      }
+    },
+    "results": {
+      "kicker": "48 hours later",
+      "title": "The resident gets a message. The staff get the minutes.",
+      "message": {
+        "title": "Notification",
+        "text": "On WhatsApp, by SMS or email, when the council discusses something about their neighbourhood.",
+        "sender": "OpenCouncil · Chania",
+        "body": "At its last meeting, the municipal council discussed a subject about your neighbourhood:",
+        "subject": "Municipal Market reopens",
+        "place": "Municipal Market of Chania",
+        "link": "See the summary →"
+      },
+      "minutes": {
+        "title": "Minutes",
+        "text": "With attendance, votes and decisions, ready to check and sign.",
+        "kicker": "Minutes · Municipal Council 25/11/2026",
+        "subject": "Item 3 · Relocation of a kiosk at the Municipal Market",
+        "decision": "Decision 471/2026 · ADA ΨΜ0ΓΩΗ5-ΑΩ5 · Unanimous",
+        "signer": "The President"
+      }
+    }
   },
   "strip": {
     "line": "In <b>{count, plural, one {# municipality} other {# municipalities}}</b> across Greece, from Samothraki to Athens. <b>{meetings, plural, one {# meeting} other {# meetings}} published</b>.",
@@ -196,7 +262,6 @@
     ],
     "archiveNote": "Older meetings without human correction: {price} / hour",
     "vatNote": "Prices do not include VAT. You can look up our existing contracts on Di@vgeia or KIMDIS using our tax ID 802666391.",
-    "calculateContract": "Calculate your contract",
     "extras": {
       "title": "Additional benefits",
       "subtitle": "Every subscription includes",
@@ -216,20 +281,21 @@
         "On-site technical support for each meeting"
       ]
     },
-    "calculator": {
-      "title": "Calculate the annual cost",
-      "subtitle": "Adjust your municipality's details",
-      "councilsPerYear": "Councils per year",
-      "averageDuration": "Average duration (hours)",
-      "population": "Population",
-      "populationUpTo": "up to 2,000",
-      "populationOver": "200,000+",
-      "calculate": "Calculate"
-    },
     "kicker": "Pricing",
     "perHourSession": "/ meeting hour",
     "perMonthBy": "/ month, by population",
-    "platformSummary": "Every feature, free use for everyone, technical support."
+    "platformSummary": "Every feature, free use for everyone, technical support.",
+    "finder": {
+      "label": "What your municipality pays",
+      "placeholder": "Type the name of the municipality",
+      "name": "Municipality of {name}",
+      "perMonth": "a month, for {population} residents",
+      "perHour": "per meeting hour",
+      "perYear": "a year, for {meetings} meetings of {hours} hours, without VAT",
+      "mapHint": "Press your municipality",
+      "customerOnMap": "Municipality of {name}, on OpenCouncil",
+      "mapLabel": "Map of the municipalities of Greece, with those that use OpenCouncil."
+    }
   },
   "pilot": {
     "kicker": "Pilot",
@@ -302,9 +368,10 @@
     }
   },
   "cta": {
-    "title": "Start in your municipality in days, not months.",
-    "subtitle": "A 30-minute presentation is enough. Book it online, or call us.",
-    "scheduleCall": "Book a presentation"
+    "title": "Book a presentation",
+    "titleFor": "Book a presentation for {name}",
+    "titlePending": "Start in your municipality in days, not months.",
+    "subtitle": "30 minutes, online. Or call us."
   },
   "openness": {
     "title": "Every meeting,",
@@ -598,8 +665,6 @@
     }
   },
   "contactForm": {
-    "title": "Get in touch",
-    "subtitle": "Fill in your details and we'll get back to you right away.",
     "estimatedCost": "Estimated annual cost",
     "vatSuffix": "+ VAT",
     "name": "Name",
@@ -615,10 +680,8 @@
     "submit": "Request a presentation",
     "thankYou": "Thank you!",
     "thankYouMessage": "We'll get back to you at <strong>{email}</strong> shortly.",
-    "close": "Close",
     "errorTitle": "Something went wrong",
     "errorMessage": "Try again or contact us at <email>sales@touvlo.co</email>",
-    "errorClose": "Close",
     "citizenNote": "A resident who wants OpenCouncil in your municipality? Sign the request at <link>{domain}/petition</link>."
   }
 }

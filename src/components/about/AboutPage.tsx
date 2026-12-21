@@ -9,23 +9,23 @@ import type { Realm } from '@prisma/client'
 import type { RealmStage } from '@/lib/realm'
 import type { AboutPageStats } from '@/lib/db/cities'
 import type { GitHubStats } from '@/lib/github'
-import ContactFormPopup from './ContactFormPopup'
 import { cn } from '@/lib/utils'
 import Hero from './Hero'
+import MeetingStory from './MeetingStory'
 import MunicipalityStrip from './MunicipalityStrip'
 import ResidentsSection from './ResidentsSection'
 import ServicesSection from './ServicesSection'
 import ProcessSection from './ProcessSection'
 import ProofSection from './ProofSection'
 import PricingSection from './PricingSection'
-import PricingCalculatorDialog from './PricingCalculatorDialog'
+import type { ChosenMunicipality } from './PriceFinder'
 import PilotSection from './PilotSection'
 import TeamSection from './TeamSection'
 import ClosingCta from './ClosingCta'
 import { shotsForRealm } from './config'
 
 const SECTION_IDS = {
-    active: ['residents', 'services', 'process', 'proof', 'pricing', 'team'],
+    active: ['services', 'residents', 'proof', 'pricing', 'team'],
     pending: ['residents', 'services', 'process', 'proof', 'pilot', 'team'],
 } as const
 
@@ -49,16 +49,22 @@ function ScrollProgressBar() {
     return <div ref={barRef} className="fixed left-0 right-0 top-0 z-50 h-0.5 origin-left bg-orange/60" style={{ transform: 'scaleX(0)' }} />
 }
 
-/** Which section is on screen, and whether the reader has scrolled past the hero. */
+/** Which section is on screen, and whether the reader has scrolled past the intro, but not yet to the form. */
 function useSectionNav(sectionIds: readonly SectionId[]) {
     const [active, setActive] = useState<string | null>(null)
     const [visible, setVisible] = useState(false)
+    const introRef = useRef<HTMLDivElement>(null)
 
     useEffect(() => {
         const sectionEls = sectionIds.map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[]
         if (!sectionEls.length) return
 
-        const onScroll = () => setVisible(window.scrollY > window.innerHeight * 0.6)
+        // The nav stays away from the intro, and from the form at the end, which it would cover on a phone.
+        const onScroll = () => {
+            const introEnd = introRef.current?.getBoundingClientRect().bottom ?? 0
+            const formStart = document.getElementById('contact')?.getBoundingClientRect().top ?? Infinity
+            setVisible(introEnd < window.innerHeight * 0.3 && formStart > window.innerHeight * 0.4)
+        }
         window.addEventListener('scroll', onScroll, { passive: true })
         onScroll()
 
@@ -79,10 +85,10 @@ function useSectionNav(sectionIds: readonly SectionId[]) {
     }, [sectionIds])
 
     const scrollTo = useCallback((id: string) => {
-        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
     }, [])
 
-    return { active, visible, scrollTo }
+    return { active, visible, scrollTo, introRef }
 }
 
 interface NavProps {
@@ -190,18 +196,14 @@ interface AboutPageProps {
 }
 
 export default function AboutPage({ citiesWithLogos = [], stats, githubStats, realm, stage }: AboutPageProps) {
-    const [contact, setContact] = useState<{ open: boolean; calculatedPrice: number | null }>({ open: false, calculatedPrice: null })
-    const [calculatorOpen, setCalculatorOpen] = useState(false)
+    const [chosen, setChosen] = useState<ChosenMunicipality | null>(null)
     const sectionIds = SECTION_IDS[stage]
     const navProps = useSectionNav(sectionIds)
+    const { scrollTo } = navProps
     const shots = useMemo(() => shotsForRealm(realm), [realm])
 
-    const openContact = useCallback(() => setContact({ open: true, calculatedPrice: null }), [])
-    const closeContact = useCallback(() => setContact((c) => ({ ...c, open: false })), [])
-    const onEstimate = useCallback((yearlyCost: number) => {
-        setCalculatorOpen(false)
-        setContact({ open: true, calculatedPrice: yearlyCost })
-    }, [])
+    const openContact = useCallback(() => scrollTo('contact'), [scrollTo])
+    const openPrices = useCallback(() => scrollTo('pricing'), [scrollTo])
 
     return (
         <MotionConfig reducedMotion="user">
@@ -210,22 +212,32 @@ export default function AboutPage({ citiesWithLogos = [], stats, githubStats, re
                 <DesktopNav {...navProps} sectionIds={sectionIds} />
                 <MobileNav {...navProps} sectionIds={sectionIds} />
 
-                <Hero realm={realm} stage={stage} shots={shots} onContactClick={openContact} />
-                <MunicipalityStrip citiesWithLogos={citiesWithLogos} stats={stats} stage={stage} />
-                <ResidentsSection shots={shots} />
-                <ServicesSection realm={realm} shots={shots} />
-                <ProcessSection />
-                <ProofSection />
                 {stage === 'active' ? (
-                    <PricingSection onCalculate={() => setCalculatorOpen(true)} onContactClick={openContact} />
+                    <>
+                        <div ref={navProps.introRef}>
+                            <MeetingStory onContactClick={openContact} onPricesClick={openPrices} />
+                        </div>
+                        <MunicipalityStrip citiesWithLogos={citiesWithLogos} stats={stats} stage={stage} />
+                        <ServicesSection realm={realm} shots={shots} />
+                        <ResidentsSection shots={shots} />
+                        <ProofSection />
+                        <PricingSection crests={citiesWithLogos} onChoose={setChosen} onContactClick={openContact} />
+                    </>
                 ) : (
-                    <PilotSection realm={realm} onContactClick={openContact} />
+                    <>
+                        <div ref={navProps.introRef}>
+                            <Hero realm={realm} shots={shots} onContactClick={openContact} />
+                        </div>
+                        <MunicipalityStrip citiesWithLogos={citiesWithLogos} stats={stats} stage={stage} />
+                        <ResidentsSection shots={shots} />
+                        <ServicesSection realm={realm} shots={shots} />
+                        <ProcessSection />
+                        <ProofSection />
+                        <PilotSection realm={realm} onContactClick={openContact} />
+                    </>
                 )}
                 <TeamSection githubStats={githubStats} realm={realm} />
-                <ClosingCta realm={realm} stage={stage} onContactClick={openContact} />
-
-                <PricingCalculatorDialog open={calculatorOpen} onOpenChange={setCalculatorOpen} onEstimate={onEstimate} />
-                <ContactFormPopup isOpen={contact.open} onClose={closeContact} calculatedPrice={contact.calculatedPrice} realm={realm} />
+                <ClosingCta realm={realm} stage={stage} chosen={chosen} />
             </div>
         </MotionConfig>
     )
