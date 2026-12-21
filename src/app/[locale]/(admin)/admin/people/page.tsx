@@ -7,6 +7,7 @@ import People from "@/components/admin/people/people";
 import { getAdminRealms } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { getQrEligiblePersonIds } from "@/lib/admin/councilQrStrips";
+import { AdminPage, AdminPageHeader } from "@/components/admin/AdminPage";
 
 interface PageProps {
     searchParams: Promise<{ cityId?: string }>;
@@ -40,16 +41,15 @@ export default async function PeoplePage(props: PageProps) {
     const selectedCity = cities.find(c => c.id === selectedCityId);
 
     return (
-        <div className='container mx-auto py-8'>
-            <div className='flex justify-between items-center mb-6'>
-                <h1 className='text-3xl font-bold'>People Management</h1>
-            </div>
-
-            <div className='flex flex-col md:flex-row md:items-center gap-4 mb-6'>
-                <div className='w-full md:w-1/3'>
-                    <CitySelector cities={cities} selectedCityId={selectedCityId} />
-                </div>
-            </div>
+        <AdminPage>
+            <AdminPageHeader
+                title="People"
+                actions={
+                    <div className="w-full sm:w-72">
+                        <CitySelector cities={cities} selectedCityId={selectedCityId} />
+                    </div>
+                }
+            />
 
             {/* Keyed by city: a selection belongs to one city's people. No city, no people to list. */}
             {selectedCity && (
@@ -62,6 +62,6 @@ export default async function PeoplePage(props: PageProps) {
                     qrEligibleIds={qrEligibleIds}
                 />
             )}
-        </div>
+        </AdminPage>
     );
 }

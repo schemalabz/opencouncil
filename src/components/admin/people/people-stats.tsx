@@ -22,41 +22,41 @@ export function PeopleStats({
 
     const statsItems: StatsCardItem[] = [
         {
-            title: "Total People",
+            title: "Total people",
             value: totalPeople,
             icon: <Users className='h-5 w-5' />,
             description: "Total count of registered people",
         },
         {
-            title: "With Roles",
+            title: "With roles",
             value: peopleWithRoles,
             percent: percentOfTotal(peopleWithRoles),
             icon: <Award className='h-5 w-5' />,
             description: "People with assigned roles",
         },
         {
-            title: "With Profile Images",
+            title: "With photos",
             value: peopleWithImages,
             percent: percentOfTotal(peopleWithImages),
             icon: <ImageIcon className='h-5 w-5' />,
             description: "People with uploaded profile images",
         },
         {
-            title: "With Voiceprints",
+            title: "With voiceprints",
             value: peopleWithVoiceprints,
             percent: percentOfTotal(peopleWithVoiceprints),
             icon: <Volume2 className='h-5 w-5' />,
             description: "People with generated voiceprints",
         },
         {
-            title: "With Accounts",
+            title: "With accounts",
             value: peopleWithAccounts,
             percent: percentOfTotal(peopleWithAccounts),
             icon: <UserCog className='h-5 w-5' />,
             description: "People an account manages",
         },
         {
-            title: "With Voiceprint Consent",
+            title: "With consent",
             value: peopleWithVoiceprintConsent,
             percent: percentOfTotal(peopleWithVoiceprintConsent),
             icon: <ShieldCheck className='h-5 w-5' />,

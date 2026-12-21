@@ -3,6 +3,7 @@ import { withUserAuthorizedToEdit } from "@/lib/auth";
 import { summarizeSignups, type SignupRow } from "@/lib/admin/signup-series";
 import { getEmailSignupData } from "@/lib/db/adminStats";
 import { getNotisRoster, type NotisRosterEntry } from "@/lib/notis/client";
+import { AdminPage } from "@/components/admin/AdminPage";
 
 export const dynamic = "force-dynamic";
 
@@ -22,14 +23,14 @@ export default async function SignupsPage() {
     const now = new Date();
 
     return (
-        <div className="container mx-auto px-4 py-8">
+        <AdminPage>
             <SignupsDashboard
                 cities={email.cities}
                 phone={phoneRows ? summarizeSignups(phoneRows, now) : null}
                 all={phoneRows ? summarizeSignups([...phoneRows, ...email.rows], now) : null}
                 notisReason={notis.ok ? null : notis.reason}
             />
-        </div>
+        </AdminPage>
     );
 }
 

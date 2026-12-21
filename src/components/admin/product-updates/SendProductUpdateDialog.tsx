@@ -243,12 +243,12 @@ export function SendProductUpdateDialog() {
 
                 <div className="space-y-4 w-full">
                     {draftRestored && (
-                        <div className="flex items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+                        <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/50 p-3 text-sm">
                             <span>{t('draftRestored')}</span>
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-7 gap-1 text-blue-800 hover:bg-blue-100"
+                                className="h-7 gap-1"
                                 onClick={handleDiscardDraft}
                             >
                                 <RotateCcw className="h-3.5 w-3.5" />
@@ -365,7 +365,7 @@ export function SendProductUpdateDialog() {
                     )}
 
                     {isConfirming && recipients && (
-                        <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                        <div className="flex items-start gap-2 rounded-md bg-orange/10 p-3 text-sm text-amber-800">
                             <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
                             <p>
                                 {t('confirmSendDescription', {

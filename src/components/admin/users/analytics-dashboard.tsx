@@ -10,6 +10,8 @@ import { UserWithRelations } from "@/lib/db/users"
 import { subDays, format, startOfWeek } from 'date-fns'
 import { CityRankingTable } from "./city-ranking-table"
 
+const AXIS_TICK = { fill: "hsl(var(--muted-foreground))", fontSize: 11 }
+
 interface AnalyticsDashboardProps {
     users: UserWithRelations[]
 }
@@ -93,12 +95,12 @@ export function AnalyticsDashboard({ users }: AnalyticsDashboardProps) {
     const canAggregateByWeek = dateRange === 'all' || parseInt(dateRange, 10) >= 30
 
     return (
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-3">
             {/* Registration Timeline */}
-            <Card className="md:col-span-2">
+            <Card className="lg:col-span-2">
                 <CardHeader>
                     <div className="flex items-center justify-between gap-4 flex-wrap">
-                        <CardTitle>Registration Timeline</CardTitle>
+                        <CardTitle>Registrations</CardTitle>
                         <div className="flex items-center gap-4 flex-wrap">
                             {canAggregateByWeek && (
                                 <div className="flex items-center space-x-2">
@@ -127,13 +129,13 @@ export function AnalyticsDashboard({ users }: AnalyticsDashboardProps) {
                     </div>
                 </CardHeader>
                 <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
+                    <ResponsiveContainer width="100%" height={340}>
                         <AreaChart data={registrationTimeline}>
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis dataKey="date" />
-                            <YAxis />
-                            <Tooltip />
-                            <Area type="monotone" dataKey="count" stroke="#8884d8" fill="#8884d8" fillOpacity={0.3} />
+                            <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
+                            <XAxis dataKey="date" tick={AXIS_TICK} tickLine={false} axisLine={false} minTickGap={32} tickMargin={8} />
+                            <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={32} allowDecimals={false} />
+                            <Tooltip contentStyle={{ borderRadius: 8, borderColor: "hsl(var(--border))", fontSize: 12 }} />
+                            <Area type="monotone" dataKey="count" stroke="hsl(var(--chart-1))" strokeWidth={1.75} fill="hsl(var(--chart-1))" fillOpacity={0.1} />
                         </AreaChart>
                     </ResponsiveContainer>
                 </CardContent>

@@ -45,13 +45,13 @@ export function VoiceprintSampleChooser({ personId, onUse }: VoiceprintSampleCho
     if (!samples) {
         return (
             <div className='flex justify-center py-4'>
-                <Loader2 className='h-5 w-5 animate-spin text-slate-400' />
+                <Loader2 className='h-5 w-5 animate-spin text-muted-foreground' />
             </div>
         );
     }
     if (samples.length === 0) {
         return (
-            <p className='text-sm text-slate-600'>
+            <p className='text-sm text-muted-foreground'>
                 This person has no segment that can become a voiceprint: it must be long enough, and its meeting must have audio or video.
             </p>
         );
@@ -70,7 +70,7 @@ export function VoiceprintSampleChooser({ personId, onUse }: VoiceprintSampleCho
         <div className='space-y-3 rounded-md border p-3'>
             <div className='text-sm'>
                 <p className='font-medium'>{sample.meetingName}</p>
-                <p className='text-slate-500'>
+                <p className='text-muted-foreground'>
                     {formatTimestamp(sample.startTimestamp)}–{formatTimestamp(sample.endTimestamp)} · sample {index + 1} of {samples.length}
                 </p>
             </div>
@@ -161,7 +161,7 @@ function WindowPlayer({ sample, autoPlay, isOnlySample }: { sample: VoiceprintSa
                 {isPlaying ? <Pause className='h-4 w-4' /> : <Play className='h-4 w-4' />}
             </Button>
             <Progress value={Math.min(100, (elapsed / length) * 100)} className='h-1.5 flex-1' aria-label='Sample progress' />
-            <span className='text-xs tabular-nums text-slate-500'>
+            <span className='text-xs tabular-nums text-muted-foreground'>
                 {Math.floor(elapsed)}s / {Math.round(length)}s
             </span>
             <audio

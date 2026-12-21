@@ -105,10 +105,10 @@ export function BulkVoiceprintDialog({ cityId, currentCityName, personIds }: Bul
     // Custom Alert component since we don't have the standard one
     const CustomAlert = ({ variant = "default", title, description, icon }: Alert) => {
         const colorClasses = {
-            default: "bg-gray-100 border-gray-200 text-gray-800",
-            destructive: "bg-red-100 border-red-400 text-red-700",
-            warning: "bg-amber-100 border-amber-400 text-amber-800",
-            success: "bg-green-100 border-green-400 text-green-800"
+            default: "bg-muted/50 border-border text-foreground",
+            destructive: "bg-red-50 border-transparent text-red-700",
+            warning: "bg-orange/10 border-transparent text-amber-800",
+            success: "bg-green-50 border-transparent text-green-800"
         };
 
         return (
@@ -140,9 +140,9 @@ export function BulkVoiceprintDialog({ cityId, currentCityName, personIds }: Bul
 
                 {isLoading ? (
                     <div className="flex flex-col items-center justify-center py-6">
-                        <Loader2 className="h-8 w-8 animate-spin text-slate-400 mb-4" />
-                        <p className="text-center text-slate-600">Starting voiceprint generation tasks...</p>
-                        <p className="text-center text-slate-600 text-sm mt-2">This may take a moment</p>
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mb-4" />
+                        <p className="text-center text-muted-foreground">Starting voiceprint generation tasks...</p>
+                        <p className="text-center text-muted-foreground text-sm mt-2">This may take a moment</p>
                     </div>
                 ) : result ? (
                     <div className="space-y-4">
@@ -159,9 +159,9 @@ export function BulkVoiceprintDialog({ cityId, currentCityName, personIds }: Bul
                                     {result.failed > 0 ? (
                                         <p className="text-amber-700 mt-2">Failed to start {result.failed} tasks.</p>
                                     ) : (
-                                        <p className="text-gray-600 mt-2">You can track individual task progress from each person&apos;s voiceprint dialog.</p>
+                                        <p className="text-muted-foreground mt-2">You can track individual task progress from each person&apos;s voiceprint dialog.</p>
                                     )}
-                                    <p className="text-gray-600 mt-2 text-sm">This page will refresh in a moment...</p>
+                                    <p className="text-muted-foreground mt-2 text-sm">This page will refresh in a moment...</p>
                                 </>
                             }
                         />
@@ -175,8 +175,8 @@ export function BulkVoiceprintDialog({ cityId, currentCityName, personIds }: Bul
                     />
                 ) : eligibleIds === null ? (
                     <div className="flex items-center justify-center py-6">
-                        <Loader2 className="h-6 w-6 animate-spin text-slate-400 mr-2" />
-                        <span className="text-slate-600">Checking who can get a voiceprint...</span>
+                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground mr-2" />
+                        <span className="text-muted-foreground">Checking who can get a voiceprint...</span>
                     </div>
                 ) : eligibleIds.length === 0 ? (
                     <CustomAlert

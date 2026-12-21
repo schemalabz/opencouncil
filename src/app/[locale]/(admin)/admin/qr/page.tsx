@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatNumericDate } from '@/lib/formatters/time';
+import { AdminPage, AdminPageHeader } from "@/components/admin/AdminPage";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type CampaignRow = { id: string; code: string; url: string; name: string | null; isActive: boolean; createdAt: Date };
 
@@ -104,24 +106,26 @@ export default function AdminQrPage() {
     }
 
     if (loading) {
-        return <div className="p-6">Loading...</div>;
+        return (
+            <AdminPage>
+                <AdminPageHeader title="QR campaigns" />
+                <Skeleton className="h-36 w-full rounded-xl" />
+                <Skeleton className="h-72 w-full rounded-xl" />
+            </AdminPage>
+        );
     }
 
     return (
-        <div className="p-6 space-y-6">
-            <div className="flex justify-between items-center">
-                <div>
-                    <h1 className="text-2xl font-bold">QR Campaigns</h1>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        Manage short QR code redirects for physical marketing materials
-                    </p>
-                </div>
-            </div>
+        <AdminPage>
+            <AdminPageHeader
+                title="QR campaigns"
+                description="Manage short QR code redirects for physical marketing materials"
+            />
 
             {/* Create Form */}
             <Card>
                 <CardHeader>
-                    <CardTitle>Create Campaign</CardTitle>
+                    <CardTitle>Create campaign</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={handleCreate} className="flex gap-4 items-end flex-wrap">
@@ -161,7 +165,7 @@ export default function AdminQrPage() {
                         </Button>
                     </form>
                     {error && (
-                        <div className="mt-4 text-sm text-destructive bg-destructive/10 border border-destructive rounded-[4px] px-3 py-2">
+                        <div className="mt-4 text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">
                             {error}
                         </div>
                     )}
@@ -198,7 +202,7 @@ export default function AdminQrPage() {
                                     </TableCell>
                                     <TableCell className="max-w-md truncate">
                                         {c.url.startsWith('http') ? (
-                                            <a className="text-blue-600 hover:underline text-sm" href={c.url} target="_blank" rel="noopener noreferrer">{c.url}</a>
+                                            <a className="text-sm underline-offset-2 hover:underline" href={c.url} target="_blank" rel="noopener noreferrer">{c.url}</a>
                                         ) : (
                                             <span className="font-mono text-xs">{c.url}</span>
                                         )}
@@ -209,6 +213,8 @@ export default function AdminQrPage() {
                                     <TableCell className="text-center">
                                         <input
                                             type="checkbox"
+                                            className="size-4 align-middle accent-foreground"
+                                            aria-label={`${c.code} active`}
                                             checked={c.isActive}
                                             onChange={(e) => handleToggle(c.id, e.target.checked)}
                                         />
@@ -220,7 +226,7 @@ export default function AdminQrPage() {
                                                 size="sm"
                                                 onClick={() => handleCopy(`${window.location.origin}/qr/${c.code}`)}
                                             >
-                                                Copy Link
+                                                Copy link
                                             </Button>
                                             <Button 
                                                 variant="destructive" 
@@ -237,7 +243,7 @@ export default function AdminQrPage() {
                     </Table>
                 </CardContent>
             </Card>
-        </div>
+        </AdminPage>
     );
 }
 

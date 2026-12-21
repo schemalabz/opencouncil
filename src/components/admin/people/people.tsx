@@ -107,11 +107,11 @@ export default function People({ roleCity, people, consents, currentCityName, qr
 
     return (
         <>
-            <div className='relative flex-1 mb-6'>
-                <Search className='absolute left-2 top-2.5 h-4 w-4 text-muted-foreground' />
+            <div className='relative max-w-md'>
+                <Search className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
                 <Input
                     placeholder={t("searchItems")}
-                    className='pl-8'
+                    className='pl-9'
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
                 />
@@ -127,7 +127,6 @@ export default function People({ roleCity, people, consents, currentCityName, qr
                     }}
                     allLabel={tCommon("allBodies")}
                     collapsible={false}
-                    className="mb-4"
                 />
             )}
 
@@ -163,7 +162,7 @@ export default function People({ roleCity, people, consents, currentCityName, qr
                         <div className='flex items-center gap-2'>
                             {cityId && <CouncilQrStripsButton cityId={cityId} labelled personIds={qrScope} fileLabel={selectedBody?.name} />}
                             {cityId && <BulkVoiceprintDialog cityId={cityId} currentCityName={currentCityName} personIds={voiceprintScope} />}
-                            <span className='text-muted-foreground text-sm ml-2'>{currentCityName}</span>
+                            <span className='text-muted-foreground text-sm ml-2 tracking-normal'>{currentCityName}</span>
                         </div>
                     </CardTitle>
                 </CardHeader>

@@ -181,7 +181,7 @@ export function VoiceprintActions({ personId, personName, voicePrint, consentGiv
                 <Tooltip>
                     <DialogTrigger asChild>
                         <TooltipTrigger asChild>
-                            <Button variant='outline' size='sm' className={voicePrint ? "border-blue-300 text-blue-700" : ""}>
+                            <Button variant='outline' size='sm' className={voicePrint ? "" : "text-muted-foreground"}>
                                 <AudioLines className='mr-2 h-4 w-4' />
                                 Voiceprint
                             </Button>
@@ -206,7 +206,7 @@ export function VoiceprintActions({ personId, personName, voicePrint, consentGiv
 
                     {isDeleting ? (
                         <div className='flex justify-center items-center py-6'>
-                            <Loader2 className='h-8 w-8 animate-spin text-slate-400' />
+                            <Loader2 className='h-8 w-8 animate-spin text-muted-foreground' />
                         </div>
                     ) : (
                         <>
@@ -232,11 +232,11 @@ export function VoiceprintActions({ personId, personName, voicePrint, consentGiv
                                     </p>
                                 </div>
                             ) : latestPendingTask ? (
-                                <p className='text-sm text-slate-600'>
+                                <p className='text-sm text-muted-foreground'>
                                     Currently generating a voiceprint for this person. This may take a few minutes.
                                 </p>
                             ) : consentGiven ? (
-                                <p className='text-sm text-slate-600'>
+                                <p className='text-sm text-muted-foreground'>
                                     No voiceprint has been created for this person yet. Listen to a sample of their
                                     voice and use it if the audio is clear: only their voice, without noise.
                                 </p>

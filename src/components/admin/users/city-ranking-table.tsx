@@ -27,7 +27,7 @@ function RankedTable({ rows, rankedBy }: { rows: CityCounts[]; rankedBy: 'petiti
     }
     return (
         <div className="max-h-[300px] overflow-auto">
-            <Table>
+            <Table className="min-w-[17rem]">
                 <TableHeader>
                     <TableRow>
                         <TableHead className="w-8">#</TableHead>

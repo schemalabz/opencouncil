@@ -20,9 +20,6 @@ const PERSONAS = [
         id: "engaged-citizen",
         name: "Engaged Citizen",
         icon: "🌟",
-        theme: "border-green-200 bg-green-50 hover:bg-green-100",
-        selectedTheme: "border-green-500 bg-green-100",
-        badgeTheme: "bg-green-100 text-green-800",
         description: "Active community member who stays informed",
         detailedDescription: "Users who have completed onboarding and actively subscribe to notifications for cities that support the notification system. They represent engaged residents who want to stay informed about local government activities.",
         dataPattern: {
@@ -39,9 +36,6 @@ const PERSONAS = [
         id: "activist",
         name: "Activist",
         icon: "🔥",
-        theme: "border-blue-200 bg-blue-50 hover:bg-blue-100",
-        selectedTheme: "border-blue-500 bg-blue-100",
-        badgeTheme: "bg-blue-100 text-blue-800",
         description: "Advocates pushing for change in unsupported areas",
         detailedDescription: "Users who have completed onboarding and submit petitions for cities that don't yet support notifications. They represent motivated citizens working to bring OpenCouncil to their communities.",
         dataPattern: {
@@ -59,9 +53,6 @@ const PERSONAS = [
         id: "newcomer",
         name: "Newcomer",
         icon: "🌱",
-        theme: "border-yellow-200 bg-yellow-50 hover:bg-yellow-100",
-        selectedTheme: "border-yellow-500 bg-yellow-100",
-        badgeTheme: "bg-yellow-100 text-yellow-800",
         description: "New users who haven't completed setup",
         detailedDescription: "Users who have created accounts but haven't completed the onboarding process. They represent the initial signup state before users engage with the platform's features.",
         dataPattern: {
@@ -79,9 +70,6 @@ const PERSONAS = [
         id: "lurker",
         name: "Lurker",
         icon: "👁️",
-        theme: "border-gray-200 bg-gray-50 hover:bg-gray-100",
-        selectedTheme: "border-gray-500 bg-gray-100",
-        badgeTheme: "bg-gray-100 text-gray-800",
         description: "Passive observers who browse without engaging",
         detailedDescription: "Users who completed onboarding but choose not to set up notifications or submit petitions. They represent users who prefer to browse and observe without active participation.",
         dataPattern: {
@@ -268,7 +256,7 @@ export function SeedUsersDialog({ onUsersCreated }: SeedUsersDialogProps) {
                                         key={persona.id}
                                         className={cn(
                                             "cursor-pointer transition-all duration-200",
-                                            isSelected ? persona.selectedTheme : persona.theme
+                                            isSelected ? "border-foreground bg-muted/50" : "hover:bg-muted/50"
                                         )}
                                         onClick={() => handlePersonaSelect(persona.id)}
                                     >
@@ -398,7 +386,7 @@ export function SeedUsersDialog({ onUsersCreated }: SeedUsersDialogProps) {
                                     <p>
                                         <strong>Will create:</strong> {quantity} {selectedPersonaData?.name.toLowerCase()} users
                                     </p>
-                                    <p className="text-gray-700">
+                                    <p className="text-muted-foreground">
                                         <Users className="h-3 w-3 inline mr-1" />
                                         {selectedPersonaData?.expectedData}
                                     </p>
