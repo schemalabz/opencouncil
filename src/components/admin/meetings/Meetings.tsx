@@ -5,7 +5,7 @@ import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useState, useMemo, useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { Search } from "lucide-react";
+import { Search, Send, UserCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CouncilMeetingWithAdminBodyAndSubjects } from "@/lib/db/meetings";
 import { MeetingDecisionCounts } from "@/lib/db/decisions";
@@ -17,6 +17,8 @@ import { BulkPollDecisionsAction } from "./BulkPollDecisionsAction";
 import { StatsCard, StatsCardItem } from "@/components/ui/stats-card";
 import { meetingLabel } from '@/lib/meetingName';
 import { DEFAULT_TIMEZONE } from '@/lib/formatters/time';
+
+const percentOf = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0);
 
 interface MeetingsProps {
     meetings: CouncilMeetingWithAdminBodyAndSubjects[];
@@ -111,29 +113,31 @@ export default function Meetings({ meetings, currentCityName, selectedCityId, ci
 
     const statsItems: StatsCardItem[] = useMemo(() => [
         {
-            title: "Total Meetings",
+            title: "Total meetings",
             value: stats.totalMeetings,
             description: "Total count of meetings",
         },
         {
             title: "Released",
             value: stats.releasedMeetings,
+            percent: percentOf(stats.releasedMeetings, stats.totalMeetings),
             description: "Meetings that have been released",
         },
         {
-            title: "With Content",
+            title: "With content",
             value: stats.meetingsWithContent,
+            percent: percentOf(stats.meetingsWithContent, stats.totalMeetings),
             description: "Meetings with audio, video, or YouTube content",
         },
     ], [stats]);
 
     return (
         <>
-            <div className='relative flex-1 mb-6'>
-                <Search className='absolute left-2 top-2.5 h-4 w-4 text-muted-foreground' />
+            <div className='relative max-w-md'>
+                <Search className='absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
                 <Input
                     placeholder="Search meetings..."
-                    className='pl-8'
+                    className='pl-9'
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
                 />
@@ -147,7 +151,6 @@ export default function Meetings({ meetings, currentCityName, selectedCityId, ci
                     onSelectionChange={(values) => setSelectedAdminBodyId(values.length > 0 ? values[0] : null)}
                     allLabel={tCommon('allBodies')}
                     collapsible={false}
-                    className="my-4"
                 />
             )}
 
@@ -156,9 +159,9 @@ export default function Meetings({ meetings, currentCityName, selectedCityId, ci
 
             <Card>
                 <CardHeader>
-                    <CardTitle className='flex justify-between items-center'>
+                    <CardTitle className='flex flex-wrap items-center justify-between gap-3'>
                         <span>Meetings</span>
-                        <div className='flex items-center gap-4'>
+                        <div className='flex flex-wrap items-center gap-3'>
                             <BulkExportActions
                                 selectedMeetingIds={selectedMeetingIds}
                                 meetings={filteredMeetings}
@@ -184,18 +187,18 @@ export default function Meetings({ meetings, currentCityName, selectedCityId, ci
                             {meetings.length === 0 ? 'No meetings found for this city' : 'No meetings match your search criteria'}
                         </div>
                     ) : (
-                        <Table className="table-fixed">
+                        <Table className="min-w-[56rem]">
                             <TableHeader>
                                 <TableRow>
                                     <TableHead className="w-12"></TableHead>
                                     <TableHead className="w-12"></TableHead>
                                     <TableHead>Meeting</TableHead>
-                                    <TableHead>Status</TableHead>
+                                    <TableHead className="w-44">Status</TableHead>
                                     <TableHead className="w-16 text-center">
                                         <TooltipProvider>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
-                                                    <span className="cursor-help">👨‍💻</span>
+                                                    <span className="inline-flex cursor-help"><UserCheck className="h-4 w-4" aria-label="Human review" /></span>
                                                 </TooltipTrigger>
                                                 <TooltipContent>
                                                     <p className="max-w-xs">
@@ -210,7 +213,7 @@ export default function Meetings({ meetings, currentCityName, selectedCityId, ci
                                         <TooltipProvider>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
-                                                    <span className="cursor-help">📤</span>
+                                                    <span className="inline-flex cursor-help"><Send className="h-3.5 w-3.5" aria-label="Documents sent" /></span>
                                                 </TooltipTrigger>
                                                 <TooltipContent>
                                                     <p className="max-w-xs">
@@ -220,8 +223,8 @@ export default function Meetings({ meetings, currentCityName, selectedCityId, ci
                                             </Tooltip>
                                         </TooltipProvider>
                                     </TableHead>
-                                    <TableHead>Subjects</TableHead>
-                                    <TableHead>Decisions</TableHead>
+                                    <TableHead className="w-32">Subjects</TableHead>
+                                    <TableHead className="w-28">Decisions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>

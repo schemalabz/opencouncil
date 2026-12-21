@@ -33,6 +33,7 @@ import type { DocumentTemplate } from "@/lib/documents/templates"
 import { MAX_TEMPLATE_BLOCKS, type DocumentTemplateInput } from "@/lib/zod-schemas/documentTemplate"
 import { SECTION_HEADING } from "./styles"
 import { TemplatePreview } from "./template-preview"
+import { AdminPage } from "@/components/admin/AdminPage";
 
 /** A template in the editor. A template with no id is new: its save writes a new row. */
 export interface EditedTemplate extends DocumentTemplate {
@@ -84,7 +85,7 @@ function BlockRow({ block, position, last, descriptor, nameOf, onSetting, onStep
             >
                 <GripVertical className="h-5 w-5" aria-hidden="true" />
             </button>
-            <span aria-hidden="true" className="mt-0.5 w-5 shrink-0 text-right text-sm tabular-nums text-muted-foreground">{position}.</span>
+            <span aria-hidden="true" className="mt-0.5 w-5 shrink-0 text-right text-sm text-muted-foreground">{position}.</span>
             <div className="min-w-0 flex-1 space-y-2">
                 <div>
                     <span className="font-medium">{name}</span>
@@ -253,17 +254,17 @@ export function TemplateEditor({ template, catalog, cities, onClose, onSaved }: 
     const full = blocks.length >= MAX_TEMPLATE_BLOCKS
 
     return (
-        <div className="flex max-w-4xl flex-col gap-8 p-6">
+        <AdminPage width="medium">
             <div>
                 <Button type="button" variant="ghost" size="sm" className="-ml-3" onClick={close} disabled={saving}>
                     <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
                     {t("editor.back")}
                 </Button>
-                <h1 className="mt-2 text-2xl font-bold">{template.id ? t("editor.editTitle") : t("editor.newTitle")}</h1>
+                <h1 className="mt-2 text-[1.75rem] leading-9 tracking-[-0.02em]">{template.id ? t("editor.editTitle") : t("editor.newTitle")}</h1>
                 {template.source && <p className="mt-1 text-sm text-muted-foreground">{t("editor.basedOn", { name: template.source })}</p>}
                 {template.inUse && (
-                    <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-                        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <p className="mt-3 flex items-start gap-2 rounded-lg bg-orange/10 p-3 text-sm">
+                        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-orange" aria-hidden="true" />
                         {t("editor.inUse")}
                     </p>
                 )}
@@ -398,6 +399,6 @@ export function TemplateEditor({ template, catalog, cities, onClose, onSaved }: 
                     <Button type="button" variant="outline" onClick={close} disabled={saving}>{t("editor.cancel")}</Button>
                 </div>
             </section>
-        </div>
+        </AdminPage>
     )
 }

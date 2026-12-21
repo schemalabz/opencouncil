@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import FormSheet from "@/components/FormSheet";
 import CityForm from "@/components/cities/CityForm";
 import { authorityKey, isRegion } from "@/lib/utils/authority";
+import { AdminPage, AdminPageHeader, AdminEmpty, StatusDot, type StatusTone } from "@/components/admin/AdminPage";
 
 type CityCounts = { persons: number; parties: number; councilMeetings: number };
 type CityRow = City & { _count: CityCounts };
@@ -32,10 +33,10 @@ interface CitiesAdminTableProps {
     realms: Realm[];
 }
 
-const STATUS_VARIANT: Record<CityStatus, "default" | "secondary" | "outline"> = {
-    supported: "default",
-    demo: "secondary",
-    pending: "outline",
+const STATUS_TONE: Record<CityStatus, StatusTone> = {
+    supported: "good",
+    demo: "neutral",
+    pending: "off",
 };
 
 export function CitiesAdminTable({ cities, realmBaseUrls, realms }: CitiesAdminTableProps) {
@@ -74,12 +75,8 @@ export function CitiesAdminTable({ cities, realmBaseUrls, realms }: CitiesAdminT
     const languageLabel = (language: City["language"]) => getLanguageDisplayName(language, locale);
 
     return (
-        <div className="space-y-6">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h1 className="text-2xl font-semibold">{t("title")}</h1>
-                    <p className="text-sm text-muted-foreground">{t("description")}</p>
-                </div>
+        <AdminPage>
+            <AdminPageHeader title={t("title")} description={t("description")} actions={
                 <FormSheet
                     FormComponent={CityForm}
                     formProps={{ realms }}
@@ -87,7 +84,7 @@ export function CitiesAdminTable({ cities, realmBaseUrls, realms }: CitiesAdminT
                     type="add"
                     closeOnSuccess
                 />
-            </div>
+            } />
 
             <Input
                 type="text"
@@ -98,7 +95,7 @@ export function CitiesAdminTable({ cities, realmBaseUrls, realms }: CitiesAdminT
             />
 
             {groupedByRealm.length === 0 ? (
-                <p className="text-muted-foreground">{t("noCities")}</p>
+                <AdminEmpty>{t("noCities")}</AdminEmpty>
             ) : (
                 groupedByRealm.map(({ realm, cities: realmCities, regions, municipalities }) => (
                     <Card key={realm}>
@@ -140,23 +137,21 @@ export function CitiesAdminTable({ cities, realmBaseUrls, realms }: CitiesAdminT
                                                     href={cityHref(city)}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="text-primary hover:underline"
+                                                    className="font-mono text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                                                 >
                                                     {city.id}
                                                 </a>
                                             </TableCell>
                                             <TableCell>{languageLabel(city.language)}</TableCell>
                                             <TableCell>
-                                                <Badge variant={STATUS_VARIANT[city.status]}>
-                                                    {city.status}
-                                                </Badge>
+                                                <StatusDot tone={STATUS_TONE[city.status]}>{city.status}</StatusDot>
                                             </TableCell>
-                                            <TableCell className="text-right">
+                                            <TableCell className="text-right tabular-nums">
                                                 {city._count.councilMeetings}
                                             </TableCell>
-                                            <TableCell className="text-right">{city._count.persons}</TableCell>
-                                            <TableCell className="text-right">{city._count.parties}</TableCell>
-                                            <TableCell className="text-right">
+                                            <TableCell className="text-right tabular-nums">{city._count.persons}</TableCell>
+                                            <TableCell className="text-right tabular-nums">{city._count.parties}</TableCell>
+                                            <TableCell className="text-right tabular-nums">
                                                 <div className="flex items-center justify-end gap-2">
                                                     <CouncilQrStripsButton cityId={city.id} />
                                                     <FormSheet
@@ -176,6 +171,6 @@ export function CitiesAdminTable({ cities, realmBaseUrls, realms }: CitiesAdminT
                     </Card>
                 ))
             )}
-        </div>
+        </AdminPage>
     );
 }

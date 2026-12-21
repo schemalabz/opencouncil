@@ -47,16 +47,16 @@ export function ExpandableMetricCard({ items, label, subtext, timeDisplay }: Exp
                         )}
                         aria-label={expandable ? `${open ? 'Collapse' : 'Expand'} ${label} list` : undefined}
                     >
-                        <CardContent className="pt-6 relative">
-                            <div className="text-2xl font-bold">{items.length}</div>
-                            <div className="text-sm text-muted-foreground mt-1">{label}</div>
+                        <CardContent className="relative p-0 px-5 py-4">
+                            <div className="text-[13px] leading-5 text-muted-foreground">{label}</div>
+                            <div className="mt-2 text-[1.75rem] leading-8 tracking-[-0.02em]">{items.length}</div>
                             {subtext && (
-                                <div className="text-xs text-muted-foreground mt-2">{subtext}</div>
+                                <div className="text-xs text-muted-foreground mt-1">{subtext}</div>
                             )}
                             {expandable && (
                                 <ChevronDown
                                     className={cn(
-                                        "absolute top-6 right-6 h-4 w-4 text-muted-foreground transition-transform",
+                                        "absolute top-4 right-5 h-4 w-4 text-muted-foreground transition-transform",
                                         open && "rotate-180"
                                     )}
                                 />
@@ -70,7 +70,7 @@ export function ExpandableMetricCard({ items, label, subtext, timeDisplay }: Exp
                             {items.map((meeting, index) => (
                                 <Fragment key={`${meeting.cityId}-${meeting.id}`}>
                                     {index > 0 && <ItemSeparator />}
-                                    <Item size="sm" className="rounded-none px-6 py-2" asChild>
+                                    <Item size="sm" className="rounded-none px-5 py-2" asChild>
                                         <Link href={realmPageUrl(meeting.siteUrl, locale, `/${meeting.cityId}/${meeting.id}`)} target="_blank" rel="noopener noreferrer">
                                             <ItemContent className="min-w-0 gap-0">
                                                 <ItemTitle className="truncate">{`${meeting.cityId}/${meeting.id}`}</ItemTitle>

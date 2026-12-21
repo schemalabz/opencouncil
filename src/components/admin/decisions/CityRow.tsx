@@ -28,7 +28,7 @@ import { ROW_GRID } from './rowLayout';
 const STATE_STYLE: Record<CityState, string> = {
     blocked: 'bg-red-50 text-red-700',
     needsTriage: 'bg-amber-50 text-amber-700',
-    draining: 'bg-orange-50 text-[#fc550a]',
+    draining: 'bg-orange/10 text-orange',
     drained: 'bg-green-50 text-green-700',
     notStarted: 'bg-muted text-muted-foreground',
     outOfScope: 'bg-muted text-muted-foreground',
@@ -202,7 +202,7 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
                             {/* The work that is ours, as numbers: the bar shows the
                                 proportion, and a thin band hides a count worth acting on. */}
                             {(bands.ourGap > 0 || bands.unread > 0) && (
-                                <span className="flex flex-wrap gap-x-2 text-xs tabular-nums text-muted-foreground">
+                                <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
                                     {bands.ourGap > 0 && (
                                         <span className="text-amber-700">
                                             {t('row.ourGap', { count: bands.ourGap })}
@@ -219,7 +219,7 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
                 <span className="hidden flex-col gap-1 sm:flex">
                     {city.recent.eligibleSubjects > 0 && (
                         <>
-                            <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                            <span className="text-[10px] text-muted-foreground">
                                 {t('row.recent', { count: RECENT_SESSIONS })}
                             </span>
                             <CoverageStrip coverage={city.recent} />
@@ -394,7 +394,7 @@ export function CityRow({ city, state, label, openRequest, refreshKey = 0 }: {
                         <>
                             {sheet.meetingId && (
                                 <a href={realmPageUrl(city.siteUrl, locale, `/${city.cityId}/${sheet.meetingId}/decisions`)}
-                                    className="inline-flex items-center gap-1 text-xs text-[#fc550a] hover:underline">
+                                    className="inline-flex items-center gap-1 text-xs text-orange hover:underline">
                                     {t(sheet.action === 'reassign' ? 'conflict.claimantMeeting' : 'openMeeting')}
                                     <ExternalLink className="h-3 w-3" />
                                 </a>

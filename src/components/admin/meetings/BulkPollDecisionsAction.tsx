@@ -169,7 +169,7 @@ export function BulkPollDecisionsAction({
                                             <tr key={m.meetingId} className="border-b last:border-0 text-muted-foreground/60">
                                                 <td className="p-2">{m.name}</td>
                                                 <td className="p-2">
-                                                    <Badge variant="outline" className="text-gray-400">
+                                                    <Badge variant="outline" className="text-muted-foreground">
                                                         {m.linked}/{m.eligible}
                                                     </Badge>
                                                 </td>
@@ -206,7 +206,7 @@ export function BulkPollDecisionsAction({
                             doneExtra={
                                 <Link
                                     href="/admin/tasks"
-                                    className="flex items-center gap-1 text-sm text-blue-600 hover:underline"
+                                    className="flex items-center gap-1 text-sm underline underline-offset-4"
                                 >
                                     Follow progress in Active Tasks
                                     <ExternalLink className="h-3 w-3" />

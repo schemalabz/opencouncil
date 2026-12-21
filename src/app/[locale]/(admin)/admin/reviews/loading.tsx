@@ -1,45 +1,43 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card } from "@/components/ui/card";
+import { AdminPage } from "@/components/admin/AdminPage";
 
 export default function ReviewsLoading() {
   return (
-    <div className="container mx-auto py-8 px-4">
+    <AdminPage>
       {/* Header */}
-      <div className="mb-8">
+      <div>
         <Skeleton className="h-9 w-64 mb-2" />
         <Skeleton className="h-5 w-96" />
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col md:flex-row gap-4 mb-6">
-        <div className="w-full md:w-64">
-          <Skeleton className="h-4 w-16 mb-2" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-        <div className="w-full md:w-64">
-          <Skeleton className="h-4 w-28 mb-2" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-      </div>
-
-      {/* Aggregate Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {Array.from({ length: 4 }).map((_, i) => (
+      {/* Metrics */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {Array.from({ length: 3 }).map((_, i) => (
           <Card key={i}>
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-4 rounded-[4px]" />
-              </div>
-              <Skeleton className="h-8 w-16 mb-2" />
+            <div className="px-5 py-4">
+              <Skeleton className="h-4 w-32 mb-3" />
+              <Skeleton className="h-8 w-20 mb-2" />
               <Skeleton className="h-3 w-32" />
             </div>
           </Card>
         ))}
       </div>
 
+      {/* Filters */}
+      <div className="flex flex-col md:flex-row gap-4">
+        <div className="w-full md:w-60">
+          <Skeleton className="h-4 w-16 mb-2" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+        <div className="w-full md:w-60">
+          <Skeleton className="h-4 w-28 mb-2" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      </div>
+
       {/* Table */}
-      <Card className="border rounded-lg">
+      <Card>
         <div className="p-4">
           {/* Table Header */}
           <div className="grid grid-cols-10 gap-4 mb-4 pb-4 border-b">
@@ -87,7 +85,7 @@ export default function ReviewsLoading() {
           ))}
         </div>
       </Card>
-    </div>
+    </AdminPage>
   );
 }
 

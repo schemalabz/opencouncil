@@ -11,6 +11,7 @@ import { Upload, ExternalLink, Pencil, Check, X } from 'lucide-react';
 import { ConsultationForAdmin } from '@/lib/db/consultations';
 import { formatDateTime } from '@/lib/formatters/time';
 import { apiErrorMessage } from '@/lib/utils/validationIssues';
+import { AdminPage, AdminPageHeader } from "@/components/admin/AdminPage";
 
 type CityOption = { id: string; name: string };
 
@@ -198,18 +199,16 @@ export default function Consultations({ initialConsultations, initialCities }: C
     }
 
     return (
-        <div className="p-6 space-y-6">
-            <div>
-                <h1 className="text-2xl font-bold">Consultations</h1>
-                <p className="text-sm text-muted-foreground mt-1">
-                    Manage public consultations for regulation documents
-                </p>
-            </div>
+        <AdminPage>
+            <AdminPageHeader
+                title="Consultations"
+                description="Manage public consultations for regulation documents"
+            />
 
             {/* Create Form */}
             <Card>
                 <CardHeader>
-                    <CardTitle>Create Consultation</CardTitle>
+                    <CardTitle>Create consultation</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={handleCreate} className="space-y-4">
@@ -237,7 +236,7 @@ export default function Consultations({ initialConsultations, initialCities }: C
                                 />
                             </div>
                         </div>
-                        <div className="flex gap-4 items-end flex-wrap">
+                        <div className="flex gap-4 items-start flex-wrap">
                             <div className="flex flex-col gap-2 flex-1 min-w-[20rem]">
                                 <Label htmlFor="jsonUrl">Regulation JSON URL</Label>
                                 <div className="flex gap-2">
@@ -260,6 +259,7 @@ export default function Consultations({ initialConsultations, initialCities }: C
                                         type="button"
                                         variant="outline"
                                         size="icon"
+                                        className="h-9 w-9 shrink-0"
                                         disabled={isSubmitting || isUploading}
                                         onClick={() => fileInputRef.current?.click()}
                                         title="Upload JSON file to S3"
@@ -271,8 +271,8 @@ export default function Consultations({ initialConsultations, initialCities }: C
                                     Upload a .json file to S3, or paste a URL directly.
                                 </p>
                             </div>
-                            <div className="flex flex-col gap-2 w-48">
-                                <Label htmlFor="endDate">End Date</Label>
+                            <div className="flex flex-col gap-2 w-60">
+                                <Label htmlFor="endDate">End date</Label>
                                 <Input
                                     id="endDate"
                                     name="endDate"
@@ -281,13 +281,13 @@ export default function Consultations({ initialConsultations, initialCities }: C
                                     disabled={isSubmitting}
                                 />
                             </div>
-                            <Button type="submit" disabled={isSubmitting || isUploading}>
+                            <Button type="submit" className="mt-6" disabled={isSubmitting || isUploading}>
                                 {isUploading ? 'Uploading...' : isSubmitting ? 'Creating...' : 'Create'}
                             </Button>
                         </div>
                     </form>
                     {error && (
-                        <div className="mt-4 text-sm text-destructive bg-destructive/10 border border-destructive rounded-[4px] px-3 py-2">
+                        <div className="mt-4 text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">
                             {error}
                         </div>
                     )}
@@ -297,7 +297,7 @@ export default function Consultations({ initialConsultations, initialCities }: C
             {/* Consultations Table */}
             <Card>
                 <CardHeader>
-                    <CardTitle>All Consultations</CardTitle>
+                    <CardTitle>All consultations</CardTitle>
                 </CardHeader>
                 <CardContent>
                     {consultations.length === 0 ? (
@@ -309,7 +309,7 @@ export default function Consultations({ initialConsultations, initialCities }: C
                                     <TableHead>Name</TableHead>
                                     <TableHead>City</TableHead>
                                     <TableHead>JSON URL</TableHead>
-                                    <TableHead>End Date</TableHead>
+                                    <TableHead>End date</TableHead>
                                     <TableHead>Comments</TableHead>
                                     <TableHead className="text-center">Active</TableHead>
                                     <TableHead>Actions</TableHead>
@@ -382,7 +382,7 @@ export default function Consultations({ initialConsultations, initialCities }: C
                                                     <Button
                                                         variant="ghost"
                                                         size="sm"
-                                                        className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                        className="h-6 w-6 p-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
                                                         onClick={() => {
                                                             setEditingUrlId(c.id);
                                                             setEditingUrlValue(c.jsonUrl);
@@ -401,6 +401,8 @@ export default function Consultations({ initialConsultations, initialCities }: C
                                         <TableCell className="text-center">
                                             <input
                                                 type="checkbox"
+                                                className="size-4 align-middle accent-foreground"
+                                                aria-label={`${c.name} active`}
                                                 checked={c.isActive}
                                                 onChange={(e) => handleToggle(c.id, e.target.checked)}
                                             />
@@ -430,6 +432,6 @@ export default function Consultations({ initialConsultations, initialCities }: C
                     )}
                 </CardContent>
             </Card>
-        </div>
+        </AdminPage>
     );
 }

@@ -332,9 +332,9 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <div className="bg-blue-50 p-4 rounded-lg mb-4">
-                    <h3 className="font-semibold text-lg mb-2">{t('totalPrice')}</h3>
-                    <p className="text-2xl font-bold">{formatCurrency(total)}</p>
+                <div className="mb-4 rounded-xl border px-5 py-4">
+                    <h3 className="text-[13px] leading-5 text-muted-foreground">{t('totalPrice')}</h3>
+                    <p className="mt-1 text-[1.75rem] leading-8 tracking-[-0.02em]">{formatCurrency(total)}</p>
                 </div>
 
 

@@ -11,6 +11,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { formatDurationMs } from '@/lib/formatters/time';
 import { Card, CardContent } from '@/components/ui/card';
 import { getAdminRealms } from '@/lib/auth';
+import { AdminPage, AdminPageHeader } from '@/components/admin/AdminPage';
 
 interface PageProps {
   searchParams: Promise<{
@@ -81,37 +82,24 @@ export default async function ReviewsPage(props: PageProps) {
   const reviewMetrics = calculateReviewMetrics(allReviews);
 
   return (
-    <div className="container mx-auto py-8 px-4">
-      <div className="mb-6">
-        <div className="flex items-baseline gap-3">
-          <h1 className="text-3xl font-bold">Transcript Reviews</h1>
-          <span className="text-lg text-muted-foreground">
-            {reviews.length} {reviews.length === 1 ? 'meeting' : 'meetings'}
-          </span>
-        </div>
-        <p className="text-muted-foreground mt-2">
-          Track and manage human review progress on meeting transcripts
-        </p>
-      </div>
-
-      {/* Review Volume Chart - Not affected by 30-day filter */}
-      <div className="mb-6">
-        <ReviewVolumeChart />
-      </div>
-
-      {/* 30-Day Filter - Prominent at top */}
-      <Last30DaysFilter last30Days={last30DaysBool} />
+    <AdminPage>
+      <AdminPageHeader
+        title="Transcript reviews"
+        count={`${reviews.length} ${reviews.length === 1 ? 'meeting' : 'meetings'}`}
+        description="Track and manage human review progress on meeting transcripts"
+        actions={<Last30DaysFilter last30Days={last30DaysBool} />}
+      />
 
       {/* Metrics Display */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
         <Card>
-          <CardContent className="pt-6">
-            <div className="text-2xl font-bold">{formatDurationMs(reviewMetrics.needsReview)}</div>
-            <div className="text-sm text-muted-foreground mt-1">
+          <CardContent className="p-0 px-5 py-4">
+            <div className="text-[13px] leading-5 text-muted-foreground">
               Meeting time needs review
             </div>
+            <div className="mt-2 text-[1.75rem] leading-8 tracking-[-0.02em]">{formatDurationMs(reviewMetrics.needsReview)}</div>
             {reviewMetrics.oldestNeedsReview && (
-              <div className="text-xs text-muted-foreground mt-2">
+              <div className="text-xs text-muted-foreground mt-1">
                 Oldest: {formatDistanceToNow(reviewMetrics.oldestNeedsReview, { addSuffix: true })}
               </div>
             )}
@@ -135,7 +123,10 @@ export default async function ReviewsPage(props: PageProps) {
         />
       </div>
 
-      <div className="flex flex-col md:flex-row gap-4 mb-6">
+      {/* Not affected by the 30-day filter */}
+      <ReviewVolumeChart />
+
+      <div className="flex flex-col md:flex-row gap-4">
         <ReviewFilters
           show={show}
           reviewerId={reviewerId}
@@ -145,7 +136,7 @@ export default async function ReviewsPage(props: PageProps) {
       </div>
 
       <ReviewsTable reviews={reviews} readAt={readAt} superAdmins={superAdmins} canSendDocuments={realms === null} />
-    </div>
+    </AdminPage>
   );
 }
 

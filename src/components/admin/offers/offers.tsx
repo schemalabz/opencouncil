@@ -13,9 +13,6 @@ import {
 } from "lucide-react";
 import {
     Card,
-    CardHeader,
-    CardTitle,
-    CardDescription,
     CardContent,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -47,6 +44,8 @@ import {
     type CityGroup as CityGroupType,
     type OfferDisplayState,
 } from "@/lib/offers/state";
+import { AdminPage, AdminPageHeader, AdminSection, StatusDot, type StatusTone } from "@/components/admin/AdminPage";
+import { StatsCard } from "@/components/ui/stats-card";
 
 // ---------------------------------------------------------------------------
 // Small UI atoms
@@ -55,32 +54,28 @@ import {
 function DiscountBadge({ discount }: { discount: number }) {
     if (discount === 0) return null;
     return (
-        <span className="px-2 py-1 text-xs font-medium rounded-full bg-yellow-100 text-yellow-800">
+        <span className="px-2 py-0.5 text-xs rounded-full bg-secondary text-muted-foreground">
             {discount}% off
         </span>
     );
 }
 
 function StateBadge({ state }: { state: OfferDisplayState }) {
-    const config: Record<OfferDisplayState, { label: string; cls: string }> = {
-        active: { label: "Active", cls: "bg-emerald-100 text-emerald-800" },
-        upcoming: { label: "Upcoming", cls: "bg-sky-100 text-sky-800" },
-        expired: { label: "Expired", cls: "bg-gray-100 text-gray-700" },
-        pending: { label: "Pending", cls: "bg-amber-100 text-amber-800" },
-        superseded: { label: "Superseded", cls: "bg-gray-100 text-gray-500" },
+    const config: Record<OfferDisplayState, { label: string; tone: StatusTone }> = {
+        active: { label: "Active", tone: "good" },
+        upcoming: { label: "Upcoming", tone: "neutral" },
+        expired: { label: "Expired", tone: "off" },
+        pending: { label: "Pending", tone: "waiting" },
+        superseded: { label: "Superseded", tone: "off" },
     };
-    const { label, cls } = config[state];
-    return (
-        <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${cls}`}>
-            {label}
-        </span>
-    );
+    const { label, tone } = config[state];
+    return <StatusDot tone={tone} className="text-xs">{label}</StatusDot>;
 }
 
 function MissingAdamBadge() {
     return (
         <span
-            className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full bg-amber-100 text-amber-900"
+            className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full bg-orange/10 text-amber-800"
             title="Agreed but no ΑΔΑΜ filed"
         >
             <AlertTriangle className="h-3 w-3" />
@@ -92,49 +87,12 @@ function MissingAdamBadge() {
 function SignedBadge() {
     return (
         <span
-            className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full bg-emerald-100 text-emerald-800"
+            className="inline-flex items-center gap-1 px-1 py-0.5 text-xs text-muted-foreground"
             title="Signed (ΑΔΑΜ filed)"
         >
             <CheckCircle2 className="h-3 w-3" />
             signed
         </span>
-    );
-}
-
-// ---------------------------------------------------------------------------
-// Stat card
-// ---------------------------------------------------------------------------
-
-function StatCard({
-    label,
-    value,
-    accent,
-    sublabel,
-}: {
-    label: string;
-    value: string;
-    accent?: "emerald" | "sky" | "amber";
-    sublabel?: string;
-}) {
-    const accentCls = {
-        emerald: "text-emerald-700",
-        sky: "text-sky-700",
-        amber: "text-amber-700",
-    } as const;
-    return (
-        <Card>
-            <CardContent className="pt-6">
-                <div className="text-sm text-muted-foreground">{label}</div>
-                <div
-                    className={`text-2xl font-semibold mt-1 ${accent ? accentCls[accent] : ""}`}
-                >
-                    {value}
-                </div>
-                {sublabel && (
-                    <div className="text-xs text-muted-foreground mt-1">{sublabel}</div>
-                )}
-            </CardContent>
-        </Card>
     );
 }
 
@@ -253,7 +211,7 @@ function OfferLine({
 
     return (
         <div
-            className={`flex justify-between items-center py-2 px-4 hover:bg-accent/30 ${
+            className={`flex justify-between items-center py-2 px-4 gap-3 hover:bg-muted/60 ${
                 state === "superseded" ? "opacity-60" : ""
             }`}
         >
@@ -290,7 +248,7 @@ function OfferLine({
                         </SheetTrigger>
                         <SheetContent className="h-full overflow-y-auto">
                             <SheetHeader>
-                                <SheetTitle>Edit Offer</SheetTitle>
+                                <SheetTitle>Edit offer</SheetTitle>
                             </SheetHeader>
                             <OfferForm
                                 offer={offer}
@@ -363,40 +321,40 @@ function CityCard({
         !primary.adam;
 
     return (
-        <Card className="mb-3">
-            <CardHeader
-                className="cursor-pointer hover:bg-accent/40 py-3"
+        <div>
+            <div
+                className="cursor-pointer px-4 py-3 hover:bg-muted/60"
                 onClick={() => setExpanded(!expanded)}
             >
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
                         {expanded ? (
-                            <ChevronDown className="w-4 h-4" />
+                            <ChevronDown className="w-4 h-4 text-muted-foreground" />
                         ) : (
-                            <ChevronRight className="w-4 h-4" />
+                            <ChevronRight className="w-4 h-4 text-muted-foreground" />
                         )}
-                        <CardTitle className="text-base">{group.cityId}</CardTitle>
-                        <CardDescription>
+                        <h3>{group.cityId}</h3>
+                        <span className="text-sm text-muted-foreground">
                             {group.offers.length} offer
                             {group.offers.length === 1 ? "" : "s"}
-                        </CardDescription>
+                        </span>
                         {primary.adam && <SignedBadge />}
                         {showMissingAdam && <MissingAdamBadge />}
                         {group.pendingRenewals.length > 0 && (
-                            <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-purple-100 text-purple-800">
+                            <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-orange/10 text-amber-800">
                                 {group.pendingRenewals.length} renewal
                                 {group.pendingRenewals.length === 1 ? "" : "s"} pending
                             </span>
                         )}
                         <DiscountBadge discount={primary.discountPercentage} />
                     </div>
-                    <span className="font-semibold">
+                    <span>
                         {formatCurrency(primaryTotals.total)}
                     </span>
                 </div>
-            </CardHeader>
+            </div>
             {expanded && (
-                <CardContent className="pt-0 pb-2 border-t">
+                <div className="border-t bg-muted/40 py-2 sm:pl-6">
                     {group.offers.map((offer) => (
                         <OfferLine
                             key={offer.id}
@@ -411,9 +369,9 @@ function CityCard({
                             }
                         />
                     ))}
-                </CardContent>
+                </div>
             )}
-        </Card>
+        </div>
     );
 }
 
@@ -436,25 +394,26 @@ function Section({
 }) {
     if (groups.length === 0) return null;
     return (
-        <section className="mb-8">
-            <div className="flex items-baseline gap-3 mb-3">
-                <h2 className="text-xl font-semibold">{title}</h2>
-                <span className="text-sm text-muted-foreground">
+        <AdminSection
+            title={title}
+            description={description}
+            aside={
+                <span className="whitespace-nowrap text-sm text-muted-foreground">
                     {groups.length} {groups.length === 1 ? "city" : "cities"}
                 </span>
+            }
+        >
+            <div className="divide-y overflow-hidden rounded-xl border">
+                {groups.map((group) => (
+                    <CityCard
+                        key={group.cityId}
+                        group={group}
+                        showRenew={showRenew}
+                        onChanged={onChanged}
+                    />
+                ))}
             </div>
-            {description && (
-                <p className="text-sm text-muted-foreground mb-3">{description}</p>
-            )}
-            {groups.map((group) => (
-                <CityCard
-                    key={group.cityId}
-                    group={group}
-                    showRenew={showRenew}
-                    onChanged={onChanged}
-                />
-            ))}
-        </section>
+        </AdminSection>
     );
 }
 
@@ -488,16 +447,15 @@ export default function Offers({ initialOffers }: { initialOffers: Offer[] }) {
     const pendingPipeline = calculateTotalValue(pendingOffers);
 
     return (
-        <div className="container mx-auto py-8 max-w-6xl">
-            <div className="flex items-center justify-between mb-6">
-                <h1 className="text-3xl font-bold">Offers</h1>
+        <AdminPage width="medium">
+            <AdminPageHeader title="Offers" actions={
                 <Sheet open={createOpen} onOpenChange={setCreateOpen}>
                     <SheetTrigger asChild>
-                        <Button>Add Offer</Button>
+                        <Button>Add offer</Button>
                     </SheetTrigger>
                     <SheetContent className="h-full overflow-y-auto">
-                        <SheetHeader>
-                            <SheetTitle>Add New Offer</SheetTitle>
+                        <SheetHeader className="mb-4">
+                            <SheetTitle>Add new offer</SheetTitle>
                         </SheetHeader>
                         <OfferForm
                             onSuccess={() => {
@@ -507,17 +465,19 @@ export default function Offers({ initialOffers }: { initialOffers: Offer[] }) {
                         />
                     </SheetContent>
                 </Sheet>
-            </div>
+            } />
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-                <StatCard label="ARR" value={formatCurrency(arr)} accent="emerald" />
-                <StatCard
-                    label="Pending pipeline"
-                    value={formatCurrency(pendingPipeline)}
-                    accent="amber"
-                    sublabel="Offers created or updated in the last 3 months"
-                />
-            </div>
+            <StatsCard
+                columns={2}
+                items={[
+                    { title: "ARR", value: formatCurrency(arr) },
+                    {
+                        title: "Pending pipeline",
+                        value: formatCurrency(pendingPipeline),
+                        description: "Offers created or updated in the last 3 months",
+                    },
+                ]}
+            />
 
             <Section
                 title="Active"
@@ -552,12 +512,9 @@ export default function Offers({ initialOffers }: { initialOffers: Offer[] }) {
             />
 
             {categorized.noCity.length > 0 && (
-                <section className="mb-8">
-                    <h2 className="text-xl font-semibold mb-3">
-                        Offers without a city
-                    </h2>
+                <AdminSection title="Offers without a city">
                     <Card>
-                        <CardContent className="py-2">
+                        <CardContent className="p-0 py-2">
                             {categorized.noCity.map((offer) => (
                                 <OfferLine
                                     key={offer.id}
@@ -568,8 +525,8 @@ export default function Offers({ initialOffers }: { initialOffers: Offer[] }) {
                             ))}
                         </CardContent>
                     </Card>
-                </section>
+                </AdminSection>
             )}
-        </div>
+        </AdminPage>
     );
 }
