@@ -8,6 +8,8 @@ import { getAdminDashboardStats } from '@/lib/db/adminStats';
 import { getAdminRealms } from '@/lib/auth';
 import { redirect } from '@/i18n/routing';
 import { getLocale } from 'next-intl/server';
+import { AdminPage, AdminPageHeader, AdminSection } from '@/components/admin/AdminPage';
+import { DashboardButterfly } from '@/components/admin/DashboardButterfly';
 
 export default async function Page() {
     // The dashboard counts users, searches and petitions across every realm: a superadmin's.
@@ -17,23 +19,19 @@ export default async function Page() {
     const round1 = (n: number) => Math.round(n * 10) / 10;
 
     return (
-        <div className="container mx-auto px-4 py-8 space-y-10">
-            <div>
-                <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-                <p className="text-muted-foreground mt-1">
-                    An overview of users, content, and engagement across OpenCouncil.
-                </p>
-            </div>
+        <AdminPage className="relative isolate">
+            <AdminPageHeader
+                title="Dashboard"
+                description="An overview of users, content, and engagement across OpenCouncil."
+            />
+            <DashboardButterfly />
 
-            {/* w-fit shrinks each heading box so the global centered-h2 rule
-                can't visually center it within the page column. */}
-            <section>
-                <h2 className="w-fit mb-3">Community</h2>
+            <AdminSection title="Community">
                 <StatsCard
                     columns={3}
                     items={[
                         {
-                            title: 'Total Users',
+                            title: 'Total users',
                             value: stats.users.total,
                             icon: <Users className="h-4 w-4" />,
                             description: `+${stats.users.newLast7Days} in last 7 days`,
@@ -43,7 +41,7 @@ export default async function Page() {
                             },
                         },
                         {
-                            title: 'Notification Signups',
+                            title: 'Notification signups',
                             value: stats.notifications.usersWithPreferences,
                             icon: <Bell className="h-4 w-4" />,
                             description: `+${stats.notifications.newPreferencesThisWeek} preferences this week`,
@@ -56,33 +54,32 @@ export default async function Page() {
                         },
                     ]}
                 />
-            </section>
+            </AdminSection>
 
-            <section>
-                <h2 className="w-fit mb-3">This Week</h2>
+            <AdminSection title="This week">
                 <StatsCard
                     columns={5}
                     items={[
                         {
-                            title: 'Notifications Sent',
+                            title: 'Notifications sent',
                             value: stats.notifications.sentThisWeek,
                             icon: <Send className="h-4 w-4" />,
                             description: 'deliveries in the last 7 days',
                         },
                         {
-                            title: 'Meetings Added',
+                            title: 'Meetings added',
                             value: stats.content.meetingsAddedThisWeek,
                             icon: <FileText className="h-4 w-4" />,
                             description: `${stats.content.releasedOfThose} of which released`,
                         },
                         {
-                            title: 'Meeting Hours Processed',
+                            title: 'Meeting hours',
                             value: stats.content.meetingHoursThisWeek,
                             icon: <Clock className="h-4 w-4" />,
-                            description: 'released meetings added this week',
+                            description: 'in the released meetings',
                         },
                         {
-                            title: 'Supported Cities',
+                            title: 'Supported cities',
                             value: stats.content.supportedCities,
                             icon: <Landmark className="h-4 w-4" />,
                             description: 'officially supported, all time',
@@ -99,29 +96,30 @@ export default async function Page() {
                         },
                     ]}
                 />
-            </section>
+            </AdminSection>
 
             {/* Boundary + Suspense: the widget's queries stream in without
                 blocking the dashboard, and a widget failure degrades to one
                 card instead of the whole route (issue #560's blast radius). */}
-            <section>
-                <div className="flex items-baseline justify-between mb-3">
-                    <h2 className="w-fit">Transcript Reviews</h2>
-                    {/* last30Days=false: the list then shows the same all-time
-                        population the widget counts. */}
+            <AdminSection
+                title="Transcript reviews"
+                aside={
+                    // last30Days=false: the list then shows the same all-time
+                    // population the widget counts.
                     <Link
                         href="/admin/reviews?last30Days=false"
                         className="text-sm text-muted-foreground hover:text-foreground"
                     >
                         View all →
                     </Link>
-                </div>
+                }
+            >
                 <AdminWidgetErrorBoundary label="Transcript reviews">
                     <Suspense fallback={<ReviewsOverviewSkeleton />}>
                         <ReviewsOverviewWidget />
                     </Suspense>
                 </AdminWidgetErrorBoundary>
-            </section>
-        </div>
+            </AdminSection>
+        </AdminPage>
     );
 }

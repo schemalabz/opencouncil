@@ -45,9 +45,9 @@ interface ElasticsearchStatusData {
 
 const StatusIndicator = ({ inSync }: { inSync: boolean }) => {
     return inSync ? (
-        <CheckCircle className="h-5 w-5 text-green-500" />
+        <CheckCircle className="h-4 w-4 text-green-600" />
     ) : (
-        <XCircle className="h-5 w-5 text-red-500" />
+        <XCircle className="h-4 w-4 text-red-600" />
     );
 };
 
@@ -89,7 +89,7 @@ export default function ElasticsearchStatus() {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Elasticsearch Sync Status</CardTitle>
+                    <CardTitle>Sync status</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <Skeleton className="h-4 w-1/2 mb-4" />
@@ -107,11 +107,11 @@ export default function ElasticsearchStatus() {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Elasticsearch Sync Status</CardTitle>
+                    <CardTitle>Sync status</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex items-center text-red-500">
-                        <AlertTriangle className="h-5 w-5 mr-2" />
+                    <div className="flex items-center gap-2 text-sm text-red-700">
+                        <AlertTriangle className="h-4 w-4 shrink-0" />
                         <p>{error}</p>
                     </div>
                 </CardContent>
@@ -127,14 +127,14 @@ export default function ElasticsearchStatus() {
         <div className="space-y-6">
             <Card>
                 <CardHeader>
-                    <CardTitle>Elasticsearch Sync Status (Released Meetings)</CardTitle>
+                    <CardTitle>Sync status (released meetings)</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 mb-4">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <p><strong>Last Updated:</strong> {status.lastSync ? format(new Date(status.lastSync), 'PPP p') : 'N/A'}</p>
+                            <p className="text-sm text-muted-foreground">Last updated: {status.lastSync ? format(new Date(status.lastSync), 'PPP p') : 'N/A'}</p>
                         </div>
-                        <div className="flex items-center justify-end space-x-2">
+                        <div className="flex items-center space-x-2">
                             <Switch
                                 id="show-unlisted"
                                 checked={showUnlisted}
@@ -163,10 +163,10 @@ export default function ElasticsearchStatus() {
                                 const isLatestMeetingInSync = city.latestMeetingIdPostgres === city.latestMeetingIdElastic;
                                 const areTotalMeetingsInSync = city.totalMeetingsPostgres === city.totalMeetingsElastic;
                                 return (
-                                    <TableRow key={city.cityId} className={!city.isInElastic ? 'bg-red-50' : !isPublic(city.status) ? 'bg-yellow-50' : ''}>
+                                    <TableRow key={city.cityId} className={!isPublic(city.status) ? 'bg-muted/60' : ''}>
                                         <TableCell>
                                             {city.cityName}
-                                            {!city.isInElastic && <p className="text-xs text-red-600">Not in ES</p>}
+                                            {!city.isInElastic && <p className="text-xs text-red-700">Not in ES</p>}
                                         </TableCell>
                                         <TableCell className="text-center">{city.latestMeetingIdPostgres || 'N/A'}</TableCell>
                                         <TableCell className="text-center">
@@ -193,7 +193,7 @@ export default function ElasticsearchStatus() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Recently Indexed Documents</CardTitle>
+                    <CardTitle>Recently indexed documents</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-sm text-muted-foreground mb-4">
@@ -220,9 +220,9 @@ export default function ElasticsearchStatus() {
                                         <TableCell className="font-mono text-xs">{doc.meetingId}</TableCell>
                                         <TableCell className="text-center">
                                             {doc.meetingReleased ? (
-                                                <CheckCircle className="h-4 w-4 text-green-500 inline" />
+                                                <CheckCircle className="h-4 w-4 text-green-600 inline" />
                                             ) : (
-                                                <XCircle className="h-4 w-4 text-gray-400 inline" />
+                                                <XCircle className="h-4 w-4 text-muted-foreground/60 inline" />
                                             )}
                                         </TableCell>
                                         <TableCell className="text-center">

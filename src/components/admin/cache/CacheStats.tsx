@@ -43,7 +43,7 @@ export function CacheStats() {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-        <CardTitle>Cache Backend</CardTitle>
+        <CardTitle>Cache backend</CardTitle>
         <Button
           variant="ghost"
           size="icon"
@@ -55,7 +55,7 @@ export function CacheStats() {
       </CardHeader>
       <CardContent>
         {error ? (
-          <p className="text-sm text-red-600">{error}</p>
+          <p className="text-sm text-red-700">{error}</p>
         ) : !stats ? (
           <p className="text-sm text-muted-foreground">Loading...</p>
         ) : (

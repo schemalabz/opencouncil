@@ -84,10 +84,10 @@ export function CacheRevalidationForm() {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             <Card>
                 <CardHeader>
-                    <CardTitle>Tags to Revalidate</CardTitle>
+                    <CardTitle>Tags to revalidate</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-4">
+                    <div className="space-y-2.5">
                         {tags.map((_, index) => (
                             <div key={index} className="flex gap-2 items-center">
                                 <div className="flex-1">
@@ -111,7 +111,6 @@ export function CacheRevalidationForm() {
                             type="button"
                             variant="outline"
                             onClick={addTag}
-                            className="w-full"
                         >
                             <Plus className="h-4 w-4 mr-2" />
                             Add Tag
@@ -122,10 +121,10 @@ export function CacheRevalidationForm() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Paths to Revalidate</CardTitle>
+                    <CardTitle>Paths to revalidate</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-4">
+                    <div className="space-y-2.5">
                         {paths.map((_, index) => (
                             <div key={index} className="flex gap-2 items-center">
                                 <div className="flex-1">
@@ -136,7 +135,7 @@ export function CacheRevalidationForm() {
                                 </div>
                                 <select
                                     {...register(`paths.${index}.type`)}
-                                    className="h-10 px-3 py-2 border rounded-md"
+                                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
                                 >
                                     <option value="page">Page</option>
                                     <option value="layout">Layout</option>
@@ -156,7 +155,6 @@ export function CacheRevalidationForm() {
                             type="button"
                             variant="outline"
                             onClick={addPath}
-                            className="w-full"
                         >
                             <Plus className="h-4 w-4 mr-2" />
                             Add Path
@@ -165,7 +163,7 @@ export function CacheRevalidationForm() {
                 </CardContent>
             </Card>
 
-            <Button type="submit" className="w-full" disabled={isLoading}>
+            <Button type="submit" disabled={isLoading}>
                 {isLoading ? 'Revalidating...' : 'Revalidate Cache'}
             </Button>
         </form>

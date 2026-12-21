@@ -22,13 +22,13 @@ export default function AdminError({ error, reset }: ErrorPageProps) {
     }, [error])
 
     return (
-        <div className="container mx-auto px-4 py-16 flex flex-col items-center text-center gap-4">
-            <AlertTriangle className="h-10 w-10 text-muted-foreground" />
-            <h2 className="text-xl font-semibold">This admin page failed to load</h2>
-            <p className="text-muted-foreground max-w-md">
+        <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-24 text-center">
+            <AlertTriangle strokeWidth={1.25} className="mb-1 h-9 w-9 text-muted-foreground" />
+            <h2 className="text-xl">This admin page failed to load</h2>
+            <p className="text-pretty text-sm leading-6 text-muted-foreground">
                 The error is logged with digest <code>{error.digest ?? 'n/a'}</code>. Try again, or check the server logs.
             </p>
-            <Button variant="outline" onClick={reset}>
+            <Button variant="outline" className="mt-2" onClick={reset}>
                 <RotateCcw className="h-4 w-4 mr-2" />
                 Try again
             </Button>

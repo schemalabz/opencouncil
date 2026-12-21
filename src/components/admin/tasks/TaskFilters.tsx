@@ -64,8 +64,8 @@ export function TaskFilters({
 
   return (
     <>
-      <div className="w-full md:w-44">
-        <Label htmlFor="dateFrom-filter" className="text-sm font-medium mb-2 block">
+      <div className="w-full md:w-40">
+        <Label htmlFor="dateFrom-filter" className="mb-1.5 block text-[13px] text-muted-foreground">
           From
         </Label>
         <Input
@@ -80,8 +80,8 @@ export function TaskFilters({
         />
       </div>
 
-      <div className="w-full md:w-44">
-        <Label htmlFor="dateTo-filter" className="text-sm font-medium mb-2 block">
+      <div className="w-full md:w-40">
+        <Label htmlFor="dateTo-filter" className="mb-1.5 block text-[13px] text-muted-foreground">
           To
         </Label>
         <Input
@@ -95,8 +95,8 @@ export function TaskFilters({
         />
       </div>
 
-      <div className="w-full md:w-56">
-        <Label htmlFor="city-filter" className="text-sm font-medium mb-2 block">
+      <div className="w-full md:w-52">
+        <Label htmlFor="city-filter" className="mb-1.5 block text-[13px] text-muted-foreground">
           City
         </Label>
         <CityCombobox
@@ -111,8 +111,8 @@ export function TaskFilters({
       </div>
 
       <div className="w-full md:w-72">
-        <Label htmlFor="taskTypes-filter" className="text-sm font-medium mb-2 block">
-          Task Types
+        <Label htmlFor="taskTypes-filter" className="mb-1.5 block text-[13px] text-muted-foreground">
+          Task types
         </Label>
         <Select value={selectTaskTypesValue} onValueChange={handleTaskTypesChange} disabled={isPending}>
           <SelectTrigger id="taskTypes-filter" disabled={isPending}>
@@ -128,9 +128,9 @@ export function TaskFilters({
         </Select>
       </div>
 
-      <div className="w-full md:w-36">
-        <Label htmlFor="versionMin-filter" className="text-sm font-medium mb-2 block">
-          Version Min
+      <div className="w-full md:w-28">
+        <Label htmlFor="versionMin-filter" className="mb-1.5 block text-[13px] text-muted-foreground">
+          Version min
         </Label>
         <Select
           value={versionMin ?? "any"}
@@ -150,9 +150,9 @@ export function TaskFilters({
         </Select>
       </div>
 
-      <div className="w-full md:w-36">
-        <Label htmlFor="versionMax-filter" className="text-sm font-medium mb-2 block">
-          Version Max
+      <div className="w-full md:w-28">
+        <Label htmlFor="versionMax-filter" className="mb-1.5 block text-[13px] text-muted-foreground">
+          Version max
         </Label>
         <Select
           value={versionMax ?? "any"}

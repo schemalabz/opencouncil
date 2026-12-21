@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { UserDialog } from "@/components/admin/users/user-dialog"
 import { MachineAccountSection } from "@/components/admin/machine-accounts/machine-account-section"
 import type { MachineAccountWithTokens } from "@/lib/db/types"
+import { AdminPage, AdminPageHeader, AdminEmpty } from "@/components/admin/AdminPage"
 
 /**
  * The machine accounts (#590), kept apart from the people on /admin/users.
@@ -24,20 +25,16 @@ export function MachineAccountsPage({ accounts, mcpBaseUrl }: {
     const [editing, setEditing] = useState<MachineAccountWithTokens | undefined>()
 
     return (
-        <div className="flex flex-col gap-6 p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="max-w-3xl">
-                    <h1 className="text-2xl font-bold">{t("title")}</h1>
-                    <p className="mt-1 text-sm text-muted-foreground">{t("lead")}</p>
-                </div>
+        <AdminPage width="medium">
+            <AdminPageHeader title={t("title")} description={t("lead")} actions={
                 <Button onClick={() => { setEditing(undefined); setDialogOpen(true) }}>
                     <PlusIcon className="mr-2 h-4 w-4" aria-hidden="true" />
                     {t("create")}
                 </Button>
-            </div>
+            } />
 
             {accounts.length === 0
-                ? <p className="text-sm text-muted-foreground">{t("empty")}</p>
+                ? <AdminEmpty>{t("empty")}</AdminEmpty>
                 : accounts.map(account => (
                     <MachineAccountSection
                         key={account.id}
@@ -58,6 +55,6 @@ export function MachineAccountsPage({ accounts, mcpBaseUrl }: {
                     if (!open) router.refresh()
                 }}
             />
-        </div>
+        </AdminPage>
     )
 }
