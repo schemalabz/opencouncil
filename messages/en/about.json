@@ -294,7 +294,8 @@
       "perYear": "a year, for {meetings} meetings of {hours} hours, without VAT",
       "mapHint": "Press your municipality",
       "customerOnMap": "Municipality of {name}, on OpenCouncil",
-      "mapLabel": "Map of the municipalities of Greece, with those that use OpenCouncil."
+      "mapLabel": "Map of the municipalities of Greece, with those that use OpenCouncil.",
+      "noMatch": "No municipality with this name."
     }
   },
   "pilot": {

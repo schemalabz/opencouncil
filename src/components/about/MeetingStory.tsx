@@ -8,6 +8,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Link } from '@/i18n/routing'
 import { cn } from '@/lib/utils'
 import { HERO_AUDIENCES } from './config'
+import HeroMap, { type HeroMapCity } from './HeroMap'
 import story from './meetingStory.json'
 import { ArrowLink, Container, Kicker, PillButton, recordFont } from './primitives'
 
@@ -121,7 +122,7 @@ function ResultCard({ icon: Icon, title, text, wide, flat, children }: { icon: L
  * The stage is pinned while the section scrolls. A scroll event writes the
  * styles directly, with no React render.
  */
-export default function MeetingStory({ onContactClick, onPricesClick }: { onContactClick: () => void; onPricesClick: () => void }) {
+export default function MeetingStory({ cities, onContactClick, onPricesClick }: { cities: HeroMapCity[]; onContactClick: () => void; onPricesClick: () => void }) {
     const t = useTranslations('about.story')
     const tHero = useTranslations('about.hero')
     const flat = useMediaQuery(FLAT_QUERY)
@@ -341,13 +342,14 @@ export default function MeetingStory({ onContactClick, onPricesClick }: { onCont
                         <Container className={cn(flat ? 'px-0! sm:px-0! lg:px-0!' : 'relative h-full')}>
                             <div
                                 ref={intro}
-                                className={cn('flex flex-col items-start gap-[18px] md:gap-6', !flat && 'absolute left-5 right-5 top-20 md:top-[104px] sm:left-6 sm:right-6 lg:left-8 lg:right-8 lg:top-[clamp(88px,13vh,124px)]')}
+                                className={cn('flex flex-col items-start gap-[18px] md:gap-6', flat ? 'relative' : 'absolute left-5 right-5 top-20 md:top-[104px] sm:left-6 sm:right-6 lg:left-8 lg:right-8 lg:top-[clamp(88px,13vh,124px)]')}
                             >
+                                <HeroMap cities={cities} className="absolute right-0 top-0 hidden h-[calc(100%+16px)] max-h-[400px] [@media(min-width:1280px)_and_(min-height:740px)]:block" />
                                 <Kicker>{tHero('kicker')}</Kicker>
                                 <h1 className="max-w-[760px] text-[34px] font-normal leading-[1.08] tracking-tight text-foreground text-balance sm:text-[44px] lg:text-[54px]">
                                     {tHero('title')} <em>{tHero('titleHighlight')}</em>
                                 </h1>
-                                <ul className={cn('m-0 flex list-none flex-col gap-2.5 p-0 text-base leading-relaxed text-muted-foreground md:gap-3 md:text-lg md:leading-7', !flat && HIDDEN_ON_SHORT_PHONE)}>
+                                <ul className={cn('m-0 flex list-none flex-col gap-2.5 p-0 text-base leading-relaxed text-muted-foreground md:gap-3 md:text-lg md:leading-7 [@media(min-width:1280px)_and_(min-height:740px)]:max-w-[700px]', !flat && HIDDEN_ON_SHORT_PHONE)}>
                                     {HERO_AUDIENCES.map(({ id, icon: Icon }) => (
                                         <li key={id} className="flex items-start gap-3">
                                             <Icon className="mt-[5px] h-[18px] w-[18px] shrink-0 text-orange-deep" strokeWidth={1.8} aria-hidden />

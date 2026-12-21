@@ -294,7 +294,8 @@
       "perYear": "par an, pour {meetings} séances de {hours} heures, hors TVA",
       "mapHint": "Cliquez sur votre commune",
       "customerOnMap": "Commune de {name}, sur OpenCouncil",
-      "mapLabel": "Carte des communes de Grèce, avec celles qui utilisent OpenCouncil."
+      "mapLabel": "Carte des communes de Grèce, avec celles qui utilisent OpenCouncil.",
+      "noMatch": "Aucune commune de ce nom."
     }
   },
   "pilot": {

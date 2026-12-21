@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { MotionConfig } from 'framer-motion'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import Image from 'next/image'
 import { ChevronUp } from 'lucide-react'
 import type { Realm } from '@prisma/client'
@@ -196,11 +196,19 @@ interface AboutPageProps {
 }
 
 export default function AboutPage({ citiesWithLogos = [], stats, githubStats, realm, stage }: AboutPageProps) {
+    const locale = useLocale()
     const [chosen, setChosen] = useState<ChosenMunicipality | null>(null)
     const sectionIds = SECTION_IDS[stage]
     const navProps = useSectionNav(sectionIds)
     const { scrollTo } = navProps
     const shots = useMemo(() => shotsForRealm(realm), [realm])
+
+    const heroCities = useMemo(
+        () => citiesWithLogos.map(({ id, logoImage, name_municipality, name_municipality_en, href }) => ({
+            id, logoImage, href, name: locale === 'el' ? name_municipality : name_municipality_en,
+        })),
+        [citiesWithLogos, locale],
+    )
 
     const openContact = useCallback(() => scrollTo('contact'), [scrollTo])
     const openPrices = useCallback(() => scrollTo('pricing'), [scrollTo])
@@ -215,7 +223,7 @@ export default function AboutPage({ citiesWithLogos = [], stats, githubStats, re
                 {stage === 'active' ? (
                     <>
                         <div ref={navProps.introRef}>
-                            <MeetingStory onContactClick={openContact} onPricesClick={openPrices} />
+                            <MeetingStory cities={heroCities} onContactClick={openContact} onPricesClick={openPrices} />
                         </div>
                         <MunicipalityStrip citiesWithLogos={citiesWithLogos} stats={stats} stage={stage} />
                         <ServicesSection realm={realm} shots={shots} />

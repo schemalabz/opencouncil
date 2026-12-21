@@ -294,7 +294,8 @@
       "perYear": "годишње, број седница: {meetings}, трајање у сатима: {hours}, без ПДВ-а",
       "mapHint": "Притисните своју општину",
       "customerOnMap": "Општина {name}, на OpenCouncil-у",
-      "mapLabel": "Мапа општина Грчке, са онима које користе OpenCouncil."
+      "mapLabel": "Мапа општина Грчке, са онима које користе OpenCouncil.",
+      "noMatch": "Нема општине са тим именом."
     }
   },
   "pilot": {

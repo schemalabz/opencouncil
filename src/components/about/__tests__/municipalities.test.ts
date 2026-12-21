@@ -27,6 +27,8 @@ it.each([
     ['Βόλος', 'volos'],
     ['Δήμος Βόλου', 'volos'],
     ['Volos', 'volos'],
+    ['Αγια π', 'agia-paraskevi'],
+    ['Αγίας Παρασκευή', 'agia-paraskevi'],
     ['Αθήνα', 'athens'],
     ['δημος αθηναιων', 'athens'],
 ])('finds the name in use and the full name: %s', (query, id) => {

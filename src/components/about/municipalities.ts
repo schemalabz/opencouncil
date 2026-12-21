@@ -4,8 +4,8 @@ export interface Municipality {
     id: string
     /** The name without the word for "municipality", in the language of the page. */
     name: string
-    /** Every name that a visitor may type, normalized: both languages, and both "Βόλος" and "Δήμος Βόλου". */
-    searchNames: string[]
+    /** The words of every name that a visitor may type, normalized: both languages, and both "Βόλος" and "Δήμος Βόλου". */
+    searchWords: string[]
     population: number
     /** A point inside the municipality, on the map. */
     x: number
@@ -22,6 +22,8 @@ type MunicipalityRow = [string, string, string, string, string, number, number, 
 
 export const MUNICIPALITIES_URL = '/about/greece-municipalities.json'
 
+const words = (text: string) => text.split(/[\s-]+/).filter(Boolean)
+
 /** Greek names on the Greek site; every other locale uses the English name. */
 export function readMunicipalities(rows: MunicipalityRow[], locale: string): Municipality[] {
     const greek = locale === 'el'
@@ -29,7 +31,7 @@ export function readMunicipalities(rows: MunicipalityRow[], locale: string): Mun
         .map(([id, nameEl, nameEn, placeEl, placeEn, population, x, y, path]) => ({
             id,
             name: greek ? nameEl : nameEn,
-            searchNames: [...new Set([nameEl, nameEn, placeEl, placeEn].map(normalizeText))],
+            searchWords: [...new Set([nameEl, nameEn, placeEl, placeEn].flatMap((name) => words(normalizeText(name))))],
             population,
             x,
             y,
@@ -41,11 +43,12 @@ export function readMunicipalities(rows: MunicipalityRow[], locale: string): Mun
 /** The word for "municipality" in the languages of the page, which the field itself puts before a name. */
 const PREFIX = /^(δημοσ|δημος|δημου|municipality of|commune de|општина)(\s+|$)/
 
-/** The municipalities with a word that starts with the query, with no regard to case or accents. */
+/**
+ * The municipalities whose words start with the words of the query, with no
+ * regard to case, accents or order: "αγια π" and "παρασκευη αγια" both find
+ * Αγία Παρασκευή.
+ */
 export function searchMunicipalities(municipalities: Municipality[], query: string): Municipality[] {
-    const wanted = normalizeText(query.trim()).replace(PREFIX, '')
-    if (!wanted) return municipalities
-    return municipalities.filter(({ searchNames }) =>
-        searchNames.some((name) => name.startsWith(wanted) || name.split(/[\s-]+/).some((word) => word.startsWith(wanted))),
-    )
+    const wanted = words(normalizeText(query.trim()).replace(PREFIX, ''))
+    return municipalities.filter(({ searchWords }) => wanted.every((part) => searchWords.some((word) => word.startsWith(part))))
 }

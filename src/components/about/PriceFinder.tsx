@@ -169,6 +169,11 @@ export default function PriceFinder({ crests, onChoose, onPopulationChange, onCo
                         onKeyDown={onKeyDown}
                         className="h-12 w-full rounded-xl border border-border bg-card pl-[42px] pr-3.5 text-[17px] text-foreground outline-hidden focus:border-orange focus:ring-[3px] focus:ring-orange/15"
                     />
+                    {query?.trim() && municipalities.length > 0 && !open && (
+                        <p role="status" className="absolute inset-x-0 top-[54px] z-20 rounded-xl border border-border bg-card px-4 py-3 text-[15px] text-muted-foreground shadow-[0_18px_40px_-22px_rgba(12,10,9,0.45)]">
+                            {t('noMatch')}
+                        </p>
+                    )}
                     {open && (
                         <ul
                             ref={list}
