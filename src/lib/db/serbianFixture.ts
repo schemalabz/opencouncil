@@ -5,9 +5,8 @@ import type { PrismaClient } from '@prisma/client';
  * Serbian review fixture: a small Belgrade dataset for exercising the serbia
  * realm (Cyrillic/Latin transliteration, sr / sr-Latn locales, realm-scoped
  * topics). Production has no Serbian content, so the seed artifact cannot carry
- * it: `seed setup`, `seed reset`, and `seed fixtures` add it to a local database,
- * and prisma/seed.ts adds it to a preview. All rows use fixed `seed-sr-*` ids and
- * upserts, so a second run changes nothing.
+ * it: `ensureFixtures` (src/lib/db/fixtures.ts) adds it. All rows use fixed
+ * `seed-sr-*` ids and upserts, so a second run adds no rows.
  *
  * One speaker segment is stored in Cyrillic and one in Latin on purpose:
  * transcripts arrive in either script, and rendering normalizes to the view's
