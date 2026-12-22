@@ -13,7 +13,7 @@ import sr from '../../../messages/sr/about.json';
 function renderPilotCopy(realm: Realm, locale: string, messages: typeof en) {
     return renderToStaticMarkup(
         <NextIntlClientProvider locale={locale} timeZone="UTC" messages={{ about: messages }}>
-            <Hero realm={realm} stage="pending" shots={shotsForRealm(realm)} onContactClick={() => {}} />
+            <Hero realm={realm} shots={shotsForRealm(realm)} onContactClick={() => {}} />
             <PilotSection realm={realm} onContactClick={() => {}} />
         </NextIntlClientProvider>,
     );

@@ -1,15 +1,18 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { CalendarClock, Check } from 'lucide-react'
-import { useLocale, useTranslations } from 'next-intl'
-import { getIntlLocale } from '@/lib/formatters/time'
-import { PLATFORM_PRICING_TIERS, SESSION_PROCESSING, getCombinedProcessingPrice } from '@/lib/pricing'
-import { Container, Kicker, PillButton, SectionHeading, recordFont, reveal, revealDelayed } from './primitives'
+import { Check } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { PLATFORM_PRICING_TIERS, SESSION_PROCESSING, getCombinedProcessingPrice, getPlatformPricingTier } from '@/lib/pricing'
+import { cn } from '@/lib/utils'
+import PriceFinder, { type ChosenMunicipality } from './PriceFinder'
+import { Container, Kicker, SectionHeading, recordFont, reveal, revealDelayed } from './primitives'
+import { useEuro } from './useEuro'
 
 interface PricingSectionProps {
-    onCalculate: () => void
+    crests: Array<{ id: string; logoImage: string }>
+    onChoose: (municipality: ChosenMunicipality) => void
     onContactClick: () => void
 }
 
@@ -33,17 +36,12 @@ function Price({ value, unit }: { value: string; unit: string }) {
     )
 }
 
-/** Both prices on one screen, what every subscription includes, and the calculator. Active realms only. */
-export default function PricingSection({ onCalculate, onContactClick }: PricingSectionProps) {
+/** What one municipality pays, then the full price list and what every subscription includes. Active realms only. */
+export default function PricingSection({ crests, onChoose, onContactClick }: PricingSectionProps) {
     const t = useTranslations('about.pricing')
-    const tHero = useTranslations('about.hero')
-    const locale = useLocale()
-    // Whole euros, in the visitor's locale: "20 €" on the Greek site, "€20" on the English one.
-    const euro = useMemo(
-        () => new Intl.NumberFormat(getIntlLocale(locale), { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }),
-        [locale],
-    )
-    const formatCurrency = (value: number) => euro.format(value)
+    const [population, setPopulation] = useState<number | null>(null)
+    const currentTier = population === null ? null : getPlatformPricingTier(population)
+    const formatCurrency = useEuro()
     const processing = getCombinedProcessingPrice()
     const tierLabels = t.raw('tiers') as string[]
     const sessionChecklist = [...(t.raw('sessionChecklist') as string[]), ...(t.raw('sessionChecklistExtra') as string[])]
@@ -59,7 +57,9 @@ export default function PricingSection({ onCalculate, onContactClick }: PricingS
             <Container>
                 <SectionHeading kicker={t('kicker')} title={t('title')} subtitle={t('subtitle')} />
 
-                <div className="mt-7 grid grid-cols-1 gap-4 md:mt-11 md:grid-cols-2 md:gap-6">
+                <PriceFinder crests={crests} onChoose={onChoose} onPopulationChange={setPopulation} onContactClick={onContactClick} />
+
+                <div className="mt-4 grid grid-cols-1 gap-4 md:mt-6 md:grid-cols-2 md:gap-6">
                     <motion.div {...reveal} className={card}>
                         <Kicker>{t('sessionProcessing')}</Kicker>
                         <Price value={formatCurrency(processing.pricePerHour)} unit={t('perHourSession')} />
@@ -82,10 +82,14 @@ export default function PricingSection({ onCalculate, onContactClick }: PricingS
                             {PLATFORM_PRICING_TIERS.map((tier, index) => (
                                 <div
                                     key={tier.label}
-                                    className={index === 0 ? 'flex justify-between gap-3 py-2 text-sm' : 'flex justify-between gap-3 border-t border-border py-2 text-sm'}
+                                    className={cn(
+                                        '-mx-2.5 flex justify-between gap-3 border-t border-border px-2.5 py-2 text-sm',
+                                        index === 0 && 'border-transparent',
+                                        tier === currentTier && 'rounded-lg border-transparent bg-orange/10 font-semibold [&+div]:border-transparent',
+                                    )}
                                 >
                                     <dt className="text-foreground">{tierLabels[index] ?? tier.label}</dt>
-                                    <dd className="m-0 font-medium text-foreground tabular-nums" style={recordFont}>
+                                    <dd className={cn('m-0 text-foreground tabular-nums', tier === currentTier ? 'font-semibold' : 'font-medium')} style={recordFont}>
                                         {tier.monthlyPrice === 0 ? t('free') : `${formatCurrency(tier.monthlyPrice)} ${t('perMonth')}`}
                                     </dd>
                                 </div>
@@ -108,13 +112,7 @@ export default function PricingSection({ onCalculate, onContactClick }: PricingS
                     )}
                 </motion.div>
 
-                <motion.div {...reveal} className="mt-7 flex flex-col gap-5 md:mt-10 md:flex-row md:items-center md:justify-between md:gap-8">
-                    <p className="max-w-[620px] text-[12.5px] leading-relaxed text-muted-foreground">{t('vatNote')}</p>
-                    <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:gap-3">
-                        <PillButton variant="outline" onClick={onCalculate}>{t('calculateContract')}</PillButton>
-                        <PillButton icon={CalendarClock} onClick={onContactClick}>{tHero('scheduleCall')}</PillButton>
-                    </div>
-                </motion.div>
+                <motion.p {...reveal} className="mt-7 max-w-[620px] text-[12.5px] leading-relaxed text-muted-foreground md:mt-10">{t('vatNote')}</motion.p>
             </Container>
         </section>
     )

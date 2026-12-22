@@ -2,18 +2,17 @@
 
 import Image from 'next/image'
 import { motion } from 'framer-motion'
-import { CalendarClock, PhoneCall, Rocket } from 'lucide-react'
+import { CalendarClock, Rocket } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { Realm } from '@prisma/client'
-import { getRealmContactPhone, getRealmDomain, telHref, type RealmStage } from '@/lib/realm'
+import { getRealmDomain } from '@/lib/realm'
 import BrowserFrame from './BrowserFrame'
 import { PhonePanel } from './PhonePanel'
-import { Container, Kicker, PillButton } from './primitives'
+import { Container, PillButton, PilotLine } from './primitives'
 import { HERO_AUDIENCES, type RealmShots } from './config'
 
 interface HeroProps {
     realm: Realm
-    stage: RealmStage
     shots: RealmShots
     onContactClick: () => void
 }
@@ -24,10 +23,9 @@ const rise = (delay: number) => ({
     transition: { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] as const },
 })
 
-export default function Hero({ realm, stage, shots, onContactClick }: HeroProps) {
+/** The hero of a realm with no meeting of its own to show. The others open with MeetingStory. */
+export default function Hero({ realm, shots, onContactClick }: HeroProps) {
     const t = useTranslations('about.hero')
-    const pending = stage === 'pending'
-    const contactPhone = getRealmContactPhone(realm)
     // The frame names the page it shows: the city's own page on the realm's domain.
     const cityPath = shots.subjectPath?.match(/^\/[^/]+/)?.[0] ?? ''
     const frameUrl = `${getRealmDomain(realm)}${cityPath}`
@@ -38,14 +36,7 @@ export default function Hero({ realm, stage, shots, onContactClick }: HeroProps)
             <Container className="grid grid-cols-1 items-center gap-10 md:grid-cols-[minmax(0,11fr)_minmax(0,10fr)] md:gap-14">
                 <div className="flex flex-col items-start gap-[18px] md:gap-6">
                     <motion.div {...rise(0)}>
-                        {pending ? (
-                            <div className="inline-flex items-start gap-2 rounded-2xl bg-orange-wash py-[7px] pl-2.5 pr-3 text-[12.5px] font-semibold leading-snug text-orange-deep">
-                                <span aria-hidden className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full bg-orange" />
-                                <span>{t.has(`pilot.${realm}`) ? t(`pilot.${realm}`) : t('pilot.default')}</span>
-                            </div>
-                        ) : (
-                            <Kicker>{t('kicker')}</Kicker>
-                        )}
+                        <PilotLine>{t.has(`pilot.${realm}`) ? t(`pilot.${realm}`) : t('pilot.default')}</PilotLine>
                     </motion.div>
 
                     <motion.h1
@@ -67,17 +58,8 @@ export default function Hero({ realm, stage, shots, onContactClick }: HeroProps)
                     </motion.ul>
 
                     <motion.div {...rise(0.24)} className="mt-1 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:gap-3 md:mt-2">
-                        {pending ? (
-                            <>
-                                <PillButton icon={Rocket} onClick={onContactClick}>{t('becomePilot')}</PillButton>
-                                <PillButton icon={CalendarClock} variant="outline" onClick={onContactClick}>{t('scheduleCall')}</PillButton>
-                            </>
-                        ) : (
-                            <>
-                                <PillButton icon={CalendarClock} onClick={onContactClick}>{t('scheduleCall')}</PillButton>
-                                <PillButton icon={PhoneCall} variant="outline" href={telHref(contactPhone)}>{contactPhone}</PillButton>
-                            </>
-                        )}
+                        <PillButton icon={Rocket} onClick={onContactClick}>{t('becomePilot')}</PillButton>
+                        <PillButton icon={CalendarClock} variant="outline" onClick={onContactClick}>{t('scheduleCall')}</PillButton>
                     </motion.div>
                 </div>
 

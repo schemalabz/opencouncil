@@ -43,8 +43,150 @@
       }
     },
     "scheduleCall": "Réserver une présentation",
+    "seePrice": "Voir le prix pour votre commune",
     "becomePilot": "Devenir la première commune pilote",
     "frameAlt": "La page d’un sujet de séance sur OpenCouncil"
+  },
+  "story": {
+    "legend": "Chaque trait est une intervention, dans la couleur de son sujet.",
+    "subjects": {
+      "kicker": "Sujets",
+      "more": "et {count} autres"
+    },
+    "page": {
+      "kicker": "Page du sujet",
+      "title": "Chaque sujet a sa propre page.",
+      "text": "Avec ce qui a été dit, en texte et en vidéo, et ce qui a été décidé.",
+      "link": "Voir le sujet",
+      "summary": "Résumé",
+      "video": "Vidéo",
+      "map": "Sur la carte"
+    },
+    "results": {
+      "kicker": "48 heures plus tard",
+      "title": "L’habitant reçoit un message. Les services, le procès-verbal.",
+      "message": {
+        "title": "Notification",
+        "text": "Par WhatsApp, SMS ou e-mail, quand le conseil aborde un sujet de son quartier.",
+        "body": "Lors de sa dernière séance, le conseil municipal a abordé un sujet qui concerne votre quartier :",
+        "link": "Voir le résumé →"
+      },
+      "minutes": {
+        "title": "Procès-verbal",
+        "text": "Avec les présences, les votes et les décisions, prêt à relire et à signer."
+      }
+    },
+    "meetings": {
+      "chania": {
+        "body": "Conseil municipal de La Canée",
+        "date": "25 novembre 2026",
+        "subjects": {
+          "title": "La séance se divise en 27 sujets.",
+          "text": "Avec les points abordés avant l’ordre du jour. La longueur montre la durée de chaque discussion."
+        },
+        "labels": {
+          "roadSafety": "Sécurité routière à Argoulides",
+          "schools": "Partenariat pour 12 écoles",
+          "barracks": "Ancienne caserne Markopoulos",
+          "market": "Ouverture du marché municipal",
+          "christmas": "Programme de Noël",
+          "sports": "Terrains de sport d’Akrotiri"
+        },
+        "page": {
+          "topic": "Culture",
+          "subject": "Le marché municipal de La Canée rouvre",
+          "summary": "Les travaux de restauration sont terminés. L’inauguration a lieu le 4 décembre. Ce sera un marché alimentaire, comme prévu à sa conception en 1913.",
+          "video": "Environ 20 minutes, sur 3 heures de séance",
+          "map": "Marché municipal de La Canée",
+          "decisionTitle": "Décision liée",
+          "decision": "471/2026, à l’unanimité. Déplacement d’un kiosque du marché municipal"
+        },
+        "message": {
+          "sender": "OpenCouncil · La Canée",
+          "subject": "Réouverture du marché municipal",
+          "place": "Marché municipal de La Canée"
+        },
+        "minutes": {
+          "kicker": "Procès-verbal · Conseil municipal 25/11/2026",
+          "subject": "Point 3 · Déplacement d’un kiosque du marché municipal",
+          "decision": "Décision 471/2026 · ADA ΨΜ0ΓΩΗ5-ΑΩ5 · À l’unanimité",
+          "signer": "Le président"
+        }
+      },
+      "rennes": {
+        "body": "Conseil municipal de Rennes",
+        "date": "27 avril 2026",
+        "subjects": {
+          "title": "La séance se divise en 59 sujets.",
+          "text": "Avec les déclarations faites avant l’ordre du jour. La longueur montre la durée de chaque discussion."
+        },
+        "labels": {
+          "budget": "Budget 2026",
+          "schools": "Carte scolaire 2026/2027",
+          "statements": "Déclarations des groupes",
+          "police": "Hôtel de police municipale",
+          "night": "Rennes de la Nuit",
+          "gym": "Rénovation du gymnase Volclair"
+        },
+        "page": {
+          "topic": "Sports",
+          "subject": "Le gymnase Volclair va être rénové",
+          "summary": "La Ville rénove ce gymnase du Blosne pour 1,3 million d’euros : accessibilité, isolation, vestiaires et gradins. Livraison en 2027, sans arrêt des activités.",
+          "video": "Environ 15 minutes, sur plus de 6 heures de séance",
+          "map": "Gymnase Volclair, Le Blosne",
+          "decisionTitle": "Décision",
+          "decision": "Adoptée sans opposition"
+        },
+        "message": {
+          "sender": "OpenCouncil · Rennes",
+          "subject": "Rénovation du gymnase Volclair",
+          "place": "Gymnase Volclair, Le Blosne"
+        },
+        "minutes": {
+          "kicker": "Procès-verbal · Conseil municipal 27/04/2026",
+          "subject": "Point 8 · Restructuration du gymnase Volclair",
+          "decision": "Adoptée sans opposition",
+          "signer": "Le secrétaire de séance"
+        }
+      },
+      "nis": {
+        "body": "Conseil municipal de Niš",
+        "date": "17 mars 2026",
+        "subjects": {
+          "title": "La séance se divise en 37 sujets.",
+          "text": "Avec les propositions hors de l’ordre du jour. La longueur montre la durée de chaque discussion."
+        },
+        "labels": {
+          "economy": "Développement économique local",
+          "youth": "Stratégie pour la jeunesse",
+          "culture": "Stratégie culturelle",
+          "families": "Aide aux familles avec enfants",
+          "parking": "Stationnement public",
+          "planning": "Rapport de l’urbaniste en chef",
+          "stream": "Déplacement du ruisseau Suvodol"
+        },
+        "page": {
+          "topic": "Budget et économie",
+          "subject": "Le ruisseau Suvodol va être déplacé",
+          "summary": "La Ville reçoit 131 millions de dinars de l’État pour déplacer le lit du ruisseau à Brzi Brod, sur 2,2 kilomètres.",
+          "video": "Environ 13 minutes, sur 18 heures de séance",
+          "map": "Brzi Brod",
+          "decisionTitle": "Décision",
+          "decision": "Adoptée à la majorité, 1 abstention"
+        },
+        "message": {
+          "sender": "OpenCouncil · Niš",
+          "subject": "Déplacement du ruisseau Suvodol",
+          "place": "Brzi Brod"
+        },
+        "minutes": {
+          "kicker": "Procès-verbal · Conseil municipal 17/03/2026",
+          "subject": "Point 7 · Modification du programme d’aménagement des terrains",
+          "decision": "Adoptée à la majorité, 1 abstention",
+          "signer": "Le président"
+        }
+      }
+    }
   },
   "strip": {
     "line": "Dans <b>{count, plural, one {# commune} other {# communes}}</b> en Grèce, de Samothrace à Athènes. <b>{meetings, plural, one {# séance publiée} other {# séances publiées}}</b>.",
@@ -196,7 +338,6 @@
     ],
     "archiveNote": "Séances plus anciennes sans correction humaine : {price} / heure",
     "vatNote": "Les prix s'entendent hors TVA. Vous pouvez consulter nos contrats existants sur Di@vgeia ou le KIMDIS à l'aide de notre numéro fiscal 802666391.",
-    "calculateContract": "Calculez votre contrat",
     "extras": {
       "title": "Avantages supplémentaires",
       "subtitle": "Chaque abonnement comprend",
@@ -216,20 +357,22 @@
         "Support technique en présentiel à chaque séance"
       ]
     },
-    "calculator": {
-      "title": "Calculez le coût annuel",
-      "subtitle": "Adaptez les données de votre commune",
-      "councilsPerYear": "Conseils par an",
-      "averageDuration": "Durée moyenne (heures)",
-      "population": "Population",
-      "populationUpTo": "jusqu'à 2 000",
-      "populationOver": "200 000+",
-      "calculate": "Calculer"
-    },
     "kicker": "Tarifs",
     "perHourSession": "/ heure de séance",
     "perMonthBy": "/ mois, selon la population",
-    "platformSummary": "Toutes les fonctionnalités, usage libre pour tous, support technique."
+    "platformSummary": "Toutes les fonctionnalités, usage libre pour tous, support technique.",
+    "finder": {
+      "label": "Ce que paie votre commune",
+      "placeholder": "Saisissez le nom de la commune",
+      "name": "Commune de {name}",
+      "perMonth": "par mois, pour {population} habitants",
+      "perHour": "par heure de séance",
+      "perYear": "par an, pour {meetings} séances de {hours} heures, hors TVA",
+      "mapHint": "Cliquez sur votre commune",
+      "customerOnMap": "Commune de {name}, sur OpenCouncil",
+      "mapLabel": "Carte des communes de Grèce, avec celles qui utilisent OpenCouncil.",
+      "noMatch": "Aucune commune de ce nom."
+    }
   },
   "pilot": {
     "kicker": "Pilote",
@@ -302,9 +445,10 @@
     }
   },
   "cta": {
-    "title": "Lancez OpenCouncil dans votre commune en quelques jours, pas en quelques mois.",
-    "subtitle": "Une présentation de 30 minutes suffit. Réservez-la en ligne, ou appelez-nous.",
-    "scheduleCall": "Réserver une présentation"
+    "title": "Réserver une présentation",
+    "titleFor": "Réserver une présentation pour {name}",
+    "titlePending": "Lancez OpenCouncil dans votre commune en quelques jours, pas en quelques mois.",
+    "subtitle": "30 minutes, en ligne. Ou appelez-nous."
   },
   "openness": {
     "title": "Chaque séance est",
@@ -598,8 +742,6 @@
     }
   },
   "contactForm": {
-    "title": "Contactez-nous",
-    "subtitle": "Renseignez vos coordonnées et nous vous recontacterons dans les plus brefs délais.",
     "estimatedCost": "Coût annuel estimé",
     "vatSuffix": "+ TVA",
     "name": "Nom",
@@ -615,10 +757,8 @@
     "submit": "Demandez une présentation",
     "thankYou": "Merci !",
     "thankYouMessage": "Nous vous recontacterons à l'adresse <strong>{email}</strong> dans les plus brefs délais.",
-    "close": "Fermer",
     "errorTitle": "Une erreur s'est produite",
     "errorMessage": "Réessayez ou contactez-nous à <email>sales@touvlo.co</email>",
-    "errorClose": "Fermer",
     "citizenNote": "Vous êtes un habitant et souhaitez OpenCouncil dans votre commune ? Signez la demande sur <link>{domain}/petition</link>."
   }
 }

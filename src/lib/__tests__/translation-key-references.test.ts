@@ -407,6 +407,7 @@ const COMPUTED_GROUPS: { group: string; members?: MemberSource; why?: string }[]
     { group: 'about.hero.audiences.', members: { file: 'src/components/about/config.ts', type: 'HeroAudienceId' } },
     { group: 'about.residents.features.', members: { file: 'src/components/about/config.ts', type: 'ResidentFeatureId' } },
     { group: 'about.services.features.', members: { file: 'src/components/about/config.ts', type: 'ServiceFeatureId' } },
+    { group: 'about.story.meetings.', members: { file: 'src/components/about/stories/index.ts', type: 'StoryId' } },
     { group: 'about.process.steps.', members: { file: 'src/components/about/config.ts', type: 'ProcessStepId' } },
     { group: 'about.pilot.points.', members: { file: 'src/components/about/config.ts', type: 'PilotPointId' } },
     {

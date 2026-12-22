@@ -2,22 +2,24 @@
 
 import { useCallback, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { CalendarClock, PhoneCall, Rocket } from 'lucide-react'
+import { PhoneCall } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { Realm } from '@prisma/client'
 import { getRealmContactPhone, telHref, type RealmStage } from '@/lib/realm'
-import { Container, PillButton, reveal } from './primitives'
+import ContactForm from './ContactForm'
+import type { ChosenMunicipality } from './PriceFinder'
+import { Container, PillButton, reveal, revealDelayed } from './primitives'
 
 interface ClosingCtaProps {
     realm: Realm
     stage: RealmStage
-    onContactClick: () => void
+    /** The municipality that the visitor chose in the price finder. */
+    chosen: ChosenMunicipality | null
 }
 
-/** The dark band at the end: the one ask, repeated, on a grid that warms under the pointer. */
-export default function ClosingCta({ realm, stage, onContactClick }: ClosingCtaProps) {
+/** The dark band at the end: the one ask, with its form, on a grid that warms under the pointer. */
+export default function ClosingCta({ realm, stage, chosen }: ClosingCtaProps) {
     const t = useTranslations('about.cta')
-    const tHero = useTranslations('about.hero')
     const contactPhone = getRealmContactPhone(realm)
     const glowRef = useRef<HTMLDivElement>(null)
 
@@ -34,7 +36,7 @@ export default function ClosingCta({ realm, stage, onContactClick }: ClosingCtaP
     }, [])
 
     return (
-        <section className="relative overflow-hidden bg-[#0a0a0a] text-white" onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}>
+        <section id="contact" className="relative scroll-mt-14 overflow-hidden bg-[#0a0a0a] text-white md:scroll-mt-20" onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}>
             {/* Base grid, faint and always there */}
             <div
                 aria-hidden
@@ -59,20 +61,16 @@ export default function ClosingCta({ realm, stage, onContactClick }: ClosingCtaP
                 }}
             />
 
-            <Container className="relative py-16 md:py-24">
-                <motion.div {...reveal} className="flex flex-col items-center gap-4 text-center md:gap-5">
-                    <h2 className="max-w-[760px] text-[28px]! font-normal! leading-[1.12]! tracking-[-0.02em] text-center! text-white text-balance md:text-[40px]!">
-                        {t('title')}
+            <Container className="relative grid grid-cols-1 items-center gap-9 py-16 md:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+                <motion.div {...reveal} className="flex flex-col items-start gap-4 md:gap-5">
+                    <h2 className="text-[28px]! font-normal! leading-[1.12]! tracking-[-0.02em] text-left! text-white text-balance md:text-[40px]!">
+                        {stage === 'pending' ? t('titlePending') : chosen ? t('titleFor', { name: chosen.name }) : t('title')}
                     </h2>
                     <p className="max-w-[520px] text-base leading-relaxed text-white/60 text-pretty md:text-lg md:leading-7">{t('subtitle')}</p>
-                    <div className="mt-1 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:justify-center sm:gap-3 md:mt-3">
-                        {stage === 'pending' ? (
-                            <PillButton icon={Rocket} dark onClick={onContactClick}>{tHero('becomePilot')}</PillButton>
-                        ) : (
-                            <PillButton icon={CalendarClock} dark onClick={onContactClick}>{t('scheduleCall')}</PillButton>
-                        )}
-                        <PillButton icon={PhoneCall} dark variant="outline" href={telHref(contactPhone)}>{contactPhone}</PillButton>
-                    </div>
+                    <PillButton icon={PhoneCall} dark variant="outline" href={telHref(contactPhone)}>{contactPhone}</PillButton>
+                </motion.div>
+                <motion.div {...revealDelayed(0.1)}>
+                    <ContactForm chosen={chosen} realm={realm} />
                 </motion.div>
             </Container>
         </section>
