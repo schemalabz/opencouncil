@@ -102,21 +102,27 @@ async function requireSelfOrSuperadmin(userId: string): Promise<void> {
     }
 }
 
+// The bodies the reader follows (#829): the meeting page promises an update
+// only where one will come.
+export const cityPreferenceInclude = {
+    interests: true,
+    locations: true,
+    bodies: { select: { id: true } },
+} satisfies Prisma.NotificationPreferenceInclude;
+
+export type CityNotificationPreference = Prisma.NotificationPreferenceGetPayload<{ include: typeof cityPreferenceInclude }>;
+
 /**
  * Get a user's notification preference for a specific city, if it exists.
  * Returns the preference with topics and locations, or null.
  */
-export async function getNotificationPreferenceForCity(userId: string, cityId: string) {
+export async function getNotificationPreferenceForCity(userId: string, cityId: string): Promise<CityNotificationPreference | null> {
     await requireSelfOrSuperadmin(userId);
     return prisma.notificationPreference.findUnique({
         where: { userId_cityId: { userId, cityId } },
-        // The bodies the reader follows (#829): the meeting page promises an
-        // update only where one will come.
-        include: { interests: true, locations: true, bodies: { select: { id: true } } },
+        include: cityPreferenceInclude,
     });
 }
-
-export type CityNotificationPreference = NonNullable<Awaited<ReturnType<typeof getNotificationPreferenceForCity>>>;
 
 /**
  * The point of each location, by id. A location whose geometry is missing or

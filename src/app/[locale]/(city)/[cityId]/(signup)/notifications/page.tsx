@@ -8,6 +8,7 @@ import { googleSignInAvailable } from "@/lib/auth/googleSignIn";
 import { getAdministrativeBodiesWithPublicMeetingsCached, getCityCached } from "@/lib/cache";
 import { getCity } from "@/lib/db/cities";
 import { getSignupPreference } from "@/lib/db/signup";
+import { getRequestedSubject } from "@/lib/db/subjectInterest";
 import { getTopics } from "@/lib/db/topics";
 import { getRealm } from "@/lib/realm.server";
 import { withCanonicalUrl } from "@/lib/utils/hreflang";
@@ -38,8 +39,10 @@ interface PageProps {
     /**
      * `q` is the search the picker row came from, so «Αλλαγή» can return to it.
      * `body` is the secondary body whose page linked here: it starts ticked.
+     * `subject` is the subject whose page linked here (#280): its topic and
+     * its place start picked.
      */
-    searchParams: Promise<{ step?: string; q?: string | string[]; body?: string | string[] }>;
+    searchParams: Promise<{ step?: string; q?: string | string[]; body?: string | string[]; subject?: string | string[] }>;
 }
 
 /**
@@ -50,7 +53,7 @@ interface PageProps {
  * the background for step 3.
  */
 export default async function NotificationSignupPage(props: PageProps) {
-    const [{ cityId }, { step, q, body: bodyParam }] = await Promise.all([props.params, props.searchParams]);
+    const [{ cityId }, { step, q, body: bodyParam, subject: subjectParam }] = await Promise.all([props.params, props.searchParams]);
     const [city, realm, user, requestHeaders, publicBodies] = await Promise.all([
         getCity(cityId, { includeGeometry: true }),
         getRealm(),
@@ -73,9 +76,12 @@ export default async function NotificationSignupPage(props: PageProps) {
     // Every body of publicBodies has released a meeting.
     const offered = publicBodies.filter(body => bodyOffersFollow(body, { hasReleasedMeeting: true }));
 
-    const [topics, existing] = await Promise.all([
+    const requestedSubjectId = firstSearchParam(subjectParam);
+    const [topics, existing, requestedSubject] = await Promise.all([
         getTopics(realm),
         user ? getSignupPreference(user.id, city.id) : null,
+        // A signup for bodies alone picks no topics and no places.
+        scope === 'city' && requestedSubjectId ? getRequestedSubject(city.id, requestedSubjectId) : null,
     ]);
     // A body the reader follows stays on offer while it has no public
     // meeting, or after its updates went off, so the reader can still untick
@@ -96,6 +102,7 @@ export default async function NotificationSignupPage(props: PageProps) {
             topics={topics}
             secondaryBodies={[...bodies.values()]}
             requestedBody={requestedBody}
+            requestedSubject={requestedSubject}
             initialStep={step === "2" ? 2 : 1}
             pickerQuery={firstSearchParam(q)}
             existing={existing}

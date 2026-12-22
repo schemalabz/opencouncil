@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { CalendarDays, Check, CornerUpLeft, ExternalLink, Settings2 } from 'lucide-react';
+import { CalendarDays, Check, CornerUpLeft, ExternalLink, FileText, Settings2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { authorityKey } from '@/lib/utils/authority';
 import { OsektutuBanner } from '@/components/onboarding/OsektutuBanner';
@@ -10,7 +10,9 @@ import { StepHeading } from '@/components/signup/SignupChrome';
 import { maskPhone } from '@/components/signup/signup-shared';
 import { useCelebration } from '@/components/signup/useCelebration';
 import { surfaceCardClass } from '@/components/ui/surface-card';
+import { useLocalizeText } from '@/hooks/useLocalizeText';
 import type { CityWithGeometry } from '@/lib/db/cities';
+import type { RequestedSubject } from '@/lib/db/subjectInterest';
 import { getMunicipalityQualifier } from '@/lib/formatters/name';
 import { findOsektutuNeighbourhood } from '@/lib/osektutu';
 import type { Location } from '@/lib/types/onboarding';
@@ -28,6 +30,7 @@ import { cn } from '@/lib/utils';
  */
 export function CompleteScreen({
     city,
+    subject,
     locations,
     phone,
     email,
@@ -36,6 +39,8 @@ export function CompleteScreen({
     signedIn,
 }: {
     city: CityWithGeometry;
+    /** The subject whose page the reader came from: the first way out leads back to it. */
+    subject: RequestedSubject | null;
     locations: Location[];
     phone: string;
     email: string;
@@ -104,7 +109,7 @@ export function CompleteScreen({
                 </section>
             )}
 
-            <MeanwhileLinks className="mt-7 lg:hidden" eyebrow={t('meanwhileEyebrow')} items={useMeanwhile(city, signedIn)} />
+            <MeanwhileLinks className="mt-7 lg:hidden" eyebrow={t('meanwhileEyebrow')} items={useMeanwhile(city, signedIn, subject)} />
 
             {osektutuNeighbourhood && (
                 <div className="mt-6">
@@ -144,16 +149,27 @@ export function DoneCheck() {
 }
 
 /** Beside the completion screen on a desktop: where to go in the meantime. */
-export function CompleteAside({ city, signedIn }: { city: CityWithGeometry; signedIn: boolean }) {
+export function CompleteAside({ city, signedIn, subject = null }: {
+    city: CityWithGeometry;
+    signedIn: boolean;
+    subject?: RequestedSubject | null;
+}) {
     const t = useTranslations('notificationSignup');
-    return <MeanwhileLinks eyebrow={t('meanwhileEyebrow')} items={useMeanwhile(city, signedIn)} />;
+    return <MeanwhileLinks eyebrow={t('meanwhileEyebrow')} items={useMeanwhile(city, signedIn, subject)} />;
 }
 
-function useMeanwhile(city: CityWithGeometry, signedIn: boolean): MeanwhileLink[] {
+function useMeanwhile(city: CityWithGeometry, signedIn: boolean, subject: RequestedSubject | null = null): MeanwhileLink[] {
     const t = useTranslations('notificationSignup');
     const locale = useLocale();
+    const localize = useLocalizeText();
     const qualifier = getMunicipalityQualifier(city, locale);
     return [
+        ...(subject ? [{
+            href: `/${city.id}/${subject.meetingId}/subjects/${subject.id}`,
+            icon: FileText,
+            title: t('meanwhileSubject'),
+            hint: localize(subject.name),
+        }] : []),
         {
             href: `/${city.id}`,
             icon: CalendarDays,

@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Topic } from '@prisma/client';
 import { useTranslations } from 'next-intl';
 import { SignupFooter, SignupLayout, SignupProgress } from '@/components/signup/SignupChrome';
 import { SIGN_IN_LINK_SENT, failureKind, saveErrorKey } from '@/components/signup/signup-shared';
 import { useSignupFlow } from '@/components/signup/useSignupFlow';
+import { writeStored } from '@/hooks/useStoredState';
 import { saveNotificationPreferences } from '@/lib/actions/notifications';
 import { getNotisChannelState, setNotisEnabled } from '@/lib/actions/notis';
 import { captureEvent } from '@/lib/analytics/capture';
 import type { CityWithGeometry } from '@/lib/db/cities';
+import type { RequestedSubject } from '@/lib/db/subjectInterest';
 import type { PublicAdministrativeBody } from '@/lib/db/types';
 import { notisStatusFromChannelState } from '@/lib/notis/phone-channel';
 import type { Location } from '@/lib/types/onboarding';
@@ -17,6 +19,7 @@ import { ChannelsStep } from './ChannelsStep';
 import { CompleteAside, CompleteScreen, UnfollowedScreen } from './CompleteScreen';
 import { IntroAside, IntroStep } from './IntroStep';
 import { PreferencesAside, PreferencesStep } from './PreferencesStep';
+import { signedUpKey } from './signed-up';
 import { SignupSummary } from './SignupSummary';
 import { useNearbySubjects } from './useNearbySubjects';
 import {
@@ -25,14 +28,18 @@ import {
     type SignupAccount,
     type SignupScope,
     type SignupState,
+    type SubjectChoice,
     buildSubmission,
     channelIssues,
     initialSignupState,
+    keptSubject,
     notisActionFor,
     phoneChannelDefault,
     phoneChannelLocked,
     preferencesAction,
+    subjectChoice,
     withBody,
+    withSubject,
 } from './signup-state';
 
 const TOTAL_STEPS = 3;
@@ -42,17 +49,27 @@ const TOTAL_STEPS = 3;
  * from the URL, not the draft, and the account fields are the hook's rule
  * (see useSignupFlow). The WhatsApp tick is Notis's answer and is never
  * restored — a stale tick over his could resubscribe a reader who said ΣΤΟΠ.
- * The body the reader came to follow stays ticked over the draft.
+ * The body the reader came to follow stays ticked over the draft, and the
+ * subject they came from is added to it, unless the draft had it already.
  */
 function applyNotificationsDraft(
     state: SignupState,
     stored: Partial<SignupState>,
     requestedBody: PublicAdministrativeBody | undefined,
+    requestedSubject: SubjectChoice | undefined,
 ): SignupState {
+    const choices = withSubject(
+        {
+            locations: stored.locations ?? state.locations,
+            topics: stored.topics ?? state.topics,
+            subjectId: stored.subjectId,
+        },
+        requestedSubject,
+        { saved: false },
+    );
     return {
         ...state,
-        locations: stored.locations ?? state.locations,
-        topics: stored.topics ?? state.topics,
+        ...choices,
         bodies: withBody(stored.bodies ?? state.bodies, requestedBody),
         emailChannel: stored.emailChannel ?? state.emailChannel,
     };
@@ -76,6 +93,7 @@ export function NotificationSignup({
     topics,
     secondaryBodies,
     requestedBody,
+    requestedSubject = null,
     initialStep,
     pickerQuery,
     existing,
@@ -90,6 +108,8 @@ export function NotificationSignup({
     secondaryBodies: PublicAdministrativeBody[];
     /** The body of `secondaryBodies` whose page the reader came from (`?body=`). It starts ticked. */
     requestedBody?: PublicAdministrativeBody;
+    /** The subject whose page the reader came from (`?subject=`). Its topic and its place start picked. */
+    requestedSubject?: RequestedSubject | null;
     initialStep: 1 | 2;
     /** The search the picker row carried here, so «Αλλαγή» returns to that list. */
     pickerQuery: string;
@@ -104,6 +124,9 @@ export function NotificationSignup({
     const bodiesScope = scope === 'bodies';
     // A signup for bodies alone has no intro step: its progress counts from the preferences.
     const stepOffset = bodiesScope ? 1 : 0;
+    const subject = useMemo(() => subjectChoice(requestedSubject, topics), [requestedSubject, topics]);
+    // On every event of the way, so the funnel from a subject page can be read by subject.
+    const fromSubject = requestedSubject ? { subject_id: requestedSubject.id } : {};
     const flow = useSignupFlow<SignupState>({
         initial: () => initialSignupState({
             initialStep: bodiesScope ? 2 : initialStep,
@@ -111,16 +134,31 @@ export function NotificationSignup({
             account,
             preselectedBodies: bodiesScope ? secondaryBodies : undefined,
             requestedBody,
+            requestedSubject: subject,
         }),
         cityId: city.id,
         signedIn,
         events: { stepViewed: 'notification_signup_step_viewed', failed: 'notification_signup_failed' },
+        eventProps: fromSubject,
         // Nothing is kept for a reader who is editing what they already
         // saved: the server's answers are the truth, and a draft from an
-        // abandoned session would put yesterday's places over them.
+        // abandoned session would put yesterday's places over them. The
+        // draft only tells what they took out of the subject before sign-in.
         draft: existing
-            ? undefined
-            : { flow: 'notifications', account, apply: (state, stored) => applyNotificationsDraft(state, stored, requestedBody) },
+            ? subject && {
+                flow: 'notifications',
+                account,
+                readOnly: true,
+                apply: (state, stored) => ({
+                    ...state,
+                    ...withSubject(
+                        { topics: existing.topics, locations: existing.locations, subjectId: undefined },
+                        keptSubject(subject, stored),
+                        { saved: true },
+                    ),
+                }),
+            }
+            : { flow: 'notifications', account, apply: (state, stored) => applyNotificationsDraft(state, stored, requestedBody, subject) },
     });
     const { state, patch, goTo, edited, done, submitting, attempted, failures, saveError, validity, setPhoneValidity } = flow;
 
@@ -212,7 +250,7 @@ export function NotificationSignup({
                 // whole detour is getting shorter.
                 captureEvent(
                     key === SIGN_IN_LINK_SENT ? 'notification_signup_link_sent' : 'notification_signup_failed',
-                    { city_id: city.id, code: result.error },
+                    { city_id: city.id, code: result.error, ...fromSubject },
                 );
                 return { ok: false, error: key };
             }
@@ -225,7 +263,7 @@ export function NotificationSignup({
             if (action !== null) {
                 const notis = await setNotisEnabled(action === 'activate');
                 if (!notis.ok) {
-                    captureEvent('notification_signup_failed', { city_id: city.id, code: notis.code });
+                    captureEvent('notification_signup_failed', { city_id: city.id, code: notis.code, ...fromSubject });
                     return { ok: false, error: saveErrorKey(notis.code) };
                 }
                 setKnown(notis.subscription?.status === 'active');
@@ -240,15 +278,18 @@ export function NotificationSignup({
                 notify_by_phone: state.phoneChannel,
                 notify_by_email: state.emailChannel,
                 signed_in: signedIn,
+                ...fromSubject,
             });
+            writeStored('session', signedUpKey(city.id), 'true');
             return { ok: true };
         });
 
     if (done) {
         return (
-            <SignupLayout aside={<CompleteAside city={city} signedIn={signedIn} />}>
+            <SignupLayout aside={<CompleteAside city={city} signedIn={signedIn} subject={requestedSubject} />}>
                 <CompleteScreen
                     city={city}
+                    subject={requestedSubject}
                     locations={state.locations}
                     phone={state.phone}
                     email={state.email}
@@ -322,7 +363,7 @@ export function NotificationSignup({
                     googleAvailable={googleAvailable}
                     onGoogleStart={() => {
                         flow.stashPhoneForGoogle();
-                        captureEvent('notification_signup_google_started', { city_id: city.id });
+                        captureEvent('notification_signup_google_started', { city_id: city.id, ...fromSubject });
                     }}
                     phoneChannelLocked={channelLocked}
                     phoneChannelPending={notisPending}
@@ -360,6 +401,7 @@ export function NotificationSignup({
                             location_count: state.locations.length,
                             topic_count: state.topics.length,
                             body_count: state.bodies.length,
+                            ...fromSubject,
                         });
                         goTo(3);
                     }}

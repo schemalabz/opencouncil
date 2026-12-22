@@ -4,6 +4,7 @@ const mockNotFound = jest.fn(() => { throw new Error('notFound'); });
 const mockGetCity = jest.fn();
 const mockGetBodies = jest.fn();
 const mockGetSignupPreference = jest.fn();
+const mockGetRequestedSubject = jest.fn();
 
 jest.mock('next/navigation', () => ({ redirect: (path: string) => mockRedirect(path), notFound: () => mockNotFound() }));
 jest.mock('next/headers', () => ({ headers: jest.fn().mockResolvedValue(new Headers()) }));
@@ -14,6 +15,7 @@ jest.mock('@/lib/auth/googleSignIn', () => ({ googleSignInAvailable: () => false
 jest.mock('@/lib/cache', () => ({ getCityCached: (...a: unknown[]) => mockGetCity(...a), getAdministrativeBodiesWithPublicMeetingsCached: (...a: unknown[]) => mockGetBodies(...a) }));
 jest.mock('@/lib/db/cities', () => ({ getCity: (...a: unknown[]) => mockGetCity(...a) }));
 jest.mock('@/lib/db/signup', () => ({ getSignupPreference: (...a: unknown[]) => mockGetSignupPreference(...a) }));
+jest.mock('@/lib/db/subjectInterest', () => ({ getRequestedSubject: (...a: unknown[]) => mockGetRequestedSubject(...a) }));
 jest.mock('@/lib/db/topics', () => ({ getTopics: jest.fn().mockResolvedValue([]) }));
 jest.mock('@/lib/realm.server', () => ({ getRealm: jest.fn().mockResolvedValue('greece') }));
 jest.mock('@/lib/utils/hreflang', () => ({ buildCanonicalAlternates: async () => ({}) }));
@@ -24,9 +26,10 @@ import NotificationSignupPage from '../page';
 
 const body = (id: string, type: 'youthCouncil' | 'council', notificationBehavior: 'NOTIFICATIONS_AUTO' | 'NOTIFICATIONS_DISABLED') =>
     ({ id, name: id, name_en: id, type, tier: type === 'youthCouncil' ? 'secondary' as const : 'primary' as const, cityId: 'chania', sendsUpdates: notificationBehavior !== 'NOTIFICATIONS_DISABLED' });
-type SignupProps = { scope: string; secondaryBodies: { id: string }[] };
+type SignupProps = { scope: string; secondaryBodies: { id: string }[]; requestedSubject: { id: string } | null };
 /** The page returns the signup element; its props are what the page decided. */
-const render = async () => (await NotificationSignupPage({ params: Promise.resolve({ cityId: 'chania' }), searchParams: Promise.resolve({}) })).props as SignupProps;
+const render = async (searchParams: { subject?: string } = {}) =>
+    (await NotificationSignupPage({ params: Promise.resolve({ cityId: 'chania' }), searchParams: Promise.resolve(searchParams) })).props as SignupProps;
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -98,5 +101,26 @@ describe('the signup page and the bodies it offers', () => {
         mockGetBodies.mockResolvedValue([body('council', 'council', 'NOTIFICATIONS_AUTO'), body('youth', 'youthCouncil', 'NOTIFICATIONS_DISABLED')]);
 
         await expect(render()).rejects.toThrow('redirect:/chania/petition');
+    });
+});
+
+describe('the signup page and the subject that linked to it (#280)', () => {
+    it('looks the subject up in this municipality, and only when the address names one', async () => {
+        mockGetCity.mockResolvedValue({ id: 'chania', supportsNotifications: true });
+        mockGetBodies.mockResolvedValue([]);
+        mockGetRequestedSubject.mockResolvedValue({ id: 's1' });
+
+        expect((await render()).requestedSubject).toBeNull();
+        expect(mockGetRequestedSubject).not.toHaveBeenCalled();
+        expect((await render({ subject: 's1' })).requestedSubject).toEqual({ id: 's1' });
+        expect(mockGetRequestedSubject).toHaveBeenCalledWith('chania', 's1');
+    });
+
+    it('takes no subject into a signup for bodies alone, which picks no topics and no places', async () => {
+        mockGetCity.mockResolvedValue({ id: 'chania', supportsNotifications: false });
+        mockGetBodies.mockResolvedValue([body('youth', 'youthCouncil', 'NOTIFICATIONS_AUTO')]);
+
+        expect((await render({ subject: 's1' })).requestedSubject).toBeNull();
+        expect(mockGetRequestedSubject).not.toHaveBeenCalled();
     });
 });

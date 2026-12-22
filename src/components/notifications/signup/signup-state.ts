@@ -2,6 +2,8 @@ import type { Topic } from '@prisma/client';
 import { accountIssues, type SignupAccount, type SignupIssue } from '@/components/signup/signup-shared';
 import type { PublicAdministrativeBody } from '@/lib/db/types';
 import { type NotisStatus, phoneChannelFor } from '@/lib/notis/phone-channel';
+import type { RequestedSubject } from '@/lib/db/subjectInterest';
+import { missingInterest } from '@/lib/notifications/subjectInterest';
 import type { Location } from '@/lib/types/onboarding';
 
 export type { SignupAccount } from '@/components/signup/signup-shared';
@@ -38,6 +40,8 @@ export interface SignupState {
     topics: Topic[];
     /** The secondary bodies the reader ticked. Off by default: their meetings are not the municipality's. */
     bodies: PublicAdministrativeBody[];
+    /** The subject whose topic and place are already among the choices (withSubject). A kept draft carries it. */
+    subjectId?: string;
     phoneChannel: boolean;
     emailChannel: boolean;
     phone: string;
@@ -79,6 +83,69 @@ export function withBody(bodies: PublicAdministrativeBody[], body: PublicAdminis
     return !body || bodies.some(b => b.id === body.id) ? bodies : [...bodies, body];
 }
 
+/** The subject the reader came from, with its topic as the signup lists it. */
+export interface SubjectChoice {
+    id: string;
+    topic: Topic | null;
+    location: Location | null;
+}
+
+/**
+ * The subject as a choice of this signup, or undefined when the reader came
+ * from none. A topic that the signup does not list is left out: the reader
+ * could not see it, and could not take it back.
+ */
+export function subjectChoice(subject: RequestedSubject | null | undefined, topics: Topic[]): SubjectChoice | undefined {
+    if (!subject) return undefined;
+    return {
+        id: subject.id,
+        topic: topics.find((topic) => topic.id === subject.topicId) ?? null,
+        location: subject.location,
+    };
+}
+
+/**
+ * The choices with the topic and the place of `subject` among them (#280).
+ * They are added once for each subject: the reader who takes one out, leaves
+ * for the link in their inbox and comes back does not find it again.
+ */
+export function withSubject<C extends Pick<SignupState, 'topics' | 'locations' | 'subjectId'>>(
+    choices: C,
+    subject: SubjectChoice | undefined,
+    opts: { saved: boolean },
+): C {
+    if (!subject || choices.subjectId === subject.id) return choices;
+    const { topic, location } = missingInterest(choices, subject, opts);
+    return {
+        ...choices,
+        subjectId: subject.id,
+        topics: topic ? [...choices.topics, topic] : choices.topics,
+        locations: location ? [...choices.locations, location] : choices.locations,
+    };
+}
+
+/**
+ * The part of `subject` that the reader left picked in a kept draft. A reader
+ * with a saved preference does not get the draft back, so what they took out
+ * before the sign-in link must not start picked again.
+ */
+export function keptSubject(
+    subject: SubjectChoice,
+    stored: Partial<Pick<SignupState, 'topics' | 'locations' | 'subjectId'>>,
+): SubjectChoice {
+    if (stored.subjectId !== subject.id) return subject;
+    const { topic, location } = missingInterest(
+        { topics: stored.topics ?? [], locations: stored.locations ?? [] },
+        subject,
+        { saved: false },
+    );
+    return {
+        id: subject.id,
+        topic: topic ? null : subject.topic,
+        location: location ? null : subject.location,
+    };
+}
+
 export function initialSignupState(input: {
     initialStep: SignupStep;
     existing: ExistingPreference | null;
@@ -90,9 +157,11 @@ export function initialSignupState(input: {
     preselectedBodies?: PublicAdministrativeBody[];
     /** The body whose page the reader came from: ticked on top of the rest. */
     requestedBody?: PublicAdministrativeBody;
+    /** The subject whose page the reader came from: added to the rest. */
+    requestedSubject?: SubjectChoice;
 }): SignupState {
     const { existing, account } = input;
-    return {
+    const state: SignupState = {
         step: input.initialStep,
         locations: existing?.locations ?? [],
         topics: existing?.topics ?? [],
@@ -108,6 +177,7 @@ export function initialSignupState(input: {
         name: account?.name ?? '',
         email: account?.email ?? '',
     };
+    return withSubject(state, input.requestedSubject, { saved: existing !== null });
 }
 
 /**

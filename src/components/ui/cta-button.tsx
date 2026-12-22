@@ -27,6 +27,7 @@ interface CtaCommonProps {
 
 type CtaLinkProps = CtaCommonProps & {
     href: ComponentProps<typeof Link>['href'];
+    rel?: string;
     /** Set this to capture one event on click. The link then tracks. */
     event?: string;
     eventProps?: Record<string, unknown>;
@@ -80,16 +81,16 @@ export function CtaButton(props: CtaButtonProps) {
     );
 
     if (props.href !== undefined) {
-        const { href, event, eventProps } = props;
+        const { href, rel, event, eventProps } = props;
         if (event) {
             return (
-                <TrackedLink href={href} event={event} eventProps={eventProps} className={classes}>
+                <TrackedLink href={href} rel={rel} event={event} eventProps={eventProps} className={classes}>
                     {content}
                 </TrackedLink>
             );
         }
         return (
-            <Link href={href} className={classes}>
+            <Link href={href} rel={rel} className={classes}>
                 {content}
             </Link>
         );

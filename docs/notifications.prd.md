@@ -295,9 +295,26 @@ A failure in these triggers does not fail the task or the release. A Discord ale
 
 `saveNotificationPreferences()` persists the email flag on the preference and the WhatsApp request on the reader. Notis is the truth for the WhatsApp card (`src/lib/notis/phone-channel.ts`): a signed-in reader's card starts from what Notis says about them, and from their own request only when Notis has not met them. A reader who said ΣΤΟΠ to Νότης starts with the card unticked. Only an explicit tick re-activates them, through the Notis API (`src/lib/actions/notis.ts`). An unticked card from a reader Νότης serves is the profile switch's off. The page does not wait for Notis: the signup asks in the background and step 3 waits for the answer only if it has not arrived yet.
 
+A subject page also links to step 2, with `&subject={subjectId}` ([issue #280](https://github.com/schemalabz/opencouncil/issues/280)). The topic and the place of the subject then start picked. They are added to what the reader has, and to a draft that this browser kept. A topic or a place that the reader takes out does not come back after the trip to the inbox. The completion screen gives a link back to the subject.
+
 The completion screen shows the real first message (`notis_intro`) and says when it arrives. The Notis poller sends it on its next tick; the main app sends a welcome email only.
 
 `/notifications` lists the municipalities that support notifications, with a search. A tap lands on step 2 of that municipality's signup. A search hit that Notis does not serve yet is offered the petition. A signed-in reader sees which municipalities they are already in, and the row offers to change their preferences instead of joining.
+
+#### The card on a subject page
+
+`SubjectSubscribeCard` (`src/components/meetings/subject/`) is after the summary of a subject. It names the topic and the place of the subject.
+
+- **A reader who gets no updates from the municipality** sees an invitation to the signup. A preference with every channel off counts as no updates. Notis decides if the phone channel is on, and the card asks him only when the email is off. A reader who said ΣΤΟΠ and has no email gets the invitation, and so does a reader for whom Notis does not answer. After a signup in this tab, the invitation does not show again in the tab for that municipality.
+- **A reader who gets updates, but not for this topic or place**, adds what is missing with one tap (`followSubject` in `src/lib/db/subjectInterest.ts`). The save only adds. It gives the preference a place of its own, not the place of the subject. A street or an area gives one point on it.
+- **A reader who follows both** sees one line of text with a link to their preferences.
+- **A reader who hides the card** gets no invitation and no offer to add, on any subject, in this browser (`oc:subject-subscribe-hidden` in local storage).
+
+PostHog gets the path by `subject_id`: `subject_subscribe_shown` when the card scrolls into view, `subject_action` for each press, `subject_subscribe_added` or `subject_subscribe_failed` for an add, and the `notification_signup_*` events for a signup.
+
+`missingInterest` in `src/lib/notifications/subjectInterest.ts` is the one rule for what is missing. A saved preference with no topic means every topic, so the rule adds no topic to it: one topic would narrow it.
+
+There is no card when the meeting sends no updates (`bodyOffersUpdates`), when the body is secondary, when the meeting is not released, or when the subject has no topic and no place.
 
 #### Petition
 
