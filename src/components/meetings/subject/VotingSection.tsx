@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useCouncilMeetingData } from '../CouncilMeetingDataContext';
 import { UtteranceMiniTranscript } from './UtteranceMiniTranscript';
 import { calculateVoteResult, getAbsentNonVoterIds } from '@/lib/utils/votes';
+import { compareNames } from '@/lib/sorting/names';
 import { compareRanks } from '@/lib/sorting/people';
 import { formatSurnameFirst } from '@/lib/formatters/name';
 import { isMayorRole, isRoleActiveAt } from '@/lib/utils/roles';
@@ -61,7 +62,7 @@ function sortByElectedOrder<T extends { person: { name: string; roles: { elected
         const bRole = b.person.roles.find(r => r.administrativeBodyId === administrativeBodyId);
         const orderCompare = compareRanks(aRole?.electedOrder ?? null, bRole?.electedOrder ?? null);
         if (orderCompare !== 0) return orderCompare;
-        return a.person.name.localeCompare(b.person.name);
+        return compareNames(a.person.name, b.person.name);
     });
 }
 

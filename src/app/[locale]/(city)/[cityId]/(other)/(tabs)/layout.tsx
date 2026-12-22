@@ -170,8 +170,10 @@ export default async function TabsLayout(
                 <div className="min-w-0 space-y-8 max-lg:order-3 lg:col-start-1 lg:row-start-2">
                     <CityNavigation cityId={cityId} city={city} openConsultations={openConsultations} />
 
+                    {/* The fallback is as tall as the screen: a short one shows the
+                        footer, and the content then pushes it down (CLS). */}
                     <Suspense fallback={
-                        <div className="flex justify-center items-center h-32">
+                        <div className="flex h-screen items-start justify-center pt-12">
                             <Loader2 className="w-6 h-6 animate-spin" />
                         </div>
                     }>
