@@ -10,19 +10,26 @@ const CACHE_TTL_BETA = "extended-cache-ttl-2025-04-11";
 let client: Anthropic | null = null;
 
 const TOOL_INPUT_PARSE_ERROR = "Unable to parse tool parameter JSON from model";
+const STREAM_EVENT_PARSE_ERROR = "Unable to parse a stream event from the API as JSON";
 
 /**
- * The SDK's error for a tool input that is not valid JSON quotes the whole
- * input, and the JSON error inside it quotes a piece: the text of a message to
- * a reader, or an update of the reader's profile. Callers log the error and
- * alert with it, so the message and the stack drop the quotes, in place. The
- * class stays.
+ * Two errors of the SDK quote what the model wrote: the text of a message to a
+ * reader, or an update of the reader's profile.
+ * - A tool input that is not valid JSON: the message quotes the whole input,
+ *   and the JSON error inside it quotes a piece.
+ * - A stream event that is not valid JSON: the SDK copies the message of the
+ *   SyntaxError, which quotes a short event whole and the start of a long one,
+ *   and keeps the SyntaxError as the cause.
+ * Callers log the message, store it on the queue item and alert with it, so
+ * either error becomes a new AnthropicError with a fixed message and no cause.
+ * No caller branches on more of the error than its class. The stack starts here.
  */
-export function withoutToolInput(error: unknown): unknown {
-  if (!(error instanceof AnthropicError) || !error.message.startsWith(TOOL_INPUT_PARSE_ERROR)) return error;
-  const frames = (error.stack ?? "").split("\n").filter((line) => /^\s+at /.test(line));
-  error.message = `${TOOL_INPUT_PARSE_ERROR}.`;
-  error.stack = [`${error.name}: ${error.message}`, ...frames].join("\n");
+export function withoutModelOutput(error: unknown): unknown {
+  if (!(error instanceof AnthropicError)) return error;
+  if (error.message.startsWith(TOOL_INPUT_PARSE_ERROR)) return new AnthropicError(`${TOOL_INPUT_PARSE_ERROR}.`);
+  if (error.cause instanceof Error && error.cause.name === "SyntaxError") {
+    return new AnthropicError(`${STREAM_EVENT_PARSE_ERROR}.`);
+  }
   return error;
 }
 
@@ -64,7 +71,7 @@ export const realAnthropic: AnthropicLike = {
       })
       .finalMessage()
       .catch((error: unknown) => {
-        throw withoutToolInput(error);
+        throw withoutModelOutput(error);
       });
     return {
       content: response.content as unknown[],
