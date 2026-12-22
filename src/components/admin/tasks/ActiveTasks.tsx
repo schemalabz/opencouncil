@@ -80,7 +80,7 @@ export function ActiveTasks() {
     }
 
     return (
-        <div className="border rounded-md p-4">
+        <div className="rounded-xl border p-4">
             <Tabs defaultValue="active" local onValueChange={handleTabChange}>
                 <TabsList>
                     <TabsTrigger value="active" className="flex items-center gap-2">

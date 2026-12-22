@@ -16,13 +16,14 @@ import { X } from "lucide-react"
 import type { GrantRole } from "@prisma/client"
 import type { UserWithAdministers } from "@/lib/db/types"
 import { machineAccountAddress, machineAccountSlug } from "@/lib/auth/machineAccounts"
-import { GRANT_TYPE_ICON, grantKey, mapAdministersToGrants, type GrantEntry } from "@/components/admin/users/administers"
+import { grantKey, mapAdministersToGrants, type GrantEntry } from "@/components/admin/users/administers"
 import { GRANT_ROLES } from "@/lib/auth/rights"
 import type { AdminEntity } from "@/lib/db/adminEntities"
 import Combobox from "@/components/Combobox"
 import { toast } from "@/hooks/use-toast"
 import { useValidationMessage } from "@/hooks/useLocalizedValidation"
 import { apiErrorMessage } from "@/lib/utils/validationIssues"
+import { GrantTypeIcon } from "@/components/admin/users/GrantTypeIcon"
 
 interface UserDialogProps<U extends UserWithAdministers> {
     open: boolean
@@ -300,8 +301,8 @@ export function UserDialog<U extends UserWithAdministers>({ open, onOpenChange, 
                             />
                             <div className="flex flex-wrap gap-2 mt-2">
                                 {selected.map(({ key, role, entity }) => (
-                                    <Badge key={key} variant="secondary" className="gap-1">
-                                        {GRANT_TYPE_ICON[entity.type]} {entity.displayName}
+                                    <Badge key={key} variant="secondary" className="max-w-full gap-1 whitespace-normal rounded-lg">
+                                        <GrantTypeIcon type={entity.type} className="mr-1.5" />{entity.displayName}
                                         <select
                                             value={role}
                                             onChange={(e) => setRole(key, e.target.value as GrantRole)}

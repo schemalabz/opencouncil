@@ -8,18 +8,17 @@ import { TableCell } from "@/components/ui/table"
 import { 
     Bell, 
     FileText, 
-    CheckCircle, 
-    XCircle, 
     Mail,
     Phone,
-    Calendar,
     Users,
     MapPin,
     Tag
 } from "lucide-react"
 import { format } from "date-fns"
 import { ExpandableTableRow } from "@/components/ui/expandable-table-row"
-import { GRANT_TYPE_ICON, mapAdministersToGrants } from "@/components/admin/users/administers"
+import { mapAdministersToGrants } from "@/components/admin/users/administers"
+import { StatusDot } from "@/components/admin/AdminPage"
+import { GrantTypeIcon } from "@/components/admin/users/GrantTypeIcon"
 
 interface ExpandableUserRowProps {
     user: UserWithRelations
@@ -41,21 +40,21 @@ export function ExpandableUserRow({
 
     // Expanded content
     const expandedContent = (
-                    <div className="grid gap-4 md:grid-cols-3">
+                    <div className="grid gap-4 lg:grid-cols-3">
                         {/* Administrative Roles Section */}
                         <Card className="shadow-xs">
                             <CardHeader className="pb-2">
                                 <CardTitle className="text-sm font-medium flex items-center gap-2">
                                     <Users className="h-4 w-4" />
-                                    Administrative Roles
+                                    Administrative roles
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-2 text-xs">
                                 {grants.length > 0 ? (
                                     <div className="space-y-2">
                                         {grants.map(({ key, role, entity }) => (
-                                            <Badge key={key} variant="secondary" className="block w-fit">
-                                                {GRANT_TYPE_ICON[entity.type]} {entity.displayName} · {role}
+                                            <Badge key={key} variant="secondary" className="block w-fit whitespace-normal rounded-lg">
+                                                <GrantTypeIcon type={entity.type} className="mr-1.5" />{entity.displayName} · {role}
                                             </Badge>
                                         ))}
                                     </div>
@@ -70,7 +69,7 @@ export function ExpandableUserRow({
                             <CardHeader className="pb-2">
                                 <CardTitle className="text-sm font-medium flex items-center gap-2">
                                     <Bell className="h-4 w-4" />
-                                    Notification Preferences
+                                    Notification preferences
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-3 text-xs">
@@ -106,7 +105,7 @@ export function ExpandableUserRow({
                             <CardHeader className="pb-2">
                                 <CardTitle className="text-sm font-medium flex items-center gap-2">
                                     <FileText className="h-4 w-4" />
-                                    Petition Activity
+                                    Petition activity
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-2 text-xs">
@@ -154,7 +153,7 @@ export function ExpandableUserRow({
                         <span className="font-medium truncate">{user.name || 'Unnamed User'}</span>
                         {user.isSuperAdmin && (
                             <Badge variant="default" className="text-xs shrink-0">
-                                Super Admin
+                                Superadmin
                             </Badge>
                         )}
                     </div>
@@ -164,23 +163,16 @@ export function ExpandableUserRow({
 
             {/* Status */}
             <TableCell className="w-24">
-                <div className="flex items-center gap-2">
-                    {user.onboarded ? (
-                        <CheckCircle className="h-4 w-4 text-green-600" />
-                    ) : (
-                        <XCircle className="h-4 w-4 text-red-600" />
-                    )}
-                    <span className="text-sm whitespace-nowrap">
-                        {user.onboarded ? 'Onboarded' : 'Pending'}
-                    </span>
-                </div>
+                <StatusDot tone={user.onboarded ? 'good' : 'off'}>
+                    {user.onboarded ? 'Onboarded' : 'Pending'}
+                </StatusDot>
             </TableCell>
 
             {/* Contact */}
             <TableCell className="w-20">
                 <div className="flex items-center gap-2">
-                    <Mail className={`h-4 w-4 ${user.allowProductUpdates ? 'text-blue-600' : 'text-gray-300'}`} />
-                    <Phone className={`h-4 w-4 ${user.allowProductUpdates && user.phone ? 'text-green-600' : 'text-gray-300'}`} />
+                    <Mail className={`h-4 w-4 ${user.allowProductUpdates ? 'text-foreground' : 'text-foreground/20'}`} />
+                    <Phone className={`h-4 w-4 ${user.allowProductUpdates && user.phone ? 'text-foreground' : 'text-foreground/20'}`} />
                 </div>
             </TableCell>
 
@@ -190,14 +182,14 @@ export function ExpandableUserRow({
                     <div className="flex items-center gap-3">
                         {notificationCount > 0 && (
                             <div className="flex items-center gap-1">
-                                <Bell className="h-3 w-3 text-blue-600" />
-                                <span className="text-sm font-medium">{notificationCount}</span>
+                                <Bell className="h-3 w-3 text-muted-foreground" />
+                                <span className="text-sm tabular-nums">{notificationCount}</span>
                             </div>
                         )}
                         {petitionCount > 0 && (
                             <div className="flex items-center gap-1">
-                                <FileText className="h-3 w-3 text-green-600" />
-                                <span className="text-sm font-medium">{petitionCount}</span>
+                                <FileText className="h-3 w-3 text-muted-foreground" />
+                                <span className="text-sm tabular-nums">{petitionCount}</span>
                             </div>
                         )}
                     </div>
@@ -209,7 +201,6 @@ export function ExpandableUserRow({
             {/* Registration Date */}
             <TableCell className="w-28">
                 <div className="flex items-center gap-2">
-                    <Calendar className="h-3 w-3 text-muted-foreground" />
                     <span className="text-sm whitespace-nowrap">
                         {format(new Date(user.createdAt), 'MMM dd, yyyy')}
                     </span>
@@ -239,7 +230,7 @@ export function ExpandableUserRow({
                             }}
                             disabled={resendingInvite === user.id}
                         >
-                            {resendingInvite === user.id ? 'Sending...' : 'Resend Invite'}
+                            {resendingInvite === user.id ? 'Sending...' : 'Resend invite'}
                         </Button>
                     )}
                 </div>

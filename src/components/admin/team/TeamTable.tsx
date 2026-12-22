@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
-import { GRANT_TYPE_ICON } from "@/components/admin/users/administers";
+import { GrantTypeIcon } from "@/components/admin/users/GrantTypeIcon";
 import { InviteDialog } from "@/components/admin/team/InviteDialog";
 import { toast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/formatters/time";
@@ -18,6 +18,7 @@ import { getRealmDomain } from "@/lib/realm";
 import { isGrantErrorCode } from "@/lib/zod-schemas/user";
 import type { AdminEntityType } from "@/lib/db/adminEntities";
 import type { GrantRow, GrantScopes } from "@/lib/db/grants";
+import { AdminPage, AdminPageHeader, AdminEmpty, StatusDot, type StatusTone } from "@/components/admin/AdminPage";
 
 const scopeOf = (row: GrantRow, cities: GrantScopes['cities']): { kind: AdminEntityType; name: string } => {
     const cityName = (cityId: string) => cities.find(c => c.id === cityId)?.name ?? cityId;
@@ -29,11 +30,11 @@ const scopeOf = (row: GrantRow, cities: GrantScopes['cities']): { kind: AdminEnt
     return { kind: 'city', name: '—' };
 };
 
-const statusVariant: Record<GrantRow['status'], 'default' | 'secondary' | 'destructive' | 'outline'> = {
-    active: 'default',
-    pending: 'secondary',
-    expired: 'outline',
-    revoked: 'destructive',
+const STATUS_TONE: Record<GrantRow['status'], StatusTone> = {
+    active: 'good',
+    pending: 'waiting',
+    expired: 'off',
+    revoked: 'bad',
 };
 
 /** The team page (#875): the grants a viewer may see, with invite and revoke. */
@@ -94,17 +95,13 @@ export function TeamTable({ grants: initial, scopes, superadmin }: {
     const visible = showRevoked ? grants : grants.filter(g => g.status !== 'revoked');
 
     return (
-        <div className="flex flex-col gap-6 p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="max-w-3xl">
-                    <h1 className="text-2xl font-bold">{t("title")}</h1>
-                    <p className="mt-1 text-sm text-muted-foreground">{t("lead")}</p>
-                </div>
+        <AdminPage>
+            <AdminPageHeader title={t("title")} description={t("lead")} actions={
                 <Button onClick={() => setInviteOpen(true)}>
                     <PlusIcon className="mr-2 h-4 w-4" aria-hidden="true" />
                     {t("invite")}
                 </Button>
-            </div>
+            } />
 
             <div className="flex items-center gap-2">
                 <Switch id="team-show-revoked" checked={showRevoked} onCheckedChange={toggleRevoked} />
@@ -112,50 +109,52 @@ export function TeamTable({ grants: initial, scopes, superadmin }: {
             </div>
 
             {visible.length === 0
-                ? <p className="text-sm text-muted-foreground">{t("empty")}</p>
+                ? <AdminEmpty>{t("empty")}</AdminEmpty>
                 : (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>{t("columns.name")}</TableHead>
-                                <TableHead>{t("columns.email")}</TableHead>
-                                <TableHead>{t("columns.role")}</TableHead>
-                                <TableHead>{t("columns.scope")}</TableHead>
-                                <TableHead>{t("columns.since")}</TableHead>
-                                <TableHead>{t("columns.grantedBy")}</TableHead>
-                                <TableHead>{t("columns.status")}</TableHead>
-                                <TableHead />
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {visible.map(row => {
-                                const scope = scopeOf(row, scopes.cities);
-                                return (
-                                    <TableRow key={row.id}>
-                                        <TableCell className="font-medium">
-                                            {row.user.name ?? <span className="text-muted-foreground">{t("noName")}</span>}
-                                        </TableCell>
-                                        <TableCell>{row.user.email}</TableCell>
-                                        <TableCell><Badge variant="secondary">{t(`role.${row.role}`)}</Badge></TableCell>
-                                        <TableCell title={t(`scopeKind.${scope.kind}`)}>
-                                            <span aria-hidden="true" className="mr-1">{GRANT_TYPE_ICON[scope.kind]}</span>
-                                            {scope.name}
-                                        </TableCell>
-                                        <TableCell>{formatDate(new Date(row.createdAt), undefined, locale)}</TableCell>
-                                        <TableCell>{row.grantedBy?.name ?? row.grantedBy?.email ?? '—'}</TableCell>
-                                        <TableCell><Badge variant={statusVariant[row.status]}>{t(`status.${row.status}`)}</Badge></TableCell>
-                                        <TableCell className="text-right">
-                                            {revocable(row) && (
-                                                <Button variant="ghost" size="sm" onClick={() => setRevoking(row)}>
-                                                    {t("revoke.action")}
-                                                </Button>
-                                            )}
-                                        </TableCell>
-                                    </TableRow>
-                                );
-                            })}
-                        </TableBody>
-                    </Table>
+                    <div className="overflow-hidden rounded-xl border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>{t("columns.name")}</TableHead>
+                                    <TableHead className="w-[22%]">{t("columns.email")}</TableHead>
+                                    <TableHead>{t("columns.role")}</TableHead>
+                                    <TableHead>{t("columns.scope")}</TableHead>
+                                    <TableHead className="w-40">{t("columns.since")}</TableHead>
+                                    <TableHead>{t("columns.grantedBy")}</TableHead>
+                                    <TableHead>{t("columns.status")}</TableHead>
+                                    <TableHead />
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {visible.map(row => {
+                                    const scope = scopeOf(row, scopes.cities);
+                                    return (
+                                        <TableRow key={row.id}>
+                                            <TableCell className="font-medium">
+                                                {row.user.name ?? <span className="text-muted-foreground">{t("noName")}</span>}
+                                            </TableCell>
+                                            <TableCell className="truncate" title={row.user.email}>{row.user.email}</TableCell>
+                                            <TableCell><Badge variant="secondary">{t(`role.${row.role}`)}</Badge></TableCell>
+                                            <TableCell title={t(`scopeKind.${scope.kind}`)}>
+                                                <GrantTypeIcon type={scope.kind} className="mr-1.5" />
+                                                {scope.name}
+                                            </TableCell>
+                                            <TableCell className="whitespace-nowrap">{formatDate(new Date(row.createdAt), undefined, locale)}</TableCell>
+                                            <TableCell>{row.grantedBy?.name ?? row.grantedBy?.email ?? '—'}</TableCell>
+                                            <TableCell><StatusDot tone={STATUS_TONE[row.status]}>{t(`status.${row.status}`)}</StatusDot></TableCell>
+                                            <TableCell className="text-right">
+                                                {revocable(row) && (
+                                                    <Button variant="ghost" size="sm" onClick={() => setRevoking(row)}>
+                                                        {t("revoke.action")}
+                                                    </Button>
+                                                )}
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })}
+                            </TableBody>
+                        </Table>
+                    </div>
                 )}
 
             <InviteDialog
@@ -174,6 +173,6 @@ export function TeamTable({ grants: initial, scopes, superadmin }: {
                 itemName={revoking ? `${revoking.user.email} · ${scopeOf(revoking, scopes.cities).name}` : ''}
                 onConfirm={() => revoking ? revoke(revoking) : Promise.resolve()}
             />
-        </div>
+        </AdminPage>
     );
 }

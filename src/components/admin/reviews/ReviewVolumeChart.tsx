@@ -18,7 +18,7 @@ interface WeekData {
 const chartConfig: ChartConfig = {
   reviewed: {
     label: "Reviewed",
-    color: "hsl(var(--chart-2))",
+    color: "hsl(var(--foreground) / 0.75)",
   },
   needsReview: {
     label: "Needs Review",
@@ -102,11 +102,11 @@ export function ReviewVolumeChart() {
           <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle>Review Volume (12 Weeks)</CardTitle>
+                <CardTitle>Review volume (12 weeks)</CardTitle>
                 <CardDescription>Meeting time reviewed vs needs review</CardDescription>
               </div>
               <ChevronDown
-                className={`h-5 w-5 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""
+                className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""
                   }`}
               />
             </div>
@@ -115,20 +115,20 @@ export function ReviewVolumeChart() {
         <CollapsibleContent>
           <CardContent>
             {isLoading && (
-              <div className="flex items-center justify-center h-[400px]">
+              <div className="flex items-center justify-center h-[320px]">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
               </div>
             )}
             {error && !isLoading && (
-              <div className="flex items-center justify-center h-[400px] text-muted-foreground">
+              <div className="flex items-center justify-center h-[320px] text-muted-foreground">
                 <p>Error loading chart: {error}</p>
               </div>
             )}
             {!isLoading && !error && hasLoaded && (
               <ChartContainer config={chartConfig}>
-                <ResponsiveContainer width="100%" height={400}>
+                <ResponsiveContainer width="100%" height={320}>
                   <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" />
+                    <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
                     <XAxis
                       dataKey="weekLabel"
                       tick={{ fill: "hsl(var(--muted-foreground))" }}

@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { realmPageUrl } from '@/lib/utils/realmPageUrl';
 import { formatDurationMs, formatNumericDate } from '@/lib/formatters/time';
-import { ExternalLink, AlertCircle, Clock, Info, Eye, CheckCircle, Loader2 } from 'lucide-react';
+import { ExternalLink, Info, Eye, CheckCircle, Loader2, Send } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -38,6 +38,7 @@ import type { ReviewerUser } from '@/lib/db/meetingReviewers';
 import { useElapsedSince } from '@/hooks/useElapsedSince';
 import { deadlineState, withElapsed } from '@/lib/reviews/sortReviews';
 import { cn } from '@/lib/utils';
+import { StatusDot } from '@/components/admin/AdminPage';
 
 interface ReviewsTableProps {
   reviews: ReviewListItem[];
@@ -86,9 +87,9 @@ export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }:
   
   if (reviews.length === 0) {
     return (
-      <div className="text-center py-12 border rounded-lg">
+      <div className="rounded-xl border border-dashed py-14 text-center text-sm">
         <p className="text-muted-foreground">No reviews found matching the current filters.</p>
-        <p className="text-sm text-muted-foreground mt-2">Try adjusting your filters to see more results.</p>
+        <p className="mt-1 text-muted-foreground">Try adjusting your filters to see more results.</p>
       </div>
     );
   }
@@ -96,21 +97,21 @@ export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }:
   return (
     <>
     <Sheet open={!!selectedReviewId} onOpenChange={(open) => !open && handleCloseDetail()}>
-    <div className="border rounded-lg">
+    <div className="overflow-hidden rounded-xl border">
       {/* Ten columns do not fit a 1280 px screen with the default cell padding.
           The columns whose content does not wrap get a width; the others share the rest.
           A narrower screen scrolls the table, so the shared columns keep a usable width. */}
-      <Table className="min-w-[960px] [&_th]:px-2 [&_td]:px-2">
+      <Table className="min-w-[960px] [--admin-cell-x:0.5rem]">
         <TableHeader>
           <TableRow>
             <TableHead>Admin Body</TableHead>
-            <TableHead>Meeting</TableHead>
-            <TableHead className="w-[132px]">Status</TableHead>
+            <TableHead className="w-[92px]">Meeting</TableHead>
+            <TableHead className="w-[120px]">Status</TableHead>
             <TableHead className="w-12 text-center">
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <span className="cursor-help">📤</span>
+                    <span className="inline-flex cursor-help"><Send className="h-3.5 w-3.5" aria-label="Transcript sent" /></span>
                   </TooltipTrigger>
                   <TooltipContent>
                     <p className="max-w-xs">
@@ -139,7 +140,7 @@ export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }:
               </div>
             </TableHead>
             <TableHead>Edits</TableHead>
-            <TableHead className="w-44">Reviewer</TableHead>
+            <TableHead className="w-40">Reviewer</TableHead>
             <TableHead>
               <div className="flex items-center gap-1">
                 Waiting
@@ -185,8 +186,8 @@ export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }:
             <TableRow
               key={`${review.cityId}-${review.meetingId}`}
               className={cn(
-                deadline === 'overdue' && 'bg-red-50 hover:bg-red-100',
-                deadline === 'dueSoon' && 'bg-amber-50 hover:bg-amber-100',
+                deadline === 'overdue' && 'shadow-[inset_2px_0_0_var(--color-red-600)]',
+                deadline === 'dueSoon' && 'shadow-[inset_2px_0_0_hsl(var(--orange))]',
               )}
             >
               <TableCell className="font-medium">
@@ -206,22 +207,7 @@ export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }:
               </TableCell>
               
               <TableCell>
-                {review.status === 'needsReview' ? (
-                  <Badge variant="destructive" className="flex items-center gap-1 w-fit">
-                    <AlertCircle className="h-3 w-3" />
-                    Needs Review
-                  </Badge>
-                ) : review.status === 'inProgress' ? (
-                  <Badge variant="secondary" className="flex items-center gap-1 w-fit">
-                    <Clock className="h-3 w-3" />
-                    In Progress
-                  </Badge>
-                ) : (
-                  <Badge variant="default" className="flex items-center gap-1 w-fit bg-green-600 hover:bg-green-700">
-                    <CheckCircle className="h-3 w-3" />
-                    Completed
-                  </Badge>
-                )}
+                <ReviewStatusDot status={review.status} />
               </TableCell>
 
               <TableCell className="text-center">
@@ -250,13 +236,13 @@ export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }:
                     <TooltipTrigger asChild>
                       <div className="cursor-help">
                         <div className="text-sm">
-                          <span className="font-medium text-blue-600">
+                          <span className="font-medium text-foreground">
                             {review.userEditedUtterances}
                           </span>
                           {' '}manual
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          <span className="font-medium text-green-600">
+                          <span className="font-medium text-foreground">
                             {review.taskEditedUtterances}
                           </span>
                           {' '}automated
@@ -337,22 +323,7 @@ export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }:
               <div>
                 <div className="text-sm text-muted-foreground mb-1">Status</div>
                 <div>
-                  {selectedReviewDetail.status === 'needsReview' ? (
-                    <Badge variant="destructive" className="flex items-center gap-1 w-fit">
-                      <AlertCircle className="h-3 w-3" />
-                      Needs Review
-                    </Badge>
-                  ) : selectedReviewDetail.status === 'inProgress' ? (
-                    <Badge variant="secondary" className="flex items-center gap-1 w-fit">
-                      <Clock className="h-3 w-3" />
-                      In Progress
-                    </Badge>
-                  ) : (
-                    <Badge variant="default" className="flex items-center gap-1 w-fit bg-green-600 hover:bg-green-700">
-                      <CheckCircle className="h-3 w-3" />
-                      Completed
-                    </Badge>
-                  )}
+                  <ReviewStatusDot status={selectedReviewDetail.status} />
                 </div>
               </div>
               <div>
@@ -368,10 +339,10 @@ export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }:
               <div>
                 <div className="text-sm text-muted-foreground mb-1">Edits</div>
                 <div className="text-sm">
-                  <span className="font-medium text-blue-600">{selectedReviewDetail.userEditedUtterances}</span> manual
+                  <span className="font-medium text-foreground">{selectedReviewDetail.userEditedUtterances}</span> manual
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  <span className="font-medium text-green-600">{selectedReviewDetail.taskEditedUtterances}</span> automated
+                  <span className="font-medium text-foreground">{selectedReviewDetail.taskEditedUtterances}</span> automated
                 </div>
               </div>
             </div>
@@ -410,7 +381,7 @@ export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }:
           )}
           
           {/* Action Buttons */}
-          <div className="mt-6 pt-6 border-t space-y-3">
+          <div className={cn("space-y-3", selectedReviewDetail.unifiedReviewSessions.length > 0 && "mt-6 border-t pt-6")}>
             <MarkReviewCompleteButton
               cityId={selectedReviewDetail.cityId}
               meetingId={selectedReviewDetail.meetingId}
@@ -428,7 +399,7 @@ export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }:
               />
             )}
 
-            <Link href={realmPageUrl(selectedReviewDetail.siteUrl, locale, `/${selectedReviewDetail.cityId}/${selectedReviewDetail.meetingId}/transcript`)}>
+            <Link className="block" href={realmPageUrl(selectedReviewDetail.siteUrl, locale, `/${selectedReviewDetail.cityId}/${selectedReviewDetail.meetingId}/transcript`)}>
               <Button variant="outline" className="w-full">
                 <ExternalLink className="h-4 w-4 mr-2" />
                 Go to Transcript Review
@@ -444,7 +415,11 @@ export function ReviewsTable({ reviews, readAt, superAdmins, canSendDocuments }:
   );
 }
 
-
+function ReviewStatusDot({ status }: { status: ReviewListItem['status'] }) {
+  if (status === 'needsReview') return <StatusDot tone="waiting">Needs review</StatusDot>;
+  if (status === 'inProgress') return <StatusDot tone="neutral">In progress</StatusDot>;
+  return <StatusDot tone="good">Completed</StatusDot>;
+}
 
 function DeadlineCell({ review, state }: { review: ReviewListItem; state: ReturnType<typeof deadlineState> }) {
   const left = review.deadlineLeftMs;
@@ -457,10 +432,10 @@ function DeadlineCell({ review, state }: { review: ReviewListItem; state: Return
     );
   }
   if (state === 'overdue') {
-    return <Badge variant="destructive" className="w-fit rounded-md">{formatDurationMs(-left)} overdue</Badge>;
+    return <div className="text-sm text-red-700">{formatDurationMs(-left)} overdue</div>;
   }
   if (state === 'dueSoon') {
-    return <Badge className="w-fit rounded-md bg-amber-500 hover:bg-amber-600">{formatDurationMs(left)} left</Badge>;
+    return <StatusDot tone="waiting">{formatDurationMs(left)} left</StatusDot>;
   }
   return <div className="text-sm">{formatDurationMs(left)} left</div>;
 }

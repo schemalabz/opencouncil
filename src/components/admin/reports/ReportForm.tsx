@@ -23,6 +23,7 @@ import { CityCombobox } from '@/components/cities/CityCombobox';
 import { useToast } from '@/hooks/use-toast';
 import { reportFormSchema, reportRequestSchema } from '@/lib/zod-schemas/report';
 import { apiErrorMessage } from '@/lib/utils/validationIssues';
+import { AdminPage, AdminPageHeader } from '@/components/admin/AdminPage';
 
 /** The offer a report is about: its coverage period and ΑΔΑΜ (ISO date strings). */
 export interface ReportContract {
@@ -137,8 +138,8 @@ export function ReportForm({ cities, contracts }: ReportFormProps) {
     }
 
     return (
-        <div className="max-w-2xl mx-auto p-6">
-            <h1 className="text-2xl font-bold mb-6">{t('title')}</h1>
+        <AdminPage width="narrow">
+            <AdminPageHeader title={t('title')} />
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                     <FormField
@@ -226,7 +227,7 @@ export function ReportForm({ cities, contracts }: ReportFormProps) {
                         )}
                     />
 
-                    <Button type="submit" disabled={isGenerating} className="w-full">
+                    <Button type="submit" disabled={isGenerating}>
                         {isGenerating ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -241,6 +242,6 @@ export function ReportForm({ cities, contracts }: ReportFormProps) {
                     </Button>
                 </form>
             </Form>
-        </div>
+        </AdminPage>
     );
 }

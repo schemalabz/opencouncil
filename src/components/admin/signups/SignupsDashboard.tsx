@@ -10,6 +10,7 @@ import type { SignupSummary } from "@/lib/admin/signup-series";
 import type { SignupCity } from "@/lib/db/adminStats";
 import { formatDayMonth } from "@/lib/formatters/time";
 import { cn } from "@/lib/utils";
+import { AdminPageHeader } from "@/components/admin/AdminPage";
 
 /** Phone is Notis alone; all is every way a person can subscribe, phone or email. */
 export type SignupChannel = "phone" | "all";
@@ -52,13 +53,10 @@ export function SignupsDashboard({
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold">Signups</h1>
-                    <p className="text-muted-foreground mt-1">
-                        How many people are signed up, per resident of each municipality, and how that moves week to week.
-                    </p>
-                </div>
+            <AdminPageHeader
+                title="Signups"
+                description="How many people are signed up, per resident of each municipality, and how that moves week to week."
+                actions={
                 <div role="tablist" aria-label="Channel" className="flex h-9 items-center gap-0.5 rounded-md bg-muted p-1">
                     {(
                         [
@@ -73,7 +71,7 @@ export function SignupsDashboard({
                             aria-selected={channel === value}
                             onClick={() => setChannel(value)}
                             className={cn(
-                                "h-7 rounded-sm px-3 text-sm font-medium transition-colors",
+                                "h-7 rounded-[6px] px-3.5 text-sm transition-colors",
                                 channel === value ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
                             )}
                         >
@@ -81,14 +79,15 @@ export function SignupsDashboard({
                         </button>
                     ))}
                 </div>
-            </div>
+                }
+            />
 
             {summary ? (
                 <ChannelView channel={channel} cities={cities} summary={summary} />
             ) : (
                 <Card disableHover>
                     <CardHeader>
-                        <CardTitle className="text-base">Notis did not answer</CardTitle>
+                        <CardTitle>Notis did not answer</CardTitle>
                         <CardDescription>
                             {notisReason === "unconfigured"
                                 ? "NOTIS_API_URL and NOTIS_SERVICE_TOKEN are not set on this deployment."
@@ -152,20 +151,20 @@ function ChannelView({ channel, cities, summary }: { channel: SignupChannel; cit
 
             <Card disableHover>
                 <CardHeader>
-                    <CardTitle className="text-base">Per municipality</CardTitle>
+                    <CardTitle>Per municipality</CardTitle>
                     <CardDescription>
                         {channel === "phone" ? "Active Notis subscribers" : "Subscribers on any channel"} per 1,000 residents, highest first.
                         The number on the right is the count. Dashed lines at 1‰ and 5‰.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col gap-1 pt-3">
                         {ranked.map((city, i) => {
                             const value = perMille(city.subscribers, city.population);
                             return (
-                                <div key={city.cityId} className="flex h-9 items-center gap-4">
-                                    <div className="flex w-48 shrink-0 flex-col">
-                                        <span className="truncate text-[13px] font-medium leading-4">{city.name}</span>
+                                <div key={city.cityId} className="flex h-9 items-center gap-3 sm:gap-4">
+                                    <div className="flex w-28 shrink-0 flex-col sm:w-48">
+                                        <span className="truncate text-[13px] leading-4">{city.name}</span>
                                         <span className="text-[11px] leading-[14px] text-muted-foreground">{residents(city.population)} residents</span>
                                     </div>
                                     <div className="relative h-[22px] flex-1">
@@ -176,7 +175,7 @@ function ChannelView({ channel, cities, summary }: { channel: SignupChannel; cit
                                                 style={{ left: `${(mark / scale) * 100}%` }}
                                             >
                                                 {i === 0 && (
-                                                    <span className="absolute top-[-18px] -left-2.5 text-[10px] text-muted-foreground">{mark}‰</span>
+                                                    <span className="absolute top-[-16px] -left-2.5 text-[10px] text-muted-foreground">{mark}‰</span>
                                                 )}
                                             </div>
                                         ))}
@@ -185,8 +184,8 @@ function ChannelView({ channel, cities, summary }: { channel: SignupChannel; cit
                                             style={{ width: `${Math.min(100, (value / scale) * 100)}%` }}
                                         />
                                     </div>
-                                    <div className="flex w-28 shrink-0 items-baseline justify-end gap-1.5 tabular-nums">
-                                        <span className="text-[13px] font-semibold">{fmtPerMille(value)}</span>
+                                    <div className="flex w-20 shrink-0 items-baseline justify-end gap-1.5 sm:w-28">
+                                        <span className="text-[13px]">{fmtPerMille(value)}</span>
                                         <span className="text-xs text-muted-foreground">{fmt(city.subscribers)}</span>
                                     </div>
                                 </div>
@@ -199,13 +198,13 @@ function ChannelView({ channel, cities, summary }: { channel: SignupChannel; cit
             <Card disableHover>
                 <CardHeader className="flex flex-row items-start justify-between space-y-0">
                     <div className="space-y-1.5">
-                        <CardTitle className="text-base">New signups by day</CardTitle>
+                        <CardTitle>New signups by day</CardTitle>
                         <CardDescription>
                             People who subscribed for the first time, last 7 days, days starting at midnight UTC. Today is an outline, because
                             the day is not over.
                         </CardDescription>
                     </div>
-                    <div className="tabular-nums text-xl font-bold">+{fmt(dailyTotal)}</div>
+                    <div className="text-xl">+{fmt(dailyTotal)}</div>
                 </CardHeader>
                 <CardContent>
                     <ChartContainer config={chartConfig} className="h-[180px] w-full">
@@ -239,13 +238,13 @@ function ChannelView({ channel, cities, summary }: { channel: SignupChannel; cit
             <Card disableHover>
                 <CardHeader className="flex flex-row items-start justify-between space-y-0">
                     <div className="space-y-1.5">
-                        <CardTitle className="text-base">Subscribers over time</CardTitle>
+                        <CardTitle>Subscribers over time</CardTitle>
                         <CardDescription>People subscribed at the end of each week, last 12 weeks, weeks starting Monday.</CardDescription>
                     </div>
                     <div className="flex items-baseline gap-1.5 tabular-nums">
-                        <span className="text-xl font-bold">{fmt(summary.people)}</span>
+                        <span className="text-xl">{fmt(summary.people)}</span>
                         {growth !== null && (
-                            <span className={cn("text-xs font-medium", growth >= 0 ? "text-green-700" : "text-red-700")}>
+                            <span className={cn("text-xs", growth >= 0 ? "text-green-700" : "text-red-700")}>
                                 {growth >= 0 ? "+" : ""}
                                 {growth}% in 12 weeks
                             </span>

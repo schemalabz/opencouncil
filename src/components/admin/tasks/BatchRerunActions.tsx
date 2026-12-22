@@ -72,15 +72,15 @@ export function BatchRerunActions({ meetings }: BatchRerunActionsProps) {
 
     return (
         <>
-            <Collapsible open={batchOpen} onOpenChange={setBatchOpen} className="border rounded-md">
-                <CollapsibleTrigger className="flex items-center gap-2 w-full p-3 text-sm text-muted-foreground hover:bg-gray-50">
+            <Collapsible open={batchOpen} onOpenChange={setBatchOpen} className="rounded-xl border">
+                <CollapsibleTrigger className="rounded-xl flex items-center gap-2 w-full px-4 py-3 text-sm text-muted-foreground hover:bg-muted/60">
                     {batchOpen
                         ? <ChevronDown className="h-4 w-4" />
                         : <ChevronRight className="h-4 w-4" />
                     }
-                    Batch Actions
+                    Batch actions
                 </CollapsibleTrigger>
-                <CollapsibleContent className="px-3 pb-3">
+                <CollapsibleContent className="px-4 pb-4">
                     <p className="text-sm text-muted-foreground mb-3">
                         Re-run tasks for all filtered meetings. Useful when the processing algorithm has changed
                         and past meetings need to be reprocessed. Tasks are dispatched one at a time.
@@ -137,9 +137,9 @@ export function BatchRerunActions({ meetings }: BatchRerunActionsProps) {
                                 </DialogDescription>
                             </DialogHeader>
 
-                            <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm">
-                                <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
-                                <p className="text-amber-800">
+                            <div className="flex items-start gap-2 rounded-lg bg-orange/10 p-3 text-sm">
+                                <AlertTriangle className="h-4 w-4 text-orange mt-0.5 shrink-0" />
+                                <p>
                                     {selectedTask === 'processAgenda' ? 'Before meeting' : 'After meeting'} notifications
                                     will be created for meetings whose administrative body has notifications enabled.
                                     Check each body&apos;s notification behavior setting if this is not intended.
@@ -167,7 +167,7 @@ export function BatchRerunActions({ meetings }: BatchRerunActionsProps) {
                                                         href={realmPageUrl(meeting.siteUrl, locale, `/${meeting.cityId}/${meeting.meetingId}`)}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="font-mono text-xs text-blue-600 hover:underline"
+                                                        className="font-mono text-xs underline-offset-2 hover:underline"
                                                     >
                                                         {meeting.meetingId}
                                                     </a>
@@ -176,7 +176,7 @@ export function BatchRerunActions({ meetings }: BatchRerunActionsProps) {
                                                 <td className="p-2">
                                                     {meeting.currentVersion !== null
                                                         ? <Badge variant="outline">v{meeting.currentVersion}</Badge>
-                                                        : <Badge variant="outline" className="text-gray-400">unversioned</Badge>
+                                                        : <Badge variant="outline" className="text-muted-foreground">unversioned</Badge>
                                                     }
                                                 </td>
                                             </tr>

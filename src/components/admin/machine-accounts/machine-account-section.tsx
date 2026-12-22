@@ -13,6 +13,7 @@ import { formatNumericDate } from "@/lib/formatters/time"
 import { mintMachineToken, revokeMachineToken } from "@/lib/actions/machineAccounts"
 import { mapAdministersToGrants } from "@/components/admin/users/administers"
 import type { MachineAccountWithTokens } from "@/lib/db/types"
+import { StatusDot } from "@/components/admin/AdminPage"
 
 type Created = { id: string; rawToken: string }
 
@@ -85,11 +86,11 @@ export function MachineAccountSection({ account, mcpBaseUrl, onEdit }: {
     })
 
     return (
-        <section ref={section} aria-labelledby={`machine-${account.id}`} className="border">
+        <section ref={section} aria-labelledby={`machine-${account.id}`} className="overflow-hidden rounded-xl border">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
                 <div className="flex flex-col gap-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                        <h2 id={`machine-${account.id}`} className="text-lg font-semibold">{account.name || account.email}</h2>
+                        <h2 id={`machine-${account.id}`} className="text-[1.0625rem] leading-6">{account.name || account.email}</h2>
                         {account.isSuperAdmin && <Badge>{t("rights.superAdmin")}</Badge>}
                         {grants.map(({ key, role, entity }) => (
                             <Badge key={key} variant="outline">{t(`grantType.${entity.type}`)} · {entity.displayName} · {t(`grantRole.${role}`)}</Badge>
@@ -112,33 +113,33 @@ export function MachineAccountSection({ account, mcpBaseUrl, onEdit }: {
             </div>
 
             {created && (
-                <div role="region" aria-labelledby={`reveal-${account.id}`} className="m-4 flex flex-col gap-3 border-2 border-accent bg-accent/10 p-4">
+                <div role="region" aria-labelledby={`reveal-${account.id}`} className="m-4 flex flex-col gap-3 rounded-lg border border-orange/50 bg-orange/5 p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p id={`reveal-${account.id}`} ref={revealTitle} tabIndex={-1} className="font-medium outline-hidden">{t("reveal.title")}</p>
                         <p className="text-xs text-muted-foreground">{t("reveal.keep")}</p>
                     </div>
                     <div className="flex flex-col gap-1.5">
                         <p className="text-sm font-medium">{t("reveal.headerForm")}</p>
-                        <div className="flex items-center gap-2 bg-muted p-3">
+                        <div className="flex items-center gap-2 rounded-md bg-muted p-3">
                             <code className="flex-1 break-all text-sm">{mcpBaseUrl}</code>
                             <CopyButton value={mcpBaseUrl} label={t("reveal.copyAddress")} />
                         </div>
-                        <div className="flex items-center gap-2 bg-muted p-3">
+                        <div className="flex items-center gap-2 rounded-md bg-muted p-3">
                             <code className="flex-1 break-all text-sm">{created.rawToken}</code>
                             <CopyButton value={created.rawToken} label={t("reveal.copyToken")} />
                         </div>
                     </div>
                     <details>
                         <summary className="cursor-pointer text-sm">{t("reveal.pathForm")}</summary>
-                        <div className="mt-1.5 flex items-center gap-2 bg-muted p-3">
+                        <div className="mt-1.5 flex items-center gap-2 rounded-md bg-muted p-3">
                             <code className="flex-1 break-all text-sm">{mcpBaseUrl}/{created.rawToken}</code>
                             <CopyButton value={`${mcpBaseUrl}/${created.rawToken}`} label={t("reveal.copyPathForm")} />
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">{t("reveal.pathFormNote")}</p>
                     </details>
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                        <p className="flex items-start gap-2 text-sm text-amber-700">
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <p className="flex items-start gap-2 text-sm">
+                            <AlertTriangle className="text-orange mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                             {t("reveal.warning")}
                         </p>
                         <Button size="sm" onClick={() => { setCreated(null); focusLater(() => newTokenButton.current) }}>{t("reveal.dismiss")}</Button>
@@ -161,23 +162,23 @@ export function MachineAccountSection({ account, mcpBaseUrl, onEdit }: {
                     </TableHeader>
                     <TableBody>
                         {account.mcpTokens.map(token => (
-                            <TableRow key={token.id} className={token.revokedAt ? "opacity-70" : created?.id === token.id ? "bg-accent/10" : undefined}>
+                            <TableRow key={token.id} className={token.revokedAt ? "opacity-70" : created?.id === token.id ? "bg-orange/5" : undefined}>
                                 <TableCell>
-                                    <code className="whitespace-nowrap bg-muted px-2 py-1 text-sm">{token.keyPrefix}…</code>
+                                    <code className="whitespace-nowrap rounded-md bg-muted px-2 py-1 text-sm">{token.keyPrefix}…</code>
                                     {created?.id === token.id && <Badge variant="outline" className="ml-2">{t("new")}</Badge>}
                                 </TableCell>
                                 <TableCell>{date(token.createdAt)}</TableCell>
                                 <TableCell>{token.lastUsedAt ? date(token.lastUsedAt) : <span className="text-muted-foreground">{t("never")}</span>}</TableCell>
                                 <TableCell>
                                     {token.revokedAt
-                                        ? <Badge variant="secondary">{t("revokedOn", { date: date(token.revokedAt) })}</Badge>
-                                        : <Badge variant="outline">{t("active")}</Badge>}
+                                        ? <StatusDot tone="off">{t("revokedOn", { date: date(token.revokedAt) })}</StatusDot>
+                                        : <StatusDot tone="good">{t("active")}</StatusDot>}
                                 </TableCell>
                                 <TableCell className="text-right">
                                     {!token.revokedAt && (confirming === token.id ? (
                                         <span className="inline-flex flex-wrap items-center justify-end gap-2">
                                             <span className="text-sm text-muted-foreground">{t("revokeQuestion")}</span>
-                                            <Button variant="destructive" size="sm" disabled={pending} autoFocus onClick={() => revoke(token.id)}>
+                                            <Button variant="destructive" size="sm" data-confirm disabled={pending} autoFocus onClick={() => revoke(token.id)}>
                                                 {busy ? t("revoking") : t("revokeConfirm")}
                                             </Button>
                                             <Button variant="outline" size="sm" disabled={pending} onClick={() => { setConfirming(null); focusLater(() => revokeButtonOf(token.id)) }}>{t("cancel")}</Button>

@@ -22,7 +22,7 @@ export function UserStats({
 }: UserStatsProps) {
     const statsItems: StatsCardItem[] = [
         {
-            title: "Total Users",
+            title: "Total users",
             value: totalUsers,
             icon: <Users className="h-4 w-4" />,
             description: "Registered users",
@@ -32,35 +32,35 @@ export function UserStats({
             value: onboardedUsers,
             percent: totalUsers > 0 ? parseFloat(((onboardedUsers / totalUsers) * 100).toFixed(1)) : 0,
             icon: <Target className="h-4 w-4" />,
-            description: "Percentage of total users",
+            description: "of all users",
         },
         {
             title: "Contactable",
             value: contactableUsers,
             percent: totalUsers > 0 ? parseFloat(((contactableUsers / totalUsers) * 100).toFixed(1)) : 0,
             icon: <TrendingUp className="h-4 w-4" />,
-            description: "Percentage of total users",
+            description: "of all users",
         },
         {
-            title: "With Notifications",
+            title: "With notifications",
             value: usersWithNotifications,
             percent: totalUsers > 0 ? parseFloat(((usersWithNotifications / totalUsers) * 100).toFixed(1)) : 0,
             icon: <Bell className="h-4 w-4" />,
-            description: "Percentage of total users",
+            description: "of all users",
         },
         {
-            title: "With Petitions",
+            title: "With petitions",
             value: usersWithPetitions,
             percent: totalUsers > 0 ? parseFloat(((usersWithPetitions / totalUsers) * 100).toFixed(1)) : 0,
             icon: <FileText className="h-4 w-4" />,
-            description: "Percentage of total users",
+            description: "of all users",
         },
         {
-            title: "New This Week",
+            title: "New this week",
             value: newUsersThisWeek,
             percent: newUsersThisMonth > 0 ? parseFloat(((newUsersThisWeek / newUsersThisMonth) * 100).toFixed(1)) : 0,
             icon: <Calendar className="h-4 w-4" />,
-            description: "Percentage of month",
+            description: "of this month's new users",
         },
     ];
 

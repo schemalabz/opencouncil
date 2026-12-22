@@ -56,8 +56,9 @@ export function CollapsibleCard({
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <div id={id} className={cn("group/collapsible rounded-lg shadow-xs overflow-hidden", className)}>
+      <div id={id} data-slot="card" className={cn("group/collapsible rounded-lg shadow-xs overflow-hidden", className)}>
         <div
+          data-slot="card-frame"
           className={cn(
             "w-full h-full rounded-lg p-[1.5px] transition-all duration-300 bg-linear-to-r/srgb",
             "from-gray-300/40 via-gray-200/30 to-gray-300/40",

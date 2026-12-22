@@ -11,6 +11,7 @@ import { notFound } from "next/navigation";
 import { dayBounds } from "@/lib/dates/dayBounds";
 import { DEFAULT_TIMEZONE } from "@/lib/formatters/time";
 import { isCalendarDay } from "@/lib/zod-schemas/dates";
+import { AdminPage, AdminPageHeader } from "@/components/admin/AdminPage";
 
 const DEFAULT_TASK_TYPES: MeetingTaskType[] = ['transcribe', 'processAgenda', 'summarize'];
 
@@ -88,14 +89,12 @@ export default async function TasksPage(props: PageProps) {
     );
 
     return (
-        <div className="container mx-auto py-8 px-4">
-            <h1 className="text-2xl font-bold mb-6">Task Versions Admin</h1>
+        <AdminPage>
+            <AdminPageHeader title="Tasks" />
 
-            <div className="mb-6">
-                <ActiveTasks />
-            </div>
+            <ActiveTasks />
 
-            <div className="flex flex-col md:flex-row flex-wrap gap-4 mb-6">
+            <div className="flex flex-col md:flex-row flex-wrap gap-4">
                 <TaskFilters
                     dateFrom={dateFromParam}
                     dateTo={searchParams.dateTo}
@@ -108,15 +107,13 @@ export default async function TasksPage(props: PageProps) {
                 />
             </div>
 
-            <div className="mb-6">
-                <BatchRerunActions meetings={allMeetings} />
-            </div>
+            <BatchRerunActions meetings={allMeetings} />
 
             <TaskVersionsTable
                 highestVersions={highestVersions}
                 citiesData={citiesData}
                 taskTypes={taskTypes}
             />
-        </div>
+        </AdminPage>
     );
 }

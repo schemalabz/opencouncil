@@ -17,6 +17,8 @@ import { ExpandableUserRow } from "@/components/admin/users/expandable-user-row"
 import { IS_DEV } from '@/lib/utils'
 import { UserWithRelations } from "@/lib/db/users"
 import { clampPage, pageSlice, totalPagesOf } from '@/lib/zod-schemas/listQuery'
+import { AdminPage, AdminPageHeader } from "@/components/admin/AdminPage"
+import { Skeleton } from "@/components/ui/skeleton"
 
 const PAGE_SIZE = 20
 
@@ -157,35 +159,28 @@ export default function UsersPage() {
 
     if (loading) {
         return (
-            <div className="p-6">
-                <div className="flex justify-between items-center mb-6">
-                    <h1 className="text-2xl font-bold">User Management</h1>
+            <AdminPage>
+                <AdminPageHeader title="Users" />
+                <div className="space-y-6" role="status" aria-label="Loading">
+                    <Skeleton className="h-28 w-full rounded-xl" />
+                    <Skeleton className="h-80 w-full rounded-xl" />
+                    <Skeleton className="h-96 w-full rounded-xl" />
                 </div>
-                <Card>
-                    <CardContent className="p-6">
-                        Loading...
-                    </CardContent>
-                </Card>
-            </div>
+            </AdminPage>
         )
     }
 
     return (
-        <div className="p-6 space-y-6">
-            {/* Page Header */}
-            <div className="flex justify-between items-center">
-                <h1 className="text-2xl font-bold">User Management</h1>
-                <div className="flex gap-2">
+        <AdminPage>
+            <AdminPageHeader title="Users" actions={
+                <>
                     {IS_DEV && <SeedUsersDialog onUsersCreated={refreshUsers} />}
                     <Button onClick={onCreateUser}>
                         <PlusIcon className="mr-2 h-4 w-4" />
-                        Create User
+                        Create user
                     </Button>
-                </div>
-            </div>
-
-            {/* Analytics Dashboard */}
-            <AnalyticsDashboard users={users} />
+                </>
+            } />
 
             {/* Enhanced User Stats */}
             <UserStats
@@ -198,11 +193,14 @@ export default function UsersPage() {
                 newUsersThisMonth={newUsersThisMonth}
             />
 
+            {/* Analytics Dashboard */}
+            <AnalyticsDashboard users={users} />
+
             {/* Enhanced Users Table with Expandable Rows */}
             <Card>
                 <CardHeader>
                     <div className="flex items-center justify-between gap-4 flex-wrap">
-                        <CardTitle>Users ({filteredUsers.length})</CardTitle>
+                        <CardTitle>All users <span className="ml-1 text-muted-foreground">{filteredUsers.length}</span></CardTitle>
                         <div className="relative w-full sm:w-72">
                             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
@@ -289,6 +287,6 @@ export default function UsersPage() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
-        </div>
+        </AdminPage>
     )
 } 

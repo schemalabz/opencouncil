@@ -104,8 +104,8 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
     return (
         <Card className="mb-2 cursor-pointer" onClick={() => setIsExpanded(!isExpanded)}>
             <CardContent className="p-2 flex flex-col">
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4">
+                <div className="flex items-center justify-between gap-4">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
                         <StatusIcon />
                         <Badge variant="outline" className="text-xs font-normal">
                             {task.type}
@@ -118,7 +118,7 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                                 href={`/${task.cityId}/${task.councilMeetingId}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="font-mono text-xs text-blue-600 hover:underline"
+                                className="font-mono text-xs underline-offset-2 hover:underline"
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 {task.cityId}/{task.councilMeetingId}
@@ -126,7 +126,7 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                         )}
                         <span className="text-xs font-medium">{tStatus(task.status)}</span>
                     </div>
-                    <div className="flex items-center space-x-4">
+                    <div className="flex shrink-0 items-center space-x-4">
                         <div className="flex items-center space-x-1">
                             <Clock className="h-3 w-3 text-muted-foreground" />
                             <span className="text-xs text-muted-foreground"><RelativeTime date={task.updatedAt} /></span>

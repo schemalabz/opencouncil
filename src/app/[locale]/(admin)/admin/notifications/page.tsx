@@ -13,6 +13,7 @@ import { releaseNotificationsForMeeting, createMeetingKey } from '@/components/a
 import type { MeetingNotificationStats } from '@/lib/db/notifications';
 import { useToast } from '@/hooks/use-toast';
 import { SendProductUpdateDialog } from '@/components/admin/product-updates/SendProductUpdateDialog';
+import { AdminPage, AdminPageHeader, AdminEmpty } from "@/components/admin/AdminPage";
 
 type DateRangeOption = '7days' | '30days' | '90days' | 'all';
 
@@ -200,15 +201,9 @@ export default function AdminNotificationsPage() {
     };
 
     return (
-        <div className="flex-1 space-y-6 p-8 pt-6">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-3xl font-bold tracking-tight">Notifications</h2>
-                    <p className="text-muted-foreground">
-                        Manage notification delivery for all cities
-                    </p>
-                </div>
-                <div className="flex items-center gap-2">
+        <AdminPage>
+            <AdminPageHeader title="Notifications" description="Manage notification delivery for all cities" actions={
+                <>
                     <SendProductUpdateDialog />
                     <Button
                         onClick={() => fetchNotifications(pagination.page)}
@@ -218,68 +213,58 @@ export default function AdminNotificationsPage() {
                         <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
                         Refresh
                     </Button>
-                </div>
-            </div>
+                </>
+            } />
 
             {/* Filters */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-lg flex items-center gap-2">
-                        <Filter className="h-4 w-4" />
-                        Filters
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div>
-                            <label className="text-sm font-medium mb-2 block">City</label>
-                            <CityCombobox
-                                cities={cities}
-                                value={filters.cityId === 'all' ? null : filters.cityId}
-                                onChange={(cityId) => setFilters({ ...filters, cityId: cityId ?? 'all' })}
-                                nullOption="All cities"
-                            />
-                        </div>
+            <div className="flex flex-col gap-4 md:flex-row">
+                <div className="w-full md:w-60">
+                    <label className="mb-1.5 block text-[13px] text-muted-foreground">City</label>
+                    <CityCombobox
+                        cities={cities}
+                        value={filters.cityId === 'all' ? null : filters.cityId}
+                        onChange={(cityId) => setFilters({ ...filters, cityId: cityId ?? 'all' })}
+                        nullOption="All cities"
+                    />
+                </div>
 
-                        <div>
-                            <label className="text-sm font-medium mb-2 block">Status</label>
-                            <Select
-                                value={filters.status}
-                                onValueChange={(value) => setFilters({ ...filters, status: value })}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="All statuses" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All statuses</SelectItem>
-                                    <SelectItem value="pending">Pending</SelectItem>
-                                    <SelectItem value="sent">Sent</SelectItem>
-                                    <SelectItem value="failed">Failed</SelectItem>
-                                    <SelectItem value="skipped">Skipped</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
+                <div className="w-full md:w-60">
+                    <label className="mb-1.5 block text-[13px] text-muted-foreground">Status</label>
+                    <Select
+                        value={filters.status}
+                        onValueChange={(value) => setFilters({ ...filters, status: value })}
+                    >
+                        <SelectTrigger>
+                            <SelectValue placeholder="All statuses" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All statuses</SelectItem>
+                            <SelectItem value="pending">Pending</SelectItem>
+                            <SelectItem value="sent">Sent</SelectItem>
+                            <SelectItem value="failed">Failed</SelectItem>
+                            <SelectItem value="skipped">Skipped</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
 
-                        <div>
-                            <label className="text-sm font-medium mb-2 block">Date Range</label>
-                            <Select
-                                value={filters.dateRange}
-                                onValueChange={(value) => setFilters({ ...filters, dateRange: value as DateRangeOption })}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select range" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="7days">Last 7 days</SelectItem>
-                                    <SelectItem value="30days">Last 30 days</SelectItem>
-                                    <SelectItem value="90days">Last 90 days</SelectItem>
-                                    <SelectItem value="all">All time</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
+                <div className="w-full md:w-60">
+                    <label className="mb-1.5 block text-[13px] text-muted-foreground">Date range</label>
+                    <Select
+                        value={filters.dateRange}
+                        onValueChange={(value) => setFilters({ ...filters, dateRange: value as DateRangeOption })}
+                    >
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select range" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="7days">Last 7 days</SelectItem>
+                            <SelectItem value="30days">Last 30 days</SelectItem>
+                            <SelectItem value="90days">Last 90 days</SelectItem>
+                            <SelectItem value="all">All time</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
 
             {/* Bulk Actions */}
             <div className="flex items-center justify-between">
@@ -303,16 +288,14 @@ export default function AdminNotificationsPage() {
             {/* Notifications Table */}
             {loading ? (
                 <div className="flex justify-center py-12">
-                    <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                 </div>
             ) : meetings.length === 0 ? (
-                <Card>
-                    <CardContent className="flex flex-col items-center justify-center py-12">
-                        <Bell className="h-12 w-12 text-gray-400 mb-4" />
-                        <p className="text-lg font-medium text-gray-900">No notifications found</p>
-                        <p className="text-sm text-gray-500">Try adjusting your filters</p>
-                    </CardContent>
-                </Card>
+                <AdminEmpty>
+                    <Bell strokeWidth={1.25} className="mx-auto mb-3 h-8 w-8" />
+                    <p className="text-foreground">No notifications found</p>
+                    <p className="mt-1">Try adjusting your filters</p>
+                </AdminEmpty>
             ) : (
                 <Card>
                     <CardContent className="p-0">
@@ -375,6 +358,6 @@ export default function AdminNotificationsPage() {
                     </Button>
                 </div>
             )}
-        </div>
+        </AdminPage>
     );
 }

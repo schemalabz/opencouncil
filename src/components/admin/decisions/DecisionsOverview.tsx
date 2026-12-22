@@ -12,6 +12,7 @@ import { coverageBands, COVERAGE_BAND_ORDER, type CoverageBand } from '@/lib/db/
 import { convergenceTotals, sortCities } from './convergence';
 import { CityRow, type OpenRequest } from './CityRow';
 import { BAND_CLASS, CoverageStrip } from './CoverageStrip';
+import { AdminPage, AdminPageHeader } from '@/components/admin/AdminPage';
 
 /**
  * The shortest time between two refreshes. A reader can switch windows many
@@ -96,23 +97,25 @@ export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) 
     const cityLabel = (c: CityDecisionHealth) => getLocalizedName({ name: c.cityName, name_en: c.cityNameEn }, locale);
 
     return (
-        <div className="mx-auto max-w-5xl px-4 py-8">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h1 className="text-xl font-semibold">{t('title')}</h1>
-                    <p className="mt-0.5 text-sm text-muted-foreground">{t('subtitle')}</p>
-                </div>
-                <p className="max-w-52 text-xs text-muted-foreground">{t('scopeNote')}</p>
-            </div>
+        <AdminPage width="medium">
+            <AdminPageHeader
+                title={t('title')}
+                description={
+                    <>
+                        <span className="block">{t('subtitle')}</span>
+                        <span className="block">{t('scopeNote')}</span>
+                    </>
+                }
+            />
 
             {/* Ratio + queues: the coverage ratio is the page's one big
                 number; the queues on the right are the counters that should
                 read zero. Same visual grammar as a city row, totaled. */}
-            <div className="mt-8 flex flex-wrap items-start justify-between gap-x-16 gap-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-x-16 gap-y-6">
                 <div className="max-w-md flex-1 basis-72">
                     <div className="flex flex-wrap items-baseline gap-x-2">
-                        <span className="text-4xl font-light tabular-nums">{totals.linkedSubjects.toLocaleString(locale)}</span>
-                        <span className="text-2xl font-light tabular-nums text-muted-foreground">/ {totals.eligibleSubjects.toLocaleString(locale)}</span>
+                        <span className="text-[2.75rem] leading-none tracking-[-0.03em] tabular-nums">{totals.linkedSubjects.toLocaleString(locale)}</span>
+                        <span className="text-2xl tabular-nums text-muted-foreground">/ {totals.eligibleSubjects.toLocaleString(locale)}</span>
                         <span className="text-sm text-muted-foreground">{t('hero.withDecision')}</span>
                     </div>
                     <CoverageStrip className="mt-3 h-1.5" coverage={totals} />
@@ -126,7 +129,7 @@ export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) 
                                     {t(`bandLabel.${band}`)}
                                     <InfoTip text={t(`bandExplain.${band}`)} />
                                 </dt>
-                                <dd className={`font-semibold tabular-nums ${LEGEND_VALUE[band]}`}>
+                                <dd className={`tabular-nums ${LEGEND_VALUE[band]}`}>
                                     {heroBands[band].toLocaleString(locale)}
                                 </dd>
                             </div>
@@ -134,7 +137,7 @@ export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) 
                     </dl>
                 </div>
                 <div className="min-w-52">
-                    <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t('hero.pending')}</h2>
+                    <h2 className="text-[1.0625rem] leading-6">{t('hero.pending')}</h2>
                     {(() => {
                         // The icons double as the legend for the city-row badges,
                         // and each line jumps to the first city carrying that queue.
@@ -160,7 +163,7 @@ export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) 
                                             </button>
                                             {q.tip && <InfoTip text={q.tip} />}
                                         </dt>
-                                        <dd className={`font-semibold tabular-nums ${q.cls}`}>{q.count.toLocaleString(locale)}</dd>
+                                        <dd className={`tabular-nums ${q.cls}`}>{q.count.toLocaleString(locale)}</dd>
                                     </div>
                                 ))}
                             </dl>
@@ -169,8 +172,8 @@ export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) 
                 </div>
             </div>
             {/* Cities */}
-            <section className="mt-10">
-                <h2 className="border-b pb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t('cities.title')}</h2>
+            <section>
+                <h2 className="border-b pb-2 text-[1.0625rem] leading-6">{t('cities.title')}</h2>
                 <div>
                     {active.map(c => (
                         <CityRow key={c.cityId} city={c} state={cityState(c)} label={cityLabel(c)}
@@ -180,22 +183,22 @@ export function DecisionsOverview({ cities }: { cities: CityDecisionHealth[] }) 
             </section>
 
             {(notStarted.length > 0 || outOfScope.length > 0) && (
-                <div className="mt-8 space-y-2 border-t pt-4 text-sm text-muted-foreground">
+                <div className="space-y-2 border-t pt-4 text-sm text-muted-foreground">
                     {notStarted.length > 0 && (
                         <p>
-                            <span className="mr-2 text-xs font-semibold uppercase tracking-widest">{t('cities.notStarted')}: </span>
+                            <span className="mr-1 text-foreground">{t('cities.notStarted')}: </span>
                             {notStarted.map(c => `${cityLabel(c)} (${t('subjectCount', { count: c.eligibleSubjects })})`).join(' · ')}
                         </p>
                     )}
                     {outOfScope.length > 0 && (
                         <p>
-                            <span className="mr-2 text-xs font-semibold uppercase tracking-widest">{t('cities.outOfScope')}: </span>
+                            <span className="mr-1 text-foreground">{t('cities.outOfScope')}: </span>
                             {outOfScope.map(cityLabel).join(' · ')} — {t('cities.outOfScopeReason')}
                         </p>
                     )}
                 </div>
             )}
-        </div>
+        </AdminPage>
     );
 }
 

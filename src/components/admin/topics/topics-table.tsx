@@ -36,6 +36,7 @@ import { TopicDialog } from "./topic-dialog";
 import { TopicWithSubjectCount } from "@/lib/db/topics";
 import Icon from "@/components/icon";
 import { Badge } from "@/components/ui/badge";
+import { AdminPage, AdminPageHeader } from "@/components/admin/AdminPage";
 
 interface TopicsTableProps {
     initialTopics: TopicWithSubjectCount[];
@@ -104,24 +105,21 @@ export function TopicsTable({ initialTopics: topics, realms, defaultRealm }: Top
 
     return (
         <TooltipProvider>
-            <div className="p-6 space-y-6">
-                <div className="flex justify-between items-center">
-                    <div>
-                        <h1 className="text-2xl font-bold">Topics</h1>
-                        <p className="text-sm text-muted-foreground">
-                            Topic categories used to classify subjects. Descriptions are passed to the LLM during
-                            agenda processing and summarization.
-                        </p>
-                    </div>
+            <AdminPage>
+                <AdminPageHeader
+                    title="Topics"
+                    description="Topic categories used to classify subjects. Descriptions are passed to the LLM during agenda processing and summarization."
+                    actions={
                     <Button onClick={onCreate}>
                         <PlusIcon className="mr-2 h-4 w-4" />
                         Create topic
                     </Button>
-                </div>
+                    }
+                />
 
                 {groupedByRealm.length === 0 ? (
                     <Card>
-                        <CardContent className="py-8 text-center text-muted-foreground">
+                        <CardContent className="p-0 py-8 text-center text-muted-foreground">
                             No topics yet. Create one to get started.
                         </CardContent>
                     </Card>
@@ -129,7 +127,7 @@ export function TopicsTable({ initialTopics: topics, realms, defaultRealm }: Top
                     groupedByRealm.map(({ realm, topics: realmTopics }) => (
                         <Card key={realm}>
                             <CardHeader>
-                                <CardTitle>{realmLabel(realm)} ({realmTopics.length})</CardTitle>
+                                <CardTitle>{realmLabel(realm)} <span className="ml-1 text-muted-foreground">{realmTopics.length}</span></CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <Table>
@@ -152,16 +150,16 @@ export function TopicsTable({ initialTopics: topics, realms, defaultRealm }: Top
                                         return (
                                             <TableRow
                                                 key={topic.id}
-                                                className={topic.deprecated ? "bg-amber-50" : undefined}
+                                                className={topic.deprecated ? "bg-muted/60" : undefined}
                                             >
                                                 <TableCell>
                                                     <div
-                                                        className="flex h-9 w-9 items-center justify-center rounded-full border border-border"
+                                                        className="flex h-7 w-7 items-center justify-center rounded-full"
                                                         style={{ backgroundColor: topic.colorHex }}
                                                         title={topic.colorHex}
                                                     >
                                                         {topic.icon && (
-                                                            <Icon name={topic.icon} color="#ffffff" size={18} />
+                                                            <Icon name={topic.icon} color="#ffffff" size={14} />
                                                         )}
                                                     </div>
                                                 </TableCell>
@@ -171,7 +169,7 @@ export function TopicsTable({ initialTopics: topics, realms, defaultRealm }: Top
                                                             {topic.name}
                                                         </span>
                                                         {topic.deprecated && (
-                                                            <Badge variant="destructive" className="uppercase tracking-wide">
+                                                            <Badge variant="secondary" className="text-muted-foreground">
                                                                 Deprecated
                                                             </Badge>
                                                         )}
@@ -283,7 +281,7 @@ export function TopicsTable({ initialTopics: topics, realms, defaultRealm }: Top
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
-            </div>
+            </AdminPage>
         </TooltipProvider>
     );
 }

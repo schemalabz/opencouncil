@@ -1,3 +1,4 @@
+import { Building2, Globe, Landmark, UserRound, Users, type LucideIcon } from "lucide-react"
 import type { GrantRole } from "@prisma/client"
 import type { AdminEntity, AdminEntityType } from "@/lib/db/adminEntities"
 import type { UserWithAdministers } from "@/lib/db/types"
@@ -13,12 +14,12 @@ export type GrantEntry = {
 
 export const grantKey = (entity: Pick<AdminEntity, 'type' | 'id'>, role: GrantRole): string => `${entity.type}:${entity.id}:${role}`
 
-export const GRANT_TYPE_ICON: Record<AdminEntityType, string> = {
-    realm: '🌍',
-    city: '🏛️',
-    party: '👥',
-    person: '👤',
-    body: '🏢',
+export const GRANT_TYPE_ICON: Record<AdminEntityType, LucideIcon> = {
+    realm: Globe,
+    city: Landmark,
+    party: Users,
+    person: UserRound,
+    body: Building2,
 }
 
 const entityOf = (a: UserWithAdministers['administers'][number]): AdminEntity | null => {

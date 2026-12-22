@@ -41,8 +41,8 @@ export function ReviewFilters({ show, reviewerId, reviewers, sort }: ReviewFilte
 
   return (
     <>
-      <div className="w-full md:w-64">
-        <Label htmlFor="show-filter" className="text-sm font-medium mb-2 block">
+      <div className="w-full md:w-60">
+        <Label htmlFor="show-filter" className="mb-1.5 block text-[13px] text-muted-foreground">
           Show
         </Label>
         <Select value={show} onValueChange={handleShowChange} disabled={isPending}>
@@ -57,8 +57,8 @@ export function ReviewFilters({ show, reviewerId, reviewers, sort }: ReviewFilte
         </Select>
       </div>
 
-      <div className="w-full md:w-64">
-        <Label htmlFor="reviewer-filter" className="text-sm font-medium mb-2 block">
+      <div className="w-full md:w-60">
+        <Label htmlFor="reviewer-filter" className="mb-1.5 block text-[13px] text-muted-foreground">
           Reviewer
         </Label>
         <Select value={reviewerId || 'all-reviewers'} onValueChange={handleReviewerChange} disabled={isPending}>
@@ -76,8 +76,8 @@ export function ReviewFilters({ show, reviewerId, reviewers, sort }: ReviewFilte
         </Select>
       </div>
 
-      <div className="w-full md:w-64">
-        <Label htmlFor="sort-filter" className="text-sm font-medium mb-2 block">
+      <div className="w-full md:w-60">
+        <Label htmlFor="sort-filter" className="mb-1.5 block text-[13px] text-muted-foreground">
           Sort
         </Label>
         <Select value={sort} onValueChange={handleSortChange} disabled={isPending}>

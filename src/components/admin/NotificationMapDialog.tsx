@@ -163,7 +163,7 @@ export function NotificationMapDialog({
                 <div className="flex-1 relative min-h-0">
                     {loading ? (
                         <div className="absolute inset-0 flex items-center justify-center">
-                            <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                         </div>
                     ) : error ? (
                         <div className="absolute inset-0 flex items-center justify-center">
@@ -171,7 +171,7 @@ export function NotificationMapDialog({
                         </div>
                     ) : mapFeatures.length === 0 ? (
                         <div className="absolute inset-0 flex items-center justify-center">
-                            <p className="text-gray-500">No location data available</p>
+                            <p className="text-muted-foreground">No location data available</p>
                         </div>
                     ) : (
                         <Map
@@ -183,7 +183,7 @@ export function NotificationMapDialog({
                         />
                     )}
                 </div>
-                <div className="flex gap-4 text-sm text-gray-600 pt-2 border-t">
+                <div className="flex gap-4 text-sm text-muted-foreground pt-2 border-t">
                     <div className="flex items-center gap-2">
                         <div className="w-4 h-4 rounded-full bg-blue-800 border-2 border-blue-900"></div>
                         <span>Subject locations</span>

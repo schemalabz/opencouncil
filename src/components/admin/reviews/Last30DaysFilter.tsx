@@ -17,18 +17,17 @@ export function Last30DaysFilter({ last30Days }: Last30DaysFilterProps) {
   };
 
   return (
-    <div className="mb-6 p-4 bg-muted/50 rounded-lg border">
-      <div className="flex items-center space-x-3">
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2">
         <Checkbox
           id="last30Days-top"
           checked={last30Days}
           onCheckedChange={handleChange}
           disabled={isPending}
-          className="h-5 w-5"
         />
         <Label
           htmlFor="last30Days-top"
-          className="text-base font-semibold cursor-pointer select-none"
+          className="cursor-pointer select-none"
         >
           Show only last 30 days
         </Label>
@@ -36,10 +35,9 @@ export function Last30DaysFilter({ last30Days }: Last30DaysFilterProps) {
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         )}
       </div>
-      <p className="text-sm text-muted-foreground mt-2 ml-8">
+      <p className="pl-6 text-xs text-muted-foreground">
         This filter affects all metrics and the meeting list below
       </p>
     </div>
   );
 }
-

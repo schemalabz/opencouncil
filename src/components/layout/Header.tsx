@@ -95,6 +95,8 @@ interface HeaderProps {
      * overlay with no edge, so the mark and the toggle come back to the header.
      */
     inset?: boolean
+    /** One low row with the path on a single line: for a tool, where the header is not the title. */
+    compact?: boolean
     /**
      * Whether to offer the /explain guide. Resolved by the server parent with
      * `hasExplainPage(await getRealm())` — the page 404s outside the Greek realm,
@@ -118,7 +120,7 @@ interface HeaderProps {
  * page already rendered (`sm:hidden`, sidebar toggle + page title), now shown at
  * every width and carrying the actions on its right.
  */
-const Header = ({ path, neighbours, showSidebarTrigger = false, currentEntity, children, noContainer = false, className, showExplain = false, inset = false }: HeaderProps) => {
+const Header = ({ path, neighbours, showSidebarTrigger = false, currentEntity, children, noContainer = false, className, showExplain = false, inset = false, compact = false }: HeaderProps) => {
     const t = useTranslations("Header");
     const tCommon = useTranslations("Common");
     const meetingPageSegments = getMeetingPageSegments(useTranslations("CouncilMeeting"));
@@ -317,7 +319,7 @@ const Header = ({ path, neighbours, showSidebarTrigger = false, currentEntity, c
         titleElement ? (
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                 {!inset && renderSeal()}
-                <div className="flex min-w-0 flex-1 flex-col justify-center">
+                <div className={cn('flex min-w-0 flex-1', compact ? 'items-center gap-1.5' : 'flex-col justify-center')}>
                         {trailElements.length > 0 && (
                             <div className="flex min-w-0 items-center gap-1">
                                 {/* In a meeting a phone has room for one crumb: the city. The body
@@ -331,12 +333,16 @@ const Header = ({ path, neighbours, showSidebarTrigger = false, currentEntity, c
                                         )}
                                         <Link
                                             href={element.link}
-                                            className="truncate text-[11px] text-muted-foreground transition-colors hover:text-foreground sm:text-xs"
+                                            className={cn(
+                                                'truncate text-muted-foreground transition-colors hover:text-foreground',
+                                                compact ? 'text-sm' : 'text-[11px] sm:text-xs',
+                                            )}
                                         >
                                             {element.name}
                                         </Link>
                                     </div>
                                 ))}
+                                {compact && <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/60" aria-hidden />}
                             </div>
                         )}
                 <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
@@ -345,7 +351,7 @@ const Header = ({ path, neighbours, showSidebarTrigger = false, currentEntity, c
                     {/* Scrolls when it does not fit, in step with the subject name below —
                         see AutoScrollText. */}
                     {titleElement.link ? (
-                        <Link href={titleElement.link} className="min-w-0 text-sm font-medium hover:no-underline sm:text-base">
+                        <Link href={titleElement.link} className={cn('min-w-0 text-sm font-medium hover:no-underline', !compact && 'sm:text-base')}>
                             <AutoScrollText>{titleElement.name}</AutoScrollText>
                         </Link>
                     ) : (
@@ -535,7 +541,7 @@ const Header = ({ path, neighbours, showSidebarTrigger = false, currentEntity, c
         // has the room, and hiding the account there is worse.
         hasActionBar && isContentScrolled
             ? 'h-0 overflow-hidden opacity-0 sm:h-20 sm:overflow-visible sm:opacity-100'
-            : 'h-14 opacity-100 sm:h-20',
+            : cn('h-14 opacity-100', !compact && 'sm:h-20'),
         'transition-all duration-300 ease-in-out',
     );
     const rowTwo = 'row-start-2 h-11 items-center sm:h-[54px]';
@@ -617,7 +623,7 @@ const Header = ({ path, neighbours, showSidebarTrigger = false, currentEntity, c
                     header 2rem at every width, which put it 24px inside the
                     content on a phone and 16px inside it on a desktop. */}
                 {noContainer
-                    ? renderGrid('px-2 sm:px-4')
+                    ? renderGrid(compact ? 'px-2 sm:px-8' : 'px-2 sm:px-4')
                     : <div className="md:container md:mx-auto px-4 md:px-8">{renderGrid('')}</div>}
             </div>
 

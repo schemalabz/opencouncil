@@ -17,6 +17,7 @@ import type { DocumentTemplate } from "@/lib/documents/templates"
 import { formatDate } from "@/lib/formatters/time"
 import { SECTION_HEADING } from "./styles"
 import { TemplateEditor, type EditedTemplate } from "./template-editor"
+import { AdminPage, AdminPageHeader } from "@/components/admin/AdminPage";
 
 interface DocumentTemplatesPageProps {
     templates: DocumentTemplateWithUses[]
@@ -91,19 +92,15 @@ export function DocumentTemplatesPage({ templates, builtIn, catalog, cities }: D
     )
 
     return (
-        <div className="flex max-w-5xl flex-col gap-10 p-6">
-            <header className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="max-w-3xl">
-                        <h1 className="text-2xl font-bold">{t("title")}</h1>
-                        <p className="mt-1 text-muted-foreground">{t("lead")}</p>
-                    </div>
+        <AdminPage width="medium">
+            <header className="space-y-6">
+                <AdminPageHeader title={t("title")} description={t("lead")} actions={
                     <Button onClick={() => setEditing({ id: null, name: "", layout: LAYOUT_NAMES[0], blocks: [], inUse: false })}>
                         <FilePlus2 className="mr-2 h-4 w-4" aria-hidden="true" />
                         {t("createBlank")}
                     </Button>
-                </div>
-                <div className="rounded-lg border bg-muted/40 p-4 text-sm">
+                } />
+                <div className="rounded-xl bg-muted p-5 text-sm">
                     <p className="font-medium">{t("howTitle")}</p>
                     <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
                         <li>{t("how.create")}</li>
@@ -116,13 +113,13 @@ export function DocumentTemplatesPage({ templates, builtIn, catalog, cities }: D
             <section className="space-y-3" aria-labelledby="stored-templates">
                 <h2 id="stored-templates" className={SECTION_HEADING}>{t("stored.title")}</h2>
                 {templates.length === 0
-                    ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t("stored.empty")}</p>
+                    ? <p className="rounded-xl border border-dashed px-6 py-14 text-center text-sm text-muted-foreground">{t("stored.empty")}</p>
                     : (
                         <ul className="space-y-3">
                             {templates.map(template => {
                                 const inUse = template.sendSettings.length > 0
                                 return (
-                                    <li key={template.id} className="space-y-3 rounded-lg border p-4">
+                                    <li key={template.id} className="space-y-3 rounded-xl border p-5">
                                         <div className="space-y-1">
                                             <div className="font-medium">{template.name}</div>
                                             {summary(template)}
@@ -191,9 +188,9 @@ export function DocumentTemplatesPage({ templates, builtIn, catalog, cities }: D
                     <h2 id="built-in-documents" className={SECTION_HEADING}>{t("builtIn.title")}</h2>
                     <p className="text-sm text-muted-foreground">{t("builtIn.lead")}</p>
                 </div>
-                <ul className="space-y-3">
+                <ul className="divide-y rounded-xl border">
                     {builtIn.map(({ kind, template }) => (
-                        <li key={kind} className="flex flex-wrap items-start justify-between gap-4 rounded-lg border p-4">
+                        <li key={kind} className="flex flex-wrap items-start justify-between gap-4 p-5">
                             <div className="min-w-0 flex-1 space-y-1">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-medium">{template.name}</span>
@@ -225,6 +222,6 @@ export function DocumentTemplatesPage({ templates, builtIn, catalog, cities }: D
                     onConfirm={() => remove(deleting)}
                 />
             )}
-        </div>
+        </AdminPage>
     )
 }

@@ -62,7 +62,7 @@ export default function TaskVersionsTable({
             {/* Global highest versions table */}
             <Card>
                 <CardHeader>
-                    <CardTitle>Latest Global Task Versions</CardTitle>
+                    <CardTitle>Latest global task versions</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -81,7 +81,7 @@ export default function TaskVersionsTable({
                                     <TableCell key={taskType}>
                                         {highestVersions[taskType] !== null
                                             ? <Badge variant="outline">v{highestVersions[taskType]}</Badge>
-                                            : <Badge variant="outline" className="text-gray-400">unversioned</Badge>}
+                                            : <Badge variant="outline" className="text-muted-foreground">unversioned</Badge>}
                                     </TableCell>
                                 ))}
                             </TableRow>
@@ -93,30 +93,30 @@ export default function TaskVersionsTable({
             {/* Cities and their meetings */}
             <Card>
                 <CardHeader>
-                    <CardTitle>Task Versions by City</CardTitle>
+                    <CardTitle>Task versions by city</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="divide-y p-0">
                     {Object.values(citiesData).map(city => (
                         <Collapsible
                             key={city.cityId}
                             open={expandedCities[city.cityId]}
                             onOpenChange={() => toggleCity(city.cityId)}
-                            className="border rounded-md"
+                            className="first:border-t"
                         >
-                            <CollapsibleTrigger className="flex justify-between items-center w-full p-4 hover:bg-gray-50">
+                            <CollapsibleTrigger className="flex justify-between items-center w-full px-5 py-3 text-left hover:bg-muted/60">
                                 <div className="flex items-center">
                                     {expandedCities[city.cityId]
-                                        ? <ChevronDown className="h-5 w-5 text-gray-500 mr-2" />
-                                        : <ChevronRight className="h-5 w-5 text-gray-500 mr-2" />}
-                                    <span className="text-lg font-medium">
-                                        {city.cityName} ({city.cityNameEn})
+                                        ? <ChevronDown className="h-4 w-4 text-muted-foreground mr-2" />
+                                        : <ChevronRight className="h-4 w-4 text-muted-foreground mr-2" />}
+                                    <span className="text-sm">
+                                        {city.cityName} <span className="text-muted-foreground">({city.cityNameEn})</span>
                                     </span>
                                 </div>
                                 <Badge variant="secondary">
                                     {city.meetingCount} {city.meetingCount === 1 ? 'meeting' : 'meetings'}
                                 </Badge>
                             </CollapsibleTrigger>
-                            <CollapsibleContent className="p-4 pt-0">
+                            <CollapsibleContent className="px-5 pb-4">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -142,7 +142,7 @@ export default function TaskVersionsTable({
                                                     <TableCell key={taskType}>
                                                         {meeting[taskType] !== null
                                                             ? <Badge variant="outline">v{meeting[taskType]}</Badge>
-                                                            : <Badge variant="outline" className="text-gray-400">unversioned</Badge>}
+                                                            : <Badge variant="outline" className="text-muted-foreground">unversioned</Badge>}
                                                     </TableCell>
                                                 ))}
                                             </TableRow>

@@ -33,6 +33,7 @@ import { MeetingTimeline } from "@/components/meetings/MeetingTimeline";
 import { getPollingHistoryForMeeting } from "@/lib/actions/decisions";
 import { DEFAULT_TIMEZONE, formatNumericDate } from '@/lib/formatters/time';
 import { meetingDisplayName, meetingLabel } from '@/lib/meetingName';
+import { Progress } from "@/components/ui/progress";
 
 interface ExpandableMeetingRowProps {
     meeting: CouncilMeetingWithAdminBodyAndSubjects;
@@ -297,7 +298,7 @@ export function ExpandableMeetingRow({
                 <div className="flex items-center justify-center">
                     <span className="text-lg">
                         {meetingStatus?.tasks.humanReview && (
-                            <CheckCircle className="h-3 w-3 text-green-600 ml-1" />
+                            <CheckCircle className="h-4 w-4 text-green-600" />
                         )}
                     </span>
                 </div>
@@ -311,9 +312,9 @@ export function ExpandableMeetingRow({
             {/* Subjects Count */}
             <TableCell className="w-24">
                 {subjectCount > 0 ? (
-                    <Badge variant="outline" className="text-xs whitespace-nowrap">
+                    <span className="whitespace-nowrap text-sm tabular-nums">
                         {subjectCount} subject{subjectCount !== 1 ? 's' : ''}
-                    </Badge>
+                    </span>
                 ) : (
                     <span className="text-sm text-muted-foreground whitespace-nowrap">No subjects</span>
                 )}
@@ -322,12 +323,16 @@ export function ExpandableMeetingRow({
             {/* Decisions Count */}
             <TableCell className="w-24">
                 {decisionCounts && decisionCounts.eligible > 0 ? (
-                    <Badge
-                        variant={decisionCounts.linked === decisionCounts.eligible ? "default" : "outline"}
-                        className="text-xs whitespace-nowrap"
-                    >
-                        {decisionCounts.linked}/{decisionCounts.eligible}
-                    </Badge>
+                    <div className="w-20 space-y-1.5">
+                        <div className="text-sm">
+                            {decisionCounts.linked}<span className="text-muted-foreground">/{decisionCounts.eligible}</span>
+                        </div>
+                        <Progress
+                            value={(decisionCounts.linked / decisionCounts.eligible) * 100}
+                            aria-label="Decisions linked"
+                            className="h-1"
+                        />
+                    </div>
                 ) : (
                     <span className="text-sm text-muted-foreground">-</span>
                 )}

@@ -1,5 +1,6 @@
-import { Card, CardContent, CardHeader, CardTitle } from "./card";
 import { ReactNode } from "react";
+import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { cn } from "./lib/utils";
 
 /**
  * Interface for individual statistics items displayed in the StatsCard component.
@@ -32,12 +33,11 @@ interface StatsCardProps {
 }
 
 /**
- * A reusable UI component for displaying statistics in a consistent card-based layout.
+ * A reusable UI component for displaying statistics as one strip.
  * 
- * This component is designed to replace the repetitive pattern of creating individual
- * Card components for displaying metrics. It provides a responsive grid layout with
- * consistent styling and supports various content types including icons, descriptions,
- * percentages, and trend indicators.
+ * One surface, ruled into cells, rather than a card per figure: the figures are
+ * read against each other. Supports icons, descriptions, percentages, and trend
+ * indicators.
  * 
  * @example
  * ```tsx
@@ -69,45 +69,58 @@ interface StatsCardProps {
 export function StatsCard({ items, columns = 3, className = "" }: StatsCardProps) {
     const gridCols = {
         1: "grid-cols-1",
-        2: "grid-cols-1 md:grid-cols-2",
-        3: "grid-cols-1 md:grid-cols-3",
-        4: "grid-cols-1 md:grid-cols-2 lg:grid-cols-4",
-        5: "grid-cols-1 md:grid-cols-2 lg:grid-cols-5",
-        6: "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6",
+        2: "grid-cols-2",
+        3: "grid-cols-1 sm:grid-cols-3",
+        4: "grid-cols-2 lg:grid-cols-4",
+        5: "grid-cols-2 md:grid-cols-3 lg:grid-cols-5",
+        6: "grid-cols-2 md:grid-cols-3 xl:grid-cols-6",
     };
 
     return (
-        <div className={`grid gap-4 ${gridCols[columns]} mb-6 ${className}`}>
-            {items.map((item) => (
-                <Card key={item.title}>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">{item.title}</CardTitle>
-                        {item.icon && (
-                            <div className="text-muted-foreground rounded-full p-1">
-                                {item.icon}
-                            </div>
-                        )}
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">
+        // Each cell draws its own top and left rule and is pulled 1px under its
+        // neighbour, so the grid is ruled at every column count and an incomplete
+        // last row stays blank.
+        <div className={cn("overflow-hidden rounded-xl border bg-card", className)}>
+            <dl className={cn("-ml-px -mt-px grid", gridCols[columns])}>
+                {items.map((item) => (
+                    <div key={item.title} className="flex flex-col border-l border-t px-4 py-4 sm:px-5">
+                        <dt className="flex items-center gap-2 text-[13px] leading-5 text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:opacity-70">
+                            {item.icon}
+                            {item.title}
+                        </dt>
+                        <dd className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[1.375rem] leading-8 sm:text-[1.75rem] tracking-[-0.02em]">
                             {item.value}
                             {item.percent !== undefined && (
-                                <span className="text-sm font-normal text-muted-foreground ml-2">
-                                    ({item.percent}%)
+                                <span className="text-sm tracking-normal text-muted-foreground">
+                                    {item.percent}%
                                 </span>
                             )}
-                        </div>
+                            {item.trend && (
+                                <span className={cn(
+                                    "inline-flex items-center gap-0.5 text-[13px] leading-none tracking-normal",
+                                    item.trend.isPositive ? "text-green-700" : "text-red-700",
+                                )}>
+                                    {item.trend.isPositive
+                                        ? <ArrowUpRight className="size-3.5" aria-hidden />
+                                        : <ArrowDownRight className="size-3.5" aria-hidden />}
+                                    {item.trend.isPositive ? '+' : ''}{item.trend.value}%
+                                </span>
+                            )}
+                        </dd>
+                        {item.percent !== undefined && (
+                            <dd aria-hidden className="mt-2.5 h-1 overflow-hidden rounded-full bg-secondary">
+                                <div
+                                    className="h-full rounded-full bg-foreground/70"
+                                    style={{ width: `${Math.min(100, Math.max(0, item.percent))}%` }}
+                                />
+                            </dd>
+                        )}
                         {item.description && (
-                            <p className="text-xs text-muted-foreground">{item.description}</p>
+                            <dd className={cn("text-xs text-muted-foreground", item.percent === undefined ? "mt-1" : "mt-2")}>{item.description}</dd>
                         )}
-                        {item.trend && (
-                            <div className={`text-xs ${item.trend.isPositive ? 'text-green-600' : 'text-red-600'}`}>
-                                {item.trend.isPositive ? '+' : ''}{item.trend.value}%
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
-            ))}
+                    </div>
+                ))}
+            </dl>
         </div>
     );
-} 
+}

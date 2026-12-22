@@ -78,28 +78,28 @@ function StatusCounts({ counts, label }: { counts: NotificationStatusCounts | nu
 
     return (
         <div className="flex flex-col gap-0.5">
-            <span className="text-xs text-muted-foreground">{label}</span>
+            <span className="sr-only">{label}</span>
             <div className="flex items-center gap-2 text-sm">
                 {counts.sent > 0 && (
-                    <span className="flex items-center gap-1 text-green-600">
+                    <span className="flex items-center gap-1 text-green-700">
                         <CheckCircle2 className="h-3 w-3" />
                         {counts.sent}
                     </span>
                 )}
                 {counts.pending > 0 && (
-                    <span className="flex items-center gap-1 text-yellow-600">
+                    <span className="flex items-center gap-1 text-amber-700">
                         <Clock className="h-3 w-3" />
                         {counts.pending}
                     </span>
                 )}
                 {counts.failed > 0 && (
-                    <span className="flex items-center gap-1 text-red-600">
+                    <span className="flex items-center gap-1 text-red-700">
                         <XCircle className="h-3 w-3" />
                         {counts.failed}
                     </span>
                 )}
                 {counts.skipped > 0 && (
-                    <span className="flex items-center gap-1 text-gray-500" title="Deliveries skipped: WhatsApp and SMS are served by Notis">
+                    <span className="flex items-center gap-1 text-muted-foreground" title="Deliveries skipped: WhatsApp and SMS are served by Notis">
                         <MinusCircle className="h-3 w-3" />
                         {counts.skipped}
                     </span>
@@ -115,11 +115,11 @@ function StatusCounts({ counts, label }: { counts: NotificationStatusCounts | nu
 function DeliveryRow({ delivery }: { delivery: NotificationData['deliveries'][0] }) {
     const Icon = delivery.medium === 'email' ? Mail : MessageSquare;
     const statusColors = {
-        pending: 'bg-yellow-100 text-yellow-800',
-        sent: 'bg-green-100 text-green-800',
-        failed: 'bg-red-100 text-red-800',
+        pending: 'bg-orange/10 text-amber-800',
+        sent: 'bg-green-50 text-green-800',
+        failed: 'bg-red-50 text-red-700',
         // Deliberately withheld: WhatsApp and SMS are Notis's, never sent from here
-        skipped: 'bg-gray-100 text-gray-600'
+        skipped: 'bg-secondary text-muted-foreground'
     };
 
     return (
@@ -414,7 +414,7 @@ export function NotificationMeetingRow({
 
             {/* Total */}
             <TableCell className="w-20 text-center">
-                <Badge variant="outline">{totalNotifications}</Badge>
+                <span className="tabular-nums">{totalNotifications}</span>
             </TableCell>
 
             {/* Actions */}
