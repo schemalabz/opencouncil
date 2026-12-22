@@ -1,6 +1,6 @@
 import { format, formatWithOptions } from "node:util";
 import Anthropic, { AnthropicError } from "@anthropic-ai/sdk";
-import { messageOnlyLogger, realAnthropic, withoutToolInput } from "../anthropic";
+import { realAnthropic, withoutToolInput } from "../anthropic";
 
 jest.mock("@/env.mjs", () => ({ env: { ANTHROPIC_API_KEY: "key" } }));
 
@@ -12,7 +12,6 @@ const MODEL_TEXT = "Καλημέρα Κανάρια, το θέμα σου ψηφ
 const CANARY = "Κανάρια";
 
 const CONSOLE_METHODS = ["log", "info", "warn", "error", "debug"] as const;
-const LOGGER_LEVELS = ["error", "warn", "info", "debug"] as const;
 
 /** Every level, and the whole of each argument: a log exporter does not stop at depth 2 as format() does. */
 function captureConsole(): () => string {
@@ -104,16 +103,6 @@ describe("withoutToolInput", () => {
     const error = new AnthropicError("Connection error.");
     expect(withoutToolInput(error)).toBe(error);
     expect(error.message).toBe("Connection error.");
-  });
-});
-
-describe("messageOnlyLogger", () => {
-  it.each(LOGGER_LEVELS)("%s writes the SDK's message, and never the data that comes with it", (level) => {
-    const logged = jest.spyOn(console, level).mockImplementation(() => {});
-
-    messageOnlyLogger[level]("Could not parse message into JSON:", TOOL_INPUT);
-
-    expect(logged.mock.calls).toEqual([["[anthropic] Could not parse message into JSON:"]]);
   });
 });
 
