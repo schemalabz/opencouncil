@@ -1,6 +1,6 @@
 // The app stand-in for stall-watchdog.test.ts, started with `node --require telemetry.cjs`
 // as `production:start` starts Next.
-const { pbkdf2Sync } = require('node:crypto');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
 
@@ -14,15 +14,11 @@ function blockFor(ms) {
     while (Date.now() - started < ms);
 }
 
-// One native call that lasts about `ms`: the inspector cannot interrupt it.
+// One native call that lasts `ms` of wall-clock time: the inspector cannot interrupt it.
+// A CPU-bound call sized from a speed sample is not reliable: the load of the machine
+// changes between the sample and the call, and the call then ends too early.
 function blockInNative(ms) {
-    // The first call also loads the hash: it would make the sample too slow.
-    pbkdf2Sync('password', 'salt', 1000, 32, 'sha256');
-    const sample = 200_000;
-    const started = Date.now();
-    pbkdf2Sync('password', 'salt', sample, 32, 'sha256');
-    const iterations = Math.round((sample * ms) / Math.max(1, Date.now() - started));
-    pbkdf2Sync('password', 'salt', iterations, 32, 'sha256');
+    spawnSync(process.execPath, ['-e', `setTimeout(() => {}, ${ms})`], { env: { PATH: process.env.PATH } });
 }
 
 const server = http.createServer((request, response) => {
