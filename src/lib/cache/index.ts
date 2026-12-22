@@ -1,5 +1,19 @@
+import { createHmac } from 'crypto';
 import { revalidateTag, unstable_cache } from 'next/cache';
 import { IS_DEV } from '@/lib/deployment';
+
+/**
+ * Stands in for key parts that must stay out of the log. Keyed with the
+ * secret, because a plain hash of a place name can be guessed. Not
+ * `mintHmacToken`: it imports @/env.mjs, which the data-access modules that
+ * import this file stay free of (see src/lib/deployment.ts). Without a secret,
+ * createHmac throws.
+ */
+function hashKeyParts(keyParts: string[]): string {
+  return createHmac('sha256', process.env.NEXTAUTH_SECRET as string)
+    .update('cache-key:' + JSON.stringify(keyParts))
+    .digest('hex');
+}
 
 /**
  * Revalidate all cached meeting data (subjects, statistics, derived status,
@@ -28,7 +42,9 @@ export function revalidateMeeting(cityId: string, meetingId: string): void {
  * Creates a cached version of a function with logging.
  * Logs CACHE MISS (all environments) and CACHE HIT (dev only) with timing.
  * The log names the cache by its key, or by `logKey` when the key holds data
- * that must stay out of the log, such as a reader's position.
+ * that must stay out of the log, such as a reader's position. Next gets only a
+ * hash of such a key, because Next prints the key when the refresh of a stale
+ * entry throws.
  *
  * IMPORTANT: Always use as `createCache(...)()` (create and immediately invoke).
  * Do NOT store the returned function and reuse it across requests — the `wasMiss`
@@ -48,6 +64,7 @@ export function createCache<T>(
 ): () => Promise<T> {
   const { logKey, expected, ...cacheOptions } = options ?? {};
   const key = logKey ?? keyParts.join(':');
+  const nextKeyParts = logKey === undefined ? keyParts : [logKey, hashKeyParts(keyParts)];
   let wasMiss = false;
 
   const cached = unstable_cache(
@@ -64,7 +81,7 @@ export function createCache<T>(
         throw error;
       }
     },
-    keyParts,
+    nextKeyParts,
     cacheOptions
   );
 
