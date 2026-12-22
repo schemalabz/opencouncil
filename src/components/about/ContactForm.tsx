@@ -89,7 +89,7 @@ export default function ContactForm({ chosen, realm }: ContactFormProps) {
 
     if (status === 'sent') {
         return (
-            <div role="status" className="flex flex-col items-center gap-3 rounded-2xl bg-card p-8 text-center sm:p-10">
+            <div role="status" className="flex flex-col items-center gap-3 rounded-2xl bg-card p-8 text-center text-foreground sm:p-10">
                 <motion.span
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
@@ -109,8 +109,9 @@ export default function ContactForm({ chosen, realm }: ContactFormProps) {
         )
     }
 
+    // `text-foreground` is necessary: the fields inherit their colour, and the section around the card has white text.
     return (
-        <div className="rounded-2xl bg-card p-6 md:p-8">
+        <div className="rounded-2xl bg-card p-6 text-foreground md:p-8">
             {estimate != null && (
                 <div className="mb-5 flex items-baseline justify-between gap-4 rounded-xl bg-orange-wash px-4 py-3">
                     <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-orange-deep">{t('estimatedCost')}</span>
