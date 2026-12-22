@@ -1,6 +1,7 @@
 import type { AdministrativeBody, AdministrativeBodyType, Role } from '@prisma/client';
 import { administrativeBodyTypeRank, compareAdministrativeBodies } from '@/lib/utils/administrativeBodies';
 import { getSurname } from '@/lib/formatters/name';
+import { compareNames } from '@/lib/sorting/names';
 import { filterActiveRoles, isActivePartyRole, isMayor } from '@/lib/utils/roles';
 
 /**
@@ -85,7 +86,7 @@ export const compareRanks = (aRank: number | null, bRank: number | null): number
 const compareFlags = (a: boolean, b: boolean): number => (a === b ? 0 : a ? -1 : 1);
 
 const compareByLastName = (a: OrderedPerson, b: OrderedPerson): number =>
-    getSurname(a.name).localeCompare(getSurname(b.name)) || a.name.localeCompare(b.name);
+    compareNames(getSurname(a.name), getSurname(b.name)) || compareNames(a.name, b.name);
 
 /**
  * Sorts an array of Person objects by the last word in their name (typically last name)
@@ -244,6 +245,6 @@ export const sortInactivePartyMembers = <T extends OrderedPerson>(
         if (aEnd !== bEnd) return bEnd - aEnd;
 
         // Then sort by name
-        return a.name.localeCompare(b.name);
+        return compareNames(a.name, b.name);
     });
 };

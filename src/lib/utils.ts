@@ -5,6 +5,7 @@ import { default as greekKlitiki } from "greek-name-klitiki";
 import { Transcript } from "./db/transcript";
 import { VideoIcon, AudioLines, FileText, Ban, LucideIcon } from "lucide-react";
 import { rankSubjects } from "./ranking/subjects";
+import { compareNames } from "./sorting/names";
 
 // Export time formatters from the new location
 export {
@@ -223,7 +224,7 @@ export function sortSubjectsByImportance<T extends SortableSubject>(
       const byPosition = compareAgendaPosition(a, b);
       if (byPosition !== 0) return byPosition;
 
-      return a.name.localeCompare(b.name);
+      return compareNames(a.name, b.name);
     });
   }
 
@@ -246,7 +247,7 @@ export function sortSubjectsByImportance<T extends SortableSubject>(
     if (byPosition !== 0) return byPosition;
 
     // Final tie-breaker: alphabetical by name
-    return a.name.localeCompare(b.name);
+    return compareNames(a.name, b.name);
   });
 }
 
@@ -288,7 +289,7 @@ export function sortSubjectsByDiscussion<T extends SortableSubject>(
     const byPosition = compareAgendaPosition(a, b);
     if (byPosition !== 0) return byPosition;
 
-    return a.name.localeCompare(b.name);
+    return compareNames(a.name, b.name);
   });
 }
 
@@ -297,7 +298,7 @@ export function sortSubjectsBySpeakerContributionCount<T extends SortableSubject
 }
 
 export function sortSubjectsByAgendaIndex<T extends SortableSubject>(subjects: T[]): T[] {
-  return [...subjects].sort((a, b) => compareAgendaPosition(a, b) || a.name.localeCompare(b.name));
+  return [...subjects].sort((a, b) => compareAgendaPosition(a, b) || compareNames(a.name, b.name));
 }
 
 // Re-export calculateOfferTotals from the pricing module for backward compatibility
