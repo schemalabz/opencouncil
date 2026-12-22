@@ -8,6 +8,7 @@ import { Eyebrow } from '@/components/landing/v2/shared';
 import { Button } from '@/components/ui/button';
 import { CtaButton } from '@/components/ui/cta-button';
 import { ErrorLine } from '@/components/ui/error-line';
+import { bottomBarRef } from '@/lib/utils/bottomBar';
 import { cn } from '@/lib/utils';
 import type { SignupFailure } from './signup-shared';
 
@@ -165,6 +166,7 @@ export function SignupFooter({
 
     return (
         <div
+            ref={bottomBarRef}
             className={cn(
                 'z-10 border-t border-border bg-background/90 backdrop-blur-sm lg:static lg:mx-0 lg:mt-10 lg:border-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none',
                 pinned

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUp, List } from "lucide-react";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import { bottomBarRef } from "@/lib/utils/bottomBar";
 import { TocTree, type TocGroup, type TocSection as Section } from "@/components/explain/TocTree";
 
 /** The drawer's "top of the page" target. */
@@ -199,6 +200,7 @@ export function ExplainReader({
             )}
 
             <nav
+                ref={bottomBarRef}
                 aria-label="Πλοήγηση άρθρων"
                 className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur-sm lg:hidden"
             >
