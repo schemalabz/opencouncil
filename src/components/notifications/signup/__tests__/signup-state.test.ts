@@ -3,11 +3,14 @@ import {
     buildSubmission,
     channelIssues,
     initialSignupState,
+    keptSubject,
     notisActionFor,
     phoneChannelDefault,
     phoneChannelLocked,
     preferencesAction,
+    subjectChoice,
     withBody,
+    withSubject,
     type SignupState,
 } from '../signup-state';
 
@@ -245,5 +248,58 @@ describe('preferencesAction', () => {
 
     it('blocks a row that holds nothing at all, as a new reader', () => {
         expect(preferencesAction({ bodies: [] }, 'bodies', row({}))).toBe('blocked');
+    });
+});
+
+describe('the subject the reader came from (#280)', () => {
+    const square = { text: 'Πλατεία Κυψέλης', coordinates: [23.74, 38] as [number, number] };
+    const requested = { id: 's1', name: 'Ανάπλαση', meetingId: 'm1', topicId: 't2', location: square };
+    const subject = subjectChoice(requested, [topic('t1'), topic('t2')])!;
+    const ids = (state: Pick<SignupState, 'topics'>) => state.topics.map(({ id }) => id);
+    const places = (state: Pick<SignupState, 'locations'>) => state.locations.map(({ text }) => text);
+
+    it('starts a new reader with its topic and its place picked', () => {
+        const state = initialSignupState({ initialStep: 2, existing: null, account: null, requestedSubject: subject });
+        expect(ids(state)).toEqual(['t2']);
+        expect(places(state)).toEqual(['Πλατεία Κυψέλης']);
+    });
+
+    it('adds to what a subscribed reader has, and repeats nothing', () => {
+        const state = initialSignupState({ initialStep: 2, existing, account, requestedSubject: subject });
+        expect(ids(state)).toEqual(['t1', 't2']);
+        expect(places(state)).toEqual(['Κυψέλη', 'Πλατεία Κυψέλης']);
+
+        const both = { ...existing, topics: [topic('t2')], locations: [square] };
+        const unchanged = initialSignupState({ initialStep: 2, existing: both, account, requestedSubject: subject });
+        expect(ids(unchanged)).toEqual(['t2']);
+        expect(places(unchanged)).toEqual(['Πλατεία Κυψέλης']);
+    });
+
+    it('does not narrow a saved preference for every topic to one topic', () => {
+        const state = initialSignupState({ initialStep: 2, existing: { ...existing, topics: [] }, account, requestedSubject: subject });
+        expect(ids(state)).toEqual([]);
+        expect(places(state)).toEqual(['Κυψέλη', 'Πλατεία Κυψέλης']);
+    });
+
+    it('does not put back what the reader took out, and adds the next subject to a kept draft', () => {
+        const draft = { topics: [], locations: [], subjectId: 's1' };
+        expect(withSubject(draft, subject, { saved: false })).toBe(draft);
+
+        const next = withSubject(draft, { ...subject, id: 's2' }, { saved: false });
+        expect(ids(next)).toEqual(['t2']);
+        expect(next.subjectId).toBe('s2');
+    });
+
+    it('keeps out of a saved preference what the reader took out before the sign-in link', () => {
+        const noPlace = keptSubject(subject, { topics: [topic('t2')], locations: [], subjectId: 's1' });
+        expect(noPlace).toEqual({ id: 's1', topic: subject.topic, location: null });
+        expect(keptSubject(subject, { topics: [], locations: [square], subjectId: 's1' })).toEqual({ id: 's1', topic: null, location: square });
+        expect(keptSubject(subject, { topics: [], locations: [], subjectId: 'another' })).toBe(subject);
+        expect(keptSubject(subject, {})).toBe(subject);
+    });
+
+    it('leaves out a topic that the signup does not list', () => {
+        expect(subjectChoice(requested, [topic('t1')])).toEqual({ id: 's1', topic: null, location: square });
+        expect(subjectChoice(null, [topic('t1')])).toBeUndefined();
     });
 });

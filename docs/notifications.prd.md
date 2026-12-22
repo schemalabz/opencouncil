@@ -295,6 +295,8 @@ A failure in these triggers does not fail the task or the release. A Discord ale
 
 `saveNotificationPreferences()` persists the email flag on the preference and the WhatsApp request on the reader. Notis is the truth for the WhatsApp card (`src/lib/notis/phone-channel.ts`): a signed-in reader's card starts from what Notis says about them, and from their own request only when Notis has not met them. A reader who said ΣΤΟΠ to Νότης starts with the card unticked. Only an explicit tick re-activates them, through the Notis API (`src/lib/actions/notis.ts`). An unticked card from a reader Νότης serves is the profile switch's off. The page does not wait for Notis: the signup asks in the background and step 3 waits for the answer only if it has not arrived yet.
 
+A subject page also links to step 2, with `&subject={subjectId}` ([issue #280](https://github.com/schemalabz/opencouncil/issues/280)). The topic and the place of the subject then start picked. They are added to what the reader has, and to a draft that this browser kept. A topic or a place that the reader takes out does not come back after the trip to the inbox. The completion screen gives a link back to the subject.
+
 The completion screen shows the real first message (`notis_intro`) and says when it arrives. The Notis poller sends it on its next tick; the main app sends a welcome email only.
 
 `/notifications` lists the municipalities that support notifications, with a search. A tap lands on step 2 of that municipality's signup. A search hit that Notis does not serve yet is offered the petition. A signed-in reader sees which municipalities they are already in, and the row offers to change their preferences instead of joining.

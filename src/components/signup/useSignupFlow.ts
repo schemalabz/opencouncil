@@ -59,6 +59,8 @@ export function useSignupFlow<S extends SignupFields>(opts: {
     cityId: string;
     signedIn: boolean;
     events: { stepViewed: string; failed: string };
+    /** Goes with both events: what brought the reader here. One value for the whole visit. */
+    eventProps?: Record<string, unknown>;
     /**
      * Keeps the half-filled form in this browser, so the inbox round trip a
      * reader with an existing account has to make, or the trip to Google,
@@ -73,6 +75,8 @@ export function useSignupFlow<S extends SignupFields>(opts: {
         /** The signed-in account, or null for a visitor. */
         account: DraftAccount | null;
         apply: (state: S, stored: Partial<S>) => S;
+        /** Reads the draft and never writes it: this form starts from what the reader saved, not from a draft. */
+        readOnly?: boolean;
     };
 }) {
     const { cityId, signedIn, events, draft } = opts;
@@ -88,11 +92,12 @@ export function useSignupFlow<S extends SignupFields>(opts: {
     const [saveError, setSaveError] = useState<string | null>(null);
     const [phoneValidity, setPhoneValidity] = useState<PhoneFieldValidity>(INITIAL_VALIDITY);
     const viewed = useRef<Set<number>>(new Set());
+    const eventPropsRef = useRef(opts.eventProps);
 
     useEffect(() => {
         if (done || viewed.current.has(state.step)) return;
         viewed.current.add(state.step);
-        captureEvent(events.stepViewed, { city_id: cityId, step: state.step, signed_in: signedIn });
+        captureEvent(events.stepViewed, { city_id: cityId, step: state.step, signed_in: signedIn, ...eventPropsRef.current });
     }, [cityId, done, events.stepViewed, signedIn, state.step]);
 
     // The flows build `draft` inline, so its identity changes on every
@@ -102,6 +107,7 @@ export function useSignupFlow<S extends SignupFields>(opts: {
     const draftRef = useRef(draft);
     draftRef.current = draft;
     const storageKey = draft ? draftKey(draft.flow, cityId) : undefined;
+    const readOnly = draft?.readOnly ?? false;
 
     // The draft arrives in a mount effect, never during the first render:
     // reading storage while rendering makes the server HTML and the
@@ -132,8 +138,8 @@ export function useSignupFlow<S extends SignupFields>(opts: {
             clearDraft(storageKey);
             return;
         }
-        if (edited) writeDraft(storageKey, state);
-    }, [storageKey, done, edited, restored, state]);
+        if (edited && !readOnly) writeDraft(storageKey, state);
+    }, [storageKey, done, edited, readOnly, restored, state]);
 
     /** Keeps the phone in the form for this tab's return from Google. */
     const stashPhoneForGoogle = () => {
@@ -182,7 +188,7 @@ export function useSignupFlow<S extends SignupFields>(opts: {
             console.error('Signup failed:', error);
             setSaveError('generic');
             setFailures((n) => n + 1);
-            captureEvent(events.failed, { city_id: cityId, code: 'exception' });
+            captureEvent(events.failed, { city_id: cityId, code: 'exception', ...eventPropsRef.current });
         } finally {
             setSubmitting(false);
         }

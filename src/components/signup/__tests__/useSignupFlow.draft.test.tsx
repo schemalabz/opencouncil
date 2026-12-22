@@ -20,10 +20,12 @@ const initial: State = { step: 1, topics: [], name: '', email: '', phone: '' };
 function Flow({
     seeded = false,
     withDraft = true,
+    readOnly = false,
     account = null,
 }: {
     seeded?: boolean;
     withDraft?: boolean;
+    readOnly?: boolean;
     account?: { phone: string | null } | null;
 }) {
     const flow = useSignupFlow<State>({
@@ -35,6 +37,7 @@ function Flow({
             ? {
                   flow: 'notifications',
                   account,
+                  readOnly,
                   apply: (state, stored) => ({ ...state, topics: stored.topics ?? state.topics }),
               }
             : undefined,
@@ -114,6 +117,14 @@ describe('the flow and its draft', () => {
         act(() => screen.getByText('edit').click());
         act(() => screen.getByText('google').click());
         expect(takePhoneFromGoogleReturn(KEY)).toBe('6912345678');
+    });
+
+    it('reads a read-only draft, and never writes what the reader edits', () => {
+        writeDraft(KEY, { topics: ['t1'] });
+        render(<Flow readOnly account={{ phone: '6911111111' }} />);
+        expect(screen.getByTestId('topics')).toHaveTextContent('t1');
+        act(() => screen.getByText('edit').click());
+        expect(readDraft<Partial<State>>(KEY)).toEqual({ topics: ['t1'] });
     });
 
     it('does not restore over what the server already has', () => {
