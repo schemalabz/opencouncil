@@ -1,0 +1,8 @@
+{
+  "invite": "Vous voulez savoir quand on en reparlera ?",
+  "add": "Recevoir aussi des alertes à ce sujet ?",
+  "addAction": "Ajouter",
+  "adding": "Ajout…",
+  "following": "Dans vos alertes : <b>{followed}</b>",
+  "hide": "Masquer"
+}

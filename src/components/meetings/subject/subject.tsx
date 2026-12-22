@@ -29,6 +29,7 @@ import { ContributionCard } from "./ContributionCard";
 import { VotingSection } from "./VotingSection";
 import { DiscussionBand, DiscussionStats } from "./DiscussionStats";
 import { StatementSpeakers } from "./StatementSpeakers";
+import { SubjectSubscribeCard } from "./SubjectSubscribeCard";
 import { formatDate, formatRelativeTime } from "@/lib/formatters/time";
 import { calculateVoteResult } from "@/lib/utils/votes";
 import { useTranslations, useLocale } from "next-intl";
@@ -419,6 +420,8 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                                 <PendingNote what="summary" kind={pending} deadline={deadline} className="mt-4" />
                             </section>
                         )}
+
+                        <SubjectSubscribeCard subject={subject} />
 
                         {/* The rail stacks last on a phone, so the decision and the figures
                             of the discussion get their own slot here: after the summary,

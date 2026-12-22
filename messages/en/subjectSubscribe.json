@@ -1,0 +1,8 @@
+{
+  "invite": "{count, plural, one {Want to know when this comes up again?} other {Want to know when these come up again?}}",
+  "add": "{count, plural, one {Get updates on this too?} other {Get updates on these too?}}",
+  "addAction": "Add",
+  "adding": "Adding…",
+  "following": "In your updates: <b>{followed}</b>",
+  "hide": "Hide"
+}

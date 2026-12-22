@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -9,6 +8,7 @@ import { CitySeal } from "@/components/signup/CityCard";
 import { SubjectStatsRow } from "@/components/subject/SubjectStatsRow";
 import { buildSearchHref } from "@/components/search/searchFilterTypes";
 import { useLocalizeText } from "@/hooks/useLocalizeText";
+import { useOnSeen } from "@/hooks/useOnSeen";
 import { Link } from "@/i18n/routing";
 import { captureEvent } from "@/lib/analytics/capture";
 import { formatDate } from "@/lib/formatters/time";
@@ -253,35 +253,12 @@ export function RelatedSubjects({ subjectId, subjectName, cityId, current, city,
     const t = useTranslations("Subject");
     const localize = useLocalizeText();
 
-    // The impression that the click events are read against. The section sits
-    // below the fold, so it counts when the reader scrolls to it, not when the
-    // page mounts: a mount event would make every page view a denominator.
-    // Once per mount, whatever the observer does afterwards.
-    const sectionRef = useRef<HTMLElement>(null);
-    const seen = useRef(false);
-    const cityCount = city?.subjects.length ?? 0;
-    const otherCount = other?.subjects.length ?? 0;
-    useEffect(() => {
-        const el = sectionRef.current;
-        if (!el || seen.current) return;
-        const report = () => {
-            if (seen.current) return;
-            seen.current = true;
-            captureEvent("related_subjects_shown", { subject_id: subjectId, city_id: cityId, city_count: cityCount, other_count: otherCount });
-        };
-        if (typeof IntersectionObserver === 'undefined') {
-            report();
-            return;
-        }
-        const observer = new IntersectionObserver(entries => {
-            if (entries.some(entry => entry.isIntersecting)) {
-                report();
-                observer.disconnect();
-            }
-        });
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, [subjectId, cityId, cityCount, otherCount]);
+    const sectionRef = useOnSeen<HTMLElement>(() => captureEvent("related_subjects_shown", {
+        subject_id: subjectId,
+        city_id: cityId,
+        city_count: city?.subjects.length ?? 0,
+        other_count: other?.subjects.length ?? 0,
+    }));
 
     // `rank` means a place in a relevance order everywhere else it is sent.
     // The timeline is in meeting order, so its position is named for what it
