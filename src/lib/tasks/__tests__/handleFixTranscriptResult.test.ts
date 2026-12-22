@@ -2,9 +2,7 @@
 
 const mockTaskFindUnique = jest.fn();
 const mockTaskFindFirst = jest.fn();
-const mockUtteranceFindUnique = jest.fn();
-const mockUtteranceUpdate = jest.fn();
-const mockUtteranceEditCreate = jest.fn();
+const mockApplyCorrection = jest.fn();
 const mockApplySpeakerHints = jest.fn();
 const mockStartMinutesCorrection = jest.fn();
 
@@ -16,12 +14,10 @@ jest.mock('@/lib/db/prisma', () => ({
       findUnique: (...args: unknown[]) => mockTaskFindUnique(...args),
       findFirst: (...args: unknown[]) => mockTaskFindFirst(...args),
     },
-    utterance: {
-      findUnique: (...args: unknown[]) => mockUtteranceFindUnique(...args),
-      update: (...args: unknown[]) => mockUtteranceUpdate(...args),
-    },
-    utteranceEdit: { create: (...args: unknown[]) => mockUtteranceEditCreate(...args) },
   },
+}));
+jest.mock('@/lib/db/minutesCorrections', () => ({
+  applyMinutesCorrection: (...args: unknown[]) => mockApplyCorrection(...args),
 }));
 jest.mock('@/lib/db/utils', () => ({ getFixTranscriptRequestBody: jest.fn() }));
 jest.mock('@/lib/tasks/tasks', () => ({ startTask: jest.fn() }));
@@ -41,23 +37,34 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(console, 'log').mockImplementation(() => {});
   jest.spyOn(console, 'error').mockImplementation(() => {});
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
   mockTaskFindUnique.mockResolvedValue({ cityId: 'city-1', councilMeetingId: 'meeting-1', createdAt: TASK_CREATED });
   mockTaskFindFirst.mockResolvedValue(null);
-  mockUtteranceFindUnique.mockResolvedValue({ id: 'u1', text: 'Λάθος.' });
+  mockApplyCorrection.mockResolvedValue('written');
 });
 
 describe('handleFixTranscriptResult', () => {
   it('applies the text corrections and the speaker hints of the latest run', async () => {
     await handleFixTranscriptResult('task-1', result);
 
-    expect(mockUtteranceUpdate).toHaveBeenCalledWith({
-      where: { id: 'u1' },
-      data: { text: 'Διορθωμένο.', uncertain: false, lastModifiedBy: 'task' },
-    });
-    expect(mockUtteranceEditCreate).toHaveBeenCalledWith({
-      data: { utteranceId: 'u1', beforeText: 'Λάθος.', afterText: 'Διορθωμένο.', editedBy: 'task', taskId: 'task-1' },
-    });
+    // The write is the guarded one that fixFromMinutes uses: a person's text
+    // stays, and the history row commits with the text.
+    expect(mockApplyCorrection).toHaveBeenCalledWith('task-1', result.updateUtterances[0]);
     expect(mockApplySpeakerHints).toHaveBeenCalledWith('task-1', result.speakerHints, []);
+  });
+
+  it('reports the corrections kept for a person and the utterances not found', async () => {
+    mockApplyCorrection
+      .mockResolvedValueOnce('written')
+      .mockResolvedValueOnce('keptForPerson')
+      .mockResolvedValueOnce('utteranceMissing');
+    const updateUtterances = ['u1', 'u2', 'u3'].map(utteranceId => ({ utteranceId, text: 'x', markUncertain: false }));
+
+    await handleFixTranscriptResult('task-1', { updateUtterances });
+
+    expect(mockApplyCorrection).toHaveBeenCalledTimes(3);
+    expect(console.log).toHaveBeenCalledWith("Updated 1 utterances (1 kept for a person's edit, 1 not found)");
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('u3'));
   });
 
   it('passes on the labels of speakers who are not on the roster', async () => {
@@ -91,16 +98,14 @@ describe('handleFixTranscriptResult', () => {
 
     await handleFixTranscriptResult('task-1', result);
 
-    expect(mockUtteranceFindUnique).not.toHaveBeenCalled();
-    expect(mockUtteranceUpdate).not.toHaveBeenCalled();
-    expect(mockUtteranceEditCreate).not.toHaveBeenCalled();
+    expect(mockApplyCorrection).not.toHaveBeenCalled();
     expect(mockApplySpeakerHints).not.toHaveBeenCalled();
   });
 
   it('leaves the hints of an earlier run alone when the result carries none', async () => {
     await handleFixTranscriptResult('task-1', { updateUtterances: result.updateUtterances });
 
-    expect(mockUtteranceUpdate).toHaveBeenCalledTimes(1);
+    expect(mockApplyCorrection).toHaveBeenCalledTimes(1);
     expect(mockApplySpeakerHints).not.toHaveBeenCalled();
   });
 
@@ -108,13 +113,13 @@ describe('handleFixTranscriptResult', () => {
     mockApplySpeakerHints.mockRejectedValue(new Error('boom'));
 
     await expect(handleFixTranscriptResult('task-1', result)).resolves.toBeUndefined();
-    expect(mockUtteranceUpdate).toHaveBeenCalledTimes(1);
+    expect(mockApplyCorrection).toHaveBeenCalledTimes(1);
   });
 
   it('fails loudly when the task is unknown', async () => {
     mockTaskFindUnique.mockResolvedValue(null);
 
     await expect(handleFixTranscriptResult('missing', result)).rejects.toThrow('Task not found');
-    expect(mockUtteranceUpdate).not.toHaveBeenCalled();
+    expect(mockApplyCorrection).not.toHaveBeenCalled();
   });
 });
