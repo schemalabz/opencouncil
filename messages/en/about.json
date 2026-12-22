@@ -48,47 +48,19 @@
     "frameAlt": "A meeting subject page on OpenCouncil"
   },
   "story": {
-    "meeting": {
-      "body": "Municipal Council of Chania",
-      "date": "25 November 2026",
-      "legend": "Each line is one contribution, in the colour of its subject."
-    },
+    "legend": "Each line is one contribution, in the colour of its subject.",
     "subjects": {
       "kicker": "Subjects",
-      "title": "The meeting splits into 27 subjects.",
-      "text": "Together with what was raised before the agenda. The length shows how long each one was discussed.",
-      "labels": {
-        "roadSafety": "Road safety in Argoulides",
-        "schools": "Partnership for 12 schools",
-        "barracks": "Former Markopoulos barracks",
-        "market": "Municipal Market opening",
-        "christmas": "Christmas programme",
-        "sports": "Akrotiri sports grounds"
-      }
+      "more": "and {count} more"
     },
     "page": {
       "kicker": "Subject page",
       "title": "Every subject has its own page.",
-      "topic": "Culture",
-      "subject": "Chania’s Municipal Market reopens",
       "text": "With what was said, as text and as video, and with what was decided.",
       "link": "See the subject",
-      "summary": {
-        "title": "Summary",
-        "text": "The restoration works are complete. The opening is on 4 December. It will be a food market, as it was designed in 1913."
-      },
-      "video": {
-        "title": "Video",
-        "text": "About 20 minutes, out of a 3-hour meeting"
-      },
-      "map": {
-        "title": "On the map",
-        "text": "Municipal Market of Chania"
-      },
-      "decision": {
-        "title": "Related decision",
-        "text": "471/2026, unanimous. Relocation of a kiosk at the Municipal Market"
-      }
+      "summary": "Summary",
+      "video": "Video",
+      "map": "On the map"
     },
     "results": {
       "kicker": "48 hours later",
@@ -96,19 +68,123 @@
       "message": {
         "title": "Notification",
         "text": "On WhatsApp, by SMS or email, when the council discusses something about their neighbourhood.",
-        "sender": "OpenCouncil · Chania",
         "body": "At its last meeting, the municipal council discussed a subject about your neighbourhood:",
-        "subject": "Municipal Market reopens",
-        "place": "Municipal Market of Chania",
         "link": "See the summary →"
       },
       "minutes": {
         "title": "Minutes",
-        "text": "With attendance, votes and decisions, ready to check and sign.",
-        "kicker": "Minutes · Municipal Council 25/11/2026",
-        "subject": "Item 3 · Relocation of a kiosk at the Municipal Market",
-        "decision": "Decision 471/2026 · ADA ΨΜ0ΓΩΗ5-ΑΩ5 · Unanimous",
-        "signer": "The President"
+        "text": "With attendance, votes and decisions, ready to check and sign."
+      }
+    },
+    "meetings": {
+      "chania": {
+        "body": "Municipal Council of Chania",
+        "date": "25 November 2026",
+        "subjects": {
+          "title": "The meeting splits into 27 subjects.",
+          "text": "Together with what was raised before the agenda. The length shows how long each one was discussed."
+        },
+        "labels": {
+          "roadSafety": "Road safety in Argoulides",
+          "schools": "Partnership for 12 schools",
+          "barracks": "Former Markopoulos barracks",
+          "market": "Municipal Market opening",
+          "christmas": "Christmas programme",
+          "sports": "Akrotiri sports grounds"
+        },
+        "page": {
+          "topic": "Culture",
+          "subject": "Chania’s Municipal Market reopens",
+          "summary": "The restoration works are complete. The opening is on 4 December. It will be a food market, as it was designed in 1913.",
+          "video": "About 20 minutes, out of a 3-hour meeting",
+          "map": "Municipal Market of Chania",
+          "decisionTitle": "Related decision",
+          "decision": "471/2026, unanimous. Relocation of a kiosk at the Municipal Market"
+        },
+        "message": {
+          "sender": "OpenCouncil · Chania",
+          "subject": "Municipal Market reopens",
+          "place": "Municipal Market of Chania"
+        },
+        "minutes": {
+          "kicker": "Minutes · Municipal Council 25/11/2026",
+          "subject": "Item 3 · Relocation of a kiosk at the Municipal Market",
+          "decision": "Decision 471/2026 · ADA ΨΜ0ΓΩΗ5-ΑΩ5 · Unanimous",
+          "signer": "The President"
+        }
+      },
+      "rennes": {
+        "body": "Municipal Council of Rennes",
+        "date": "27 April 2026",
+        "subjects": {
+          "title": "The meeting splits into 59 subjects.",
+          "text": "Together with the statements made before the agenda. The length shows how long each one was discussed."
+        },
+        "labels": {
+          "budget": "2026 budget",
+          "schools": "School classes for 2026/2027",
+          "statements": "Statements of the groups",
+          "police": "Municipal police station",
+          "night": "Rennes de la Nuit events",
+          "gym": "Volclair gym renovation"
+        },
+        "page": {
+          "topic": "Sports",
+          "subject": "The Volclair gym will be renovated",
+          "summary": "The city renovates this gym in Le Blosne for €1.3 million: access, insulation, changing rooms and stands. Ready in 2027, and it stays open during the works.",
+          "video": "About 15 minutes, out of a meeting of more than 6 hours",
+          "map": "Volclair gym, Le Blosne",
+          "decisionTitle": "Decision",
+          "decision": "Adopted with no votes against"
+        },
+        "message": {
+          "sender": "OpenCouncil · Rennes",
+          "subject": "Volclair gym renovation",
+          "place": "Volclair gym, Le Blosne"
+        },
+        "minutes": {
+          "kicker": "Minutes · Municipal Council 27/04/2026",
+          "subject": "Item 8 · Restructuring of the Volclair gym",
+          "decision": "Adopted with no votes against",
+          "signer": "The secretary of the meeting"
+        }
+      },
+      "nis": {
+        "body": "City Assembly of Niš",
+        "date": "17 March 2026",
+        "subjects": {
+          "title": "The meeting splits into 37 subjects.",
+          "text": "Together with the proposals outside the agenda. The length shows how long each one was discussed."
+        },
+        "labels": {
+          "economy": "Local economic development",
+          "youth": "Youth strategy",
+          "culture": "Culture strategy",
+          "families": "Support for families",
+          "parking": "Public parking",
+          "planning": "Chief urban planner’s report",
+          "stream": "Moving the Suvodol stream"
+        },
+        "page": {
+          "topic": "Budget and economy",
+          "subject": "The Suvodol stream will be moved",
+          "summary": "The city gets 131 million dinars from the state to move the bed of the stream in Brzi Brod, over 2.2 kilometres.",
+          "video": "About 13 minutes, out of an 18-hour meeting",
+          "map": "Brzi Brod",
+          "decisionTitle": "Decision",
+          "decision": "Adopted by majority, 1 abstention"
+        },
+        "message": {
+          "sender": "OpenCouncil · Niš",
+          "subject": "Moving the Suvodol stream",
+          "place": "Brzi Brod"
+        },
+        "minutes": {
+          "kicker": "Minutes · City Assembly 17/03/2026",
+          "subject": "Item 7 · Changes to the land development programme",
+          "decision": "Adopted by majority, 1 abstention",
+          "signer": "The President"
+        }
       }
     }
   },

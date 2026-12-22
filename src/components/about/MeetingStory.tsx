@@ -1,22 +1,18 @@
 'use client'
 
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import Image from 'next/image'
-import { Bell, CalendarClock, FileText, Landmark, MapPin, Play, Scale, Video, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarClock, FileText, MapPin, Play, Rocket, Scale, Video, type LucideIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Link } from '@/i18n/routing'
+import { STATIC_MAP_STYLE } from '@/lib/map/staticMap'
+import { publicEnv } from '@/lib/publicEnv'
 import { cn } from '@/lib/utils'
 import { HERO_AUDIENCES } from './config'
 import HeroMap, { type HeroMapCity } from './HeroMap'
-import story from './meetingStory.json'
-import { ArrowLink, Container, Kicker, PillButton, recordFont } from './primitives'
-
-/** The subjects that get a name in the chart: the longest ones, in the order of the chart. */
-export type StoryLabelId = 'roadSafety' | 'schools' | 'barracks' | 'market' | 'christmas' | 'sports';
-const LABELS: StoryLabelId[] = ['roadSafety', 'schools', 'barracks', 'market', 'christmas', 'sports']
-
-const SUBJECT_PATH = '/chania/nov25_2026/subjects/cmwz6dxzz0qal120lkjbob26k'
+import { ArrowLink, Container, Kicker, PillButton, PilotLine, recordFont } from './primitives'
+import type { Story } from './stories'
 
 const NO_SUBJECT_COLOR = '#D3D3D3'
 
@@ -25,6 +21,9 @@ const FLAT_QUERY = '(prefers-reduced-motion: reduce), (max-height: 559px)'
 
 /** A phone with the bars of its browser on screen: the stage has no room for the secondary parts of a scene. */
 const HIDDEN_ON_SHORT_PHONE = '[@media(max-width:1023px)_and_(max-height:739px)]:hidden'
+
+/** A row must have the height of its name. The subjects with no row of their own share the last one. */
+const MAX_ROWS = 27
 
 type Rect = [x: number, y: number, width: number, height: number]
 
@@ -37,7 +36,7 @@ interface Block {
 }
 
 /** The blocks of the meeting, and its subjects from the longest to the shortest. */
-function readMeeting() {
+function readMeeting(story: Story) {
     const spoken = new Map<number, number>()
     const blocks: Block[] = story.blocks.map(([start, end, subject]) => {
         const offset = spoken.get(subject) ?? 0
@@ -46,16 +45,23 @@ function readMeeting() {
         return { start, duration, subject, offset }
     })
     const ranked = [...spoken].sort((a, b) => b[1] - a[1])
+    const shared = ranked.length > MAX_ROWS ? ranked.slice(MAX_ROWS - 1) : []
+    // In the shared row each subject starts where the one before it ends.
+    const starts = new Map<number, number>()
+    shared.reduce((start, [subject, length]) => {
+        starts.set(subject, start)
+        return start + length
+    }, 0)
     return {
-        blocks,
+        blocks: blocks.map((block) => ({ ...block, offset: block.offset + (starts.get(block.subject) ?? 0) })),
         length: story.blocks[story.blocks.length - 1][1],
-        rows: new Map(ranked.map(([subject], row) => [subject, row])),
+        rows: new Map(ranked.map(([subject], row) => [subject, shared.length ? Math.min(row, MAX_ROWS - 1) : row])),
+        rowCount: Math.min(ranked.length, MAX_ROWS),
+        shared: shared.length,
         longest: ranked[0][1],
         focusLength: spoken.get(story.focus) ?? 1,
     }
 }
-
-const meeting = readMeeting()
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
 /** How far `progress` is through the stretch from `from` to `to`, 0 to 1. */
@@ -112,8 +118,15 @@ function ResultCard({ icon: Icon, title, text, wide, flat, children }: { icon: L
     )
 }
 
+interface MeetingStoryProps {
+    story: Story
+    /** The buttons and the picture of the hero, which depend on what the realm sells. */
+    offer: { stage: 'active'; cities: HeroMapCity[]; onPricesClick: () => void } | { stage: 'pending'; pilotLine: string }
+    onContactClick: () => void
+}
+
 /**
- * The hero of an active realm: one real council meeting, told by the scroll.
+ * The hero of a realm with a story: one real council meeting, told by the scroll.
  * Every block on the canvas is one stretch of speech. The blocks start as the
  * timeline of the meeting, move into one row per subject, and the blocks of one
  * subject become the video on its page. The last scene is what the resident and
@@ -122,10 +135,11 @@ function ResultCard({ icon: Icon, title, text, wide, flat, children }: { icon: L
  * The stage is pinned while the section scrolls. A scroll event writes the
  * styles directly, with no React render.
  */
-export default function MeetingStory({ cities, onContactClick, onPricesClick }: { cities: HeroMapCity[]; onContactClick: () => void; onPricesClick: () => void }) {
+export default function MeetingStory({ story, offer, onContactClick }: MeetingStoryProps) {
     const t = useTranslations('about.story')
     const tHero = useTranslations('about.hero')
     const flat = useMediaQuery(FLAT_QUERY)
+    const meeting = useMemo(() => readMeeting(story), [story])
 
     const section = useRef<HTMLElement>(null)
     const stage = useRef<HTMLDivElement>(null)
@@ -207,11 +221,12 @@ export default function MeetingStory({ cities, onContactClick, onPricesClick }: 
 
             const labelWidth = compact ? width * 0.47 : 270
             const rowsTop = gap * 0.8
-            const rowHeight = (chart.height - gap * 1.6) / meeting.rows.size
+            const rowHeight = (chart.height - gap * 1.6) / meeting.rowCount
             const barsLeft = chart.left + gap + labelWidth
             const barsWidth = chart.width - 2 * gap - labelWidth
-            Array.from(nodes.labels.children).forEach((label, row) => {
+            Array.from(nodes.labels.children).forEach((label, index) => {
                 if (!(label instanceof HTMLElement)) return
+                const row = index < story.labels.length ? meeting.rows.get(story.labels[index].subject) ?? 0 : meeting.rowCount - 1
                 label.style.left = `${gap}px`
                 label.style.top = `${rowsTop + (row + 0.5) * rowHeight}px`
                 label.style.width = `${labelWidth - 12}px`
@@ -327,7 +342,7 @@ export default function MeetingStory({ cities, onContactClick, onPricesClick }: 
             styled.forEach((node) => node.removeAttribute('style'))
             nodes.signature.removeAttribute('style')
         }
-    }, [flat])
+    }, [flat, story, meeting])
 
     /** A scene is a layer of the pinned stage, hidden until its turn; or a normal block when the page is flat. */
     const scene = (pinned: string, flatClass = '') => (flat ? cn('relative', flatClass) : cn('invisible absolute opacity-0', pinned))
@@ -344,8 +359,8 @@ export default function MeetingStory({ cities, onContactClick, onPricesClick }: 
                                 ref={intro}
                                 className={cn('flex flex-col items-start gap-[18px] md:gap-6', flat ? 'relative' : 'absolute left-5 right-5 top-20 md:top-[104px] sm:left-6 sm:right-6 lg:left-8 lg:right-8 lg:top-[clamp(88px,13vh,124px)]')}
                             >
-                                <HeroMap cities={cities} className="absolute right-0 top-0 hidden h-[calc(100%+16px)] max-h-[400px] [@media(min-width:1280px)_and_(min-height:740px)]:block" />
-                                <Kicker>{tHero('kicker')}</Kicker>
+                                {offer.stage === 'active' && <HeroMap cities={offer.cities} className="absolute right-0 top-0 hidden h-[calc(100%+16px)] max-h-[400px] [@media(min-width:1280px)_and_(min-height:740px)]:block" />}
+                                {offer.stage === 'active' ? <Kicker>{tHero('kicker')}</Kicker> : <PilotLine>{offer.pilotLine}</PilotLine>}
                                 <h1 className="max-w-[760px] text-[34px] font-normal leading-[1.08] tracking-tight text-foreground text-balance sm:text-[44px] lg:text-[54px]">
                                     {tHero('title')} <em>{tHero('titleHighlight')}</em>
                                 </h1>
@@ -360,16 +375,25 @@ export default function MeetingStory({ cities, onContactClick, onPricesClick }: 
                                     ))}
                                 </ul>
                                 <div className="mt-1 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:gap-3">
-                                    <PillButton icon={CalendarClock} onClick={onContactClick}>{tHero('scheduleCall')}</PillButton>
-                                    <PillButton variant="outline" onClick={onPricesClick}>{tHero('seePrice')}</PillButton>
+                                    {offer.stage === 'active' ? (
+                                        <>
+                                            <PillButton icon={CalendarClock} onClick={onContactClick}>{tHero('scheduleCall')}</PillButton>
+                                            <PillButton variant="outline" onClick={offer.onPricesClick}>{tHero('seePrice')}</PillButton>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <PillButton icon={Rocket} onClick={onContactClick}>{tHero('becomePilot')}</PillButton>
+                                            <PillButton icon={CalendarClock} variant="outline" onClick={onContactClick}>{tHero('scheduleCall')}</PillButton>
+                                        </>
+                                    )}
                                 </div>
                             </div>
 
                             {!flat && (
                                 <>
-                                    <SubjectsIntro ref={subjects} className={scene(side)} />
-                                    <PageIntro ref={pageIntro} className={scene(side)} />
-                                    <Results ref={results} signature={signature} flat={false} className={scene('inset-x-5 top-[76px] sm:inset-x-6 md:top-[104px] lg:inset-x-8 lg:top-[116px]')} />
+                                    <SubjectsIntro story={story} ref={subjects} className={scene(side)} />
+                                    <PageIntro story={story} ref={pageIntro} className={scene(side)} />
+                                    <Results story={story} ref={results} signature={signature} flat={false} className={scene('inset-x-5 top-[76px] sm:inset-x-6 md:top-[104px] lg:inset-x-8 lg:top-[116px]')} />
                                 </>
                             )}
                         </Container>
@@ -381,42 +405,47 @@ export default function MeetingStory({ cities, onContactClick, onPricesClick }: 
                                 <Play className="h-3.5 w-3.5 fill-current" aria-hidden />
                             </span>
                             <span className="truncate">
-                                <b className="font-semibold text-foreground">{t('meeting.body')}</b> · {t('meeting.date')}
+                                <b className="font-semibold text-foreground">{t(`meetings.${story.id}.body`)}</b> · {t(`meetings.${story.id}.date`)}
                             </span>
-                            <span className="ml-auto shrink-0" style={recordFont}>3:18:35</span>
+                            <span className="ml-auto shrink-0" style={recordFont}>{story.length}</span>
                         </div>
-                        <p ref={legend} className="px-4 text-xs text-muted-foreground lg:text-[13px]">{t('meeting.legend')}</p>
+                        <p ref={legend} className="px-4 text-xs text-muted-foreground lg:text-[13px]">{t('legend')}</p>
                     </div>
 
-                    {flat && <SubjectsIntro ref={subjects} className="order-3" />}
+                    {flat && <SubjectsIntro story={story} ref={subjects} className="order-3" />}
                     <div ref={panel} className={cn('rounded-2xl border border-border bg-card', flat ? 'relative order-4 h-[520px]' : 'invisible absolute opacity-0')}>
                         <div ref={labels} className={flat ? '' : 'invisible opacity-0'}>
-                            {LABELS.map((id) => (
-                                <span key={id} className={cn('absolute -translate-y-1/2 truncate text-[12.5px] leading-5 text-foreground lg:text-sm', id === 'market' && 'font-semibold')}>
-                                    {t(`subjects.labels.${id}`)}
+                            {story.labels.map(({ id, subject }) => (
+                                <span key={id} className={cn('absolute -translate-y-1/2 truncate text-[12.5px] leading-5 text-foreground lg:text-sm', subject === story.focus && 'font-semibold')}>
+                                    {t(`meetings.${story.id}.labels.${id}`)}
                                 </span>
                             ))}
+                            {meeting.shared > 0 && (
+                                <span className="absolute -translate-y-1/2 truncate text-[12.5px] leading-5 text-muted-foreground lg:text-sm">
+                                    {t('subjects.more', { count: meeting.shared })}
+                                </span>
+                            )}
                         </div>
                     </div>
 
-                    {flat && <PageIntro ref={pageIntro} className="order-5 max-w-[520px]" />}
+                    {flat && <PageIntro story={story} ref={pageIntro} className="order-5 max-w-[520px]" />}
                     <div ref={page} className={cn('px-4 py-1 lg:px-7 lg:py-2.5', flat ? 'order-6 rounded-2xl border border-border bg-card' : 'invisible absolute opacity-0')}>
-                        <PageRow icon={FileText} title={t('page.summary.title')}>
-                            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t('page.summary.text')}</p>
+                        <PageRow icon={FileText} title={t('page.summary')}>
+                            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(`meetings.${story.id}.page.summary`)}</p>
                         </PageRow>
-                        <PageRow icon={Video} title={t('page.video.title')}>
+                        <PageRow icon={Video} title={t('page.video')}>
                             <div ref={video} className="mt-2 h-[30px] lg:mt-3 lg:h-11" />
-                            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t('page.video.text')}</p>
+                            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(`meetings.${story.id}.page.video`)}</p>
                         </PageRow>
-                        <PageRow icon={MapPin} title={t('page.map.title')} className={flat ? undefined : HIDDEN_ON_SHORT_PHONE}>
-                            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t('page.map.text')}</p>
+                        <PageRow icon={MapPin} title={t('page.map')} className={flat ? undefined : HIDDEN_ON_SHORT_PHONE}>
+                            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(`meetings.${story.id}.page.map`)}</p>
                         </PageRow>
-                        <PageRow icon={Scale} title={t('page.decision.title')}>
-                            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t('page.decision.text')}</p>
+                        <PageRow icon={Scale} title={t(`meetings.${story.id}.page.decisionTitle`)}>
+                            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(`meetings.${story.id}.page.decision`)}</p>
                         </PageRow>
                     </div>
 
-                    {flat && <Results ref={results} signature={signature} flat className="order-7" />}
+                    {flat && <Results story={story} ref={results} signature={signature} flat className="order-7" />}
                 </div>
 
                 <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
@@ -426,85 +455,112 @@ export default function MeetingStory({ cities, onContactClick, onPricesClick }: 
 }
 
 interface SceneProps {
+    story: Story
     ref: React.Ref<HTMLDivElement>
     className: string
 }
 
-function SubjectsIntro({ ref, className }: SceneProps) {
-    const t = useTranslations('about.story.subjects')
+function SubjectsIntro({ story, ref, className }: SceneProps) {
+    const t = useTranslations('about.story')
     return (
         <div ref={ref} className={className}>
             <div className="flex flex-col gap-2.5 lg:gap-4">
-                <Kicker>{t('kicker')}</Kicker>
-                <h2 className={sceneTitle}>{t('title')}</h2>
-                <p className="text-[15px] leading-relaxed text-muted-foreground text-pretty lg:text-lg lg:leading-7">{t('text')}</p>
+                <Kicker>{t('subjects.kicker')}</Kicker>
+                <h2 className={sceneTitle}>{t(`meetings.${story.id}.subjects.title`)}</h2>
+                <p className="text-[15px] leading-relaxed text-muted-foreground text-pretty lg:text-lg lg:leading-7">{t(`meetings.${story.id}.subjects.text`)}</p>
             </div>
         </div>
     )
 }
 
-function PageIntro({ ref, className }: SceneProps) {
-    const t = useTranslations('about.story.page')
+function mapUrl({ lng, lat }: { lng: number; lat: number }): string {
+    return `https://api.mapbox.com/styles/v1/${STATIC_MAP_STYLE}/static/${lng},${lat},14,0/680x260@2x?access_token=${publicEnv.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN}`
+}
+
+function PageIntro({ story, ref, className }: SceneProps) {
+    const t = useTranslations('about.story')
+    const TopicIcon = story.topicIcon
+    const subject = t(`meetings.${story.id}.page.subject`)
+    const topic = (
+        <span className={cn('inline-flex items-center gap-1.5 rounded-full py-[3px] text-[11px] font-bold text-foreground', 'photo' in story.picture && 'bg-white/90 px-2.5')}>
+            <TopicIcon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+            {t(`meetings.${story.id}.page.topic`)}
+        </span>
+    )
     return (
         <div ref={ref} className={className}>
             <div className="flex flex-col gap-2.5 lg:gap-4">
-                <Kicker>{t('kicker')}</Kicker>
-                <h2 className={sceneTitle}>{t('title')}</h2>
-                <Link href={SUBJECT_PATH} prefetch={false} className="relative block overflow-hidden rounded-2xl no-underline hover:no-underline">
-                    <Image src="/about/chania-market.jpg" alt="" width={896} height={512} sizes="(min-width: 1024px) 340px, 100vw" className="h-[120px] w-full object-cover [@media(max-width:1023px)_and_(max-height:739px)]:h-24 lg:h-[190px]" />
-                    <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 to-transparent px-3.5 pb-3 pt-10 lg:px-4 lg:pb-3.5 lg:pt-14">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-[3px] text-[11px] font-bold text-foreground">
-                            <Landmark className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-                            {t('topic')}
-                        </span>
-                        <div className="mt-2 text-[18px] font-bold leading-tight text-white">{t('subject')}</div>
-                    </div>
+                <Kicker>{t('page.kicker')}</Kicker>
+                <h2 className={sceneTitle}>{t('page.title')}</h2>
+                <Link href={story.path} prefetch={false} className="relative block overflow-hidden rounded-2xl no-underline hover:no-underline">
+                    {'photo' in story.picture ? (
+                        <>
+                            <Image src={story.picture.photo} alt="" width={896} height={512} sizes="(min-width: 1024px) 340px, 100vw" className="h-[120px] w-full object-cover [@media(max-width:1023px)_and_(max-height:739px)]:h-24 lg:h-[190px]" />
+                            <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 to-transparent px-3.5 pb-3 pt-10 lg:px-4 lg:pb-3.5 lg:pt-14">
+                                {topic}
+                                <div className="mt-2 text-[18px] font-bold leading-tight text-white">{subject}</div>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+                            {/* The credits of the map stay in view, so the text is under it and not on it. */}
+                            <div className="relative h-[88px] lg:h-[130px] [@media(max-width:1023px)_and_(max-height:739px)]:h-14">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={mapUrl(story.picture)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                                <span aria-hidden className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-md" style={{ backgroundColor: story.colors[story.focus] }} />
+                            </div>
+                            <div className="px-3.5 py-2.5 lg:px-4 lg:py-3">
+                                {topic}
+                                <div className="mt-1 text-[17px] font-bold leading-tight text-foreground">{subject}</div>
+                            </div>
+                        </div>
+                    )}
                 </Link>
-                <p className="hidden text-sm leading-relaxed text-muted-foreground lg:block">{t('text')}</p>
-                <ArrowLink href={SUBJECT_PATH} className={HIDDEN_ON_SHORT_PHONE}>{t('link')}</ArrowLink>
+                <p className="hidden text-sm leading-relaxed text-muted-foreground lg:block">{t('page.text')}</p>
+                <ArrowLink href={story.path} className={HIDDEN_ON_SHORT_PHONE}>{t('page.link')}</ArrowLink>
             </div>
         </div>
     )
 }
 
-function Results({ ref, signature, flat, className }: SceneProps & { signature: React.Ref<SVGPathElement>; flat: boolean }) {
-    const t = useTranslations('about.story.results')
+function Results({ story, ref, signature, flat, className }: SceneProps & { signature: React.Ref<SVGPathElement>; flat: boolean }) {
+    const t = useTranslations('about.story')
     return (
         <div ref={ref} className={className}>
             <div className="flex flex-col gap-2.5 lg:gap-4">
-                <Kicker>{t('kicker')}</Kicker>
-                <h2 className={cn(sceneTitle, 'max-w-[720px]')}>{t('title')}</h2>
+                <Kicker>{t('results.kicker')}</Kicker>
+                <h2 className={cn(sceneTitle, 'max-w-[720px]')}>{t('results.title')}</h2>
             </div>
             <div className="mt-4 grid grid-cols-1 gap-3 lg:mt-8 lg:grid-cols-2 lg:gap-6">
-                <ResultCard icon={Bell} title={t('message.title')} text={t('message.text')} flat={flat}>
+                <ResultCard icon={Bell} title={t('results.message.title')} text={t('results.message.text')} flat={flat}>
                     <div className="flex h-full flex-col bg-[#efeae2] text-[#111b21]">
                         <div className="flex items-center gap-2.5 bg-[#008069] px-3 py-2.5 text-white">
                             <Image src="/white-logo.png" alt="" width={26} height={22} className="h-[22px] w-auto" />
                             <div className="flex min-w-0 flex-col leading-tight">
-                                <span className="truncate text-[13px] font-semibold">{t('message.sender')}</span>
+                                <span className="truncate text-[13px] font-semibold">{t(`meetings.${story.id}.message.sender`)}</span>
                                 <span className="text-[10.5px] opacity-80">WhatsApp Business</span>
                             </div>
                         </div>
                         <div className="mx-2.5 my-3 max-w-[88%] self-start rounded-[2px_12px_12px_12px] bg-white px-2.5 pb-1.5 pt-2 text-[12.5px] leading-[1.4] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
-                            <p>{t('message.body')}</p>
+                            <p>{t('results.message.body')}</p>
                             <div className="mt-1.5 flex items-start gap-1.5">
                                 <MapPin className="mt-[3px] h-3 w-3 shrink-0 text-orange-deep" strokeWidth={2} aria-hidden />
                                 <p>
-                                    <span className="font-semibold">{t('message.subject')}</span>
+                                    <span className="font-semibold">{t(`meetings.${story.id}.message.subject`)}</span>
                                     <br />
-                                    <span className="text-[11.5px] text-[#667781]">{t('message.place')}</span>
+                                    <span className="text-[11.5px] text-[#667781]">{t(`meetings.${story.id}.message.place`)}</span>
                                 </p>
                             </div>
-                            <p className="mt-2 font-semibold text-[#027eb5]">{t('message.link')}</p>
+                            <p className="mt-2 font-semibold text-[#027eb5]">{t('results.message.link')}</p>
                             <p className="mt-0.5 text-right text-[10px] text-[#667781]">09:41</p>
                         </div>
                     </div>
                 </ResultCard>
-                <ResultCard icon={FileText} title={t('minutes.title')} text={t('minutes.text')} wide flat={flat}>
+                <ResultCard icon={FileText} title={t('results.minutes.title')} text={t('results.minutes.text')} wide flat={flat}>
                     <div className="px-4 py-3.5 lg:px-[26px] lg:py-6">
-                        <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">{t('minutes.kicker')}</div>
-                        <div className="mt-1.5 text-[13.5px] font-semibold leading-snug text-foreground">{t('minutes.subject')}</div>
-                        <p className="mt-2 text-xs leading-relaxed text-muted-foreground" style={recordFont}>{t('minutes.decision')}</p>
+                        <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">{t(`meetings.${story.id}.minutes.kicker`)}</div>
+                        <div className="mt-1.5 text-[13.5px] font-semibold leading-snug text-foreground">{t(`meetings.${story.id}.minutes.subject`)}</div>
+                        <p className="mt-2 text-xs leading-relaxed text-muted-foreground" style={recordFont}>{t(`meetings.${story.id}.minutes.decision`)}</p>
                         <div className="ml-auto mt-1 w-[110px] text-center text-xs text-muted-foreground lg:mt-3 lg:w-[150px]">
                             <svg viewBox="0 0 200 60" aria-hidden>
                                 <path
@@ -515,7 +571,7 @@ function Results({ ref, signature, flat, className }: SceneProps & { signature: 
                                     d="M8 42c16-30 28-36 27-22-1 15-16 26-13 27 6 2 20-22 28-21 5 1-6 17 1 17 9 0 14-19 21-18 6 1-5 17 3 17 10 0 18-34 30-33 8 1-14 32-3 33 12 0 21-17 32-16 10 1 1 13 12 13 14 0 22-10 38-12"
                                 />
                             </svg>
-                            {t('minutes.signer')}
+                            {t(`meetings.${story.id}.minutes.signer`)}
                         </div>
                     </div>
                 </ResultCard>

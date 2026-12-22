@@ -23,13 +23,16 @@ import PilotSection from './PilotSection'
 import TeamSection from './TeamSection'
 import ClosingCta from './ClosingCta'
 import { shotsForRealm } from './config'
+import { storyForRealm } from './stories'
 
+/** The story takes the place of the process section. A realm that does not sell yet has no prices, but the pilot band. */
 const SECTION_IDS = {
     active: ['services', 'residents', 'proof', 'pricing', 'team'],
+    pendingWithStory: ['services', 'residents', 'proof', 'pilot', 'team'],
     pending: ['residents', 'services', 'process', 'proof', 'pilot', 'team'],
 } as const
 
-type SectionId = (typeof SECTION_IDS)[RealmStage][number]
+type SectionId = (typeof SECTION_IDS)[keyof typeof SECTION_IDS][number]
 
 /** Scroll progress bar: direct DOM mutation, no React re-renders. */
 function ScrollProgressBar() {
@@ -197,8 +200,10 @@ interface AboutPageProps {
 
 export default function AboutPage({ citiesWithLogos = [], stats, githubStats, realm, stage }: AboutPageProps) {
     const locale = useLocale()
+    const tHero = useTranslations('about.hero')
     const [chosen, setChosen] = useState<ChosenMunicipality | null>(null)
-    const sectionIds = SECTION_IDS[stage]
+    const story = storyForRealm(realm)
+    const sectionIds = SECTION_IDS[stage === 'pending' && story ? 'pendingWithStory' : stage]
     const navProps = useSectionNav(sectionIds)
     const { scrollTo } = navProps
     const shots = useMemo(() => shotsForRealm(realm), [realm])
@@ -220,30 +225,36 @@ export default function AboutPage({ citiesWithLogos = [], stats, githubStats, re
                 <DesktopNav {...navProps} sectionIds={sectionIds} />
                 <MobileNav {...navProps} sectionIds={sectionIds} />
 
-                {stage === 'active' ? (
+                <div ref={navProps.introRef}>
+                    {story ? (
+                        <MeetingStory
+                            story={story}
+                            offer={stage === 'active'
+                                ? { stage, cities: heroCities, onPricesClick: openPrices }
+                                : { stage, pilotLine: tHero.has(`pilot.${realm}`) ? tHero(`pilot.${realm}`) : tHero('pilot.default') }}
+                            onContactClick={openContact}
+                        />
+                    ) : (
+                        <Hero realm={realm} shots={shots} onContactClick={openContact} />
+                    )}
+                </div>
+                <MunicipalityStrip citiesWithLogos={citiesWithLogos} stats={stats} stage={stage} />
+                {story ? (
                     <>
-                        <div ref={navProps.introRef}>
-                            <MeetingStory cities={heroCities} onContactClick={openContact} onPricesClick={openPrices} />
-                        </div>
-                        <MunicipalityStrip citiesWithLogos={citiesWithLogos} stats={stats} stage={stage} />
                         <ServicesSection realm={realm} shots={shots} />
                         <ResidentsSection shots={shots} />
-                        <ProofSection />
-                        <PricingSection crests={citiesWithLogos} onChoose={setChosen} onContactClick={openContact} />
                     </>
                 ) : (
                     <>
-                        <div ref={navProps.introRef}>
-                            <Hero realm={realm} shots={shots} onContactClick={openContact} />
-                        </div>
-                        <MunicipalityStrip citiesWithLogos={citiesWithLogos} stats={stats} stage={stage} />
                         <ResidentsSection shots={shots} />
                         <ServicesSection realm={realm} shots={shots} />
                         <ProcessSection />
-                        <ProofSection />
-                        <PilotSection realm={realm} onContactClick={openContact} />
                     </>
                 )}
+                <ProofSection />
+                {stage === 'active'
+                    ? <PricingSection crests={citiesWithLogos} onChoose={setChosen} onContactClick={openContact} />
+                    : <PilotSection realm={realm} onContactClick={openContact} />}
                 <TeamSection githubStats={githubStats} realm={realm} />
                 <ClosingCta realm={realm} stage={stage} chosen={chosen} />
             </div>

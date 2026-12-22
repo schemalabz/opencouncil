@@ -53,6 +53,16 @@ export function Kicker({
     )
 }
 
+/** The first line of the hero in a realm that looks for its first pilot. */
+export function PilotLine({ children }: { children: ReactNode }) {
+    return (
+        <div className="inline-flex items-start gap-2 rounded-2xl bg-orange-wash py-[7px] pl-2.5 pr-3 text-[12.5px] font-semibold leading-snug text-orange-deep">
+            <span aria-hidden className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full bg-orange" />
+            <span>{children}</span>
+        </div>
+    )
+}
+
 /**
  * Kicker, title and lead of a section. The title is an h2 with `!` on the three
  * properties the global `h2:not(.prose h2)` rule in globals.css sets: that rule

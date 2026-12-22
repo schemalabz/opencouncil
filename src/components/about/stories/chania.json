@@ -1,4 +1,6 @@
 {
+  "length": "3:18:35",
+  "labels": [{"id": "roadSafety", "subject": 20}, {"id": "schools", "subject": 21}, {"id": "barracks", "subject": 19}, {"id": "market", "subject": 13}, {"id": "christmas", "subject": 26}, {"id": "sports", "subject": 10}],
   "focus": 13,
   "colors": ["#4CAF50", "#FF9800", "#9E9E9E", "#4f46e5", "#4f46e5", "#4f46e5", "#4f46e5", "#4f46e5", "#4f46e5", "#607D8B", "#4f46e5", "#FF9800", "#FF9800", "#4f46e5", "#9E9E9E", "#607D8B", "#4f46e5", "#4f46e5", "#607D8B", "#9E9E9E", "#2196F3", "#FF9800", "#8BC34A", "#9E9E9E", "#8BC34A", "#E91E63", "#4f46e5"],
   "blocks": [

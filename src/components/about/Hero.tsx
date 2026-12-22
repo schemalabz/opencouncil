@@ -8,7 +8,7 @@ import type { Realm } from '@prisma/client'
 import { getRealmDomain } from '@/lib/realm'
 import BrowserFrame from './BrowserFrame'
 import { PhonePanel } from './PhonePanel'
-import { Container, PillButton } from './primitives'
+import { Container, PillButton, PilotLine } from './primitives'
 import { HERO_AUDIENCES, type RealmShots } from './config'
 
 interface HeroProps {
@@ -23,7 +23,7 @@ const rise = (delay: number) => ({
     transition: { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] as const },
 })
 
-/** The hero of a realm that looks for its first pilot. An active realm opens with MeetingStory. */
+/** The hero of a realm with no meeting of its own to show. The others open with MeetingStory. */
 export default function Hero({ realm, shots, onContactClick }: HeroProps) {
     const t = useTranslations('about.hero')
     // The frame names the page it shows: the city's own page on the realm's domain.
@@ -36,10 +36,7 @@ export default function Hero({ realm, shots, onContactClick }: HeroProps) {
             <Container className="grid grid-cols-1 items-center gap-10 md:grid-cols-[minmax(0,11fr)_minmax(0,10fr)] md:gap-14">
                 <div className="flex flex-col items-start gap-[18px] md:gap-6">
                     <motion.div {...rise(0)}>
-                        <div className="inline-flex items-start gap-2 rounded-2xl bg-orange-wash py-[7px] pl-2.5 pr-3 text-[12.5px] font-semibold leading-snug text-orange-deep">
-                            <span aria-hidden className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full bg-orange" />
-                            <span>{t.has(`pilot.${realm}`) ? t(`pilot.${realm}`) : t('pilot.default')}</span>
-                        </div>
+                        <PilotLine>{t.has(`pilot.${realm}`) ? t(`pilot.${realm}`) : t('pilot.default')}</PilotLine>
                     </motion.div>
 
                     <motion.h1
