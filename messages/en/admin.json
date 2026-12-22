@@ -906,7 +906,7 @@
       "notCounted": "not counted in coverage",
       "noSubjects": "no eligible subjects",
       "more": "+{count} more",
-      "surplusExplain": "{count, plural, one {# more unplaced decision than subjects without one} other {# more unplaced decisions than subjects without one}}. The agenda is probably missing items.",
+      "surplusExplain": "{count, plural, one {# more read decision that suggests no subject than subjects without a decision} other {# more read decisions that suggest no subject than subjects without a decision}}. The agenda is probably missing items.",
       "capped": "Showing the {shown} with the most work."
     },
     "noSession": {
@@ -918,6 +918,12 @@
       "unread": "matched, not read yet",
       "ourGap": "unmatched — ours to fix",
       "theirGap": "no act found"
+    },
+    "bandCount": {
+      "read": "{count, plural, one {# matched, read} other {# matched, read}}",
+      "unread": "{count, plural, one {# matched, not read yet} other {# matched, not read yet}}",
+      "ourGap": "{count, plural, one {# unmatched — ours to fix} other {# unmatched — ours to fix}}",
+      "theirGap": "{count, plural, one {# no act found} other {# no act found}}"
     },
     "bandExplain": {
       "read": "The subject has its decision, and we read its attendance and votes from the document.",

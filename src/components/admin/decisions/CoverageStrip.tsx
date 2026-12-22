@@ -31,20 +31,20 @@ export const BAND_CLASS = {
 export function CoverageStrip({ coverage, surplus = 0, className }: {
     coverage: CoverageMeasures;
     /**
-     * Loose documents beyond the subjects that lack one. It means the meeting
-     * holds more decisions than the agenda has room for, so the agenda is
-     * probably missing items rather than the documents being wrong.
+     * Read documents that suggest no subject, beyond the subjects that lack
+     * a decision. It means the meeting holds more decisions than the agenda
+     * has room for, so the agenda is probably missing items rather than the
+     * documents being wrong.
      */
     surplus?: number;
     className?: string;
 }) {
     const t = useTranslations('admin.decisionsOverview');
-    const locale = useLocale();
     const bands = coverageBands(coverage);
     const pct = (n: number) => coverage.eligibleSubjects === 0 ? 0 : (100 * n) / coverage.eligibleSubjects;
     const present = COVERAGE_BAND_ORDER.filter(band => bands[band] > 0);
     const summary = present
-        .map(band => `${bands[band].toLocaleString(locale)} ${t(`bandLabel.${band}`)}`)
+        .map(band => t(`bandCount.${band}`, { count: bands[band] }))
         .join(' · ');
 
     return (
@@ -65,7 +65,7 @@ export function CoverageStrip({ coverage, surplus = 0, className }: {
                                 const causes = bandCauses(band);
                                 return (
                                     <li key={band}>
-                                        <b>{bands[band].toLocaleString(locale)} {t(`bandLabel.${band}`)}</b> — {t(`bandExplain.${band}`)}
+                                        <b>{t(`bandCount.${band}`, { count: bands[band] })}</b> — {t(`bandExplain.${band}`)}
                                         {causes.length > 1 && bands[band] > 0 && (
                                             <ul className="mt-0.5 list-disc pl-4">
                                                 {causes.map(cause => (

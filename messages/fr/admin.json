@@ -906,7 +906,7 @@
       "notCounted": "non comptée dans la couverture",
       "noSubjects": "aucun sujet éligible",
       "more": "+{count} de plus",
-      "surplusExplain": "{count, plural, one {# décision non classée de plus que les sujets sans décision} other {# décisions non classées de plus que les sujets sans décision}}. Des points manquent probablement à l’ordre du jour.",
+      "surplusExplain": "{count, plural, one {# décision lue qui ne suggère aucun sujet de plus que les sujets sans décision} other {# décisions lues qui ne suggèrent aucun sujet de plus que les sujets sans décision}}. Des points manquent probablement à l’ordre du jour.",
       "capped": "Affichage des {shown} avec le plus de travail."
     },
     "noSession": {
@@ -918,6 +918,12 @@
       "unread": "liées, non lues",
       "ourGap": "non liées — de notre côté",
       "theirGap": "aucun acte trouvé"
+    },
+    "bandCount": {
+      "read": "{count, plural, one {# liée, lue} other {# liées, lues}}",
+      "unread": "{count, plural, one {# liée, non lue} other {# liées, non lues}}",
+      "ourGap": "{count, plural, one {# non liée — de notre côté} other {# non liées — de notre côté}}",
+      "theirGap": "{count, plural, one {# aucun acte trouvé} other {# aucun acte trouvé}}"
     },
     "bandExplain": {
       "read": "Le sujet a sa décision et nous avons lu ses présences et ses votes dans le document.",
