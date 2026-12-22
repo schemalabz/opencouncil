@@ -17,7 +17,6 @@ import { getLocalizedName } from "@/lib/formatters/name";
 import { useLocalizeText } from "@/hooks/useLocalizeText";
 import { cn } from "@/lib/utils";
 import type { PendingKind } from "@/lib/meetingStage";
-import { topicStyle } from "@/lib/topicStyle";
 import { Clock, Loader2, MapPin, ScrollText } from "lucide-react";
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
@@ -87,7 +86,6 @@ export function SubjectRow({ subject, city, meeting, showContext = true, pending
     const agendaLabel = getAgendaLabel(t, subject);
     const description = subjectDescription(subject, localize);
     const locationText = subjectLocation(subject, localize);
-    const rail = topicStyle(subject.topic?.colorHex).border;
     const context = [
         getLocalizedName(city, locale),
         meeting.administrativeBody ? getLocalizedName(meeting.administrativeBody, locale) : null,
@@ -110,7 +108,7 @@ export function SubjectRow({ subject, city, meeting, showContext = true, pending
             <div
                 className={cn(
                     surfaceCardClass,
-                    "group/row relative w-full overflow-hidden transition-shadow duration-300 hover:shadow-md",
+                    "group/row @container relative w-full overflow-hidden transition-shadow duration-300 hover:shadow-md",
                     subject.withdrawn && "opacity-60",
                 )}
             >
@@ -120,97 +118,64 @@ export function SubjectRow({ subject, city, meeting, showContext = true, pending
                     </div>
                 )}
 
-                {/* Topic rail — gives a list of rows a colour rhythm you can scan down. It takes
-                    over the card's left edge, border included, so it has to end on the card's
-                    outline. A radius on the rail itself cannot do that: the rail is 4px wide, so
-                    the browser clamps an 8px corner down to 4px and the corner ends up outside the
-                    card. The rail is square instead, and this wrapper clips it to the outline.
-                    The radius is the literal 1rem of the shared card surface —
-                    `rounded-lg` resolves to --radius, which is 0 in this theme. */}
-                <div
-                    className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
-                    style={{ borderRadius: "1rem" }}
-                    aria-hidden="true"
-                >
-                    <div className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: rail }} />
-                </div>
-
-                {/* The illustration fills the row, faded by a scrim in the card's own
-                    colour, as on the city page's hot topics. The scrim, rather than an
-                    opacity on the image, is what gives the text one contrast ratio
-                    against every picture the model draws: an opacity bleaches the light
-                    images and leaves the dark ones heavy. It thins on hover. */}
-                <span className="absolute inset-0 z-0" aria-hidden>
-                    <SubjectImage subjectId={subject.id} alt="" topic={subject.topic} />
-                </span>
-                <span
-                    className="absolute inset-0 z-0 bg-card/80 transition-colors duration-300 group-hover/row:bg-card/70"
-                    aria-hidden
-                />
-                <div className="relative flex flex-col gap-3 py-3 pl-4 pr-3 sm:flex-row sm:items-stretch sm:gap-6 sm:py-4 sm:pl-5 sm:pr-4">
-                    {/* Topic and text — everything that identifies the subject */}
-                    <div className="flex min-w-0 flex-1 gap-3">
+                {/* The illustration has its own cell, at full strength, and the text has the
+                    plain card. One grid serves two shapes: a small picture beside the title in a
+                    narrow card, and a picture on the card's whole left side in a wide one. The
+                    card's width decides, not the screen's, because the meeting page sets two of
+                    these side by side. */}
+                <div className="grid grid-cols-[minmax(0,1fr)_84px] gap-x-3 p-3.5 @lg:grid-cols-[184px_minmax(0,1fr)] @lg:grid-rows-[auto_1fr] @lg:gap-x-0 @lg:p-0">
+                    <div className="relative col-start-2 row-start-1 h-[84px] overflow-hidden rounded-xl @lg:col-start-1 @lg:row-span-2 @lg:h-full @lg:min-h-[132px] @lg:rounded-none">
+                        <SubjectImage
+                            subjectId={subject.id}
+                            alt=""
+                            topic={subject.topic}
+                            className="absolute inset-0 transition-transform duration-500 motion-safe:group-hover/row:scale-[1.04]"
+                        />
                         <TopicIcon
                             color={subject.topic?.colorHex}
                             icon={subject.topic?.icon}
-                            size="lg"
-                            className="mt-0.5 self-start transition-colors duration-300"
+                            size="sm"
+                            className="absolute bottom-1.5 left-1.5 @lg:bottom-3 @lg:left-3"
                         />
-
-                        {/* Capped measure: a row is far wider than a comfortable line of text.
-                            65ch keeps the description near the 60–75 characters a line reads best at. */}
-                        <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-[65ch]">
-                            <div className="flex min-w-0 items-center gap-1.5 text-xs leading-tight text-muted-foreground">
-                                {showContext && <span className="truncate">{context}</span>}
-                                {agendaLabel && (
-                                    <>
-                                        {showContext && <span aria-hidden="true">·</span>}
-                                        <span className="shrink-0 font-medium text-foreground/70">{agendaLabel}</span>
-                                    </>
-                                )}
-                            </div>
-
-                            <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug transition-colors duration-300 group-hover/row:text-orange sm:text-base sm:leading-6">
-                                {subjectTitle(subject, localize)}
-                            </h3>
-
-                            {description && (
-                                /* Body copy sits at foreground/75 rather than muted-foreground: the
-                                   hierarchy is carried by size and weight, so the text a reader
-                                   actually reads does not have to pay for it in contrast. */
-                                <p className="line-clamp-2 text-sm leading-relaxed text-foreground/75">
-                                    {description}
-                                </p>
-                            )}
-
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                                {/* The meeting name is context too: on the meeting's own page
-                                    the h1 already says it, N rows repeating it said nothing. The
-                                    context line above holds the body and the date, so the title. */}
-                                {showContext && <MetaItem icon={ScrollText}>{meetingDisplayName(meeting, locale, city.timezone)}</MetaItem>}
-                                <MetaItem icon={MapPin}>{locationText ?? t("noLocation")}</MetaItem>
-                                {description && <AIGeneratedLabel />}
-                            </div>
-                        </div>
                     </div>
 
-                    {/* The discussion — how long, how many spoke, which parties. Trailing on
-                        desktop, on the line of the context meta opposite it. On mobile it is
-                        its own line under the text, taking the text column's indent (the icon
-                        box and its gap) so it reads as a line of it. */}
-                    <div className="flex shrink-0 flex-row items-center gap-x-3 pl-[52px] sm:flex-col sm:items-end sm:justify-start sm:gap-y-1.5 sm:pl-0">
-                        {subject.withdrawn ? (
-                            <span className="text-xs italic text-muted-foreground/70">
-                                {getWithdrawnLabel(t, subject)}
-                            </span>
-                        ) : isPending ? (
-                            <span className="flex items-center gap-1.5 text-xs italic text-muted-foreground/80">
-                                {rowNote === 'review' && <Clock className="h-3.5 w-3.5 shrink-0 text-yellow-600" aria-hidden />}
-                                {tStage(`rows.${rowNote}`)}
-                            </span>
-                        ) : (
-                            <SubjectStatsRow stats={stats} minutesText={t("minutesCount", { count: stats.minutes })} />
+                    <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-1 @lg:col-start-2 @lg:px-5 @lg:pt-4">
+                        {(showContext || agendaLabel) && (
+                            <div className="line-clamp-2 text-xs leading-snug text-muted-foreground">
+                                {[showContext ? context : null, agendaLabel].filter(Boolean).join(" · ")}
+                            </div>
                         )}
+                        <h3 className="line-clamp-3 text-base font-semibold leading-snug transition-colors duration-300 group-hover/row:text-orange-deep @lg:line-clamp-2 @lg:text-[17px]">
+                            {subjectTitle(subject, localize)}
+                        </h3>
+                    </div>
+
+                    {/* The description is capped near the 60–75 characters a line reads best at. */}
+                    <div className="col-span-2 mt-2 flex min-w-0 flex-col gap-2 @lg:col-span-1 @lg:col-start-2 @lg:mt-1 @lg:px-5 @lg:pb-4">
+                        {description && (
+                            <p className="line-clamp-2 max-w-[72ch] text-sm leading-relaxed text-foreground/75">
+                                {description}
+                            </p>
+                        )}
+
+                        {/* One line of facts: how long, how many spoke, which parties, then where. */}
+                        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                            {subject.withdrawn ? (
+                                <span className="italic">{getWithdrawnLabel(t, subject)}</span>
+                            ) : isPending ? (
+                                <span className="flex items-center gap-1.5 italic">
+                                    {rowNote === 'review' && <Clock className="h-3.5 w-3.5 shrink-0 text-yellow-600" aria-hidden />}
+                                    {tStage(`rows.${rowNote}`)}
+                                </span>
+                            ) : (
+                                <SubjectStatsRow stats={stats} minutesText={t("minutesCount", { count: stats.minutes })} />
+                            )}
+                            {locationText && <MetaItem icon={MapPin}>{locationText}</MetaItem>}
+                            {/* The meeting name is context too: on the meeting's own page the h1
+                                already says it, so N rows that repeat it say nothing. */}
+                            {showContext && <MetaItem icon={ScrollText}>{meetingDisplayName(meeting, locale, city.timezone)}</MetaItem>}
+                            {description && <AIGeneratedLabel className="@lg:ml-auto" />}
+                        </div>
                     </div>
                 </div>
             </div>

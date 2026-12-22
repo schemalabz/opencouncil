@@ -62,12 +62,12 @@ export default function ConsentChip() {
     return (
         <aside
             aria-label={t("title")}
-            className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:left-4 sm:max-w-sm z-50 rounded-xl border bg-background/90 backdrop-blur-sm shadow-lg p-4 animate-in slide-in-from-bottom-4 fade-in duration-500"
+            className="fixed bottom-2 inset-x-2 sm:bottom-4 sm:inset-x-auto sm:left-4 sm:max-w-sm z-50 rounded-2xl border bg-background/95 backdrop-blur-sm shadow-lg p-3 sm:p-4 animate-in slide-in-from-bottom-4 fade-in duration-500"
         >
             <div className="flex items-start gap-3">
-                <Cookie className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <div className="space-y-3">
-                    <p className="text-xs text-muted-foreground leading-relaxed">
+                <Cookie className="hidden sm:block h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <div className="w-full space-y-2.5 sm:space-y-3">
+                    <p className="text-xs text-muted-foreground leading-snug sm:leading-relaxed">
                         {t("message")}{" "}
                         <Link
                             href="/privacy"
@@ -77,13 +77,13 @@ export default function ConsentChip() {
                         </Link>
                     </p>
                     <div className="flex gap-2">
-                        <Button size="sm" className="h-7 px-3 text-xs" onClick={() => choose(true)}>
+                        <Button size="sm" className="h-9 flex-1 rounded-full px-3 text-xs sm:h-7 sm:flex-none" onClick={() => choose(true)}>
                             {t("accept")}
                         </Button>
                         <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 px-3 text-xs"
+                            className="h-9 flex-1 rounded-full px-3 text-xs sm:h-7 sm:flex-none"
                             onClick={() => choose(false)}
                         >
                             {t("decline")}

@@ -112,11 +112,12 @@ export default function MeetingPage() {
                 <HighlightCards subjects={subjects} />
 
                 {availableTopics.length > 0 && (
-                    <div className="max-w-4xl mx-auto mt-8">
+                    <div className="max-w-4xl mx-auto mt-2">
                         <TopicFilter
                             topics={availableTopics}
                             selectedTopicId={selectedTopicId}
                             onSelectTopic={setSelectedTopicId}
+                            className="items-start"
                         />
                     </div>
                 )}

@@ -728,7 +728,7 @@ export default function SearchPage() {
                     ) : state.isLoading || (query && state.resultsFor !== query) ? (
                         <div className="flex flex-col gap-4 mt-6">
                             {Array.from({ length: PAGE_SIZE }).map((_, i) => (
-                                <Skeleton key={i} className="h-[136px] w-full rounded-lg" />
+                                <Skeleton key={i} className="h-[190px] w-full rounded-2xl sm:h-[150px]" />
                             ))}
                         </div>
                     ) : !query ? (
