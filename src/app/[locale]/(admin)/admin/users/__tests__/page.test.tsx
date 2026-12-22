@@ -7,7 +7,6 @@ import UsersPage from '../page';
 // the dialogs are drawn by components that are not under test.
 jest.mock('@/components/admin/users/analytics-dashboard', () => ({ AnalyticsDashboard: () => null }));
 jest.mock('@/components/admin/users/user-stats', () => ({ UserStats: () => null }));
-jest.mock('@/components/admin/users/seed-users-dialog', () => ({ SeedUsersDialog: () => null }));
 jest.mock('@/components/admin/users/expandable-user-row', () => ({
     ExpandableUserRow: ({ user, onEdit }: { user: UserWithRelations; onEdit: (user: UserWithRelations) => void }) => (
         <tr><td><button onClick={() => onEdit(user)}>{user.email}</button></td></tr>

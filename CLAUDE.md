@@ -60,9 +60,11 @@ When you need to query the database directly (e.g. to find test data, verify sta
 ### Dev Authentication (manual & browser verification)
 
 To verify a change in a running app (e.g. during PR review) without the magic-link email round-trip:
-- **Dev login**: `POST /api/dev/quick-login` with `{ email }` sets a session cookie directly. Dev/preview only (gated by `DEV_TOOLS_ALLOWED`); the user must already exist.
-- **Test users**: predefined roles (superadmin, city/party/person admin, read-only) in `src/lib/dev/test-users.ts`. Seed them via `POST /api/dev/seed-test-users` or the QuickLogin dev bar. Pick the role the change requires.
-- **Seeding data**: follow the write-safety rules in [Direct Database Access](#direct-database-access) — never production; local/staging are fine.
+- **Dev login**: `POST /api/dev/quick-login` with `{ email }` sets a session cookie directly. Dev/preview only (gated by `DEV_TOOLS_ALLOWED`); the user must already exist. `TEST_USERS` in `src/lib/dev/test-users.ts` lists the emails of the test accounts, one for each common role. `seed setup` creates them, and `POST /api/dev/seed-test-users` adds the ones that are missing. See [Test Users](./docs/database-seeding.md#test-users).
+- **An account for a role**: the test accounts cover the common roles. For another role or scope, log in as the super admin test account. Then invite an email to the role and scope with `POST /api/admin/grants`, or on `/admin/team`. Use an `@example.com` address, because a new email gets an invite email. The grant is active at once, so `quick-login` with that email works.
+- **Data for a check**: prepare the data that the check needs.
+  - Add a fixture when each check of the feature needs the data and the seed artifact cannot supply it. The pull request of the feature adds the fixture, and the fixture stays. [Fixtures](./docs/database-seeding.md#fixtures) says how to write one.
+  - For state that only one check needs, use the app as a user does, or write SQL. Follow the write-safety rules in [Direct Database Access](#direct-database-access) — never production; local/staging are fine.
 
 ### Utility Scripts
 - `npm run lint` - Run ESLint
@@ -74,7 +76,7 @@ To verify a change in a running app (e.g. during PR review) without the magic-li
 
 PR previews run on a NixOS droplet (`ssh root@159.89.98.26`), managed by [nix-openclaw](https://github.com/schemalabz/nix-openclaw). Each PR gets:
 - **App**: `https://pr-N.opencouncil.dev` (port `3000 + N`)
-- **DB** (migration PRs): local PostgreSQL on port `5432 + N`, user/db both `opencouncil`, trust auth
+- **DB**: its own PostgreSQL on port `30000 + N`, user/db both `opencouncil`, trust auth
 
 `psql` is on the system PATH. For debugging, direct DB manipulation, and deployment details see [docs/guides/preview-deployments.md](./docs/guides/preview-deployments.md).
 

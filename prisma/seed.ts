@@ -5,11 +5,8 @@ import { env } from '@/env.mjs'
 import { CITY_DEFAULTS } from "@/lib/zod-schemas/city"
 import { CORE_PROCESSING_TASKS } from "@/lib/tasks/types"
 import { importBodyConventions, type BodyConventionsRecord } from "@/lib/db/bodyConventionsImport"
-import { ensureTestUsers } from "@/lib/db/testUsers"
-import { ensureSerbianFixture } from "@/lib/db/serbianFixture"
-import { ensureRegionFixture } from "@/lib/db/regionFixture"
+import { ensureFixtures } from "@/lib/db/fixtures"
 import { defaultTierOf } from "@/lib/utils/bodyTier"
-// Imported, not read from disk: the preview runs a bundle of this file with no fixtures/ beside it.
 import bodyConventions from "../fixtures/body-conventions.json"
 
 const prisma = new PrismaClient()
@@ -81,10 +78,10 @@ const SEED_DATA_URL = env.SEED_DATA_URL
 const SEED_DATA_PATH = env.SEED_DATA_PATH
 
 /**
- * Create development test users with proper permissions
+ * The fixtures that the seed data cannot carry (see src/lib/db/fixtures.ts), then a line per test account
  */
-async function createTestUsers() {
-  for (const user of await ensureTestUsers(prisma)) {
+async function putFixtures() {
+  for (const user of await ensureFixtures(prisma, console.log)) {
     console.log(`Test user ${user.email}: ${user.administers.length} admin rights`)
   }
 }
@@ -237,9 +234,8 @@ async function main() {
     if (existingCities.length === seedData.cities.length &&
       existingMeetings.length === seedData.meetings.length) {
       console.log('Database already contains all seed data. Skipping seeding...')
-      // The review fixtures are not part of the dump — keep them in sync anyway.
-      await ensureSerbianFixture(prisma, console.log)
-      await ensureRegionFixture(prisma, console.log)
+      // The fixtures are not part of the dump — keep them in sync anyway.
+      await putFixtures()
       return
     }
 
@@ -272,11 +268,8 @@ async function main() {
     // Seed consultations
     await seedConsultations()
 
-    // Review fixtures (not in the production dump): the Serbian city, then the region
-    await ensureSerbianFixture(prisma, console.log)
-    await ensureRegionFixture(prisma, console.log)
-
-    await createTestUsers()
+    // The fixtures (not in the production dump), the test accounts last
+    await putFixtures()
 
     printSeedingSummary()
     console.log('Database has been seeded!')
@@ -289,9 +282,8 @@ async function main() {
 /**
  * Timestamp of the newest local Prisma migration (directories are named
  * `YYYYMMDDHHMMSS_name`, stamped in UTC), or null if none can be determined.
- * Resolved from the working directory rather than `__dirname`, which does not
- * exist when the preview deployment runs the esbuild ESM bundle of this script;
- * both `prisma db seed` and the preview runner execute from the project root.
+ * Resolved from the working directory: `prisma db seed` and `prisma migrate
+ * reset` run this script from the project root.
  */
 function latestMigrationDate(): Date | null {
   const migrationsDir = path.resolve(process.cwd(), 'prisma', 'migrations')
@@ -376,7 +368,6 @@ async function downloadSeedData() {
   let data: any
   try {
     // Dynamic import to avoid bundling axios in production builds
-    // (preview deployments pre-download the seed data with curl)
     const axios = (await import('axios')).default
     const response = await axios.get(SEED_DATA_URL)
     data = response.data
@@ -436,12 +427,12 @@ async function seedTopics(topics: any[]) {
  * A dumped city's visibility, as the current CityStatus.
  *
  * The dump lives in a separate, gitignored repo (schemalabz/opencouncil-seed-data)
- * and lags this schema — and PR preview databases are seeded from it — so this has
+ * and lags this schema, so this has
  * to read both shapes:
  *   legacy:  { status: 'pending' | 'unlisted' | 'listed', officialSupport: boolean }
  *   current: { status: 'pending' | 'demo' | 'supported' }
  *
- * Legacy rows follow the production backfill exactly, so a preview database ends
+ * Legacy rows follow the production backfill exactly, so a seeded database ends
  * up with the same cities visible as production. Only the new values match
  * positively; everything else — including a legacy `'listed'` or `'unlisted'` —
  * falls through to `officialSupport`, which is safe because the column is gone

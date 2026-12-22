@@ -27,9 +27,8 @@ const OUTLINE: GeoJSON.MultiPolygon = {
 /**
  * Region review fixture (#993): a small dataset for a region, which is a
  * `City` row with `authorityType = region`. The seed artifact carries no
- * region, so `seed setup`, `seed reset` and `seed fixtures` add this one to a
- * local database, and prisma/seed.ts adds it to a preview. All rows use fixed
- * `seed-region-*` ids and upserts, so a second run changes nothing.
+ * region, so `ensureFixtures` (src/lib/db/fixtures.ts) adds this one. All rows
+ * use fixed `seed-region-*` ids and upserts, so a second run adds no rows.
  *
  * The status is `pending`, as for the first real region: the pages open by
  * their link, and the region is not in the sitemap, on the landing map or in
