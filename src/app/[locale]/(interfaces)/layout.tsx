@@ -16,7 +16,9 @@ export default async function Layout({
   return (
     <div className="min-h-screen">
       <Header path={[]} noContainer={true} showExplain={hasExplainPage(realm)} />
-      <main id="main-content" className="min-h-[70vh]">
+      {/* A full screen, so that the footer starts below the fold and the results
+          do not push it down when they load (CLS). */}
+      <main id="main-content" className="min-h-screen">
         {children}
       </main>
       {/* This group holds only /search, so the note belongs to every page in it.
