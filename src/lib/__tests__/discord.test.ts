@@ -27,6 +27,7 @@ import {
     sendPollDecisionsBatchCompletedAlert,
     sendUserOnboardedAdminAlert,
     sendLivestreamMatcherFailingAlert,
+    sendLivestreamMultipleMeetingsAlert,
 } from '../discord';
 import { sendErrorAdminAlert } from '../discord-core';
 
@@ -144,6 +145,31 @@ describe('livestream matcher failing alert', () => {
         expect(embed.title).toContain('- 12 meetings');
         expect(embed.fields).toHaveLength(11);
         expect(embed.fields[10]).toMatchObject({ name: 'More meetings', value: '2 more meetings are not listed.' });
+    });
+});
+
+describe('shared livestream alert', () => {
+    const data = { cityId: 'rennes', cityName: 'Rennes', channelUrl: 'https://www.youtube.com/@rennes', reasoning: 'one stream' };
+    const meeting = (meetingId: string) => ({ meetingId, meetingName: `Conseil ${meetingId}` });
+
+    it('links every sitting of the day and the video', async () => {
+        await sendLivestreamMultipleMeetingsAlert({
+            ...data,
+            video: { url: 'https://www.youtube.com/watch?v=v1', title: 'Conseil municipal' },
+            meetings: [meeting('cm-1'), meeting('cm-2')],
+        });
+        const embed = postedEmbed();
+        expect(embed.description).toContain('2 meetings on one day');
+        expect(postedLinks()).toEqual([
+            'https://opencouncil.fr/rennes/cm-1/admin',
+            'https://opencouncil.fr/rennes/cm-2/admin',
+            'https://www.youtube.com/watch?v=v1',
+        ]);
+    });
+
+    it('describes a video whose title names several meetings, for a body with one sitting', async () => {
+        await sendLivestreamMultipleMeetingsAlert({ ...data, meetings: [meeting('cm-1')] });
+        expect(postedEmbed().description).toContain('more than one meeting');
     });
 });
 
