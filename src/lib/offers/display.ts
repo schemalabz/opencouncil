@@ -20,6 +20,9 @@ import { AUTHORITY_FORMS_EL, authorityNounEl } from '@/lib/utils/authority';
 
 export type OfferGrammar = {
     isRegion: boolean;
+    authorityType: AuthorityType;
+    /** "ο δήμος" / "η περιφέρεια" */
+    nominative: string;
     /** "τον" / "την" — για τον Δήμο Χ, για την Περιφέρεια Ψ */
     articleAcc: string;
     /** "το" / "την" — Έκπτωση για το Δήμο Χ */
@@ -46,6 +49,8 @@ export function offerGrammar(offer: Offer): OfferGrammar {
     const forms = AUTHORITY_FORMS_EL[authorityType];
     return {
         isRegion,
+        authorityType,
+        nominative: authorityNounEl(authorityType, 'nominative'),
         articleAcc: forms.article.accusative,
         // The offer documents write "για το Δήμο", the older spelling of the article.
         accusative: isRegion ? forms.article.accusative : 'το',

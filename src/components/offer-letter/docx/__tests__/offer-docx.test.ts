@@ -4,7 +4,7 @@ import type { Offer } from '@prisma/client';
 import { buildTechnicalDescriptionDoc } from '../TechnicalDescriptionDocx';
 import { buildFinancialOfferDoc } from '../FinancialOfferDocx';
 import { buildTechnicalOfferDoc } from '../TechnicalOfferDocx';
-import { CONTENT_WIDTH, FONT, PAGE_MARGIN, PAGE_WIDTH } from '../shared';
+import { CONTENT_WIDTH, FONT, PAGE_MARGIN, PAGE_WIDTH, recipientGenitive } from '../shared';
 import { docxPart } from '../../../../../tests/helpers/docx';
 
 const offer = {
@@ -133,6 +133,58 @@ describe('budget table', () => {
         expect(grid).toHaveLength(7);
         expect(grid.reduce((sum, width) => sum + width, 0)).toBe(CONTENT_WIDTH);
         expect(document).toContain('<w:tblLayout w:type="fixed"/>');
+    });
+});
+
+// An offer has no city: the kind of the recipient comes from its name (#994).
+describe('an offer to a region', () => {
+    const regionOffer = { ...offer, recipientName: 'Περιφέρεια Αττικής' } as Offer;
+    const MUNICIPAL_WORD = /δήμ|δημοτ|δημότ/i;
+    // Each variant reaches the text of one more branch of the description.
+    const variants: [string, Partial<Offer>][] = [
+        ['every service', {}],
+        ['no equipment rental', { equipmentRentalPrice: 0, equipmentRentalName: null, equipmentRentalDescription: null }],
+        ['no physical presence', { physicalPresenceHours: 0 }],
+    ];
+
+    it.each(variants)('has no municipal word in a document, with %s', async (_name, patch) => {
+        const variant = { ...regionOffer, ...patch } as Offer;
+        const built = [
+            buildTechnicalDescriptionDoc(variant),
+            await buildFinancialOfferDoc(variant, params),
+            await buildTechnicalOfferDoc(variant, params),
+        ];
+
+        for (const doc of built) {
+            const text = (await parts(doc)).document.replace(/<[^>]+>/g, ' ');
+            expect(text).not.toMatch(MUNICIPAL_WORD);
+        }
+    });
+
+    it('names the region and its bodies in the technical description', async () => {
+        const { document } = await parts(buildTechnicalDescriptionDoc(regionOffer));
+
+        expect(document).toContain('Συλλογικών Οργάνων της περιφέρειας (Περιφερειακό Συμβούλιο, Περιφερειακή Επιτροπή');
+        expect(document).toContain('η περιφέρεια ως Υπεύθυνος Επεξεργασίας');
+        expect(document).toContain('Υπογράψει με την περιφέρεια Σύμβαση');
+        expect(document).toContain('Προσωποποιημένες ενημερώσεις πολιτών');
+    });
+
+    it('keeps the text of the technical description for a municipality', async () => {
+        const { document } = await parts(buildTechnicalDescriptionDoc(offer));
+
+        expect(document).toContain('Συλλογικών Οργάνων του δήμου (Δημοτικό Συμβούλιο, Δημοτική Επιτροπή, Συμβούλια Δημοτικών Κοινοτήτων');
+        expect(document).toContain('Αρχείο mp4 διαθέσιμο στο δήμο');
+        expect(document).toContain('ο δήμος ως Υπεύθυνος Επεξεργασίας');
+        expect(document).toContain('Υπογράψει με το δήμο Σύμβαση');
+        expect(document).toContain('αφορούν τον κάθε δημότη ξεχωριστά');
+        expect(document).toContain('για θέματα της δημοτικής ατζέντας');
+    });
+
+    it('puts the name of the recipient in the genitive', () => {
+        expect(recipientGenitive('Δήμο Χανίων')).toBe('Δήμου Χανίων');
+        expect(recipientGenitive('Περιφέρεια Αττικής')).toBe('Περιφέρειας Αττικής');
+        expect(recipientGenitive('Σύνδεσμο Δήμων')).toBe('Σύνδεσμο Δήμων');
     });
 });
 

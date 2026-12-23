@@ -7,6 +7,8 @@ describe('the grammar of an offer', () => {
     it('gives the forms of a municipality', () => {
         expect(offerGrammar(offerTo('Δήμος Χανίων'))).toEqual({
             isRegion: false,
+            authorityType: 'municipality',
+            nominative: 'ο δήμος',
             articleAcc: 'τον',
             accusative: 'το',
             def: 'τον δήμο',
@@ -20,6 +22,8 @@ describe('the grammar of an offer', () => {
     it('gives the forms of a region to a recipient that is a region', () => {
         expect(offerGrammar(offerTo('Περιφέρεια Αττικής'))).toEqual({
             isRegion: true,
+            authorityType: 'region',
+            nominative: 'η περιφέρεια',
             articleAcc: 'την',
             accusative: 'την',
             def: 'την περιφέρεια',
