@@ -405,15 +405,15 @@ export function formatRollCallOffice(office: MinutesRollCallOffice): string {
 }
 
 /**
- * The parenthesis after a member's name in the minutes' lists: «αναπλ. μέλος»
- * for a substitute, the office of an absent president, then the party, with
- * «Επικεφαλής» for its head outside the minutes of a committee (`partyLabel`).
+ * The parenthesis after a member's name in the attendance table of a committee
+ * (#1058): «αναπλ. μέλος» for a substitute, and the office of an absent
+ * president. The table prints no party. The member list of a council prints
+ * the party (`partyLabel`), and has no such note.
  */
-export function formatRollCallMemberLabel({ member, isSubstitute, office }: MinutesRollCallMember): string | null {
+export function formatRollCallMemberNote({ isSubstitute, office }: MinutesRollCallMember): string | null {
     const labels: string[] = [];
     if (isSubstitute) labels.push('αναπλ. μέλος');
     if (office) labels.push(formatRollCallOffice(office));
-    if (member.partyLabel) labels.push(member.partyLabel);
     return labels.length > 0 ? labels.join(', ') : null;
 }
 

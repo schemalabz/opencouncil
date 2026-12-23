@@ -35,6 +35,37 @@ describe('MinutesPreviewContent roll call', () => {
     });
 });
 
+/** The attendance of a committee is the table that the DOCX prints (#1058). */
+describe('MinutesPreviewContent attendance table of a committee', () => {
+    const cellLines = (cell: HTMLElement) => [...cell.querySelectorAll('p')].map(p => p.textContent);
+
+    it('draws one table: the present members on the left, the absent members on the right, and no party', () => {
+        const { container } = render(<MinutesPreviewContent data={committeeWithSubstitute()} />);
+        expect(screen.getAllByRole('columnheader').map(th => th.textContent)).toEqual(['Παρόντες (4)', 'Απόντες (1)']);
+        expect(screen.getAllByRole('cell').map(cellLines)).toEqual([
+            ['Μαλτέζος Ιωάννης', 'Πετσέλης Χρήστος', 'Λιόλιος Αντώνης', 'Δημάκης Γιώργος (αναπλ. μέλος)'],
+            ['Κολεβέντης Φώτιος'],
+        ]);
+        expect(container.textContent).not.toMatch(/ΠΑΡΟΝΤΑ ΜΕΛΗ|ΑΠΟΝΤΑ ΜΕΛΗ|Άργος Πρώτα|Νέα Πνοή/);
+    });
+
+    it('keeps the two columns when no member is absent', () => {
+        const data = committeeWithSubstitute();
+        data.absentMembers = [];
+        render(<MinutesPreviewContent data={data} />);
+        expect(screen.getAllByRole('columnheader').map(th => th.textContent)).toEqual(['Παρόντες (5)', 'Απόντες (0)']);
+        expect(cellLines(screen.getAllByRole('cell')[1])).toEqual([]);
+    });
+
+    it('draws no table for a committee meeting with no attendance, as the DOCX', () => {
+        const data = committeeWithSubstitute();
+        data.absentMembers = null;
+        render(<MinutesPreviewContent data={data} />);
+        expect(screen.queryByRole('table')).toBeNull();
+        expect(screen.getByText('ΠΡΟΕΔΡΟΣ:').parentElement!.textContent).toBe('ΠΡΟΕΔΡΟΣ: Μαλτέζος Ιωάννης (ΔΗΜΑΡΧΟΣ)');
+    });
+});
+
 describe('MinutesPreviewContent vote result from the phrase', () => {
     const member = (personId: string, name: string): MinutesMember =>
         ({ personId, name, party: null, partyLabel: null });
