@@ -27,7 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "@/hooks/use-toast"
 import { saveDocumentTemplate, type TemplateRefusal } from "@/lib/actions/documentTemplates"
 import type { PreviewCity } from "@/lib/db/types"
-import { neededBlocks, type BlockDescriptor, type Label as BlockLabel } from "@/lib/documents/block"
+import { labelText, neededBlocks, type BlockDescriptor, type Label as BlockLabel } from "@/lib/documents/block"
 import { LAYOUT_NAMES } from "@/lib/documents/layouts"
 import type { DocumentTemplate } from "@/lib/documents/templates"
 import { MAX_TEMPLATE_BLOCKS, type DocumentTemplateInput } from "@/lib/zod-schemas/documentTemplate"
@@ -169,7 +169,7 @@ export function TemplateEditor({ template, catalog, cities, onClose, onSaved }: 
 }) {
     const t = useTranslations("admin.documentTemplates")
     const locale = useLocale()
-    const nameOf: NameOf = label => locale === "el" ? label.el : label.en
+    const nameOf: NameOf = label => labelText(label, locale)
     const descriptorOf = (type: string) => catalog.find(entry => entry.type === type)
     /** The name of a block for the person. The type itself, for a type that the platform has no more. */
     const blockName = (type: string) => {
