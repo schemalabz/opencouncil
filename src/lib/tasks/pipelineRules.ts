@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/db/prisma';
-import type { MeetingTaskType } from './types';
+import { FINISHED_TASK_STATUSES, type MeetingTaskType } from './types';
 
 /**
  * Steps that must not run at the same time on one meeting. A transcribe
@@ -40,7 +40,7 @@ export async function findConflictingTask(
             cityId,
             councilMeetingId,
             type: { in: [...blockers] },
-            status: { notIn: ['succeeded', 'failed'] },
+            status: { notIn: FINISHED_TASK_STATUSES },
             responseBody: null,
         },
         select: { id: true, type: true },

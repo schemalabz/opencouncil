@@ -2,7 +2,7 @@
 import { getAdminRealms, hasRight, isUserAuthorizedToEdit, withRight, withUserAuthorizedToEdit } from "../auth";
 import prisma from "./prisma";
 import { Prisma, Realm, TaskStatus } from '@prisma/client';
-import { CORE_PROCESSING_TASKS, MeetingTaskType, SUPERADMIN_TASK_TYPES, TASK_CONFIG, taskScope, taskTypesSatisfying } from "@/lib/tasks/types";
+import { CORE_PROCESSING_TASKS, FINISHED_TASK_STATUSES, MeetingTaskType, SUPERADMIN_TASK_TYPES, TASK_CONFIG, taskScope, taskTypesSatisfying } from "@/lib/tasks/types";
 import { getHighlightPermissions } from "./highlights";
 import { findVoiceprintTasks } from "./voiceprintTasks";
 import { redactTaskBody } from "@/lib/tasks/redactTaskBody";
@@ -36,7 +36,7 @@ export async function getActiveTasks(): Promise<TaskStatus[]> {
     const realms = await getAdminRealms();
     return prisma.taskStatus.findMany({
         where: {
-            status: { notIn: ['succeeded', 'failed'] },
+            status: { notIn: FINISHED_TASK_STATUSES },
             ...tasksInRealms(realms),
         },
         orderBy: { updatedAt: 'desc' },
@@ -49,7 +49,7 @@ export async function getRecentTasks(offset: number = 0): Promise<{ tasks: TaskS
     const realms = await getAdminRealms();
     const tasks = await prisma.taskStatus.findMany({
         where: {
-            status: { in: ['succeeded', 'failed'] },
+            status: { in: FINISHED_TASK_STATUSES },
             ...tasksInRealms(realms),
         },
         orderBy: { updatedAt: 'desc' },

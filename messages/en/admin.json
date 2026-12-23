@@ -34,6 +34,7 @@
     "pending": "Pending",
     "succeeded": "Succeeded",
     "failed": "Failed",
+    "cancelled": "Cancelled",
     "unknownError": "Unknown error",
     "deleteDialog": {
       "title": "Delete task?",

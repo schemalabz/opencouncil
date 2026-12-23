@@ -37,6 +37,7 @@ import { diavgeiaAda } from "@/lib/zod-schemas/primitives";
 import { MAX_LOOKUP_ADAS } from "./startableTasks";
 import { BadRequestError, ForbiddenError, NotFoundError } from "@/lib/api/errors";
 import { sendReadyDocuments } from "@/lib/documents/automatic";
+import { FINISHED_TASK_STATUSES, isTaskFinished } from '@/lib/tasks/types';
 
 /** A manual poll either starts, or finds one already running for the meeting. */
 export type PollStart =
@@ -541,7 +542,7 @@ export async function requestPollDecisionForSubject(subjectId: string, client: s
             councilMeetingId: subject.councilMeetingId,
             cityId: subject.cityId,
             type: 'pollDecisions',
-            status: { notIn: ['failed', 'succeeded'] },
+            status: { notIn: FINISHED_TASK_STATUSES },
         },
     });
 
@@ -779,7 +780,7 @@ export async function checkBatchCompletionAndAlert(
     // Note: if two tasks complete nearly simultaneously, both may see allTerminal=true
     // and send a duplicate alert. This is a benign race — Discord duplicates are
     // preferable to missing alerts, and the window is very small in practice.
-    const allTerminal = siblingTasks.every(t => t.status === 'succeeded' || t.status === 'failed');
+    const allTerminal = siblingTasks.every(t => isTaskFinished(t.status));
     if (!allTerminal) {
         return; // Not all done yet — a later completion will trigger the summary
     }
@@ -800,6 +801,8 @@ export async function checkBatchCompletionAndAlert(
     for (const sibling of siblingTasks) {
         const cityId = sibling.cityId;
         const meetingId = sibling.councilMeetingId ?? 'unknown';
+
+        if (sibling.status === 'cancelled') continue;
 
         if (sibling.status === 'failed') {
             failedCount++;
@@ -873,6 +876,8 @@ export async function checkBatchCompletionAndAlert(
             status: 'succeeded',
         });
     }
+
+    if (meetingBreakdown.length === 0) return; // Every task of the batch was cancelled
 
     sendPollDecisionsBatchCompletedAlert({
         succeededCount,
