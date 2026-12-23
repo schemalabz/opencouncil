@@ -37,3 +37,8 @@ export const CITY_REALM_ADMIN_KEYS = ['status', 'language'] as const satisfies R
 
 /** The realm names the tenant: only a superadmin moves a city to another one. */
 export const CITY_SUPERADMIN_KEYS = ['realm'] as const satisfies ReadonlyArray<keyof City>;
+
+/** A city with the kind of authority that it is: what the search needs to tell a region from a municipality. */
+export const cityAuthoritySelect = { id: true, authorityType: true } satisfies Prisma.CitySelect;
+
+export type CityAuthority = Prisma.CityGetPayload<{ select: typeof cityAuthoritySelect }>;

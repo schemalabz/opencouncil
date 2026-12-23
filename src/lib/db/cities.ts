@@ -427,10 +427,12 @@ export async function getAllCitiesMinimal(realm?: Realm): Promise<CityMinimalWit
 }
 
 /**
- * The subset of `cityIds` that belongs to `realm`, in no particular order. The
- * one way to cap a caller-supplied city filter to a realm: an id from another
- * realm (or an id that does not exist) drops out, so the filter narrows the
- * query instead of reaching across the tenant boundary.
+ * The subset of `cityIds` that belongs to `realm`, in no particular order. It
+ * caps a caller-supplied city filter to a realm: an id from another realm (or
+ * an id that does not exist) drops out, so the filter narrows the query
+ * instead of reaching across the tenant boundary. The search needs the kind of
+ * each city too, and uses `getCityAuthoritiesInRealm` (cityAuthority.ts), which
+ * applies the same cap.
  */
 export async function filterCityIdsByRealm(cityIds: string[], realm: Realm): Promise<string[]> {
     if (cityIds.length === 0) return [];

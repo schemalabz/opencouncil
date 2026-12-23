@@ -13,7 +13,9 @@ import { extractFilters, processFilters, NO_EXTRACTED_FILTERS, SearchBudgetSpent
 import { sendErrorAdminAlert } from '@/lib/discord-core';
 import { executeElasticsearchWithRetry } from './retry';
 import { partitionHits, reportOrphanedHits, type EsHit } from './hits';
-import { getCities, getListedCitiesCached, filterCityIdsByRealm } from '@/lib/db/cities';
+import { getCities, getListedCitiesCached } from '@/lib/db/cities';
+import { getCityAuthoritiesInRealm } from '@/lib/db/cityAuthority';
+import type { CityAuthority } from '@/lib/db/types';
 import { getSecondaryBodyIdsCached } from '@/lib/db/administrativeBodies';
 import { logSearchQuery } from '@/lib/db/searchQueries';
 import { createCache } from '@/lib/cache/index';
@@ -238,9 +240,12 @@ export async function searchSubjectsInRealm(
         // index's `city_realm` field so it holds for documents indexed before
         // that field existed.
         const hasExplicitCityFilter = Boolean(request.cityIds?.length);
-        const cityIds = request.cityIds?.length
-            ? await filterCityIdsByRealm(request.cityIds, realm)
-            : (await getCities({}, realm)).map(city => city.id);
+        // Each city keeps its kind of authority: a region is no candidate
+        // for the place lookups of processFilters.
+        const cities: CityAuthority[] = request.cityIds?.length
+            ? await getCityAuthoritiesInRealm(request.cityIds, realm)
+            : (await getCities({}, realm)).map(({ id, authorityType }) => ({ id, authorityType }));
+        const cityIds = cities.map(city => city.id);
 
         // Every candidate city was filtered out (or the realm has none), so
         // nothing can match. Returning early matters: an empty list means "no
@@ -300,7 +305,7 @@ export async function searchSubjectsInRealm(
         };
         if (derivingFilters) {
             try {
-                processedFilters = await processFilters(extractedFilters, realm, cityIds);
+                processedFilters = await processFilters(extractedFilters, realm, cities);
             } catch (error) {
                 console.error('[Search] Filter processing failed, continuing without processed filters:', error);
             }
@@ -317,7 +322,7 @@ export async function searchSubjectsInRealm(
         // leave nothing, so it is ignored. A period read from the text still
         // applies.
         const extractedCityIds = !hasExplicitCityFilter && !request.location && processedFilters.cityIds?.length
-            ? await filterCityIdsByRealm(processedFilters.cityIds, realm)
+            ? (await getCityAuthoritiesInRealm(processedFilters.cityIds, realm)).map(city => city.id)
             : [];
 
         // Merge with explicit filters. A calendar day of the range is a day

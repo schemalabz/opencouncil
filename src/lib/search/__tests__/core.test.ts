@@ -24,8 +24,8 @@ jest.mock('@/lib/cache/index', () => ({
 jest.mock('@/lib/db/cities', () => ({
     getCities: jest.fn(),
     getListedCitiesCached: jest.fn(),
-    filterCityIdsByRealm: jest.fn(),
 }));
+jest.mock('@/lib/db/cityAuthority', () => ({ getCityAuthoritiesInRealm: jest.fn() }));
 jest.mock('@/lib/db/cityTimezone', () => ({ getCityTimezone: jest.fn() }));
 jest.mock('@/lib/db/administrativeBodies', () => ({ getSecondaryBodyIdsCached: jest.fn() }));
 jest.mock('../filters', () => ({
@@ -46,7 +46,8 @@ import { format } from 'node:util';
 import { Client } from '@elastic/elasticsearch';
 import { resetIndexProfileCache } from '../profile';
 import prisma from '@/lib/db/prisma';
-import { getCities, getListedCitiesCached, filterCityIdsByRealm } from '@/lib/db/cities';
+import { getCities, getListedCitiesCached } from '@/lib/db/cities';
+import { getCityAuthoritiesInRealm } from '@/lib/db/cityAuthority';
 import { sendErrorAdminAlert } from '@/lib/discord-core';
 import { logSearchQuery } from '@/lib/db/searchQueries';
 import { extractFilters, processFilters, NO_EXTRACTED_FILTERS, SearchBudgetSpentError } from '../filters';
@@ -67,9 +68,11 @@ const getCitiesMock = getCities as jest.MockedFunction<typeof getCities>;
 const getListedCitiesCachedMock = getListedCitiesCached as jest.MockedFunction<typeof getListedCitiesCached>;
 const sendErrorAdminAlertMock = sendErrorAdminAlert as jest.MockedFunction<typeof sendErrorAdminAlert>;
 const logSearchQueryMock = logSearchQuery as jest.MockedFunction<typeof logSearchQuery>;
-const filterCityIdsByRealmMock = filterCityIdsByRealm as jest.MockedFunction<typeof filterCityIdsByRealm>;
+const getCityAuthoritiesInRealmMock = getCityAuthoritiesInRealm as jest.MockedFunction<typeof getCityAuthoritiesInRealm>;
 
 const REALM_CITIES = ['athens', 'chania', 'argos'];
+/** The cities of the realm as the database gives them: each with its kind of authority. */
+const REALM_CITY_ROWS = REALM_CITIES.map(id => ({ id, authorityType: 'municipality' as const }));
 const SECONDARY_IDS = ['youth-athens'];
 const getSecondaryBodyIdsCachedMock = getSecondaryBodyIdsCached as jest.MockedFunction<typeof getSecondaryBodyIdsCached>;
 
@@ -94,11 +97,11 @@ beforeEach(() => {
     resetIndexProfileCache();
     esGetMappingMock.mockResolvedValue(mappingOf('subjects-test', '.jina-embeddings-v5-text-small'));
     esSearchMock.mockResolvedValue({ hits: { total: { value: 0, relation: 'eq' }, hits: [] }, took: 1 });
-    getCitiesMock.mockResolvedValue(REALM_CITIES.map(id => ({ id })) as never);
-    getListedCitiesCachedMock.mockResolvedValue(REALM_CITIES.map(id => ({ id })) as never);
+    getCitiesMock.mockResolvedValue(REALM_CITY_ROWS as never);
+    getListedCitiesCachedMock.mockResolvedValue(REALM_CITY_ROWS as never);
     getSecondaryBodyIdsCachedMock.mockResolvedValue(SECONDARY_IDS);
     // Every candidate id is inside the realm unless a case says otherwise.
-    filterCityIdsByRealmMock.mockImplementation(async (ids: string[]) => ids.filter(id => REALM_CITIES.includes(id)));
+    getCityAuthoritiesInRealmMock.mockImplementation(async (ids: string[]) => REALM_CITY_ROWS.filter(city => ids.includes(city.id)));
     findManyMock.mockResolvedValue([]);
     extractFiltersMock.mockResolvedValue(NO_EXTRACTED_FILTERS);
     processFiltersMock.mockResolvedValue({ cityIds: undefined, dateRange: undefined, locations: undefined });
@@ -110,6 +113,17 @@ describe('searchInRealm — deriving filters from the query text', () => {
 
         expect(extractFiltersMock).toHaveBeenCalledWith('ανακύκλωση', 'greece', undefined);
         expect(processFiltersMock).toHaveBeenCalled();
+    });
+
+    // processFilters keeps a region out of the place lookups, so it needs
+    // the kind of each city that the search covers, not the id alone.
+    it('hands the processing the cities with their kind of authority', async () => {
+        const rows = [{ id: 'athens', authorityType: 'municipality' as const }, { id: 'attica', authorityType: 'region' as const }];
+        getCitiesMock.mockResolvedValue(rows.map(row => ({ ...row, name: row.id })) as never);
+
+        await searchInRealm({ query: 'ανακύκλωση' }, 'greece');
+
+        expect(processFiltersMock).toHaveBeenCalledWith(NO_EXTRACTED_FILTERS, 'greece', rows);
     });
 
     // The cap of the client is claimed where the reading is paid, on a cache

@@ -7,8 +7,8 @@ jest.mock('@/lib/ai', () => ({ aiChat: jest.fn() }));
 jest.mock('@/lib/db/cities', () => ({
     getCities: jest.fn().mockResolvedValue([]),
     getCity: jest.fn(),
-    filterCityIdsByRealm: jest.fn(),
 }));
+jest.mock('@/lib/db/cityAuthority', () => ({ getCityAuthoritiesInRealm: jest.fn() }));
 jest.mock('@/lib/google/geo', () => ({
     placeAutocomplete: jest.fn(),
     placeDetails: jest.fn(),
@@ -38,6 +38,7 @@ const suggestionsMock = placeAutocomplete as jest.MockedFunction<typeof placeAut
 const detailsMock = placeDetails as jest.MockedFunction<typeof placeDetails>;
 const spent = { ok: false, cap: { name: 'all', key: 'k', max: 1, windowMs: 1 }, retryAfterMs: 1000 };
 const budgetsClaimed = () => mockBudget.mock.calls.map(([budget]) => budget);
+const cities = (...ids: string[]) => ids.map(id => ({ id, authorityType: 'municipality' as const }));
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -91,8 +92,8 @@ describe('processFilters with a cache that keeps', () => {
     const withLocation = { ...NO_EXTRACTED_FILTERS, locationName: 'Πλατεία Συντάγματος' };
 
     it('counts the first lookup of a place in a municipality only', async () => {
-        const first = await processFilters(withLocation, 'greece', ['athens']);
-        const again = await processFilters({ ...withLocation, locationName: ' πλατεία  συντάγματος' }, 'greece', ['athens']);
+        const first = await processFilters(withLocation, 'greece', cities('athens'));
+        const again = await processFilters({ ...withLocation, locationName: ' πλατεία  συντάγματος' }, 'greece', cities('athens'));
 
         expect(again.locations).toEqual(first.locations);
         expect(budgetsClaimed()).toEqual(['search-geocode']);
@@ -103,8 +104,8 @@ describe('processFilters with a cache that keeps', () => {
     it('keeps no refusal of the budget of search: the place is looked up when the window ends', async () => {
         mockBudget.mockResolvedValueOnce(spent);
 
-        expect((await processFilters(withLocation, 'greece', ['athens'])).locations).toBeUndefined();
-        expect((await processFilters(withLocation, 'greece', ['athens'])).locations).toEqual([
+        expect((await processFilters(withLocation, 'greece', cities('athens'))).locations).toBeUndefined();
+        expect((await processFilters(withLocation, 'greece', cities('athens'))).locations).toEqual([
             { point: { lat: 37.9, lng: 23.7 }, radiusMeters: 2000 },
         ]);
     });
