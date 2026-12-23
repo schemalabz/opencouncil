@@ -126,12 +126,12 @@ export interface MinutesRollCall {
         printedNote: string | null;
     } | null;
     /**
-     * Committee: the ΠΑΡΟΝΤΑ ΜΕΛΗ list, substitutes after their party. Council:
+     * Committee: the «Παρόντες» column, substitutes after their party. Council:
      * the members of the ΣΥΝΘΕΣΗ who are not absent.
      */
     present: MinutesRollCallMember[];
     /**
-     * Committee: the ΑΠΟΝΤΑ ΜΕΛΗ list. Council: the «απουσίαζαν οι» sentence,
+     * Committee: the «Απόντες» column. Council: the «απουσίαζαν οι» sentence,
      * which leaves out an absent president whose own line says they were absent.
      * An absent president whose line names who presided is in the list, with
      * `office` set.

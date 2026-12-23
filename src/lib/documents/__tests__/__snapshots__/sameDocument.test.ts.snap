@@ -3154,9 +3154,38 @@ exports[`the minutes print the same body of a committee the mayor presides 1`] =
 <w:t xml:space="preserve">Μαλτέζος Ιωάννης (ΔΗΜΑΡΧΟΣ)</w:t>
 </w:r>
 </w:p>
+<w:tbl>
+<w:tblPr>
+<w:tblW w:type="dxa" w:w="9000"/>
+<w:tblBorders>
+<w:top w:val="single" w:color="auto" w:sz="4"/>
+<w:left w:val="single" w:color="auto" w:sz="4"/>
+<w:bottom w:val="single" w:color="auto" w:sz="4"/>
+<w:right w:val="single" w:color="auto" w:sz="4"/>
+<w:insideH w:val="single" w:color="auto" w:sz="4"/>
+<w:insideV w:val="single" w:color="auto" w:sz="4"/>
+</w:tblBorders>
+<w:tblLayout w:type="fixed"/>
+<w:tblCellMar>
+<w:left w:type="dxa" w:w="100"/>
+<w:right w:type="dxa" w:w="100"/>
+</w:tblCellMar>
+</w:tblPr>
+<w:tblGrid>
+<w:gridCol w:w="4500"/>
+<w:gridCol w:w="4500"/>
+</w:tblGrid>
+<w:tr>
+<w:trPr>
+<w:tblHeader/>
+</w:trPr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="4500"/>
+</w:tcPr>
 <w:p>
 <w:pPr>
-<w:spacing w:after="80" w:before="200"/>
+<w:spacing w:after="60" w:before="60"/>
 </w:pPr>
 <w:r>
 <w:rPr>
@@ -3165,16 +3194,37 @@ exports[`the minutes print the same body of a committee the mayor presides 1`] =
 <w:sz w:val="22"/>
 <w:szCs w:val="22"/>
 </w:rPr>
-<w:t xml:space="preserve">ΠΑΡΟΝΤΑ ΜΕΛΗ (4)</w:t>
+<w:t xml:space="preserve">Παρόντες (4)</w:t>
 </w:r>
 </w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="4500"/>
+</w:tcPr>
 <w:p>
 <w:pPr>
-<w:pStyle w:val="ListParagraph"/>
-<w:numPr>
-<w:ilvl w:val="0"/>
-<w:numId w:val="1"/>
-</w:numPr>
+<w:spacing w:after="60" w:before="60"/>
+</w:pPr>
+<w:r>
+<w:rPr>
+<w:b/>
+<w:bCs/>
+<w:sz w:val="22"/>
+<w:szCs w:val="22"/>
+</w:rPr>
+<w:t xml:space="preserve">Απόντες (1)</w:t>
+</w:r>
+</w:p>
+</w:tc>
+</w:tr>
+<w:tr>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="4500"/>
+</w:tcPr>
+<w:p>
+<w:pPr>
 <w:spacing w:after="40" w:before="40"/>
 </w:pPr>
 <w:r>
@@ -3184,22 +3234,9 @@ exports[`the minutes print the same body of a committee the mayor presides 1`] =
 </w:rPr>
 <w:t xml:space="preserve">Μαλτέζος Ιωάννης</w:t>
 </w:r>
-<w:r>
-<w:rPr>
-<w:color w:val="666666"/>
-<w:sz w:val="22"/>
-<w:szCs w:val="22"/>
-</w:rPr>
-<w:t xml:space="preserve"> (Άργος Πρώτα)</w:t>
-</w:r>
 </w:p>
 <w:p>
 <w:pPr>
-<w:pStyle w:val="ListParagraph"/>
-<w:numPr>
-<w:ilvl w:val="0"/>
-<w:numId w:val="1"/>
-</w:numPr>
 <w:spacing w:after="40" w:before="40"/>
 </w:pPr>
 <w:r>
@@ -3209,22 +3246,9 @@ exports[`the minutes print the same body of a committee the mayor presides 1`] =
 </w:rPr>
 <w:t xml:space="preserve">Πετσέλης Χρήστος</w:t>
 </w:r>
-<w:r>
-<w:rPr>
-<w:color w:val="666666"/>
-<w:sz w:val="22"/>
-<w:szCs w:val="22"/>
-</w:rPr>
-<w:t xml:space="preserve"> (Άργος Πρώτα, Επικεφαλής)</w:t>
-</w:r>
 </w:p>
 <w:p>
 <w:pPr>
-<w:pStyle w:val="ListParagraph"/>
-<w:numPr>
-<w:ilvl w:val="0"/>
-<w:numId w:val="1"/>
-</w:numPr>
 <w:spacing w:after="40" w:before="40"/>
 </w:pPr>
 <w:r>
@@ -3234,22 +3258,9 @@ exports[`the minutes print the same body of a committee the mayor presides 1`] =
 </w:rPr>
 <w:t xml:space="preserve">Λιόλιος Αντώνης</w:t>
 </w:r>
-<w:r>
-<w:rPr>
-<w:color w:val="666666"/>
-<w:sz w:val="22"/>
-<w:szCs w:val="22"/>
-</w:rPr>
-<w:t xml:space="preserve"> (Άργος Πρώτα)</w:t>
-</w:r>
 </w:p>
 <w:p>
 <w:pPr>
-<w:pStyle w:val="ListParagraph"/>
-<w:numPr>
-<w:ilvl w:val="0"/>
-<w:numId w:val="1"/>
-</w:numPr>
 <w:spacing w:after="40" w:before="40"/>
 </w:pPr>
 <w:r>
@@ -3265,30 +3276,16 @@ exports[`the minutes print the same body of a committee the mayor presides 1`] =
 <w:sz w:val="22"/>
 <w:szCs w:val="22"/>
 </w:rPr>
-<w:t xml:space="preserve"> (αναπλ. μέλος, Άργος Πρώτα)</w:t>
+<w:t xml:space="preserve"> (αναπλ. μέλος)</w:t>
 </w:r>
 </w:p>
+</w:tc>
+<w:tc>
+<w:tcPr>
+<w:tcW w:type="dxa" w:w="4500"/>
+</w:tcPr>
 <w:p>
 <w:pPr>
-<w:spacing w:after="80" w:before="200"/>
-</w:pPr>
-<w:r>
-<w:rPr>
-<w:b/>
-<w:bCs/>
-<w:sz w:val="22"/>
-<w:szCs w:val="22"/>
-</w:rPr>
-<w:t xml:space="preserve">ΑΠΟΝΤΑ ΜΕΛΗ (1)</w:t>
-</w:r>
-</w:p>
-<w:p>
-<w:pPr>
-<w:pStyle w:val="ListParagraph"/>
-<w:numPr>
-<w:ilvl w:val="0"/>
-<w:numId w:val="1"/>
-</w:numPr>
 <w:spacing w:after="40" w:before="40"/>
 </w:pPr>
 <w:r>
@@ -3298,15 +3295,10 @@ exports[`the minutes print the same body of a committee the mayor presides 1`] =
 </w:rPr>
 <w:t xml:space="preserve">Κολεβέντης Φώτιος</w:t>
 </w:r>
-<w:r>
-<w:rPr>
-<w:color w:val="666666"/>
-<w:sz w:val="22"/>
-<w:szCs w:val="22"/>
-</w:rPr>
-<w:t xml:space="preserve"> (Νέα Πνοή)</w:t>
-</w:r>
 </w:p>
+</w:tc>
+</w:tr>
+</w:tbl>
 <w:p>
 <w:pPr>
 <w:pageBreakBefore/>

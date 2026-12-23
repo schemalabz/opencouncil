@@ -40,7 +40,7 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 
 import { getMinutesData } from '@/lib/minutes/getMinutesData';
-import { buildRollCall, formatRollCallMemberLabel } from '@/lib/minutes/builders';
+import { buildRollCall, formatRollCallMemberNote } from '@/lib/minutes/builders';
 import { MinutesCrossSubjectEntry } from '@/lib/minutes/types';
 import type { DecisionReading } from '@/lib/db/decisionFacts';
 
@@ -407,8 +407,9 @@ describe('getMinutesData — the labels of a member in the minutes of a committe
     it('prints «Επικεφαλής» next to no member, in the speeches and in the attendance', async () => {
         const data = await getMinutesData(CITY_ID, MEETING_ID);
         const rollCall = buildRollCall(data.councilComposition!, new Set(data.absentMembers!.map(m => m.personId)), COMMITTEE.type);
-        const attendanceLabels = [...rollCall.present, ...rollCall.absent].map(formatRollCallMemberLabel);
-        expect(attendanceLabels).toEqual(expect.arrayContaining(['ΝΠ', 'αναπλ. μέλος, ΝΠ']));
+        const attendance = [...rollCall.present, ...rollCall.absent];
+        expect(new Set(attendance.map(e => e.member.partyLabel))).toEqual(new Set(['ΝΠ']));
+        expect(attendance.map(formatRollCallMemberNote)).toContain('αναπλ. μέλος');
         expect(JSON.stringify(data)).not.toContain('Επικεφαλής');
     });
 

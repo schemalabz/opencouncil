@@ -15,7 +15,7 @@ import {
     MinutesRollCall,
     MinutesRollCallMember,
 } from '@/lib/minutes/types';
-import { buildRollCall, formatRollCallMemberLabel, formatRollCallSentenceName, formatChangePosition, formatPhraseOnlyOutcome, getWithdrawnLabelGreek, minutesVoteLists } from '@/lib/minutes/builders';
+import { buildRollCall, formatRollCallMemberNote, formatRollCallSentenceName, formatChangePosition, formatPhraseOnlyOutcome, getWithdrawnLabelGreek, minutesVoteLists } from '@/lib/minutes/builders';
 
 
 type DebugCategory = 'SUBJECT_DISCUSSION' | 'VOTE' | 'PROCEDURAL_VOTE' | 'ATTENDANCE' | 'OTHER' | 'CROSS_SUBJECT';
@@ -233,12 +233,13 @@ function CouncilCompositionSection({ composition, absentMembers, adminBody }: {
             )}
 
             {rollCall.isCommittee ? (
-                <CommitteeAttendanceSection rollCall={rollCall} />
+                // The DOCX prints no table for a meeting with no attendance, and so does the screen.
+                absentMembers && <CommitteeAttendanceSection rollCall={rollCall} />
             ) : (
                 <>
                     <ul className="list-disc pl-6 space-y-1">
                         {composition.members.map((member) => (
-                            <RollCallMemberItem key={member.personId} entry={{ member, isSubstitute: false, office: null }} />
+                            <RollCallMemberItem key={member.personId} member={member} />
                         ))}
                     </ul>
 
@@ -256,12 +257,11 @@ function CouncilCompositionSection({ composition, absentMembers, adminBody }: {
     );
 }
 
-function RollCallMemberItem({ entry }: { entry: MinutesRollCallMember }) {
-    const label = formatRollCallMemberLabel(entry);
+function RollCallMemberItem({ member }: { member: MinutesMember }) {
     return (
         <li>
-            <span>{entry.member.name}</span>
-            {label && <span className="text-gray-500"> ({label})</span>}
+            <span>{member.name}</span>
+            {member.partyLabel && <span className="text-gray-500"> ({member.partyLabel})</span>}
         </li>
     );
 }
@@ -312,30 +312,40 @@ function stripDiacritics(text: string): string {
 }
 
 /**
- * Committee-specific attendance: ΠΑΡΟΝΤΑ ΜΕΛΗ and ΑΠΟΝΤΑ ΜΕΛΗ as bullet lists,
- * with (αναπλ. μέλος) notation for substitute members.
+ * The attendance of a committee, as the DOCX prints it (#1058): one table, the
+ * present members on the left and the absent members on the right. A member
+ * has the note of `formatRollCallMemberNote`, with no party.
  */
 function CommitteeAttendanceSection({ rollCall }: { rollCall: MinutesRollCall }) {
-    return (
-        <>
-            {rollCall.present.length > 0 && (
-                <>
-                    <p className="text-sm font-bold mt-2 mb-1">ΠΑΡΟΝΤΑ ΜΕΛΗ ({rollCall.present.length})</p>
-                    <ul className="list-disc pl-6 space-y-1">
-                        {rollCall.present.map(entry => <RollCallMemberItem key={entry.member.personId} entry={entry} />)}
-                    </ul>
-                </>
-            )}
+    const members = (entries: MinutesRollCallMember[]) => (
+        <td className="w-1/2 border border-gray-300 px-2 py-1 align-top">
+            {entries.map(entry => {
+                const note = formatRollCallMemberNote(entry);
+                return (
+                    <p key={entry.member.personId}>
+                        {entry.member.name}
+                        {note && <span className="text-gray-500"> ({note})</span>}
+                    </p>
+                );
+            })}
+        </td>
+    );
 
-            {rollCall.absent.length > 0 && (
-                <>
-                    <p className="text-sm font-bold mt-4 mb-1">ΑΠΟΝΤΑ ΜΕΛΗ ({rollCall.absent.length})</p>
-                    <ul className="list-disc pl-6 space-y-1">
-                        {rollCall.absent.map(entry => <RollCallMemberItem key={entry.member.personId} entry={entry} />)}
-                    </ul>
-                </>
-            )}
-        </>
+    return (
+        <table className="w-full text-sm border-collapse mt-2">
+            <thead>
+                <tr>
+                    <th className="w-1/2 border border-gray-300 px-2 py-1 text-left">Παρόντες ({rollCall.present.length})</th>
+                    <th className="w-1/2 border border-gray-300 px-2 py-1 text-left">Απόντες ({rollCall.absent.length})</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    {members(rollCall.present)}
+                    {members(rollCall.absent)}
+                </tr>
+            </tbody>
+        </table>
     );
 }
 

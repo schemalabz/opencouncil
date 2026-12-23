@@ -8,7 +8,7 @@ import {
     buildRollCall,
     compositionHeading,
     buildSubjectRollCall,
-    formatRollCallMemberLabel,
+    formatRollCallMemberNote,
     formatRollCallSentenceName,
     formatChangePosition,
     formatPhraseOnlyOutcome,
@@ -525,7 +525,7 @@ describe('buildRollCall', () => {
         const rollCall = rollCallOf(data);
         expect(rollCall.president).toMatchObject({ isMayor: true, absent: true, presidedBy: null, note, printedName: 'Μαλτέζος Ιωάννης (ΔΗΜΑΡΧΟΣ)', printedNote: note });
         expect(names(rollCall.absent)).toEqual(['Μαλτέζος Ιωάννης', 'Κολεβέντης Φώτιος']);
-        expect(rollCall.absent.map(e => formatRollCallMemberLabel(e))).toEqual(['ΠΡΟΕΔΡΟΣ, ΔΗΜΑΡΧΟΣ, Άργος Πρώτα', 'Νέα Πνοή']);
+        expect(rollCall.absent.map(formatRollCallMemberNote)).toEqual(['ΠΡΟΕΔΡΟΣ, ΔΗΜΑΡΧΟΣ', null]);
         data.councilComposition!.president = { name: 'Πετσέλης Χρήστος', personId: 'm1' };
         expect(rollCallOf(data).president).toMatchObject({ isMayor: false, note: null, printedNote: null });
     });
@@ -669,18 +669,12 @@ describe('buildSubjectRollCall', () => {
     });
 });
 
-describe('formatRollCallMemberLabel', () => {
-    const m = (party: string | null, isPartyHead = false): MinutesMember =>
-        ({ personId: 'x', name: 'x', party, partyLabel: party && isPartyHead ? `${party}, Επικεφαλής` : party });
-    it('puts the substitute mark before the party and marks a party head', () => {
-        expect(formatRollCallMemberLabel({ member: m('ΝΔ', true), isSubstitute: true, office: null })).toBe('αναπλ. μέλος, ΝΔ, Επικεφαλής');
-        expect(formatRollCallMemberLabel({ member: m('ΝΔ'), isSubstitute: false, office: null })).toBe('ΝΔ');
-        expect(formatRollCallMemberLabel({ member: m(null), isSubstitute: false, office: null })).toBeNull();
-    });
-
-    it('puts an absent president\'s office before the party', () => {
-        expect(formatRollCallMemberLabel({ member: m('ΝΔ'), isSubstitute: false, office: { isMayor: true, feminine: true } })).toBe('ΠΡΟΕΔΡΟΣ, ΔΗΜΑΡΧΟΣ, ΝΔ');
-        expect(formatRollCallMemberLabel({ member: m(null), isSubstitute: false, office: { isMayor: false, feminine: false } })).toBe('ΠΡΟΕΔΡΟΣ');
+describe('formatRollCallMemberNote', () => {
+    const member: MinutesMember = { personId: 'x', name: 'x', party: 'ΝΔ', partyLabel: 'ΝΔ, Επικεφαλής' };
+    it('names a substitute and the office of an absent president, and never the party', () => {
+        expect(formatRollCallMemberNote({ member, isSubstitute: true, office: null })).toBe('αναπλ. μέλος');
+        expect(formatRollCallMemberNote({ member, isSubstitute: false, office: { isMayor: true, feminine: false } })).toBe('ΠΡΟΕΔΡΟΣ, ΔΗΜΑΡΧΟΣ');
+        expect(formatRollCallMemberNote({ member, isSubstitute: false, office: null })).toBeNull();
     });
 });
 

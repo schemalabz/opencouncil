@@ -403,8 +403,8 @@ describe('minutes roll call', () => {
         const runs = await docxRuns(data);
         const line = runs.indexOf('ΠΡΟΕΔΡΟΣ: ');
         expect(runs.slice(line, line + 3)).toEqual(['ΠΡΟΕΔΡΟΣ: ', 'Πετσέλης Χρήστος', ' (λόγω απουσίας του ΠΡΟΕΔΡΟΥ, ΔΗΜΑΡΧΟΥ Μαλτέζος Ιωάννης)']);
-        expect(runs).toContain('ΑΠΟΝΤΑ ΜΕΛΗ (2)');
-        expect(runs[runs.indexOf('Μαλτέζος Ιωάννης') + 1]).toBe(' (ΠΡΟΕΔΡΟΣ, ΔΗΜΑΡΧΟΣ, Άργος Πρώτα)');
+        expect(runs).toContain('Απόντες (2)');
+        expect(runs[runs.indexOf('Μαλτέζος Ιωάννης') + 1]).toBe(' (ΠΡΟΕΔΡΟΣ, ΔΗΜΑΡΧΟΣ)');
         expect(runs.join('\n')).not.toContain('ΑΠΩΝ');
     });
 
@@ -429,14 +429,14 @@ describe('minutes roll call', () => {
             return data;
         };
 
-        it('leaves out a line that holds the name only, and keeps the lists', async () => {
+        it('leaves out a line that holds the name only, and keeps the table', async () => {
             const always = await rollCallRuns(committee());
             const whenNoted = await rollCallRuns(committee(), 'whenNoted');
 
             expect(await rollCallRuns(committee(), 'always')).toEqual(always);
             expect(always.slice(0, 2)).toEqual(['ΠΡΟΕΔΡΟΣ: ', 'Πετσέλης Χρήστος']);
             expect(whenNoted).toEqual(always.slice(2));
-            expect(whenNoted[0]).toBe('ΠΑΡΟΝΤΑ ΜΕΛΗ (4)');
+            expect(whenNoted[0]).toBe('Παρόντες (4)');
         });
 
         it('keeps the line of a president who was absent', async () => {
@@ -458,6 +458,67 @@ describe('minutes roll call', () => {
             data.councilComposition!.mayor!.note = 'προσήλθε από το 3ο θέμα';
             expect((await rollCallRuns(data, 'whenNoted')).slice(0, 3)).toEqual(['ΠΡΟΕΔΡΟΣ: ', 'Μαλτέζος Ιωάννης (ΔΗΜΑΡΧΟΣ)', ' (προσήλθε από το 3ο θέμα)']);
         });
+    });
+});
+
+/** The attendance of a committee at the start of the meeting is one table with two columns (#1058). */
+describe('minutes attendance table of a committee', () => {
+    const rollCallXml = async (data: MinutesData) =>
+        docxPart(await renderDocument({ name: 'Δοκιμή', layout: 'plain', blocks: [{ type: 'rollCall' }] }, documentContext({ minutes: data })));
+    /** The tables of a document part: each table is its rows, each row is its cells, each cell is its paragraphs as text. */
+    const tablesIn = (xml: string): string[][][][] => [...xml.matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>/g)].map(([table]) =>
+        [...table.matchAll(/<w:tr[ >][\s\S]*?<\/w:tr>/g)].map(([row]) =>
+            [...row.matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map(([cell]) =>
+                [...cell.matchAll(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g)].map(([paragraph]) => runsIn(paragraph).join('')))));
+
+    // G1 and G2: the fixture has one absent member, and one substitute member who is present.
+    it('prints one table: «Παρόντες (n)» with each present member, «Απόντες (n)» with each absent member, and no party', async () => {
+        const xml = await rollCallXml(committeeWithSubstitute());
+
+        expect(tablesIn(xml)).toEqual([[
+            [['Παρόντες (4)'], ['Απόντες (1)']],
+            [
+                ['Μαλτέζος Ιωάννης', 'Πετσέλης Χρήστος', 'Λιόλιος Αντώνης', 'Δημάκης Γιώργος (αναπλ. μέλος)'],
+                ['Κολεβέντης Φώτιος'],
+            ],
+        ]]);
+        expect(runsIn(xml).join('\n')).not.toMatch(/ΠΑΡΟΝΤΑ ΜΕΛΗ|ΑΠΟΝΤΑ ΜΕΛΗ|Άργος Πρώτα|Νέα Πνοή|Επικεφαλής/);
+    });
+
+    it('prints the office of an absent president after the name, with no party', async () => {
+        const data = committeeWithSubstitute();
+        const composition = data.councilComposition!;
+        composition.presidedBy = { name: 'Πετσέλης Χρήστος', personId: 'm1' };
+        data.absentMembers = [...data.absentMembers!, composition.members.find(m => m.personId === 'mayor')!];
+
+        const [[, [, absent]]] = tablesIn(await rollCallXml(data));
+        expect(absent).toEqual(['Μαλτέζος Ιωάννης (ΠΡΟΕΔΡΟΣ, ΔΗΜΑΡΧΟΣ)', 'Κολεβέντης Φώτιος']);
+    });
+
+    // G4
+    it('keeps the two columns when no member is absent: «Απόντες (0)» is empty', async () => {
+        const data = committeeWithSubstitute();
+        data.absentMembers = [];
+
+        const [[headings, [present, absent]], ...others] = tablesIn(await rollCallXml(data));
+        expect(others).toEqual([]);
+        expect(headings).toEqual([['Παρόντες (5)'], ['Απόντες (0)']]);
+        expect(present).toEqual(['Μαλτέζος Ιωάννης', 'Πετσέλης Χρήστος', 'Λιόλιος Αντώνης', 'Δημάκης Γιώργος (αναπλ. μέλος)', 'Κολεβέντης Φώτιος']);
+        expect(absent).toEqual(['']);
+    });
+
+    it('prints no table for a committee meeting with no attendance', async () => {
+        const data = committeeWithSubstitute();
+        data.absentMembers = null;
+        expect(tablesIn(await rollCallXml(data))).toEqual([]);
+    });
+
+    // G3: the roll call of the other bodies stays a list and a sentence.
+    it.each([
+        ['a council', councilWithAbsentPresident],
+        ['a youth council', youthCouncilWithAbsentMember],
+    ])('prints no table for %s', async (_name, data) => {
+        expect(tablesIn(await rollCallXml(data()))).toEqual([]);
     });
 });
 
