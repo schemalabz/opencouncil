@@ -1034,7 +1034,7 @@ describe("meeting events", () => {
     });
 
     expect(editorialOk).toHaveBeenCalledTimes(1);
-    expect(editorialOk).toHaveBeenCalledWith("athens", "m1", "summary");
+    expect(editorialOk).toHaveBeenCalledWith("athens", "m1", "summary", "municipality");
     expect(result.eventsProcessed).toBe(1);
     expect(result.wakesEnqueued).toBe(1);
     expect(result.editorialCostUsd).toBeCloseTo(0.07);

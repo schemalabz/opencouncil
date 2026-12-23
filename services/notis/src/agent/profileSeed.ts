@@ -25,7 +25,11 @@ export function seedProfileFromPreferences(cities: CityPreference[]): string {
       // optional hints and its summary says «Όλα τα θέματα». Seeded as «no
       // specific topics», the model read it as a reason for silence 69 times.
       if (city.topics.length === 0) {
-        parts.push("Δεν περιόρισε θέματα: όλα τα θέματα του δήμου τον αφορούν.");
+        parts.push(
+          `Δεν περιόρισε θέματα: όλα τα θέματα ${
+            city.authorityType === "region" ? "της περιφέρειας" : "του δήμου"
+          } τον αφορούν.`,
+        );
       }
       if (city.locations.length === 0) {
         parts.push("Χωρίς συγκεκριμένες περιοχές.");

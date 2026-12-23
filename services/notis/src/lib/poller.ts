@@ -21,7 +21,7 @@ import {
   introTemplateFor,
   renderTemplate,
 } from "@/agent/templates";
-import { EditorialBrief, WakeEvent } from "@/agent/types";
+import { AuthorityType, EditorialBrief, WakeEvent } from "@/agent/types";
 import { env } from "@/env.mjs";
 import { clampToActiveHours, isQuietHour } from "./active-hours";
 import { alert as sendAlert } from "./alert";
@@ -80,6 +80,7 @@ export interface PollerDeps {
     cityId: string,
     meetingId: string,
     phase: "agenda" | "summary",
+    authorityType: AuthorityType,
   ) => Promise<{ brief: EditorialBrief; costUsd: number }>;
 }
 
@@ -298,8 +299,19 @@ async function tick(
   const rng = overrides.rng ?? Math.random;
   const editorial =
     overrides.editorial ??
-    (async (cityId: string, meetingId: string, phase: "agenda" | "summary") => {
-      const { brief, costUsd } = await editorialPass(cityId, meetingId, buildDeps(), phase);
+    (async (
+      cityId: string,
+      meetingId: string,
+      phase: "agenda" | "summary",
+      authorityType: AuthorityType,
+    ) => {
+      const { brief, costUsd } = await editorialPass(
+        cityId,
+        meetingId,
+        buildDeps(),
+        phase,
+        authorityType,
+      );
       return { brief, costUsd };
     });
 
@@ -830,7 +842,12 @@ async function processMeetingEvents(
     let brief: EditorialBrief;
     let costUsd: number;
     try {
-      ({ brief, costUsd } = await editorial(row.cityId, row.meetingId, phase));
+      ({ brief, costUsd } = await editorial(
+        row.cityId,
+        row.meetingId,
+        phase,
+        authorityTypeOf(row.authorityType),
+      ));
     } catch (error) {
       // No processed row: a later tick retries. The loop continues, and an
       // event that keeps failing backs off, so poison meetings cannot starve
