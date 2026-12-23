@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
 
         const city = await prisma.city.findUnique({
             where: { id: cityId },
-            select: { id: true, name: true, name_municipality: true, timezone: true },
+            select: { id: true, name: true, name_municipality: true, authorityType: true, timezone: true },
         });
 
         if (!city) {

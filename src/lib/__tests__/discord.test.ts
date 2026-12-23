@@ -26,6 +26,7 @@ import {
     sendTaskAdminAlert,
     sendPollDecisionsBatchCompletedAlert,
     sendUserOnboardedAdminAlert,
+    sendPetitionReceivedAdminAlert,
     sendLivestreamMatcherFailingAlert,
     sendAccountDeletedAdminAlert,
     sendLivestreamMultipleMeetingsAlert,
@@ -197,6 +198,24 @@ describe('user onboarded alert', () => {
         await sendUserOnboardedAdminAlert({ cityId: 'athens', cityName: 'Athens', onboardingSource: 'petition', signedInUserId: 'u1' });
         expect(field('Google Account')).toBeUndefined();
         expect(field('Onboarding Source')?.value).toBe('Petition');
+    });
+});
+
+describe('petition alert', () => {
+    const fieldNames = () => (postedEmbed().fields as Array<{ name: string }>).map(f => f.name);
+    const petition = { cityName: 'Attica', isResident: true, isCitizen: true };
+
+    it('names a municipality as a municipality', async () => {
+        await sendPetitionReceivedAdminAlert({ ...petition, cityId: 'chania', cityName: 'Chania', authorityType: 'municipality' });
+        expect(postedEmbed().description).toBe('A petition has been submitted for a municipality.');
+        expect(fieldNames()).toContain('Municipality');
+    });
+
+    it('names a region as a region (#994)', async () => {
+        await sendPetitionReceivedAdminAlert({ ...petition, cityId: 'attica', authorityType: 'region' });
+        expect(postedEmbed().description).toBe('A petition has been submitted for a region.');
+        expect(fieldNames()).toContain('Region');
+        expect(fieldNames()).not.toContain('Municipality');
     });
 });
 

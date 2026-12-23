@@ -13,7 +13,7 @@ import {
     BorderStyle,
     TableLayoutType,
 } from 'docx';
-import { Offer } from '@prisma/client';
+import type { AuthorityType, Offer } from '@prisma/client';
 import { format } from 'date-fns';
 import { el } from 'date-fns/locale';
 import { monthsBetween, formatCurrency } from '@/lib/utils';
@@ -21,6 +21,7 @@ import { getCorrectnessPricing, getPhysicalPresencePricing } from '@/lib/pricing
 import { calculateUsagePricing, measureUsage, meetingPresenceChargeMs, type MeetingUsage } from '@/lib/pricing/usage';
 import { offerHasPresenceMinimumCharge } from '@/lib/offers/display';
 import { formatTimestamp } from '@/lib/formatters/time';
+import { AUTHORITY_FORMS_EL, officialNameEl } from '@/lib/utils/authority';
 
 export interface ReportMeeting {
     id: string;
@@ -32,7 +33,8 @@ export interface ReportMeeting {
 }
 
 export interface ReportData {
-    city: { id: string; name: string; name_municipality: string };
+    /** `name_municipality` is the official name, as the city writes it: "Δήμος Χαλανδρίου", "Περιφέρεια Αττικής". */
+    city: { id: string; name: string; name_municipality: string; authorityType: AuthorityType };
     offer: Offer;
     meetings: ReportMeeting[];
     startDate: Date;
@@ -300,11 +302,11 @@ export async function renderReportDocx(data: ReportData): Promise<Blob> {
         new Paragraph({
             alignment: AlignmentType.CENTER,
             spacing: { after: 480 },
-            children: [new TextRun({ text: `Για το Δήμο ${city.name_municipality} – ${reportDate}`, size: 26 })],
+            children: [new TextRun({ text: `Για ${officialNameEl(city, 'accusative')} – ${reportDate}`, size: 26 })],
         }),
         new Paragraph({
             spacing: { after: 240 },
-            children: [new TextRun({ text: `Με βάση τη σύμβαση ${contractReference} για την παροχή υπηρεσιών ψηφιοποίησης συνεδριάσεων δημοτικού συμβουλίου, αιτούμαστε τη πληρωμή ${amountFormatted} πλέον ΦΠΑ για την περίοδο ${periodStart} – ${periodEnd}, ήτοι σύνολο συμπεριλαμβανομένου ΦΠΑ ${amountWithVatFormatted}.`, size: 24 })],
+            children: [new TextRun({ text: `Με βάση τη σύμβαση ${contractReference} για την παροχή υπηρεσιών ψηφιοποίησης συνεδριάσεων ${AUTHORITY_FORMS_EL[city.authorityType].councilAdjectiveGenitive} συμβουλίου, αιτούμαστε τη πληρωμή ${amountFormatted} πλέον ΦΠΑ για την περίοδο ${periodStart} – ${periodEnd}, ήτοι σύνολο συμπεριλαμβανομένου ΦΠΑ ${amountWithVatFormatted}.`, size: 24 })],
         }),
         new Paragraph({
             heading: HeadingLevel.HEADING_2,
@@ -319,7 +321,7 @@ export async function renderReportDocx(data: ReportData): Promise<Blob> {
         }),
         new Paragraph({
             spacing: { after: 240 },
-            children: [new TextRun({ text: `Ψηφιοποιήσαμε ${meetings.length} συνεδριάσεις του Δήμου ${city.name_municipality} συνολικής αθροιστικής διάρκειας ${totalHoursRounded} ωρών.`, size: 24 })],
+            children: [new TextRun({ text: `Ψηφιοποιήσαμε ${meetings.length} συνεδριάσεις ${officialNameEl(city, 'genitive')} συνολικής αθροιστικής διάρκειας ${totalHoursRounded} ωρών.`, size: 24 })],
         }),
         new Paragraph({
             spacing: { after: 120 },

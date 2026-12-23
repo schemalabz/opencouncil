@@ -46,6 +46,7 @@ export async function sendHighlightCompleteEmail({
                                 name: true,
                                 name_en: true,
                                 realm: true,
+                                authorityType: true,
                                 timezone: true
                             }
                         }
@@ -103,6 +104,7 @@ export async function sendHighlightCompleteEmail({
                 highlightTitle,
                 meetingName,
                 cityName,
+                authorityType: highlight.meeting.city.authorityType,
                 duration: formattedDuration,
                 highlightUrl,
                 status,

@@ -1,5 +1,5 @@
 import { Offer } from '@prisma/client';
-import { renderReportDocx, ReportMeeting } from '../report-docx';
+import { renderReportDocx, ReportData, ReportMeeting } from '../report-docx';
 import { docxPart } from '../../../../tests/helpers/docx';
 
 const offer = {
@@ -21,12 +21,16 @@ const meetings: ReportMeeting[] = [
     { id: 'oct10_2025', cityId: 'chalandri', name: 'Έκτακτη συνεδρίαση', dateTime: new Date('2025-10-10'), durationMs: 3 * 3600_000, operatorName: null },
 ];
 
+const chalandri: ReportData['city'] = { id: 'chalandri', name: 'Χαλάνδρι', name_municipality: 'Δήμος Χαλανδρίου', authorityType: 'municipality' };
+const attica: ReportData['city'] = { id: 'attica', name: 'Αττική', name_municipality: 'Περιφέρεια Αττικής', authorityType: 'region' };
+
 async function renderDocumentXml(
     reportOffer: Offer = offer,
-    reportMeetings: ReportMeeting[] = meetings
+    reportMeetings: ReportMeeting[] = meetings,
+    city: ReportData['city'] = chalandri
 ): Promise<string> {
     const blob = await renderReportDocx({
-        city: { id: 'chalandri', name: 'Χαλάνδρι', name_municipality: 'Χαλανδρίου' },
+        city,
         offer: reportOffer,
         meetings: reportMeetings,
         startDate: new Date('2025-08-31'),
@@ -121,6 +125,29 @@ describe('renderReportDocx', () => {
             const text = await renderText(offer);
 
             expect(text).toContain('× 2.3 ώρες με χειριστή58,33 €');
+        });
+    });
+
+    describe('the name of the authority (#994)', () => {
+        const textOf = async (city: ReportData['city']) =>
+            (await renderDocumentXml(offer, meetings, city)).replace(/<[^>]+>/g, '');
+
+        it('inflects the official name of a municipality', async () => {
+            const text = await textOf(chalandri);
+
+            expect(text).toContain('Για τον Δήμο Χαλανδρίου – ');
+            expect(text).toContain('συνεδριάσεις του Δήμου Χαλανδρίου συνολικής');
+            expect(text).toContain('συνεδριάσεων δημοτικού συμβουλίου');
+            expect(text).not.toContain('Δήμο Δήμος');
+        });
+
+        it('names a region as a region, with its own article and council', async () => {
+            const text = await textOf(attica);
+
+            expect(text).toContain('Για την Περιφέρεια Αττικής – ');
+            expect(text).toContain('συνεδριάσεις της Περιφέρειας Αττικής συνολικής');
+            expect(text).toContain('συνεδριάσεων περιφερειακού συμβουλίου');
+            expect(text).not.toMatch(/Δήμο|δημοτικ/);
         });
     });
 });
