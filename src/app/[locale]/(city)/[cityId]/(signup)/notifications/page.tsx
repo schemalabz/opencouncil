@@ -11,6 +11,7 @@ import { getSignupPreference } from "@/lib/db/signup";
 import { getRequestedSubject } from "@/lib/db/subjectInterest";
 import { getTopics } from "@/lib/db/topics";
 import { getRealm } from "@/lib/realm.server";
+import { authorityKey } from "@/lib/utils/authority";
 import { withCanonicalUrl } from "@/lib/utils/hreflang";
 import { bodyOffersFollow } from "@/lib/utils/bodyTier";
 import { firstSearchParam } from "@/lib/utils/searchParams";
@@ -26,7 +27,7 @@ export async function generateMetadata(props: { params: Promise<{ cityId: string
     }
 
     const title = t("metaTitle");
-    const description = t("metaDescription");
+    const description = t(authorityKey("metaDescription", city));
     return withCanonicalUrl(`/${cityId}/notifications`, {
         title,
         description,

@@ -94,7 +94,7 @@ export function CompleteScreen({
                             {t('firstMessageLabel')}
                         </span>
                         <div className="relative max-w-[88%] self-start rounded-[10px] rounded-tl-[2px] bg-white px-2.5 pb-1.5 pt-2 text-[13.5px] leading-[1.4] text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
-                            {t('firstMessageBody')}
+                            {t(authorityKey('firstMessageBody', city))}
                             <span className="mt-1.5 block text-xs text-[#8696a0]">{t('firstMessageFooter')}</span>
                         </div>
                         <span className="flex w-[88%] items-center justify-center gap-1.5 rounded-[10px] bg-white py-2 text-[13.5px] text-[#027eb5] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">

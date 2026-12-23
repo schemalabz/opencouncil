@@ -697,7 +697,7 @@ const NotificationsOGImage = async (locale: string, t: Translator, realm: Realm,
                     locale,
                     eyebrow: tn('eyebrow'),
                     title,
-                    lead: tn('lead'),
+                    lead: tn(authorityKey('lead', city ?? { authorityType: 'municipality' })),
                     chip,
                     // The line the step itself closes on: how often he writes and
                     // how to stop, or which channels the picker's reader will get.

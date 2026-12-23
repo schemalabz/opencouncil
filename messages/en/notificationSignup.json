@@ -1,6 +1,9 @@
 {
   "metaTitle": "Updates from Notis | OpenCouncil",
-  "metaDescription": "Notis follows the municipal councils and committees, and messages you on WhatsApp when something concerns you.",
+  "metaDescription": {
+    "municipality": "Notis follows the municipal councils and committees, and messages you on WhatsApp when something concerns you.",
+    "region": "Notis follows the regional councils and committees, and messages you on WhatsApp when something concerns you."
+  },
   "pickerMetaTitle": "Know what happens in your municipality | OpenCouncil",
   "pickerMetaDescription": "Pick your municipality and Notis messages you on WhatsApp when something at the council concerns you.",
   "eyebrow": "Updates",
@@ -9,7 +12,10 @@
     "municipality": "Know what happens in {qualifier}",
     "region": "Know what happens in {qualifier}"
   },
-  "lead": "Notis follows the municipal councils and committees, and lets you know when something concerns you.",
+  "lead": {
+    "municipality": "Notis follows the municipal councils and committees, and lets you know when something concerns you.",
+    "region": "Notis follows the regional councils and committees, and lets you know when something concerns you."
+  },
   "officialSupport": "Official support",
   "introNote": "He writes only when something concerns you — most weeks, nothing. One STOP ends it, whenever you like.",
   "alreadySubscribedBody": "You are already on the list. The next steps change what concerns you and where he writes.",
@@ -67,18 +73,18 @@
     "footer": "Optional. With none chosen, Notis decides on his own."
   },
   "bodies": {
-    "title": "Other bodies of the municipality",
+    "title": "Other bodies",
     "hint": "You get their updates only if you tick them."
   },
   "bodiesScope": {
     "title": "Which body do you want to follow?",
-    "lead": "Notis does not write about the council, the committees and the communities of this municipality yet. Until then, Notis writes to you only about the bodies you pick.",
+    "lead": "Notis does not write about the council and the other bodies here yet. Until then, Notis writes to you only about the bodies you pick.",
     "choicesTitle": "Bodies you follow",
     "choicesHint": "Notis writes to you about each of their meetings.",
     "unfollow": "Stop following",
-    "unfollowNote": "You picked no body. If you go on, your subscription to this municipality is deleted.",
+    "unfollowNote": "You picked no body. If you go on, your subscription here is deleted.",
     "unfollowedTitle": "Your subscription is deleted",
-    "unfollowedLead": "You get no more updates about this municipality. To follow a body again, come back to this page.",
+    "unfollowedLead": "You get no more updates from here. To follow a body again, come back to this page.",
     "unfollowing": "Deleting…",
     "unfollowFailedButton": "Not deleted",
     "unfollowFailedLine": "The subscription was not deleted. Try again."
@@ -101,7 +107,10 @@
   "doneLeadKnown": "Your changes are saved. The next message to {phone} comes with the next meeting that concerns you.",
   "yourPhone": "your mobile",
   "firstMessageLabel": "The first message",
-  "firstMessageBody": "Η εγγραφή σου στις ειδοποιήσεις του OpenCouncil ολοκληρώθηκε. Σε αυτόν τον αριθμό θα σε ενημερώνει ο Νότης, ο βοηθός του OpenCouncil, για τις συνεδριάσεις του δήμου σου — μόνο όταν κάτι σε αφορά. Για ερωτήσεις σχετικά με τον δήμο σου ή τις ειδοποιήσεις σου, απάντησε σε αυτό το μήνυμα.",
+  "firstMessageBody": {
+    "municipality": "Η εγγραφή σου στις ειδοποιήσεις του OpenCouncil ολοκληρώθηκε. Σε αυτόν τον αριθμό θα σε ενημερώνει ο Νότης, ο βοηθός του OpenCouncil, για τις συνεδριάσεις του δήμου σου — μόνο όταν κάτι σε αφορά. Για ερωτήσεις σχετικά με τον δήμο σου ή τις ειδοποιήσεις σου, απάντησε σε αυτό το μήνυμα.",
+    "region": "Η εγγραφή σου στις ενημερώσεις του OpenCouncil ολοκληρώθηκε. Σε αυτόν τον αριθμό θα σε ενημερώνει ο Νότης, ο βοηθός του OpenCouncil, για τις συνεδριάσεις που παρακολουθείς — μόνο όταν κάτι σε αφορά. Για ερωτήσεις σχετικά με την περιοχή σου ή τις ενημερώσεις σου, απάντησε σε αυτό το μήνυμα."
+  },
   "firstMessageFooter": "Γράψε ΣΤΟΠ για να σταματήσεις.",
   "firstMessageMore": "Περισσότερα",
   "firstMessageReply": "Τι θα λαμβάνω;",

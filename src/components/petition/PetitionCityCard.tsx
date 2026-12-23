@@ -51,7 +51,7 @@ export function PetitionCityCard({
             onChangeClick={(event) => {
                 // A draft is kept per municipality, and not at all for a reader
                 // who is updating, so the answers on this step do not travel.
-                if (dirty && !window.confirm(ts('leaveWarning'))) event.preventDefault();
+                if (dirty && !window.confirm(ts(authorityKey('leaveWarning', city)))) event.preventDefault();
             }}
             status={bucket !== null ? tc(authorityKey('petitionCount', city), { count: bucket }) : t('notInNetwork')}
         />

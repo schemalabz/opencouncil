@@ -1,11 +1,12 @@
 'use client';
 
-import type { CityStatus } from '@prisma/client';
+import type { AuthorityType, CityStatus } from '@prisma/client';
 import { CheckCircle2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { CityCard, type CityIdentity } from '@/components/signup/CityCard';
 import { pickerHref } from '@/components/signup/signup-shared';
 import { isCustomer } from '@/lib/cityStatus';
+import { authorityKey } from '@/lib/utils/authority';
 
 /**
  * The municipality the signup is about, on every step of it.
@@ -25,7 +26,7 @@ export function SignupCityCard({
     variant,
     className,
 }: {
-    city: CityIdentity & { status: CityStatus };
+    city: CityIdentity & { status: CityStatus; authorityType: AuthorityType };
     /** The search the reader picked this municipality from, if they came that way. */
     pickerQuery: string;
     /** The reader has picked places or topics that leaving would discard. */
@@ -49,7 +50,7 @@ export function SignupCityCard({
             onChangeClick={(event) => {
                 // A draft is kept per municipality, and not at all for a reader
                 // who is editing, so the answers on these steps do not travel.
-                if (dirty && !window.confirm(ts('leaveWarning'))) event.preventDefault();
+                if (dirty && !window.confirm(ts(authorityKey('leaveWarning', city)))) event.preventDefault();
             }}
             status={
                 isCustomer(city.status) ? (
