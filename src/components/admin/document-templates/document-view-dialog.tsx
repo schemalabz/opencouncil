@@ -6,6 +6,7 @@ import { renderAsync } from "docx-preview"
 import { Download, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { cn } from "@/lib/utils"
 import { SECTION_HEADING } from "./styles"
 
 /** What the dialog shows: the wait for the server, the reason for no document, or the file. */
@@ -19,11 +20,16 @@ export type DocumentView =
 // styles of the app (its font, its line height) at the edge of that root.
 // The package draws a grey desk with a heavy shadow: the dialog has its own.
 // The document names no font, and Word prints such a document in Times New Roman.
+// A bookmark of the document is an empty span with an id. The margin keeps the
+// start of a block, which is such a span, a little below the edge of the window.
+// The span takes the font size of its paragraph style: without `line-height: 0`
+// it makes the first line of a heading taller than its text.
 const PAGE_STYLE = `
 :host { all: initial; display: block; }
 .docx-wrapper { background: none; padding: 0; font-family: "Times New Roman", Times, serif; }
 .docx-wrapper > section.docx { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 2px 8px rgb(0 0 0 / 0.08); margin-bottom: 24px; }
 .docx-wrapper > section.docx:last-child { margin-bottom: 0; }
+span[id]:empty { line-height: 0; scroll-margin-top: 16px; }
 `
 
 function Waiting({ text }: { text: string }) {
@@ -52,7 +58,11 @@ function DocxPages({ file, reading, failed, onShown }: {
     file: Blob
     reading: ReactNode
     failed: ReactNode
-    /** The element that holds the pages after the browser drew them, and null when they go away. */
+    /**
+     * The element that holds the pages after the browser drew them, and null
+     * when they go away. The function must stay the same between renders: a
+     * new function reads the file again.
+     */
     onShown: (pages: HTMLElement | null) => void
 }) {
     const host = useRef<HTMLDivElement>(null)
@@ -116,7 +126,7 @@ function DocxPages({ file, reading, failed, onShown }: {
  * A document in a window of its own, over the page. The person reads it
  * there, saves the same file, and closes the window to go on with the work.
  */
-export function DocumentViewDialog({ view, title, description, unreadable, control, tools, onClose, onRetry, onDownload }: {
+export function DocumentViewDialog({ view, title, description, unreadable, control, tools, outline, onClose, onRetry, onDownload }: {
     /** Null: the dialog is closed. */
     view: DocumentView | null
     /** The name of the window. With none, the window shows the test document of a template. */
@@ -133,6 +143,12 @@ export function DocumentViewDialog({ view, title, description, unreadable, contr
      * drew them.
      */
     tools?: (pages: HTMLElement) => ReactNode
+    /**
+     * A list of the parts of the document, beside the pages. It gets the
+     * element that holds the pages, as the tools do. The window is wider with
+     * a list, so the pages keep their size.
+     */
+    outline?: (pages: HTMLElement) => ReactNode
     onClose: () => void
     onRetry: () => void
     /** With none, the window has no button to save the file. */
@@ -148,7 +164,7 @@ export function DocumentViewDialog({ view, title, description, unreadable, contr
 
     return (
         <Dialog open={view !== null} onOpenChange={open => { if (!open) onClose() }}>
-            <DialogContent align="start" className="flex h-[90vh] max-w-4xl flex-col gap-0 overflow-hidden p-0">
+            <DialogContent align="start" className={cn("flex h-[90vh] flex-col gap-0 overflow-hidden p-0", outline ? "max-w-6xl" : "max-w-4xl")}>
                 <DialogHeader className="border-b px-6 py-4 pr-12 text-left">
                     <DialogTitle className={SECTION_HEADING}>{name}</DialogTitle>
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -157,22 +173,30 @@ export function DocumentViewDialog({ view, title, description, unreadable, contr
                     </div>
                 </DialogHeader>
                 {tools && pages && <div className="border-b px-6 py-2">{tools(pages)}</div>}
-                <div
-                    role="region"
-                    aria-label={name}
-                    tabIndex={0}
-                    className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-muted px-4 py-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-6"
-                >
-                    {view?.status === "loading" && <Waiting text={t("rendering")} />}
-                    {view?.status === "failed" && failure(view.message, view.canRetry)}
-                    {view?.status === "ready" && (
-                        <DocxPages
-                            file={view.file}
-                            reading={<Waiting text={t("rendering")} />}
-                            failed={failure(unreadable ?? t("failed"), true)}
-                            onShown={setPages}
-                        />
+                <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+                    {/* The list waits for the pages: only the pages say which parts the document holds */}
+                    {outline && pages && (
+                        <div className="max-h-32 shrink-0 overflow-y-auto border-b p-2 lg:max-h-none lg:w-60 lg:border-b-0 lg:border-r lg:p-3">
+                            {outline(pages)}
+                        </div>
                     )}
+                    <div
+                        role="region"
+                        aria-label={name}
+                        tabIndex={0}
+                        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-muted px-4 py-6 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-6"
+                    >
+                        {view?.status === "loading" && <Waiting text={t("rendering")} />}
+                        {view?.status === "failed" && failure(view.message, view.canRetry)}
+                        {view?.status === "ready" && (
+                            <DocxPages
+                                file={view.file}
+                                reading={<Waiting text={t("rendering")} />}
+                                failed={failure(unreadable ?? t("failed"), true)}
+                                onShown={setPages}
+                            />
+                        )}
+                    </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t px-6 py-3">
                     <p className="max-w-prose text-xs text-muted-foreground">{t("pagesNote")}</p>

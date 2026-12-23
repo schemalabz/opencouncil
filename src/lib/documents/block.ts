@@ -150,5 +150,14 @@ export function headOfMeeting(meeting: TranscriptData['meeting'], city: Transcri
     return { title: meetingLabel(meeting, 'el', city.timezone), municipality: city.name_municipality };
 }
 
+/**
+ * The bookmark at the start of a block in a document with anchors
+ * (`renderDocument`). `index` is the place of the block in the template. Word
+ * hides a bookmark whose name starts with an underscore.
+ */
+export function blockAnchor(index: number): string {
+    return `_block_${index}`;
+}
+
 /** What the template page shows of a block. It holds no function, so the server can send it to the browser. */
 export type BlockDescriptor = Pick<Block, 'type' | 'label' | 'description' | 'settings'> & { needs: readonly string[] };

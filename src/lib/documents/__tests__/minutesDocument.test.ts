@@ -186,6 +186,33 @@ describe('the minutes document', () => {
     });
 });
 
+describe('the minutes with the anchors of the blocks (#1131)', () => {
+    const bookmarks = (xml: string) => [...xml.matchAll(/<w:bookmarkStart w:name="([^"]+)" w:id="(\d+)"/g)].map(([, name, id]) => ({ name, id }));
+
+    it('starts each block that prints with its bookmark, and changes nothing else', async () => {
+        const speech = { type: 'speaker' as const, speakerName: 'Ομιλητής Α', party: null, partyLabel: null, role: 'Πρόεδρος', text: 'Το κείμενο της ομιλίας.', timestamp: 1200 };
+        const context = () => documentContext({ minutes: makeMinutesData({ subjects: [
+            makeSubject({ transcriptEntries: [speech] }),
+            makeSubject({ subjectId: 'subject-2', agendaItemIndex: 2, transcriptEntries: [speech] }),
+        ] }) });
+        const plain = await docxPart(await renderDocument(MINUTES_TEMPLATE, context()));
+        const anchored = await docxPart(await renderDocument(MINUTES_TEMPLATE, context(), { anchors: true }));
+
+        const blockNames = bookmarks(anchored).map(({ name }) => name).filter(name => name.startsWith('_block_'));
+        const places = blockNames.map(name => Number(name.replace('_block_', '')));
+        expect(places.length).toBeGreaterThan(1);
+        expect(places).toEqual([...places].sort((a, b) => a - b));
+        expect(new Set(places).size).toBe(places.length);
+        expect(places.every(place => place < MINUTES_TEMPLATE.blocks.length)).toBe(true);
+        // A block has its own bookmarks (a subject): the numbers of the two kinds never meet
+        const ids = bookmarks(anchored).map(({ id }) => id);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(ids.length).toBeGreaterThan(blockNames.length);
+        expect(anchored.replace(/<w:bookmarkStart w:name="_block_\d+" w:id="(\d+)"\/><w:bookmarkEnd w:id="\1"\/>/g, '').replace(/ w:id="\d+"/g, ''))
+            .toBe(plain.replace(/ w:id="\d+"/g, ''));
+    });
+});
+
 /** The rendered text lives in word/document.xml inside the docx zip. */
 async function docxText(data: MinutesData): Promise<string> {
     const docx = await renderMinutes(data);

@@ -10,6 +10,7 @@ import { getPreviewMeetings } from "@/lib/actions/documentTemplates"
 import type { PreviewCity, PreviewMeeting } from "@/lib/db/types"
 import { downloadFile } from "@/lib/export/download"
 import type { DocumentTemplateInput } from "@/lib/zod-schemas/documentTemplate"
+import { BlockOutline } from "./block-outline"
 import { DocumentViewDialog, type DocumentView } from "./document-view-dialog"
 import { SECTION_HEADING } from "./styles"
 
@@ -23,8 +24,10 @@ function errorOf(body: unknown): string | null {
  * saved or not (#1036). The server renders it with the function that prints
  * the export and the email. The page shows the file in a window, or saves it.
  */
-export function TemplatePreview({ template, cities, disabled }: {
+export function TemplatePreview({ template, blockNames, cities, disabled }: {
     template: DocumentTemplateInput
+    /** The name of each block of the template, in the order of the template. */
+    blockNames: string[]
     cities: PreviewCity[]
     /** The template cannot print: the editor shows why. */
     disabled: boolean
@@ -162,6 +165,7 @@ export function TemplatePreview({ template, cities, disabled }: {
             <DocumentViewDialog
                 view={view}
                 description={[template.name || t("fileName"), meetings?.find(meeting => meeting.id === meetingId)?.label].filter(Boolean).join(" · ")}
+                outline={pages => <BlockOutline pages={pages} blockNames={blockNames} />}
                 onClose={closeView}
                 onRetry={show}
                 onDownload={file => downloadFile(file, fileName)}
