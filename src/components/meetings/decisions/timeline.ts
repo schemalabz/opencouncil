@@ -155,7 +155,8 @@ export function isPendingDecision(subject: { withdrawn: boolean }, hasDecision: 
 
 /**
  * What the minutes document will carry, counted off the minutes snapshot
- * itself — the same snapshot the preview renders and the DOCX is built from.
+ * itself — the data that the server builds the document from, for the
+ * preview and for the DOCX.
  *
  * The card that shows this used to count the decisions payload instead. Both
  * payloads apply `isRecordSubject` and the same `isPendingDecision` rule, so

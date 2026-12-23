@@ -29,9 +29,10 @@ function ReadinessLine({ text, hint, quiet }: { text: string; hint?: string; qui
  * The readiness lines are a statement, never a warning: a subject with no
  * decision is normal, and the clerk is being told what the printed minutes
  * will carry, not that the meeting is wrong. A decision that nobody read has
- * its own line, because the clerk cannot fill it in. They therefore count the minutes
- * snapshot, which is what the preview and the DOCX render — never the
- * decisions payload, which answers a different request. */
+ * its own line, because the clerk cannot fill it in. They therefore count the
+ * minutes snapshot, the data that the server builds the document of the
+ * preview and of the DOCX from — never the decisions payload, which answers a
+ * different request. */
 export function MinutesCard({ available, onPreview, onExport, previewDisabled, readiness, readsDecisions, toRead, isSuperAdmin, missingValues = [], onRederive, isRederiving, showRederive, send }: {
     /** False for an authority that gets no minutes (authorityHasDocument): the card then says so, and offers no document. */
     available: boolean;
