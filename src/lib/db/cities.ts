@@ -218,9 +218,9 @@ export async function getListedCityAtPoint(
     realm: Realm,
     lng: number,
     lat: number
-): Promise<{ id: string; name: string } | null> {
-    const rows = await prisma.$queryRaw<Array<{ id: string; name: string }>>`
-        SELECT id, name
+): Promise<Pick<City, 'id' | 'name' | 'authorityType'> | null> {
+    const rows = await prisma.$queryRaw<Array<Pick<City, 'id' | 'name' | 'authorityType'>>>`
+        SELECT id, name, "authorityType"
         FROM "City"
         WHERE realm = ${realm}::"Realm"
           AND ${publicCityStatusSql()}

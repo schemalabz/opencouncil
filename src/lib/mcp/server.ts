@@ -75,7 +75,7 @@ export function registerOpenCouncilServer(server: McpServer) {
                 'meetings — to find when a body last met, use list_meetings. ' +
                 'Omit the query to list everything matching the filters, newest first — e.g. all ' +
                 'subjects a person spoke about, or all subjects in a date range. ' +
-                'Returns compact results with URLs; ' +
+                'Returns compact results with URLs; each result has `authorityType`, the kind of the authority whose council discussed the subject. ' +
                 'use get_subject / get_subject_transcript with a result id for details. `pagination.total` is ' +
                 'the search index\'s own match count — report it as approximate ("about N"), and ' +
                 'note it and `pagination.totalPages` are omitted when results had to be withheld. Read `note` when it is ' +
@@ -116,12 +116,16 @@ export function registerOpenCouncilServer(server: McpServer) {
                 'roundup, or picking topics worth clipping. Covers every city at once (no ' +
                 'city id needed) and does not depend on the search index. It ranks summarized ' +
                 'meetings only — a meeting that is transcribed but not yet summarized has no ' +
-                'subjects to rank, so use list_meetings to find those.',
+                'subjects to rank, so use list_meetings to find those. Each subject has `authorityType`: ' +
+                'the kind of the authority whose council discussed it. Read `note` when it is present: ' +
+                'it says that the authorityTypes filter left nothing to rank.',
             inputSchema: z.object({
                 daysBack: z.number().int().min(1).max(365).default(7)
                     .describe('How far back to look, in days'),
                 cityIds: z.array(z.string()).optional()
                     .describe('Restrict to these cities (omit for all of them)'),
+                authorityTypes: searchAuthorityTypesSchema.optional()
+                    .describe('Restrict to authorities of these kinds: municipality (δήμος) or region (περιφέρεια). With cityIds also set, a city must match both'),
                 topics: z.array(z.string()).optional().describe('Restrict to these topic labels'),
                 tier: tierFilter,
                 limit: z.number().int().min(1).max(50).default(10),

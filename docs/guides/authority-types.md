@@ -87,7 +87,7 @@ The MCP texts (`src/lib/mcp/`) use these words:
 - **authority**: the organization that the row holds.
 - **municipality** and **region**: where the kind matters.
 
-`list_cities` and `get_city` return `authorityType`. The `search` tool takes `authorityTypes`.
+`list_cities` and `get_city` return `authorityType`. Each subject of `search`, `list_hot_subjects` and `list_nearby_subjects` has `authorityType` too. The `search` tool and the `list_hot_subjects` tool take `authorityTypes`. For `list_hot_subjects`, the filter is a list of city ids that `mcpListHotSubjects` builds, as the search does.
 
 ## A new text or a new feature
 

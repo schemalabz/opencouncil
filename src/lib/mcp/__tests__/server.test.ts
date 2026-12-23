@@ -342,6 +342,18 @@ describe('administrative-body filtering', () => {
         expect(data.mcpSearch).toHaveBeenCalledWith(expect.objectContaining({ authorityTypes: ['region'] }), USER);
     });
 
+    it('accepts the kinds of authority on list_hot_subjects, and forwards them to the data layer', async () => {
+        const { meta, handlers } = advertised(USER);
+        const schema = meta.list_hot_subjects.inputSchema!;
+
+        expect(schema.parse({ authorityTypes: ['region'] })).toMatchObject({ authorityTypes: ['region'] });
+        expect(() => schema.parse({ authorityTypes: ['περιφέρεια'] })).toThrow();
+        expect(() => schema.parse({ authorityTypes: [] })).toThrow();
+
+        await handlers.list_hot_subjects({ daysBack: 7, limit: 10, authorityTypes: ['region'] } as never, ctxFor(USER));
+        expect(data.mcpListHotSubjects).toHaveBeenCalledWith(expect.objectContaining({ authorityTypes: ['region'] }));
+    });
+
     it('rejects an empty body filter on search rather than searching every body', () => {
         const schema = advertised(USER).meta.search.inputSchema!;
         expect(() => schema.parse({ administrativeBodyIds: [] })).toThrow();
