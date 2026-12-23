@@ -117,7 +117,7 @@
     "dompurify": "^3.5.1",
     "dotenv": "^18.0.10",
     "feed": "^6.0.0",
-    "framer-motion": "^14.14.0",
+    "framer-motion": "^15.0.2",
     "greek-name-klitiki": "^1.0.4",
     "greek-utils": "^1.3.0",
     "html-to-image": "^1.11.13",
