@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { City, CityStatus, Realm } from "@prisma/client";
+import { City, Realm } from "@prisma/client";
 import { useLocale, useTranslations } from "next-intl";
 import { CouncilQrStripsButton } from "@/components/admin/cities/CouncilQrStripsButton";
 import { ALL_REALMS, getRealmBaseUrl, getRealmDisplayName } from "@/lib/realm";
@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import FormSheet from "@/components/FormSheet";
 import CityForm from "@/components/cities/CityForm";
 import { authorityKey, isRegion } from "@/lib/utils/authority";
-import { AdminPage, AdminPageHeader, AdminEmpty, StatusDot, type StatusTone } from "@/components/admin/AdminPage";
+import { AdminPage, AdminPageHeader, AdminEmpty, CITY_STATUS_TONE, StatusDot } from "@/components/admin/AdminPage";
 
 type CityCounts = { persons: number; parties: number; councilMeetings: number };
 type CityRow = City & { _count: CityCounts };
@@ -32,12 +32,6 @@ interface CitiesAdminTableProps {
     /** The realms the viewer may add a city to. */
     realms: Realm[];
 }
-
-const STATUS_TONE: Record<CityStatus, StatusTone> = {
-    supported: "good",
-    demo: "neutral",
-    pending: "off",
-};
 
 export function CitiesAdminTable({ cities, realmBaseUrls, realms }: CitiesAdminTableProps) {
     const t = useTranslations("admin.cities");
@@ -144,7 +138,7 @@ export function CitiesAdminTable({ cities, realmBaseUrls, realms }: CitiesAdminT
                                             </TableCell>
                                             <TableCell>{languageLabel(city.language)}</TableCell>
                                             <TableCell>
-                                                <StatusDot tone={STATUS_TONE[city.status]}>{city.status}</StatusDot>
+                                                <StatusDot tone={CITY_STATUS_TONE[city.status]}>{city.status}</StatusDot>
                                             </TableCell>
                                             <TableCell className="text-right tabular-nums">
                                                 {city._count.councilMeetings}
