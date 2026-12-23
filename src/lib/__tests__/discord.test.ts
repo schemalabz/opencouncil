@@ -27,6 +27,7 @@ import {
     sendPollDecisionsBatchCompletedAlert,
     sendUserOnboardedAdminAlert,
     sendLivestreamMatcherFailingAlert,
+    sendAccountDeletedAdminAlert,
     sendLivestreamMultipleMeetingsAlert,
 } from '../discord';
 import { sendErrorAdminAlert } from '../discord-core';
@@ -240,5 +241,35 @@ describe('error alert footer', () => {
         await sendErrorAdminAlert({ source: 'App Router render', error: 'boom', host: 'pr-42.opencouncil.dev' });
         // The instance already names this host, so `via` adds nothing.
         expect(postedEmbed().footer.text).toBe('pr-42 · commit abcdef1 · https://pr-42.opencouncil.dev');
+    });
+});
+
+describe('sendAccountDeletedAdminAlert', () => {
+    type Embed = { title: string; description: string; footer: { text: string }; fields: { name: string; value: string }[] };
+    const embeds = (): Embed[] => (global.fetch as jest.Mock).mock.calls.map(([, init]) => JSON.parse(init.body).embeds[0]);
+    const roleFields = (embed: Embed) => embed.fields.filter((field) => field.name === 'Roles');
+    const manyRoles = (count: number) => Array.from({ length: count }, (_, i) => ({ role: 'records' as const, scope: `Council ${i}, ${'x'.repeat(40)}` }));
+
+    it('lists a few roles in one field of one message', async () => {
+        await sendAccountDeletedAdminAlert({ deletedBy: 'self', roles: [{ role: 'admin', scope: 'Chania' }, { role: 'viewer', scope: 'Athens' }] });
+
+        expect(postedEmbed().title).toBe('🗑️ Account Deleted');
+        expect(roleFields(postedEmbed()).map((field) => field.value)).toEqual(['admin · Chania\nviewer · Athens']);
+    });
+
+    it.each([[40, 1], [200, 3]])('keeps every one of %i roles, in %i message(s) inside the limits of Discord', async (count, messages) => {
+        const roles = manyRoles(count);
+        await sendAccountDeletedAdminAlert({ deletedBy: 'superadmin', roles });
+
+        const posted = embeds();
+        expect(posted).toHaveLength(messages);
+        const fields = posted.flatMap(roleFields);
+        expect(fields.flatMap((field) => field.value.split('\n'))).toEqual(roles.map((held) => `${held.role} · ${held.scope}`));
+        for (const field of fields) expect(field.value.length).toBeLessThanOrEqual(1024);
+        for (const embed of posted) {
+            const size = embed.title.length + embed.description.length + embed.footer.text.length
+                + embed.fields.reduce((sum, field) => sum + field.name.length + field.value.length, 0);
+            expect(size).toBeLessThanOrEqual(6000);
+        }
     });
 });

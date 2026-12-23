@@ -6,6 +6,8 @@ import { BadRequestError, ForbiddenError, NotFoundError, notAuthorizedError } fr
 import { sendInviteEmail } from "@/lib/auth/invite";
 import { isMachineAccountAddress } from "@/lib/auth/machineAccounts";
 import { activeGrantWhere } from "@/lib/auth/grants.server";
+import { acceptedAtFor, countedGrantWhere, lockAccountGrants } from "@/lib/db/grantLifecycle";
+import { namedScope, scopeLabel } from "@/lib/auth/grantScope";
 import { actorOf, adminRealms, canGrant, grantStatus, reachOf, resolve, type Actor, type GrantStatus, type Target } from "@/lib/auth/rights";
 import { normalizeEmail } from "@/lib/personJoin/email";
 import { ALL_REALMS } from "@/lib/realm";
@@ -48,22 +50,27 @@ export const grantRowSelect = {
     grantedBy: { select: { id: true, name: true, email: true } },
     revokedBy: { select: { id: true, name: true } },
     city: { select: { id: true, name: true } },
-    administrativeBody: { select: { id: true, name: true, cityId: true } },
-    party: { select: { id: true, name: true, cityId: true } },
-    person: { select: { id: true, name: true, cityId: true } },
+    administrativeBody: { select: { id: true, name: true, cityId: true, city: { select: { name: true } } } },
+    party: { select: { id: true, name: true, cityId: true, city: { select: { name: true } } } },
+    person: { select: { id: true, name: true, cityId: true, city: { select: { name: true } } } },
 } satisfies Prisma.AdministersSelect;
 
 type GrantRowData = Prisma.AdministersGetPayload<{ select: typeof grantRowSelect }>;
 
 export type GrantRow = GrantRowData & { status: GrantStatus };
-/** `inviteEmailSent` is null when the account existed and no email was due. */
-export type InvitedGrant = GrantRow & { inviteEmailSent: boolean | null };
+/** `inviteEmailSent` says whether the invite (a pending row) or the notice (an active row) went out. */
+export type InvitedGrant = GrantRow & { inviteEmailSent: boolean };
 
-/** The scopes a viewer may invite on: the realms, and the cities and bodies of those realms. */
+/**
+ * The scopes a viewer may invite on. The admin page lists the realms, and
+ * the cities and bodies of those realms; the Team tab of a city lists that
+ * city (when the viewer administers it), its bodies and its parties.
+ */
 export type GrantScopes = {
     realms: Realm[];
     cities: { id: string; name: string; realm: Realm }[];
     bodies: { id: string; name: string; cityId: string }[];
+    parties: { id: string; name: string; cityId: string }[];
 };
 
 /**
@@ -233,7 +240,7 @@ function heldBodyIdsIn(actor: Actor, cityId: string): string[] {
     return [...bodies].filter(([, bodyCityId]) => bodyCityId === cityId).map(([bodyId]) => bodyId);
 }
 
-/** The scopes the viewer may pick in the invite dialog. */
+/** The scopes the viewer may pick in the invite dialog of the admin page. */
 export async function listGrantScopes(realms: Realm[] | null): Promise<GrantScopes> {
     const { actor } = await requireViewer();
     if (!mayListRealms(actor, realms)) throw new ForbiddenError();
@@ -244,22 +251,62 @@ export async function listGrantScopes(realms: Realm[] | null): Promise<GrantScop
         prisma.city.findMany({ where: cityWhere, select: { id: true, name: true, realm: true }, orderBy: byName }),
         prisma.administrativeBody.findMany({ where: { city: cityWhere }, select: { id: true, name: true, cityId: true }, orderBy: byName }),
     ]);
-    return { realms: realms ?? ALL_REALMS, cities, bodies };
+    return { realms: realms ?? ALL_REALMS, cities, bodies, parties: [] };
 }
 
 /**
- * Give an account a role on a scope. An unknown email gets a new account and
- * an invite email with a sign-in link; a known account only gets the row.
- * `request` repoints the link at the host the viewer invites from, as the
- * user tools do (see sendInviteEmail).
+ * The scopes the viewer may pick on the Team tab of a city: the city, its
+ * bodies and its parties for a city admin; the bodies held for a body admin.
+ * No people: a grant on a person is a superadmin's to give (see canGrant).
  */
-export async function inviteGrant(
-    input: { email: string; name?: string | null; role: GrantRole; scope: GrantScope },
-    request?: Request,
-): Promise<InvitedGrant> {
+export async function listCityGrantScopes(cityId: string): Promise<GrantScopes> {
+    const { actor } = await requireViewer();
+    const byName = { name: 'asc' } as const;
+    const city = await prisma.city.findUnique({ where: { id: cityId }, select: { id: true, name: true, realm: true } });
+    if (!city) throw new NotFoundError('City not found');
+
+    if (!resolve(actor, 'admin', { level: 'city', realm: city.realm, cityId })) {
+        const bodyIds = heldBodyIdsIn(actor, cityId);
+        if (bodyIds.length === 0) throw new ForbiddenError();
+        const bodies = await prisma.administrativeBody.findMany({ where: { id: { in: bodyIds } }, select: { id: true, name: true, cityId: true }, orderBy: byName });
+        return { realms: [], cities: [], bodies, parties: [] };
+    }
+    const [bodies, parties] = await Promise.all([
+        prisma.administrativeBody.findMany({ where: { cityId }, select: { id: true, name: true, cityId: true }, orderBy: byName }),
+        prisma.party.findMany({ where: { cityId }, select: { id: true, name: true, cityId: true }, orderBy: byName }),
+    ]);
+    return { realms: [], cities: [city], bodies, parties };
+}
+
+/**
+ * Whether the account may take a place on the scope, under the lock of the
+ * scope. The cap counts people, not rows: a second role of a holder is
+ * free. An open invite holds its place; an expired one does not, so its
+ * resend needs a free place like a new invite.
+ */
+async function hasPlaceFor(tx: Prisma.TransactionClient, scope: GrantScope, userId: string | null, now: Date): Promise<boolean> {
+    const holders = await tx.administers.findMany({
+        where: { ...scope, ...countedGrantWhere(now), user: peopleOnly },
+        select: { userId: true },
+        distinct: ['userId'],
+    });
+    return holders.some((holder) => holder.userId === userId) || holders.length < MAX_GRANTS_PER_SCOPE;
+}
+
+/**
+ * Give an account a role on a scope. An account that signed in before holds
+ * the row at once and gets a notice; any other (a new email, or an account
+ * that never signed in) gets a pending row and an invite, and the row takes
+ * effect when the person signs in (acceptPendingGrants). A pending or
+ * expired row on the same role and scope is renewed in place, with a fresh
+ * clock: that is what a resend does, and it leaves no withdrawal in the
+ * history.
+ */
+export async function inviteGrant(input: { email: string; name?: string | null; role: GrantRole; scope: GrantScope }): Promise<InvitedGrant> {
     const { viewer, actor } = await requireViewer();
     const { role, scope } = input;
-    if (!canGrant(actor, await targetOf(scope))) throw new ForbiddenError();
+    const target = await targetOf(scope);
+    if (!canGrant(actor, target)) throw new ForbiddenError();
 
     const email = normalizeEmail(input.email);
     if (!email) throw new BadRequestError('Email cannot be empty');
@@ -273,37 +320,93 @@ export async function inviteGrant(
     // holds. An advisory lock, not a row lock: a realm has no row to lock.
     const grant = () => prisma.$transaction(async (tx) => {
         await lockKey(tx, lockOf(scope));
+        const now = new Date();
         const existing = await tx.user.findUnique({ where: { email }, select: { id: true } });
-        if (existing && await tx.administers.findFirst({ where: { userId: existing.id, role, ...scope, ...activeGrantWhere }, select: { id: true } })) {
-            throw refuse('duplicate');
+        // A sign-in that takes the pending rows up must not fall between the
+        // read of the account (acceptedAtFor) and the write of the row.
+        if (existing) await lockAccountGrants(tx, existing.id);
+        const open = existing
+            ? await tx.administers.findFirst({ where: { userId: existing.id, role, ...scope, revokedAt: null }, select: { id: true, acceptedAt: true } })
+            : null;
+        if (open?.acceptedAt) throw refuse('duplicate');
+        if (!await hasPlaceFor(tx, scope, existing?.id ?? null, now)) throw refuse('cap');
+        const acceptedAt = existing ? await acceptedAtFor(tx, existing.id, now) : null;
+        if (open) {
+            // An account that signed in after an invite expired takes the role now.
+            return tx.administers.update({
+                where: { id: open.id },
+                data: { createdAt: now, grantedById: viewer.id, acceptedAt },
+                select: grantRowSelect,
+            });
         }
-        // The cap counts people, not rows: a second role of a holder is free.
-        const holders = await tx.administers.findMany({
-            where: { ...scope, ...activeGrantWhere, user: peopleOnly },
-            select: { userId: true },
-            distinct: ['userId'],
-        });
-        const holds = existing !== null && holders.some((holder) => holder.userId === existing.id);
-        if (!holds && holders.length >= MAX_GRANTS_PER_SCOPE) throw refuse('cap');
         const user = existing ?? await tx.user.create({ data: { email, name }, select: { id: true } });
-        const row = await tx.administers.create({
-            data: { role, ...scope, userId: user.id, grantedById: viewer.id, acceptedAt: new Date() },
+        return tx.administers.create({
+            data: { role, ...scope, userId: user.id, grantedById: viewer.id, acceptedAt },
             select: grantRowSelect,
         });
-        return { row, created: !existing };
     });
 
     // The lock serializes invites to one scope only. The same new email invited
     // to two scopes at once fails one account create on the unique email,
     // which aborts that transaction; run it again, and it finds the account.
-    const { row, created } = await grant().catch((error: unknown) => {
+    const row = await grant().catch((error: unknown) => {
         if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
         return grant();
     });
 
-    const inviteEmailSent = created ? await sendInviteEmail(email, name, request) : null;
+    const named = namedScope(row);
+    const inviteEmailSent = await sendInviteEmail({
+        email,
+        name: row.user.name,
+        realm: target.level === 'global' ? null : target.realm ?? null,
+        invitedBy: viewer.name || viewer.email,
+        grant: { role, scopeName: scopeLabel(named), path: named.path },
+        pending: row.acceptedAt === null,
+    });
 
     return { ...withStatus(row), inviteEmailSent };
+}
+
+/**
+ * The resend of the users page: open every pending invite of the account
+ * again, for another PENDING_GRANT_DAYS, as inviteGrant renews one. An
+ * expired invite gave its place up, so it opens again only where its scope
+ * has a free place; the others stay expired. Superadmin only. Returns how
+ * many rows wait for a first sign-in, and how many the account took at once
+ * because it signed in before.
+ */
+export async function renewInvites(userId: string): Promise<{ waiting: number; accepted: number }> {
+    const { viewer } = await requireViewer();
+    if (!viewer.isSuperAdmin) throw new ForbiddenError();
+
+    return prisma.$transaction(async (tx) => {
+        const rows = await tx.administers.findMany({
+            where: { userId, acceptedAt: null, revokedAt: null },
+            select: { id: true, realm: true, cityId: true, partyId: true, personId: true, administrativeBodyId: true },
+        });
+        // The locks of the scopes in one fixed order, then the lock of the
+        // account, as inviteGrant takes them: no two transactions wait on
+        // each other.
+        const scopeKeys = [...new Set(rows.map((row) => lockOf(scopeOfRow(row))))].sort();
+        for (const key of scopeKeys) await lockKey(tx, key);
+        await lockAccountGrants(tx, userId);
+
+        const now = new Date();
+        // An account that signed in after an invite expired takes the role
+        // now, as in inviteGrant: no later sign-in of a live session does it.
+        const acceptedAt = await acceptedAtFor(tx, userId, now);
+        let renewed = 0;
+        for (const row of rows) {
+            if (!await hasPlaceFor(tx, scopeOfRow(row), userId, now)) continue;
+            // The rows were read before the locks: one revoked meanwhile stays revoked.
+            const { count } = await tx.administers.updateMany({
+                where: { id: row.id, acceptedAt: null, revokedAt: null },
+                data: { createdAt: now, grantedById: viewer.id, acceptedAt },
+            });
+            renewed += count;
+        }
+        return acceptedAt ? { waiting: 0, accepted: renewed } : { waiting: renewed, accepted: 0 };
+    });
 }
 
 /**
@@ -319,7 +422,7 @@ export async function revokeGrant(grantId: string): Promise<void> {
         where: { id: grantId },
         select: {
             id: true, role: true, realm: true, cityId: true, partyId: true, personId: true, administrativeBodyId: true,
-            claimedAt: true, acceptedAt: true, revokedAt: true, createdAt: true, user: { select: { isMachine: true } },
+            claimedAt: true, revokedAt: true, userId: true, user: { select: { isMachine: true } },
         },
     });
     if (!row || row.revokedAt || row.user.isMachine) throw new NotFoundError('Grant not found');
@@ -334,7 +437,15 @@ export async function revokeGrant(grantId: string): Promise<void> {
         // The same lock as the invite: two admins who revoke each other at
         // once must not both count two admins and leave none.
         await lockKey(tx, lockOf(scope));
-        if (row.role === 'admin' && grantStatus(row) === 'active' && !fromAbove) {
+        // The sign-in of the holder takes the lock of the account only. Read
+        // the acceptance under both locks: an invite taken up a moment ago is
+        // an active admin, and can be the last one.
+        await lockAccountGrants(tx, row.userId);
+        const current = await tx.administers.findUnique({
+            where: { id: row.id },
+            select: { createdAt: true, acceptedAt: true, revokedAt: true },
+        });
+        if (current && row.role === 'admin' && grantStatus(current) === 'active' && !fromAbove) {
             const others = await tx.administers.count({
                 where: { ...scope, ...activeGrantWhere, role: 'admin', id: { not: row.id }, user: peopleOnly },
             });

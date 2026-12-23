@@ -5,7 +5,8 @@ import { handleApiError } from '@/lib/api/errors';
 import { inviteGrantRequestSchema, revokeGrantRequestSchema } from '@/lib/zod-schemas/user';
 
 /**
- * The grants of the /admin/team page and of the page of a body (#875).
+ * The grants of the /admin/team page, of the Team tab of a city and of the
+ * page of a body (#875).
  * The grants module checks the viewer on every call: who may list a city
  * (its admins and its body admins), who may give or take each grant
  * (canGrant), and answers a refusal with a code of GRANT_ERROR_CODES. The
@@ -26,11 +27,11 @@ export async function GET(request: NextRequest) {
     }
 }
 
-/** Invite an account to a role on a scope, by email. A new email gets an account and an invite. */
+/** Invite an account to a role on a scope, by email. A new email gets an account and a pending invite. */
 export async function POST(request: NextRequest) {
     try {
         const input = inviteGrantRequestSchema.parse(await request.json().catch(() => null));
-        return NextResponse.json(await inviteGrant(input, request), { status: 201 });
+        return NextResponse.json(await inviteGrant(input), { status: 201 });
     } catch (error) {
         return handleApiError(error, 'Failed to invite');
     }

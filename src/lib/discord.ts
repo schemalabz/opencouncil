@@ -5,14 +5,14 @@
  * city's realm; the runtime-agnostic primitives live in `discord-core.ts`.
  */
 
-import type { DocumentKind, DocumentSendTrigger, Realm } from '@prisma/client';
+import type { DocumentKind, DocumentSendTrigger, GrantRole, Realm } from '@prisma/client';
 import { env } from '@/env.mjs';
 import { formatDate, formatDateTime, formatWeekday } from '@/lib/formatters/time';
 import { formatDurationMs } from '@/lib/formatters/time';
 import { getCityRealm } from '@/lib/db/cityRealm';
 import { hasGoogleAccount } from '@/lib/db/accounts';
 import { realmBaseUrl } from '@/lib/utils/realmBaseUrl';
-import { sendAdminAlert, truncateField } from '@/lib/discord-core';
+import { linesToFieldValues, sendAdminAlert, truncateField } from '@/lib/discord-core';
 import type { ReviewerInfo } from '@/lib/db/reviews';
 import type { PollDecisionsMeetingResult } from '@/lib/tasks/pollDecisions';
 import { DOCUMENT_NAMES } from '@/lib/documents/settings';
@@ -236,6 +236,42 @@ export async function sendPersonClaimedAdminAlert(data: {
             text: 'PII not transmitted for privacy',
         },
     });
+}
+
+/** Full role fields that fit in one message: Discord refuses an embed over 6,000 characters. */
+const ROLE_FIELDS_PER_ALERT = 5;
+
+/**
+ * An account that held a role is gone: it deleted itself, or a superadmin
+ * deleted it. The grant rows went with the account, so this alert is the
+ * trace of what it held (#875). The account stays out: the roles and their
+ * scopes say what the team lost, and the Team tab says who is left. No role
+ * is cut: a long list takes more fields, and then more messages.
+ */
+export async function sendAccountDeletedAdminAlert(data: {
+    deletedBy: 'self' | 'superadmin';
+    /** Each active role the account held, with its scope as the Team tab names it. */
+    roles: { role: GrantRole; scope: string }[];
+}): Promise<void> {
+    const roles = linesToFieldValues(data.roles.map((held) => `${held.role} · ${held.scope}`));
+    const messages = Math.ceil(roles.length / ROLE_FIELDS_PER_ALERT);
+    for (let i = 0; i < messages; i++) {
+        await sendAdminAlert({
+            title: messages > 1 ? `🗑️ Account Deleted (${i + 1}/${messages})` : '🗑️ Account Deleted',
+            description: data.deletedBy === 'self'
+                ? 'An account that held roles deleted itself. Its roles went with it.'
+                : 'A superadmin deleted an account that held roles. Its roles went with it.',
+            color: 0x95a5a6, // Grey
+            fields: [
+                { name: 'Deleted by', value: data.deletedBy === 'self' ? 'The account itself' : 'A superadmin', inline: true },
+                ...roles.slice(i * ROLE_FIELDS_PER_ALERT, (i + 1) * ROLE_FIELDS_PER_ALERT)
+                    .map((value) => ({ name: 'Roles', value, inline: false })),
+            ],
+            footer: {
+                text: 'PII not transmitted for privacy',
+            },
+        });
+    }
 }
 
 /**

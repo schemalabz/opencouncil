@@ -33,8 +33,18 @@ export function realmBaseUrl(realm?: Realm | null): string {
  * Absolute URL of a page of `realm`'s content, such as `/${cityId}`.
  * On a preview or localhost it adds `?realm=…`, because the host serves the
  * realm of its override cookie and a city page of another realm returns 404.
+ * `path` may carry a query of its own.
  */
 export function realmContentUrl(realm: Realm, path: string): string {
-    const base = realmBaseUrl(realm);
-    return base === getRealmBaseUrl(realm) ? `${base}${path}` : `${base}${path}?realm=${realm}`;
+    return `${realmBaseUrl(realm)}${realmContentPath(realm, path)}`;
+}
+
+/**
+ * The path of `realmContentUrl` on its own, for a `callbackUrl`: a person who
+ * finishes a sign-in in another browser has no override cookie there, so the
+ * page they return to has to name its realm too.
+ */
+export function realmContentPath(realm: Realm, path: string): string {
+    if (realmBaseUrl(realm) === getRealmBaseUrl(realm)) return path;
+    return `${path}${path.includes('?') ? '&' : '?'}realm=${realm}`;
 }

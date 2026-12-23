@@ -134,7 +134,7 @@ export function UserDialog<U extends UserWithAdministers>({ open, onOpenChange, 
 
             if (result.warning) {
                 toast({
-                    title: "User created with warning",
+                    title: isEditing ? "User updated with warning" : "User created with warning",
                     description: result.warning,
                     variant: "destructive",
                 })

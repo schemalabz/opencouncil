@@ -34,6 +34,10 @@ jest.mock('../auth', () => ({
   getCurrentUser: jest.fn(),
 }));
 
+jest.mock('@/lib/discord', () => ({
+  sendAccountDeletedAdminAlert: jest.fn(),
+}));
+
 jest.mock('../db/prisma', () => ({
   __esModule: true,
   default: {
@@ -55,6 +59,7 @@ jest.mock('../db/prisma', () => ({
 import { Prisma } from '@prisma/client';
 import prisma from '../db/prisma';
 import { withUserAuthorizedToEdit, getCurrentUser } from '../auth';
+import { sendAccountDeletedAdminAlert } from '@/lib/discord';
 import { createUser, updateUser, deleteUser, deleteCurrentUser } from '../db/users';
 
 const mockWithUserAuthorizedToEdit = withUserAuthorizedToEdit as jest.MockedFunction<typeof withUserAuthorizedToEdit>;
@@ -63,6 +68,8 @@ const mockFindFirst = prisma.user.findFirst as jest.MockedFunction<typeof prisma
 const mockCreate = prisma.user.create as jest.MockedFunction<typeof prisma.user.create>;
 const mockUpdate = prisma.user.update as jest.MockedFunction<typeof prisma.user.update>;
 const mockDelete = prisma.user.delete as jest.MockedFunction<typeof prisma.user.delete>;
+const mockHeldRoles = prisma.administers.findMany as unknown as jest.Mock;
+const mockDeletedAlert = sendAccountDeletedAdminAlert as jest.MockedFunction<typeof sendAccountDeletedAdminAlert>;
 const mockTransaction = prisma.$transaction as unknown as jest.Mock;
 
 describe('users db layer - normalization and duplicate handling', () => {
@@ -73,6 +80,8 @@ describe('users db layer - normalization and duplicate handling', () => {
     mockWithUserAuthorizedToEdit.mockResolvedValue(true);
     // No machine account behind any id unless a test says so.
     mockFindFirst.mockResolvedValue(null);
+    // An account with no roles, unless a test gives it some.
+    mockHeldRoles.mockResolvedValue([]);
 
     const mockedUser = {
       id: 'user-1',
@@ -84,7 +93,7 @@ describe('users db layer - normalization and duplicate handling', () => {
     };
 
     mockCreate.mockResolvedValue(mockedUser as unknown as Awaited<ReturnType<typeof createUser>>);
-    mockUpdate.mockResolvedValue(mockedUser as unknown as Awaited<ReturnType<typeof updateUser>>);
+    mockUpdate.mockResolvedValue(mockedUser as unknown as Awaited<ReturnType<typeof prisma.user.update>>);
     mockTransaction.mockImplementation(
       async (operations: ReadonlyArray<Promise<unknown>>) => Promise.all(operations)
     );
@@ -237,14 +246,19 @@ describe('users db layer - normalization and duplicate handling', () => {
     const row = (id: string, scope: Partial<Record<'realm' | 'cityId' | 'partyId' | 'personId' | 'administrativeBodyId', string>>, role = 'admin') =>
       ({ id, role, realm: null, cityId: null, partyId: null, personId: null, administrativeBodyId: null, ...scope });
 
-    const withGrants = (existing: (ReturnType<typeof row> & { claimedAt?: Date })[]) => {
+    const withGrants = (existing: (ReturnType<typeof row> & { claimedAt?: Date })[], signedIn = true) => {
       const tx = {
+        // The advisory lock of the account (lockAccountGrants).
+        $executeRaw: jest.fn().mockResolvedValue(1),
         administers: {
           findMany: jest.fn().mockResolvedValue(existing),
           updateMany: jest.fn(),
           update: jest.fn(),
         },
-        user: { update: mockUpdate },
+        user: {
+          update: mockUpdate,
+          findUnique: jest.fn().mockResolvedValue({ emailVerified: signedIn ? new Date() : null, _count: { accounts: 0, sessions: 0 } }),
+        },
       };
       mockTransaction.mockImplementationOnce(async (fn: (client: typeof tx) => unknown) => fn(tx));
       return tx;
@@ -276,6 +290,26 @@ describe('users db layer - normalization and duplicate handling', () => {
           }),
         })
       );
+    });
+
+    it('keeps a new row pending for an account that never signed in', async () => {
+      const tx = withGrants([], false);
+      await updateUser('user-1', { email: 'user@example.com', administers: [{ cityId: 'city-1' }] });
+      expect(tx.user.update).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ administers: { create: [{ cityId: 'city-1', acceptedAt: null, grantedById: undefined }] } }),
+      }));
+    });
+
+    it('returns only the pending rows that it added as new invites', async () => {
+      withGrants([row('g1', { cityId: 'city-1' })], false);
+      mockUpdate.mockResolvedValue({
+        id: 'user-1',
+        administers: [{ id: 'g1', acceptedAt: null }, { id: 'g2', acceptedAt: null }, { id: 'g3', acceptedAt: new Date() }],
+      } as unknown as Awaited<ReturnType<typeof prisma.user.update>>);
+
+      const { newInvites } = await updateUser('user-1', { administers: [{ role: 'admin', cityId: 'city-1' }, { role: 'admin', cityId: 'city-2' }] });
+
+      expect(newInvites.map((invite) => invite.id)).toEqual(['g2']);
     });
 
     it('treats the role as part of the grant: a new role on the same scope is a new grant', async () => {
@@ -400,6 +434,52 @@ describe('users db layer - normalization and duplicate handling', () => {
       mockDelete.mockRejectedValueOnce(new Error('connection failed'));
 
       await expect(deleteUser('user-1')).rejects.toThrow('Failed to delete user');
+    });
+  });
+
+  describe('the alert on the deletion of an account that held roles', () => {
+    const city = { id: 'athens', name: 'Athens' };
+    const held = [
+      { role: 'admin', realm: null, city, administrativeBody: null, party: null, person: null },
+      { role: 'records', realm: null, city: null, administrativeBody: { id: 'b1', name: 'Finance', cityId: 'athens', city: { name: 'Athens' } }, party: null, person: null },
+      { role: 'admin', realm: null, city: null, administrativeBody: null, party: null, person: { id: 'p1', name: 'Maria Papadopoulou', cityId: 'athens', city: { name: 'Athens' } } },
+    ];
+
+    it('names each role and its scope, with no personal data, when a superadmin deletes the account', async () => {
+      mockHeldRoles.mockResolvedValue(held);
+      await deleteUser('user-1');
+      expect(mockHeldRoles).toHaveBeenCalledWith(expect.objectContaining({
+        where: { userId: 'user-1', acceptedAt: { not: null }, revokedAt: null },
+      }));
+      expect(mockDeletedAlert).toHaveBeenCalledWith({
+        deletedBy: 'superadmin',
+        roles: [
+          { role: 'admin', scope: 'Athens' },
+          { role: 'records', scope: 'Finance, Athens' },
+          { role: 'admin', scope: 'A person, Athens' },
+        ],
+      });
+    });
+
+    it('says that the account deleted itself', async () => {
+      mockGetCurrentUser.mockResolvedValue({ id: 'user-1', isMachine: false } as unknown as Awaited<ReturnType<typeof getCurrentUser>>);
+      mockHeldRoles.mockResolvedValue(held);
+      await deleteCurrentUser();
+      expect(mockDelete).toHaveBeenCalledWith({ where: { id: 'user-1' } });
+      expect(mockDeletedAlert).toHaveBeenCalledWith(expect.objectContaining({ deletedBy: 'self' }));
+    });
+
+    it('sends nothing for an account that held no role: a reader leaving is not an admin event', async () => {
+      await deleteUser('user-1');
+      expect(mockDelete).toHaveBeenCalled();
+      expect(mockDeletedAlert).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when the delete fails: the alert reports a deletion that happened', async () => {
+      mockHeldRoles.mockResolvedValue(held);
+      mockDelete.mockRejectedValueOnce(new Error('connection failed'));
+      await expect(deleteUser('user-1')).rejects.toThrow('Failed to delete user');
+      expect(mockDeletedAlert).not.toHaveBeenCalled();
     });
   });
 });
