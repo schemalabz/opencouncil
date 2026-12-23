@@ -8,6 +8,8 @@
  * day are the current ones, so both read as of now.
  */
 
+import type { NotisRosterEntry } from "@/lib/notis/client";
+
 export const SIGNUP_WEEKS = 12;
 export const SIGNUP_DAYS = 7;
 const DAY_MS = 86_400_000;
@@ -34,6 +36,19 @@ export interface DayTotal {
     day: string;
     /** People who subscribed for the first time on that day. */
     fresh: number;
+}
+
+/**
+ * A row of the Notis roster as a signup row. Each page that counts phone
+ * subscribers reads the roster through it, so every page gives the same count.
+ */
+export function rosterToSignupRow(entry: NotisRosterEntry): SignupRow {
+    return {
+        userId: entry.userId,
+        cityIds: entry.cityIds,
+        createdAt: new Date(entry.createdAt),
+        endedAt: entry.endedAt ? new Date(entry.endedAt) : null,
+    };
 }
 
 /** One channel's numbers, or every channel's together. */
