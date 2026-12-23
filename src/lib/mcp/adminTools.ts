@@ -94,10 +94,10 @@ function registerContractAdminTools(server: McpServer) {
             annotations: { readOnlyHint: true, openWorldHint: false },
             _meta: category('admin'),
             description:
-                'Superadmin only. Every contract with a municipality (an offer that is signed, or agreed with no ΑΔΑΜ yet): '
+                'Superadmin only. Every contract with a municipality or a region (an offer that is signed, or agreed with no ΑΔΑΜ yet): '
                 + 'the city, the period, the ΑΔΑΜ, the state, the prices and the ceiling. The prices per month are '
                 + 'fixed. The hours of meetings are charged on real use, so the ceiling is the most that the contract '
-                + 'pays, not what the municipality owes. Amounts are in EUR without VAT. The answer holds no contact '
+                + 'pays, not what the authority owes. Amounts are in EUR without VAT. The answer holds no contact '
                 + 'name. For the real use and the amount of a period, call get_contract_usage.',
             inputSchema: z.object({}),
         },
@@ -130,9 +130,9 @@ function registerContractAdminTools(server: McpServer) {
             annotations: { readOnlyHint: true, openWorldHint: false },
             _meta: category('admin'),
             description:
-                'Superadmin only. Every offer to a municipality, signed or not, or the offers of one city: the '
+                'Superadmin only. Every offer to a municipality or a region, signed or not, or the offers of one city: the '
                 + 'period, the prices, the ceiling, the ΑΔΑΜ, the state and the address of the offer letter. State '
-                + 'pending is an offer that the municipality did not accept yet. State superseded is a pending offer '
+                + 'pending is an offer that the authority did not accept yet. State superseded is a pending offer '
                 + 'that a newer or a signed offer of the same city and period replaced: its letter redirects to that '
                 + 'offer. The other states are contracts, which list_contracts also gives. Amounts are in EUR '
                 + 'without VAT. The answer holds no contact detail.',
@@ -148,7 +148,7 @@ function registerContractAdminTools(server: McpServer) {
             annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
             _meta: category('admin'),
             description:
-                'Superadmin only. Create an offer to a municipality at the current pricing version: the period, the '
+                'Superadmin only. Create an offer to a municipality or a region at the current pricing version: the period, the '
                 + 'price of the platform per month, the price per hour of meeting and the ceiling of hours, with an '
                 + 'optional discount, human review, equipment rental and physical presence. The prices per hour of '
                 + 'the human review and of the physical presence are fixed by the pricing version. The offer is '
@@ -294,7 +294,7 @@ function registerDecisionAdminTools(server: McpServer) {
             description:
                 'Superadmin only. Link a decision to a subject of a meeting, as the decisions page does. Name '
                 + 'the decision one way: `candidateId`, a candidate from get_meeting_decisions; or `pdfUrl` with '
-                + '`decisionNumber`, for a document from the municipality\'s site, or to correct the number of '
+                + '`decisionNumber`, for a document from the authority\'s site, or to correct the number of '
                 + 'the decision that the subject already holds. The tool takes no ΑΔΑ: link a Diavgeia decision by '
                 + 'its candidate. When it is not among the candidates, start_task with pollDecisions and `lookupAdas` '
                 + 'first, and read get_meeting_decisions when the poll ends. A subject that holds another decision is refused: '
@@ -350,7 +350,7 @@ function registerMeetingAdminTools(server: McpServer) {
             annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
             _meta: category('admin'),
             description:
-                'Create a council meeting in a municipality, or of an administrative body, that you administer. '
+                'Create a council meeting in a city, or of an administrative body, that you administer. '
                 + 'An administrator of a body must pass that body. The meeting is saved as a '
                 + 'draft (unreleased), so the public does not see it, and a draft notifies no subscriber: '
                 + 'an admin releases it with update_meeting or from the admin page. The release applies the usual notification rules. It also creates the calendar event. '
@@ -358,7 +358,7 @@ function registerMeetingAdminTools(server: McpServer) {
                 + 'Pass administrativeBodyId (see get_city): the meeting list of the site shows the council '
                 + 'by default and hides a meeting that has no body. The meeting has no name to set: the site '
                 + 'derives its title from the kind and the session number. To backfill a past meeting from the '
-                + "municipality's own verbatim minutes, pass municipalMinutesUrl with the recording: the transcript "
+                + "authority's own verbatim minutes, pass municipalMinutesUrl with the recording: the transcript "
                 + 'is then corrected from the minutes and the meeting needs no human review. '
                 + 'Confirm the details with the user before you call.',
             inputSchema: createMeetingToolInput,
@@ -373,7 +373,7 @@ function registerMeetingAdminTools(server: McpServer) {
             annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
             _meta: category('admin'),
             description:
-                'Change the details of a meeting in a municipality, or of an administrative body, that you administer: '
+                'Change the details of a meeting in a city, or of an administrative body, that you administer: '
                 + 'date, video URL, agenda URL, municipal minutes URL, administrative body, kind, urgency, session number, status, format or place. A field that '
                 + 'you omit stays as it is. Pass null to clear youtubeUrl, agendaUrl, municipalMinutesUrl or administrativeBodyId. A meeting of a '
                 + 'region must name its body, so null for administrativeBodyId is refused there. The name '
@@ -398,11 +398,11 @@ function registerMeetingAdminTools(server: McpServer) {
             annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
             _meta: category('admin'),
             description:
-                'Get short-lived URLs to upload the agenda, the recording (video or audio) or the municipality\'s own '
+                'Get short-lived URLs to upload the agenda, the recording (video or audio) or the authority\'s own '
                 + 'verbatim minutes (πρακτικά) of a meeting, or a decision that is not on Diavgeia, to the file storage '
-                + 'of OpenCouncil, in a municipality that you administer. Use it when the file has no public URL that '
+                + 'of OpenCouncil, in a city that you administer. Use it when the file has no public URL that '
                 + 'the task server can read: an email attachment, a download link that expires, a video joined from '
-                + 'parts or downloaded from a player. Use it also for a decision that a municipality '
+                + 'parts or downloaded from a player. Use it also for a decision that an authority '
                 + 'publishes on its own site, so that the link does not depend on that site. '
                 + 'An agenda or minutes is a PDF or a .docx, at most 20 MiB; a decision is a PDF, at most 20 MiB; '
                 + 'a recording is a video (.mp4, .mov, .mkv) or an audio file (.mp3, .wav, .m4a, .aac), at most 40 GiB. A file of up '
@@ -438,7 +438,7 @@ function registerMeetingAdminTools(server: McpServer) {
             annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
             _meta: category('admin'),
             description:
-                'The record of every change to the transcript of a meeting in a municipality that you administer: '
+                'The record of every change to the transcript of a meeting in a city that you administer: '
                 + 'the text before and after, who made it (a person, or a task run: fixTranscript or fixFromMinutes), '
                 + 'and for a change from the municipal minutes, the page and the speaker label of the turn it came from. '
                 + 'Each edit carries a url that opens the recording at that moment. Pass taskId (from the tasks of '
@@ -456,7 +456,7 @@ function registerMeetingAdminTools(server: McpServer) {
             annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
             _meta: category('admin'),
             description:
-                'Put the text from before one edit back, in a municipality that you administer. The utterance gets '
+                'Put the text from before one edit back, in a city that you administer. The utterance gets '
                 + 'the beforeText of the edit, recorded as a new edit by you: nothing is deleted, and no task rewrites '
                 + 'the utterance again. The speaker is unchanged. Confirm with the user before you call.',
             inputSchema: revertTranscriptEditToolInput,
@@ -488,15 +488,15 @@ function registerTaskAdminTools(server: McpServer) {
             annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
             _meta: category('admin'),
             description:
-                'Start one step of the processing pipeline for a meeting in a municipality, or of an administrative body, that you administer, '
+                'Start one step of the processing pipeline for a meeting in a city, or of an administrative body, that you administer, '
                 + 'as the admin page of the meeting does. The steps, in order: `processAgenda` reads the subjects '
                 + 'from the agenda PDF; `transcribe` turns the video into a transcript (and starts fixTranscript '
                 + 'on its own when it finishes); `fixTranscript` corrects the transcript; `fixFromMinutes` corrects it '
-                + "from the municipality's own minutes and starts summarize on its own (it runs by itself after "
+                + "from the authority's own minutes and starts summarize on its own (it runs by itself after "
                 + 'fixTranscript when the meeting has municipalMinutesUrl); `summarize` writes the '
                 + 'subjects and summaries from the transcript. `pollDecisions` searches Diavgeia for the decisions '
                 + 'of the meeting, as the decisions page does. Pass `lookupAdas` to also fetch decisions that the '
-                + 'municipality filed under a unit that the poll does not search. A poll also reads again each '
+                + 'authority filed under a unit that the poll does not search. A poll also reads again each '
                 + 'linked decision that has no reading. A reading costs about $0.10 for each document. Each step spends real money on the task server and '
                 + 'takes minutes: confirm with the user before you call, and read get_meeting first — its `tasks` '
                 + 'list shows what ran, what is running and what failed. A step that is running is refused: wait '
@@ -546,7 +546,7 @@ function registerCityAdminTools(server: McpServer) {
             _meta: category('admin'),
             description:
                 'For the admins of a realm. List the realms you administer, every realm for a superadmin (one per country and domain): the country, the domain, the '
-                + 'language of the site, whether the realm has paying municipalities yet, how many cities it '
+                + 'language of the site, whether the realm has paying cities yet, how many cities it '
                 + 'has in each status and how many active topics. Call it before you add a city.',
             inputSchema: z.object({}),
         },
@@ -565,7 +565,7 @@ function registerCityAdminTools(server: McpServer) {
                 + 'processed. A topic with a name or English name that a topic of the realm already has, in any letter case and deprecated or not, is skipped. '
                 + `At most ${MAX_TOPICS_PER_CALL} per call. Topics are shared by every `
                 + 'city of the realm: name them in the language of its councils and fit them to the powers of its '
-                + 'municipalities. Show the complete list to the user and get a confirmation before you call.',
+                + 'municipalities and regions. Show the complete list to the user and get a confirmation before you call.',
             inputSchema: createTopicsToolInput,
         },
         (args, ctx: ServerContext) => run(() => mcpCreateTopics(identityFromContext(ctx), args))

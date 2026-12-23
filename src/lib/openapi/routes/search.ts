@@ -32,7 +32,7 @@ const SearchResultSchema = z.object({
     } satisfies Record<keyof DerivedFilters, z.ZodType>).meta({
         description:
             'The filters the search read out of the query text, because the request had not set them. '
-            + 'A query naming a municipality or a period in prose narrows the results; these are the '
+            + 'A query naming a municipality, a region or a period in prose narrows the results; these are the '
             + 'filters it narrowed by. Empty when the query text supplied nothing.',
     }),
 }).meta({ id: 'SearchResponse' });
@@ -45,7 +45,7 @@ export const searchPaths: Paths = {
         post: {
             summary: 'Full-text search across transcripts',
             description: 'Searches meeting transcripts using Elasticsearch. Supports filtering by city, person, party, administrative body, topic, date range, and geographic location. '
-                + 'Results are limited to the municipalities of the host the request arrives on (opencouncil.gr returns Greek municipalities, opencouncil.fr French ones), '
+                + 'Results are limited to the cities (municipalities and regions) of the host the request arrives on (opencouncil.gr returns Greek ones, opencouncil.fr French ones), '
                 + 'whether or not `cityIds` is set. A `cityIds` entry outside that country matches nothing. '
                 + 'The API needs no key and has a limit per client. A client past it gets 429 with a `Retry-After` header.',
             tags: ['Search'],

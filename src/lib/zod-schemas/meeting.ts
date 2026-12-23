@@ -36,7 +36,7 @@ export const baseMeetingFields = {
     // is corrected from them in place of the human review.
     municipalMinutesUrl: webUrl({
         error: vmsg('invalidMunicipalMinutesUrl'),
-    }).meta({ description: "The municipality's own verbatim minutes (πρακτικά), a PDF or a DOCX. A meeting that has them is corrected from them, with no human review." }),
+    }).meta({ description: "The own verbatim minutes (πρακτικά) of the municipality or region, a PDF or a DOCX. A meeting that has them is corrected from them, with no human review." }),
     administrativeBodyId: z.string().min(1),
 
     // The facts of the record (MEETING_RECORD_INPUT_KEYS) and the link to the

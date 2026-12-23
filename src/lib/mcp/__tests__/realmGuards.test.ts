@@ -81,7 +81,7 @@ describe('assertCitiesInRealm (lists and searches: one realm)', () => {
     it('lets a caller reach only the cities of the request realm', async () => {
         (filterCityIdsByRealm as jest.Mock).mockResolvedValue(['athens']);
 
-        await expect(assertCitiesInRealm(['athens', 'krakow'])).rejects.toThrow('Unknown municipality: krakow.');
+        await expect(assertCitiesInRealm(['athens', 'krakow'])).rejects.toThrow('Unknown city: krakow.');
         expect(filterCityIdsByRealm).toHaveBeenCalledWith(['athens', 'krakow'], 'greece');
     });
 
@@ -104,7 +104,7 @@ describe('requireRealmCity (one city by id)', () => {
     it('keeps a reader or a city admin in the request realm', async () => {
         (filterCityIdsByRealm as jest.Mock).mockResolvedValue([]);
 
-        await expect(requireRealmCity('krakow')).rejects.toThrow('Unknown municipality: krakow.');
+        await expect(requireRealmCity('krakow')).rejects.toThrow('Unknown city: krakow.');
         expect(getCityRealms).not.toHaveBeenCalled();
     });
 
@@ -129,6 +129,6 @@ describe('requireRealmCity (one city by id)', () => {
         mockReachesEveryRealm.mockReturnValue(true);
         (getCityRealms as jest.Mock).mockResolvedValue(new Map());
 
-        await expect(requireRealmCity('atlantis')).rejects.toThrow('Unknown municipality: atlantis.');
+        await expect(requireRealmCity('atlantis')).rejects.toThrow('Unknown city: atlantis.');
     });
 });

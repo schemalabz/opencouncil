@@ -9,7 +9,7 @@ import { cityProfileSchema, getCityToolInput } from './citySchemas';
 import { latitude, longitude } from '@/lib/zod-schemas/primitives';
 import { jsonPageFields } from '@/lib/zod-schemas/listQuery';
 import { TIER_SCOPE_RULE, tierScopeSchema } from '@/lib/zod-schemas/administrativeBody';
-import { authorityTypeSchema } from '@/lib/zod-schemas/city';
+import { searchAuthorityTypesSchema } from '@/lib/zod-schemas/search';
 import {
     mcpCreateHighlight,
     mcpFetch,
@@ -68,7 +68,7 @@ export function registerOpenCouncilServer(server: McpServer) {
             _meta: category('discovery'),
             description:
                 'Full-text and semantic search over council meeting subjects (agenda items). ' +
-                'Filter by city, person, party, administrative body, topic or date range. With a query, results are ' +
+                'Filter by city, kind of authority (municipality or region), person, party, administrative body, topic or date range. With a query, results are ' +
                 'ranked by relevance, not by date: the top hit is not the most recent match, and ' +
                 'absence from the first page is not absence from the record — page on, or widen ' +
                 'the filters, before concluding something does not exist. It ranks subjects, not ' +
@@ -79,13 +79,13 @@ export function registerOpenCouncilServer(server: McpServer) {
                 'use get_subject / get_subject_transcript with a result id for details. `pagination.total` is ' +
                 'the search index\'s own match count — report it as approximate ("about N"), and ' +
                 'note it and `pagination.totalPages` are omitted when results had to be withheld. Read `note` when it is ' +
-                'present: it says that results were withheld, or that the ranking used only the words of the query. It searches subjects, so ' +
+                'present: it says that results were withheld, that the ranking used only the words of the query, or that the authorityTypes filter left nothing to search. It searches subjects, so ' +
                 'a meeting that is transcribed but not yet summarized has nothing here to match — use ' +
                 'list_meetings before you report that a topic was never discussed.',
             inputSchema: z.object({
                 query: z.string().optional().describe('Search query (Greek works best). Omit for a filter-only listing sorted by date'),
                 cityIds: z.array(z.string()).optional().describe('Restrict to these city IDs (see list_cities)'),
-                authorityTypes: z.array(authorityTypeSchema).min(1).optional()
+                authorityTypes: searchAuthorityTypesSchema.optional()
                     .describe('Restrict to authorities of these kinds: municipality (δήμος) or region (περιφέρεια). A region is its own authority with its own council: its subjects are not the subjects of the municipalities in its area. With cityIds also set, a city must match both'),
                 personIds: z.array(z.string()).optional().describe('Restrict to subjects a person spoke about'),
                 partyIds: z.array(z.string()).optional().describe('Restrict to subjects a party spoke about'),
@@ -111,9 +111,9 @@ export function registerOpenCouncilServer(server: McpServer) {
             annotations: { readOnlyHint: true, openWorldHint: false },
             _meta: category('discovery'),
             description:
-                'The most-discussed subjects across all municipalities over a recent period, ranked ' +
+                'The most-discussed subjects across all cities (municipalities and regions) over a recent period, ranked ' +
                 'by debate time — start here for "what is happening in the councils", a weekly ' +
-                'roundup, or picking topics worth clipping. Covers every municipality at once (no ' +
+                'roundup, or picking topics worth clipping. Covers every city at once (no ' +
                 'city id needed) and does not depend on the search index. It ranks summarized ' +
                 'meetings only — a meeting that is transcribed but not yet summarized has no ' +
                 'subjects to rank, so use list_meetings to find those.',
@@ -121,7 +121,7 @@ export function registerOpenCouncilServer(server: McpServer) {
                 daysBack: z.number().int().min(1).max(365).default(7)
                     .describe('How far back to look, in days'),
                 cityIds: z.array(z.string()).optional()
-                    .describe('Restrict to these municipalities (omit for all of them)'),
+                    .describe('Restrict to these cities (omit for all of them)'),
                 topics: z.array(z.string()).optional().describe('Restrict to these topic labels'),
                 tier: tierFilter,
                 limit: z.number().int().min(1).max(50).default(10),
@@ -180,10 +180,10 @@ export function registerOpenCouncilServer(server: McpServer) {
     server.registerTool(
         'list_cities',
         {
-            title: 'List municipalities',
+            title: 'List municipalities and regions',
             annotations: { readOnlyHint: true, openWorldHint: false },
             _meta: category('directory'),
-            description: 'List the municipalities available on OpenCouncil, with ids and counts.',
+            description: 'List the cities available on OpenCouncil, with ids and counts. A city is a municipality or a region: authorityType says which.',
             inputSchema: z.object({
                 realm: z.enum(Realm).optional()
                     .meta({ description: 'Superadmins only: list another realm than the one of this domain (list_realms names them).' }),
@@ -197,12 +197,12 @@ export function registerOpenCouncilServer(server: McpServer) {
     server.registerTool(
         'get_city',
         {
-            title: 'Get municipality',
+            title: 'Get municipality or region',
             annotations: { readOnlyHint: true, openWorldHint: false },
             _meta: category('directory'),
             description:
-                'Get a municipality profile: its political parties, and its administrative ' +
-                'bodies — the council, committees, κοινότητες and youth councils that hold meetings. ' +
+                'Get the profile of a city (a municipality or a region, see authorityType): its political parties, and its administrative ' +
+                'bodies — the council, committees, κοινότητες and youth councils that hold meetings. A region has a council and committees only. ' +
                 'Each body carries the id that list_meetings and search filter by, and its tier. A secondary body ' +
                 '(every youth council, by default) shows its meetings only when you pass `tier` or its id; a body type narrows inside the tier. ' +
                 'Includes status, realm, language, timezone, ' +
@@ -221,7 +221,7 @@ export function registerOpenCouncilServer(server: McpServer) {
             annotations: { readOnlyHint: true, openWorldHint: false },
             _meta: category('directory'),
             description:
-                'List the people (councillors, mayor, etc.) of a municipality with their roles and party. ' +
+                'List the people of a city (councillors, the mayor or the head of the region, etc.) with their roles and party. ' +
                 'By default, the people of the primary tier: a person whose every role is on a secondary body ' +
                 '(a youth council, by default) is listed only when you pass `tier`.',
             inputSchema: z.object({
@@ -264,7 +264,7 @@ export function registerOpenCouncilServer(server: McpServer) {
             annotations: { readOnlyHint: true, openWorldHint: false },
             _meta: category('meetings'),
             description:
-                'List a municipality\'s council meetings, newest first (or soonest first for ' +
+                'List the meetings of a city (a municipality or a region), newest first (or soonest first for ' +
                 'upcoming). Unfiltered it mixes scheduled meetings in with held ones, and a ' +
                 'scheduled meeting sorts ahead of every held one — pass timeFilter to separate ' +
                 'them. administrativeBodyIds answers "when did this body last meet": pair it ' +
@@ -439,9 +439,9 @@ export function registerOpenCouncilServer(server: McpServer) {
         'weekly_roundup',
         {
             title: 'Weekly topics roundup',
-            description: 'Summarize the key topics discussed in an area\'s municipalities recently, with a draft social post.',
+            description: 'Summarize the key topics discussed in the councils of an area recently, with a draft social post.',
             argsSchema: z.object({
-                area: z.string().optional().describe('Area or municipality name, e.g. "Αττική" or "Athens"'),
+                area: z.string().optional().describe('Area, municipality or region name, e.g. "Αττική" or "Athens"'),
                 days: z.string().optional().describe('How many days back to look (default 7)'),
             }),
         },
@@ -452,9 +452,9 @@ export function registerOpenCouncilServer(server: McpServer) {
                     content: {
                         type: 'text' as const,
                         text:
-                            `Give me a roundup of the key topics discussed in ${area || 'Greek'} municipal councils ` +
-                            `in the last ${days || '7'} days. Use list_cities to find relevant municipalities, then search ` +
-                            `with dateFrom/dateTo and cityIds. Group by theme, name the municipalities and key speakers, ` +
+                            `Give me a roundup of the key topics discussed in the municipal and regional councils of ${area || 'Greece'} ` +
+                            `in the last ${days || '7'} days. Use list_cities to find the relevant municipalities and regions, then search ` +
+                            `with dateFrom/dateTo and cityIds. Group by theme, name the authorities and key speakers, ` +
                             `cite subject URLs, and end with a draft social media post (Greek) highlighting the most ` +
                             `important contributions with participant names.`,
                     },
@@ -467,10 +467,10 @@ export function registerOpenCouncilServer(server: McpServer) {
         'councillor_profile',
         {
             title: 'Councillor activity profile',
-            description: 'Profile a municipal councillor: the key subjects they have participated in and their positions.',
+            description: 'Profile a member of a municipal or a regional council: the key subjects they have participated in and their positions.',
             argsSchema: z.object({
                 personName: z.string().describe('The councillor\'s name'),
-                cityName: z.string().optional().describe('Municipality name, to disambiguate'),
+                cityName: z.string().optional().describe('Municipality or region name, to disambiguate'),
             }),
         },
         ({ personName, cityName }) => ({
@@ -584,7 +584,7 @@ function registerHighlightTools(server: McpServer) {
             _meta: category('highlights'),
             description:
                 'The highlights you can manage, newest first — your own, plus every highlight in ' +
-                'municipalities you administer. Use it to pick up work from a previous session ' +
+                'cities you administer. Use it to pick up work from a previous session ' +
                 'instead of needing an id you no longer have.',
             inputSchema: z.object({
                 cityId: z.string().optional(),
@@ -602,7 +602,7 @@ function registerHighlightTools(server: McpServer) {
             annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
             _meta: category('highlights'),
             description:
-                'Publish (or unpublish) a rendered highlight on the municipality\'s pages on ' +
+                'Publish (or unpublish) a rendered highlight on the city\'s pages on ' +
                 'opencouncil.gr. Needs a rendered video and city-administrator rights. Ask the ' +
                 'user before publishing.',
             inputSchema: z.object({
@@ -637,7 +637,7 @@ function registerHighlightTools(server: McpServer) {
             title: 'Create meeting highlights',
             description: 'Find the most important subjects of a meeting and create highlights for them (requires auth).',
             argsSchema: z.object({
-                cityName: z.string().describe('Municipality name'),
+                cityName: z.string().describe('Municipality or region name'),
                 meetingHint: z.string().optional().describe('Which meeting (e.g. "latest", a date, or a meeting id)'),
             }),
         },

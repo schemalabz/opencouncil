@@ -120,7 +120,7 @@ export const createMeetingToolInput = z.object({
     youtubeUrl: baseMeetingFields.youtubeUrl.optional().meta({ description: 'URL of the meeting video' }),
     agendaUrl: baseMeetingFields.agendaUrl.optional().meta({ description: 'URL of the agenda PDF' }),
     municipalMinutesUrl: baseMeetingFields.municipalMinutesUrl.optional()
-        .meta({ description: "URL of the municipality's own verbatim minutes (πρακτικά), a PDF or a DOCX. "
+        .meta({ description: "URL of the authority's own verbatim minutes (πρακτικά), a PDF or a DOCX. "
             + 'To upload a file, create the meeting first, then upload it with create_upload_url and its meetingId, '
             + 'and set it with update_meeting. A meeting that has them is corrected from them '
             + 'after fixTranscript, with no human review' }),
@@ -142,7 +142,7 @@ export const updateMeetingToolInput = z.object({
     youtubeUrl: baseMeetingFields.youtubeUrl.nullable().optional(),
     agendaUrl: baseMeetingFields.agendaUrl.nullable().optional(),
     municipalMinutesUrl: baseMeetingFields.municipalMinutesUrl.nullable().optional()
-        .meta({ description: "The municipality's own verbatim minutes. Set it before transcribe to backfill the meeting from them" }),
+        .meta({ description: "The authority's own verbatim minutes. Set it before transcribe to backfill the meeting from them" }),
     administrativeBodyId: baseMeetingFields.administrativeBodyId.nullable().optional(),
     ...meetingRecordInput,
     released: z.boolean().optional().meta({ description: 'Release or unrelease the meeting. Send this separately from detail edits; uses the normal release lifecycle and notification rules' }),
@@ -167,7 +167,7 @@ export const createUploadUrlToolInput = z.object({
     cityId: z.string().min(1),
     kind: z.enum(MCP_UPLOAD_KINDS)
         .meta({ description: 'What the file is: the agenda of a meeting, the recording (video or audio) of a meeting, '
-            + "municipalMinutes, the municipality's own verbatim minutes (πρακτικά) of a meeting, "
+            + "municipalMinutes, the own verbatim minutes (πρακτικά) of the municipality or region for a meeting, "
             + 'or a decision that is not on Diavgeia' }),
     identifier: z.string().regex(/^[a-z0-9-]{1,40}$/)
         .meta({ description: 'Names the file: the date of the meeting, e.g. "2026-10-15", or the date and the '
@@ -209,13 +209,13 @@ export const startTaskToolInput = z.object({
     agendaUrl: webUrl().optional()
         .meta({ description: 'processAgenda only: the agenda PDF. Defaults to the agendaUrl of the meeting' }),
     municipalMinutesUrl: webUrl().optional()
-        .meta({ description: "fixFromMinutes only: the municipality's minutes. Defaults to the municipalMinutesUrl of the meeting. "
+        .meta({ description: "fixFromMinutes only: the minutes of the municipality or region. Defaults to the municipalMinutesUrl of the meeting. "
             + 'A URL passed here is STORED on the meeting' }),
     additionalInstructions: z.string().min(1).optional()
         .meta({ description: 'summarize only: free-text guidance for the summary, e.g. what to pay attention to' }),
     lookupAdas: z.array(diavgeiaAda()).min(1).max(MAX_LOOKUP_ADAS).optional()
         .meta({ description: 'pollDecisions only: ΑΔΑ values to fetch from Diavgeia in addition to the poll, '
-            + 'for decisions that the municipality filed under a unit that the poll does not search' }),
+            + 'for decisions that the authority filed under a unit that the poll does not search' }),
 }).superRefine((args, ctx) => {
     // An option of another step would be dropped without a word,
     // and the caller would believe it was used.
@@ -292,7 +292,7 @@ const offerTermsShape = {
     physicalPresenceHours: offerForm.physicalPresenceHours.unwrap().nullable()
         .meta({ description: 'The ceiling of hours of an operator at the meetings, at the fixed price of the pricing version. null or 0 removes it' }),
     physicalPresenceMinimumCharge: z.boolean().meta({ description: 'A meeting with an operator that lasts less than one hour is charged as one hour. Needs physicalPresenceHours' }),
-    agreed: z.boolean().meta({ description: 'The municipality accepted the offer, with no ΑΔΑΜ yet. true makes the offer a contract' }),
+    agreed: z.boolean().meta({ description: 'The authority accepted the offer, with no ΑΔΑΜ yet. true makes the offer a contract' }),
     adam: adamField.nullable().meta({ description: 'The ΑΔΑΜ of the contract in ΚΗΜΔΗΣ, for example 26SYMV000000001. A value makes the offer a signed contract. null removes it' }),
     extendedUntil: z.iso.date().nullable()
         .meta({ description: `Last day of the extension (παράταση) of the contract, after endDate, ${offerDayRule}. null removes it` }),
@@ -338,7 +338,7 @@ export type MeetingDecisionsToolArgs = z.output<typeof meetingDecisionsToolInput
 const decisionDocument = decisionUpsertSchema.shape;
 const linkDocumentFields = {
     pdfUrl: decisionDocument.pdfUrl.optional()
-        .meta({ description: 'The PDF of a decision from the municipality\'s site, or the PDF of the decision that the subject '
+        .meta({ description: 'The PDF of a decision from the authority\'s site, or the PDF of the decision that the subject '
             + 'holds, to correct its number. Link a Diavgeia decision by its candidateId' }),
     decisionNumber: decisionDocument.decisionNumber.meta({ description: 'The number that the decision carries, e.g. "171/2025"' }),
     protocolNumber: decisionDocument.protocolNumber,

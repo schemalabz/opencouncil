@@ -771,7 +771,7 @@ export async function mcpGetTranscript(
             where: { id: options.personId, cityId },
             select: { name: true },
         });
-        if (!person) throw new NotFoundError('Person not found in this municipality');
+        if (!person) throw new NotFoundError('Person not found in this city');
         speakerName = person.name;
     }
     const bySpeaker = options.personId
@@ -984,6 +984,13 @@ export async function mcpListNearbySubjects(args: {
 /** The note of a search that ran on the words alone: the anonymous budget of semantic search is spent for this hour. */
 const WORDS_ONLY_NOTE = 'Semantic ranking is not available right now; these results match the words of the query only.';
 
+/**
+ * The note of a search that the kind filter left empty. The caller cannot tell
+ * "no city of this kind is public" from "nothing matches the query" by the
+ * empty page alone.
+ */
+const KIND_FILTER_EMPTY_NOTE = 'The authorityTypes filter is on and no subject matches. No public city may be of that kind, or no city of cityIds may be of that kind: read authorityType in list_cities before you report that nothing exists.';
+
 export async function mcpSearch(
     args: {
         query?: string;
@@ -1057,6 +1064,7 @@ export async function mcpSearch(
     const notes = [
         ...(response.dropped === 0 ? [] : ['Some results on this page were unavailable; the total count is unknown.']),
         ...(semantic ? [] : [WORDS_ONLY_NOTE]),
+        ...(args.authorityTypes && response.total === 0 ? [KIND_FILTER_EMPTY_NOTE] : []),
     ];
     return {
         results: response.results.map(result => ({

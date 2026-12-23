@@ -18,7 +18,7 @@ export const peoplePaths: Paths = {
     '/api/cities/{cityId}/people': {
         get: {
             summary: 'List people for a city',
-            description: 'The people of the municipality\'s own roster, the same people that the city counts. A person whose every role is on a secondary body shows only with `tier`.',
+            description: 'The people of the city\'s own roster, the same people that the city counts. A person whose every role is on a secondary body shows only with `tier`.',
             tags: ['People'],
             requestParams: { path: cityIdParam, query: personListQuerySchema },
             responses: {

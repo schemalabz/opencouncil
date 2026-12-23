@@ -62,7 +62,7 @@ export const searchRequestSchema = z.strictObject({
         .optional()
         .describe('Restrict to subjects pinned within `radiusMeters` (metres) of `point`. A subject without a location pin does not match'),
     extractFilters: z.boolean().default(true)
-        .describe('Read the query text for filters the request did not set: a municipality, a period, a place. '
+        .describe('Read the query text for filters the request did not set: a municipality or a region, a period, a place. '
             + 'Set it to false when the request already holds its filters, or when the query is not a question '
             + '(a title, a keyword). The reading is best effort: it has a limit per client per hour and per day, and a '
             + 'limit per day for all clients together. Past a limit the search runs on the query text alone, with '

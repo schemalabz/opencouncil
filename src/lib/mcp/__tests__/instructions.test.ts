@@ -19,3 +19,14 @@ describe('the deployment of an MCP connection', () => {
         expect(mcpInstructions(deploymentEnv)).not.toMatch(/not the production|test data|changes nothing/);
     });
 });
+
+describe('the kinds of authority in the instructions (#994)', () => {
+    it('says that a city is a municipality or a region, and that a region is not a municipality', () => {
+        expect(MCP_INSTRUCTIONS).toContain('a municipality or a region');
+        expect(MCP_INSTRUCTIONS).toContain('never call a region a municipality (δήμος)');
+    });
+
+    it('names the filter that keeps one kind', () => {
+        expect(MCP_INSTRUCTIONS).toContain('`authorityTypes`');
+    });
+});

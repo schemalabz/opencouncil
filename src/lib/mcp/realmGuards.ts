@@ -7,7 +7,7 @@ import { getCityRealms } from '@/lib/db/cityRealm';
 import { currentRealm, reachesEveryRealm, rememberCityRealm } from './realm-context';
 
 /**
- * Reject municipalities outside this connector's realm, so no tool — including
+ * Reject cities outside this connector's realm, so no tool — including
  * ones that take caller-supplied city ids — can reach across realms. For the
  * tools that list or search one realm (search, list_hot_subjects): their query
  * covers the connector's realm only, so a city of another realm would match
@@ -27,11 +27,11 @@ export async function assertCitiesInRealm(cityIds: string[]): Promise<void> {
                 + 'This tool covers one realm; list_cities takes a realm.');
         }
     }
-    throw new NotFoundError(`Unknown municipality: ${unknown.join(', ')}. See list_cities.`);
+    throw new NotFoundError(`Unknown city: ${unknown.join(', ')}. See list_cities.`);
 }
 
 /**
- * Reject a municipality outside this connector's realm, for the tools that act
+ * Reject a city outside this connector's realm, for the tools that act
  * on one city by id. A superadmin reaches every realm (reachesEveryRealm): only
  * an id that does not exist fails, and the city's realm is recorded for its
  * links. Returns the realm of the city.
@@ -42,7 +42,7 @@ export async function requireRealmCity(cityId: string): Promise<Realm> {
         return currentRealm();
     }
     const realm = (await getCityRealms([cityId])).get(cityId);
-    if (!realm) throw new NotFoundError(`Unknown municipality: ${cityId}. See list_cities.`);
+    if (!realm) throw new NotFoundError(`Unknown city: ${cityId}. See list_cities.`);
     rememberCityRealm(cityId, realm);
     return realm;
 }
@@ -58,9 +58,9 @@ export async function requireCityBodies(cityId: string, bodyIds: string[]): Prom
 }
 
 /**
- * As requireCityBodies, for a tool that spans municipalities: the bodies must
+ * As requireCityBodies, for a tool that spans cities: the bodies must
  * belong to the caller's `cityIds` when it names some, or to the realm. A body
- * of a municipality outside the caller's own filter would match nothing.
+ * of a city outside the caller's own filter would match nothing.
  */
 export async function requireRealmBodies(bodyIds: string[], cityIds?: string[]): Promise<void> {
     return cityIds?.length
