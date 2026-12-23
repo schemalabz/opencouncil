@@ -10,6 +10,7 @@ import { minutesTitlePage } from './minutesTitlePage';
 import { preamble } from './preamble';
 import { quorumStart } from './quorumStart';
 import { rollCall } from './rollCall';
+import { signatures } from './signatures';
 import { subjectList } from './subjectList';
 import { subjects } from './subjects';
 import { transcript } from './transcript';
@@ -27,6 +28,7 @@ export const BLOCKS: readonly Block[] = [
     preamble,
     subjects,
     epilogue,
+    signatures,
     transcriptTitlePage,
     transcript,
 ];

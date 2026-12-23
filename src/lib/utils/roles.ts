@@ -509,6 +509,41 @@ export function isMayorRole(role: RoleKindFields & { isHead: boolean }): boolean
 }
 
 /**
+ * Whether a role is the office of the secretary of a body on a date. The office
+ * has no flag of its own in the roster: it is the title «Γραμματέας» of a role
+ * on the body. The derivation and the signers of the minutes share this rule.
+ */
+export function isSecretaryRoleAt(
+  role: { name: string | null; administrativeBodyId: string | null; startDate: Date | null; endDate: Date | null },
+  administrativeBodyId: string | null,
+  date: Date,
+): boolean {
+  return role.name === 'Γραμματέας'
+    && !!role.administrativeBodyId
+    && role.administrativeBodyId === administrativeBodyId
+    && isRoleActiveAt(role, date);
+}
+
+/**
+ * The secretary of a body on a date, out of the people of the roster. When two
+ * persons hold the office on the date, the answer is the person whose office
+ * started last, then the lower id: the order of the list does not decide.
+ */
+export function secretaryAt<P extends { id: string; roles: Parameters<typeof isSecretaryRoleAt>[0][] }>(
+  people: P[],
+  administrativeBodyId: string | null,
+  date: Date,
+): P | undefined {
+  // An office with no start date is the oldest. A date can be an ISO string after a cache (see isRoleActiveAt).
+  const startOf = (person: P) => Math.max(...person.roles
+    .filter(r => isSecretaryRoleAt(r, administrativeBodyId, date))
+    .map(r => (r.startDate ? new Date(r.startDate).getTime() : -Infinity)));
+  return people
+    .filter(p => p.roles.some(r => isSecretaryRoleAt(r, administrativeBodyId, date)))
+    .sort((a, b) => startOf(b) - startOf(a) || a.id.localeCompare(b.id))[0];
+}
+
+/**
  * Whether the mayor sits on this body and votes like a member. On the Δημοτικό
  * Συμβούλιο and a Κοινότητα never: the mayor attends and does not vote, whatever
  * role the roster holds (Chalandri, Papagos and Argithea hold one without dates).

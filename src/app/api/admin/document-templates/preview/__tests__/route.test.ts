@@ -58,7 +58,7 @@ describe('POST /api/admin/document-templates/preview', () => {
 
     it('names the faults of a template that cannot print, and renders nothing', async () => {
         const response = await post({
-            template: { ...committee, blocks: [{ type: 'subjectList' }, { type: 'signatures' }] },
+            template: { ...committee, blocks: [{ type: 'subjectList' }, { type: 'stamp' }] },
             cityId: 'chania',
             meetingId: 'dec10_2026',
         });
@@ -66,7 +66,7 @@ describe('POST /api/admin/document-templates/preview', () => {
         expect(response.status).toBe(400);
         const { error } = await response.json();
         expect(error).toContain('the block "subjectList" needs the block "subjects"');
-        expect(error).toContain('the block "signatures" does not exist');
+        expect(error).toContain('the block "stamp" does not exist');
         expect(mockRenderDocument).not.toHaveBeenCalled();
     });
 

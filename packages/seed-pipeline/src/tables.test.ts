@@ -49,6 +49,11 @@ describe('tables.json classification', () => {
         ]));
     });
 
+    // The secretary of a committee is a municipal employee, not a person of the public record (#1050).
+    test('the stored name of the secretary of a body does not ship', () => {
+        expect(cfg.masking).toContainEqual({ table: 'AdministrativeBody', column: 'secretaryName', action: 'set-null' });
+    });
+
     test('allowed tables are the main content tables plus the migrations table', () => {
         const allowed = allowedTables(cfg);
         expect(allowed.has(MIGRATIONS_TABLE)).toBe(true);

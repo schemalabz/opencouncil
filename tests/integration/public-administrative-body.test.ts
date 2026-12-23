@@ -41,10 +41,12 @@ const base = 'http://localhost'
 
 // The municipality's settings for the body. A reader of the public API must
 // get none of them: not the field names, and not the values.
-const SENSITIVE_FIELDS = ['documentSendSettings', 'recipientEmails', 'notificationBehavior', 'diavgeiaUnitIds', 'decisionConventions', 'showUnreviewedTranscript']
+const SENSITIVE_FIELDS = ['documentSendSettings', 'recipientEmails', 'notificationBehavior', 'diavgeiaUnitIds', 'decisionConventions', 'showUnreviewedTranscript', 'secretaryName']
 const CONTACT_EMAILS = ['transcripts.clerk@municipality.example', 'secretary.private@municipality.example']
 const DIAVGEIA_SCOPE = '84655:100010590'
 const CONVENTIONS_MARKER = 'conventions-marker-roll-call'
+// The stored name of the secretary who signs the minutes (#1050): a municipal employee.
+const SECRETARY_NAME = 'Secretary-name-marker'
 // The public name of the body. A read that returns the body carries its id or its name.
 const BODY_NAME = 'Body-name-marker'
 
@@ -123,6 +125,7 @@ describe('public reads return only the public fields of an administrative body',
             decisionConventions: { marker: CONVENTIONS_MARKER },
             showUnreviewedTranscript: false,
             youtubeChannelUrl: 'https://www.youtube.com/@council',
+            secretaryName: SECRETARY_NAME,
         })
         await prisma.documentSendSetting.create({
             data: { administrativeBodyId: body.id, kind: 'transcript', enabled: true, recipientEmails: CONTACT_EMAILS },
@@ -205,7 +208,7 @@ describe('public reads return only the public fields of an administrative body',
         const text = JSON.stringify(await reads[read]())
         const showsBody = text.includes(ids.bodyId) || text.includes(BODY_NAME)
         expect(showsBody).toBe(!READS_WITHOUT_BODY.has(read))
-        const leaked = [...SENSITIVE_FIELDS, ...CONTACT_EMAILS, DIAVGEIA_SCOPE, CONVENTIONS_MARKER]
+        const leaked = [...SENSITIVE_FIELDS, ...CONTACT_EMAILS, DIAVGEIA_SCOPE, CONVENTIONS_MARKER, SECRETARY_NAME]
             .filter(needle => text.includes(needle))
         expect(leaked).toEqual([])
     })

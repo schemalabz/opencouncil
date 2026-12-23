@@ -296,6 +296,40 @@ describe('PUT /api/cities/{cityId}/administrative-bodies/{bodyId} from the page 
         expect(mockEditContacts).not.toHaveBeenCalled();
     });
 
+    // #1050, G2: the name of the secretary who signs the minutes belongs to the full write.
+    it('writes the name of the secretary for an admin of the city, and clears it when the form sends it empty', async () => {
+        mockIsCityAdmin.mockResolvedValue(true);
+        const body = { name: 'Δημοτική Επιτροπή', name_en: 'Municipal Committee', type: 'committee' };
+
+        expect((await putAs({ ...body, secretaryName: ' Μαρία Υπαλλήλου ' })).status).toBe(200);
+        expect(mockEditBody).toHaveBeenLastCalledWith(BODY, expect.objectContaining({ secretaryName: 'Μαρία Υπαλλήλου' }), undefined);
+
+        expect((await putAs({ ...body, secretaryName: '' })).status).toBe(200);
+        expect(mockEditBody).toHaveBeenLastCalledWith(BODY, expect.objectContaining({ secretaryName: null }), undefined);
+        expect(mockEditContacts).not.toHaveBeenCalled();
+    });
+
+    it('does not write the name of the secretary for an admin of the body', async () => {
+        mockIsCityAdmin.mockResolvedValue(false);
+
+        const res = await putAs({ ...CONTACTS, secretaryName: 'Μαρία Υπαλλήλου' });
+
+        expect(res.status).toBe(200);
+        expect(mockEditBody).not.toHaveBeenCalled();
+        expect(mockEditContacts).toHaveBeenCalledWith(BODY, { youtubeChannelUrl: CONTACTS.youtubeChannelUrl }, SETTINGS);
+    });
+
+    it('sends a name of the secretary alone to the full write, which only an admin of the city reaches', async () => {
+        mockIsCityAdmin.mockResolvedValue(true);
+
+        const res = await putAs({ secretaryName: 'Μαρία Υπαλλήλου' });
+
+        // The full write needs the name and the type of the body, so a name of the secretary alone is no valid edit.
+        expect(res.status).toBe(400);
+        expect(mockEditContacts).not.toHaveBeenCalled();
+        expect(mockEditBody).not.toHaveBeenCalled();
+    });
+
     it('busts the lists that read the tier when the type of the body changes, and not otherwise', async () => {
         mockIsCityAdmin.mockResolvedValue(true);
         const whole = { name: 'Δημοτικό Συμβούλιο Νέων', name_en: 'Youth Council', type: 'youthCouncil', notificationBehavior: 'NOTIFICATIONS_DISABLED' };

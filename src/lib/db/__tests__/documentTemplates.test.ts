@@ -65,10 +65,10 @@ describe('getMeetingDocumentTemplate', () => {
 
 describe('the template writers', () => {
     it('refuse a template that cannot print, and write nothing', async () => {
-        const broken = { ...committee, blocks: [{ type: 'subjectList' }, { type: 'signatures' }] };
+        const broken = { ...committee, blocks: [{ type: 'subjectList' }, { type: 'stamp' }] };
 
         await expect(createDocumentTemplate(broken)).rejects.toBeInstanceOf(BadRequestError);
-        await expect(updateDocumentTemplate('tpl-1', broken)).rejects.toThrow('the block "signatures" does not exist');
+        await expect(updateDocumentTemplate('tpl-1', broken)).rejects.toThrow('the block "stamp" does not exist');
         expect(mockCreate).not.toHaveBeenCalled();
         expect(mockUpdate).not.toHaveBeenCalled();
     });

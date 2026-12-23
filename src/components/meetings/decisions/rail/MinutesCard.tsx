@@ -51,9 +51,10 @@ export function MinutesCard({ available, onPreview, onExport, previewDisabled, r
     toRead: number;
     /** The gap of an unread decision is ours: only a superadmin is told to act on it. */
     isSuperAdmin: boolean;
-    /** The values that the fixed sentences of the document print without
-     * (`missingFixedValues`). Each sentence prints without the phrase of such
-     * a value, so the card names the value: no other place says it. */
+    /** The values that the document prints without (`missingFixedValues`). A
+     * fixed sentence prints without the phrase of such a value, and the
+     * signature block prints without the signer, so the card names the value:
+     * no other place says it. */
     missingValues?: MissingValue[];
     onRederive: () => void;
     isRederiving: boolean;

@@ -33,6 +33,7 @@ export const MINUTES_TEMPLATE: DocumentTemplate = {
         { type: 'preamble' },
         { type: 'subjects' },
         { type: 'epilogue' },
+        { type: 'signatures' },
     ],
 };
 

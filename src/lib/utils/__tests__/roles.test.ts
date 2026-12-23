@@ -1,5 +1,5 @@
 import { AdministrativeBodyType, BodyTier, Role, Party } from '@prisma/client';
-import { getSpeakerDisplayInfo, getSpeakerLabels, isIndependentCouncilMember, getRoleKind, getRoleTitle, getPartyFromRoles, isRoleActiveAt, sortRolesByPriority, getPrimaryRole, simplifyRoleName, getRoleText, getRoleLabelAt, isPartyRole, isActivePartyRole, isActivePartyMember, getCouncilTitle, mayorIsMemberOf, lastMembershipEndOf } from '../roles';
+import { getSpeakerDisplayInfo, getSpeakerLabels, isIndependentCouncilMember, getRoleKind, getRoleTitle, getPartyFromRoles, isRoleActiveAt, isSecretaryRoleAt, secretaryAt, sortRolesByPriority, getPrimaryRole, simplifyRoleName, getRoleText, getRoleLabelAt, isPartyRole, isActivePartyRole, isActivePartyMember, getCouncilTitle, mayorIsMemberOf, lastMembershipEndOf } from '../roles';
 import { RoleWithRelations } from '@/lib/db/types';
 import { roleTitlesFor } from '../../../../tests/helpers/catalog';
 
@@ -372,6 +372,75 @@ describe('getPartyFromRoles', () => {
 
     const after = getPartyFromRoles(rolesAfterLeaving, '2025-11-15T10:00:00.000Z' as unknown as Date);
     expect(after).toBeNull();
+  });
+});
+
+describe('isSecretaryRoleAt', () => {
+  const date = new Date('2026-11-02');
+  const role = (o: { name?: string | null; administrativeBodyId?: string | null; startDate?: Date | null; endDate?: Date | null }) =>
+    ({ name: 'Γραμματέας', administrativeBodyId: 'council', startDate: null, endDate: null, ...o });
+
+  it('accepts the office of the secretary of the body, active on the date', () => {
+    expect(isSecretaryRoleAt(role({}), 'council', date)).toBe(true);
+    expect(isSecretaryRoleAt(role({ startDate: new Date('2026-01-01'), endDate: new Date('2026-12-31') }), 'council', date)).toBe(true);
+  });
+
+  it('refuses the office of another body, and a role of no body', () => {
+    expect(isSecretaryRoleAt(role({ administrativeBodyId: 'committee' }), 'council', date)).toBe(false);
+    expect(isSecretaryRoleAt(role({ administrativeBodyId: null }), 'council', date)).toBe(false);
+  });
+
+  // A party can have a «Γραμματέας» too. A meeting with no body has no secretary.
+  it('refuses a role of no body for a meeting with no body', () => {
+    expect(isSecretaryRoleAt(role({ administrativeBodyId: null }), null, date)).toBe(false);
+  });
+
+  it('refuses an office that ended before the date or starts after it', () => {
+    expect(isSecretaryRoleAt(role({ endDate: new Date('2026-06-30') }), 'council', date)).toBe(false);
+    expect(isSecretaryRoleAt(role({ startDate: new Date('2027-01-01') }), 'council', date)).toBe(false);
+  });
+
+  // The name is exact: the attendance derivation reads the office with the same rule.
+  it.each([null, 'Μέλος', 'Αντιπρόεδρος', 'Γραμματέας Δημοτικού Συμβουλίου', 'Γενικός Γραμματέας'])('refuses the role name %p', (name) => {
+    expect(isSecretaryRoleAt(role({ name }), 'council', date)).toBe(false);
+  });
+});
+
+describe('secretaryAt', () => {
+  const date = new Date('2026-11-02');
+  const office = (o: { administrativeBodyId?: string | null; startDate?: Date | null; endDate?: Date | null } = {}) =>
+    ({ name: 'Γραμματέας', administrativeBodyId: 'council', startDate: null, endDate: null, ...o });
+  const member = { id: 'member', roles: [{ name: null, administrativeBodyId: 'council', startDate: null, endDate: null }] };
+
+  it('finds the person with the office on the body on the date, and no person when nobody holds it', () => {
+    const holder = { id: 'holder', roles: [office()] };
+    expect(secretaryAt([member, holder], 'council', date)).toBe(holder);
+    expect(secretaryAt([member, holder], 'committee', date)).toBeUndefined();
+    expect(secretaryAt([member, holder], null, date)).toBeUndefined();
+  });
+
+  it('prefers the office that started last, whatever the order of the list is', () => {
+    const noStart = { id: 'a', roles: [office()] };
+    const early = { id: 'b', roles: [office({ startDate: new Date('2026-01-01') })] };
+    const late = { id: 'c', roles: [office({ startDate: new Date('2026-09-01') })] };
+    expect(secretaryAt([noStart, early, late], 'council', date)).toBe(late);
+    expect(secretaryAt([late, early, noStart], 'council', date)).toBe(late);
+    expect(secretaryAt([noStart, early], 'council', date)).toBe(early);
+  });
+
+  it('prefers the lower id when two offices started on the same day', () => {
+    const start = new Date('2026-01-01');
+    const first = { id: 'a', roles: [office({ startDate: start })] };
+    const second = { id: 'b', roles: [office({ startDate: start })] };
+    expect(secretaryAt([second, first], 'council', date)).toBe(first);
+    expect(secretaryAt([first, second], 'council', date)).toBe(first);
+  });
+
+  // An office of the past does not count as the start of the office of today.
+  it('reads the start of the office that is active on the date only', () => {
+    const returned = { id: 'a', roles: [office({ startDate: new Date('2026-10-01'), endDate: new Date('2026-10-15') }), office({ startDate: new Date('2025-01-01'), endDate: new Date('2025-12-31') })] };
+    const current = { id: 'b', roles: [office({ startDate: new Date('2026-10-16') })] };
+    expect(secretaryAt([returned, current], 'council', date)).toBe(current);
   });
 });
 
