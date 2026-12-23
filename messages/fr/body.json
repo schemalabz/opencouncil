@@ -77,7 +77,10 @@
   "endDateHint": "À partir de ce jour, le mandat ne compte plus pour les séances de l’organe.",
   "cancel": "Annuler",
   "claimLinksTitle": "Liens d’inscription des membres",
-  "claimLinksIntro": "Chaque membre obtient un compte et sa page par un lien personnel. Envoyez le lien au membre et à personne d’autre. Un membre qui siège aussi ailleurs dans la commune, par exemple un conseiller municipal, obtient son lien auprès de l’administrateur de la commune.",
+  "claimLinksIntro": {
+    "municipality": "Chaque membre obtient un compte et sa page par un lien personnel. Envoyez le lien au membre et à personne d’autre. Un membre qui siège aussi ailleurs dans la commune, par exemple un conseiller municipal, obtient son lien auprès de l’administrateur de la commune.",
+    "region": "Chaque membre obtient un compte et sa page par un lien personnel. Envoyez le lien au membre et à personne d’autre. Un membre qui siège aussi ailleurs dans la région, par exemple un conseiller régional, obtient son lien auprès de l’administrateur de la région."
+  },
   "claimLinksMake": "Créer les liens",
   "claimLinksNone": "Tous les membres ont déjà un compte.",
   "claimLinksValidUntil": "Les liens fonctionnent jusqu’au {date}.",

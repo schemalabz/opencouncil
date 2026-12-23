@@ -26,12 +26,12 @@
       "disagree": "Les méthodes divergent",
       "voiceprintOnly": "Trouvé uniquement par la reconnaissance vocale",
       "transcriptOnly": "Trouvé uniquement dans le texte de la discussion",
-      "minutesOnly": "Trouvé uniquement dans le procès-verbal de la municipalité"
+      "minutesOnly": "Trouvé uniquement dans le procès-verbal officiel"
     },
     "allPeople": "Toutes les personnes",
     "voiceprint": "Reconnaissance vocale",
     "transcript": "Texte de la discussion",
-    "minutes": "Procès-verbal de la municipalité",
+    "minutes": "Procès-verbal officiel",
     "both": "Plusieurs méthodes",
     "disagree": "Les méthodes désignent des personnes différentes. Choisissez la bonne.",
     "needsReview": "Les méthodes divergent"

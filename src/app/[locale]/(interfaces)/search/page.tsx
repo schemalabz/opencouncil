@@ -8,7 +8,7 @@ import { buildOgImageUrl } from '@/lib/og/locale';
 
 export async function generateMetadata(props: { params: Promise<{ locale: string }> }): Promise<Metadata> {
     const { locale } = await props.params;
-    const description = "Αναζητήστε στα δημοτικά συμβούλια του OpenCouncil. Βρείτε αναφορές σε θέματα, τοποθετήσεις συμβούλων, στατιστικά και πολλά άλλα χρησιμοποιώντας την έξυπνη αναζήτηση του OpenCouncil.";
+    const description = "Αναζητήστε στα δημοτικά και τα περιφερειακά συμβούλια του OpenCouncil. Βρείτε αναφορές σε θέματα, τοποθετήσεις συμβούλων, στατιστικά και πολλά άλλα χρησιμοποιώντας την έξυπνη αναζήτηση του OpenCouncil.";
 
     const ogImageUrl = buildOgImageUrl(locale, { pageType: 'search' });
 
@@ -18,10 +18,12 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
         keywords: [
             'αναζήτηση',
             'δημοτικά συμβούλια',
+            'περιφερειακά συμβούλια',
             'τοποθετήσεις',
             'θέματα',
             'στατιστικά',
             'δημοτικοί σύμβουλοι',
+            'περιφερειακοί σύμβουλοι',
             'OpenCouncil',
             'έξυπνη αναζήτηση',
             'τοπική αυτοδιοίκηση'
@@ -37,7 +39,7 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
                     url: ogImageUrl,
                     width: 1200,
                     height: 630,
-                    alt: "Αναζήτηση στα Δημοτικά Συμβούλια - OpenCouncil",
+                    alt: "Αναζήτηση στα Δημοτικά και τα Περιφερειακά Συμβούλια - OpenCouncil",
                 }
             ],
             locale: getOgLocale(locale),
