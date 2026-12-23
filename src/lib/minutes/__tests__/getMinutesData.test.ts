@@ -471,7 +471,7 @@ describe('getMinutesData — the fixed sentences (#1036)', () => {
 
         expect(fixedSentences).toEqual({
             invitation: {
-                text: 'Κατόπιν της πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Τίνα Καφατσάκη, συνήλθε, σε τακτική συνεδρίαση, '
+                text: 'Κατόπιν της πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Τίνας Καφατσάκη, συνήλθε, σε τακτική συνεδρίαση, '
                     + 'η Δημοτική Επιτροπή του Δήμου Άργους, την 21η Ιουλίου 2026, ημέρα Τρίτη και ώρα 14:00, δια ζώσης, στον χώρο «Αίθουσα Δημοτικής Επιτροπής».',
                 missing: ['invitationProtocol'],
             },
@@ -483,7 +483,7 @@ describe('getMinutesData — the fixed sentences (#1036)', () => {
         mockGetCouncilMeetingDirect.mockResolvedValue(meetingRow({ kind: null, sessionNumber: null, format: null, place: 'Πολιτιστικό Κέντρο' }));
         const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
 
-        expect(fixedSentences!.invitation.text).toMatch(/κ\. Τίνα Καφατσάκη, συνήλθε η Δημοτική Επιτροπή του Δήμου Άργους, .* ώρα 14:00, στον χώρο «Πολιτιστικό Κέντρο»\.$/);
+        expect(fixedSentences!.invitation.text).toMatch(/κ\. Τίνας Καφατσάκη, συνήλθε η Δημοτική Επιτροπή του Δήμου Άργους, .* ώρα 14:00, στον χώρο «Πολιτιστικό Κέντρο»\.$/);
         expect(fixedSentences!.invitation.missing).toEqual(['invitationProtocol', 'meetingKind', 'meetingFormat']);
         expect(fixedSentences!.quorumStart.text).toMatch(/κήρυξε την έναρξη της συνεδρίασης\.$/);
         expect(fixedSentences!.quorumStart.missing).toEqual(['sessionNumber']);
@@ -514,7 +514,7 @@ describe('getMinutesData — the fixed sentences (#1036)', () => {
         documentNamesPresider({ name: 'ΠΕΤΣΕΛΗΣ ΧΡΗΣΤΟΣ', personId: 'm1' });
         const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
 
-        expect(fixedSentences!.invitation.text).toContain('πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Τίνα Καφατσάκη, συνήλθε');
+        expect(fixedSentences!.invitation.text).toContain('πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Τίνας Καφατσάκη, συνήλθε');
         expect(fixedSentences!.quorumStart).toEqual(STAND_IN_STARTS);
     });
 
@@ -523,7 +523,7 @@ describe('getMinutesData — the fixed sentences (#1036)', () => {
         documentNamesPresider({ name: 'ΠΕΤΣΕΛΗΣ ΧΡΗΣΤΟΣ', personId: 'm1' });
         const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
 
-        expect(fixedSentences!.invitation.text).toContain('πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Τίνα Καφατσάκη, συνήλθε');
+        expect(fixedSentences!.invitation.text).toContain('πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Τίνας Καφατσάκη, συνήλθε');
         expect(fixedSentences!.quorumStart).toEqual(STAND_IN_STARTS);
     });
 
@@ -567,7 +567,7 @@ describe('getMinutesData — the fixed sentences (#1036)', () => {
         presidentIsAbsent();
         const { fixedSentences } = await getMinutesData(CITY_ID, MEETING_ID);
 
-        expect(fixedSentences!.invitation.text).toContain('κ. Τίνα Καφατσάκη, συνήλθε');
+        expect(fixedSentences!.invitation.text).toContain('κ. Τίνας Καφατσάκη, συνήλθε');
         expect(fixedSentences!.quorumStart).toEqual({
             text: 'Αφού διαπιστώθηκε η απαρτία, κηρύχθηκε η έναρξη της 14ης συνεδρίασης.',
             missing: ['presidingPerson'],

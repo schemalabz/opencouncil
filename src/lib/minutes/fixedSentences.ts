@@ -6,6 +6,7 @@ import { meetingKindTitle } from '@opencouncil/ui/lib/meeting-title';
 import { extractFirstName, isFemaleName } from '@/lib/formatters/name';
 import { formatClockTime, formatDate, formatWeekday } from '@/lib/formatters/time';
 import { MEETING_FORMATS, UNSTATED_FORMAT } from '@/lib/meetingLifecycleRules';
+import { nameGenitive } from '@/lib/utils/geniki';
 import type { FixedSentence, MinutesFixedSentences, MissingValue } from './types';
 
 /** The values of a meeting that the fixed sentences name, as the app holds them. */
@@ -107,7 +108,8 @@ export function invitationSentence(values: FixedSentenceValues): FixedSentence {
 
     const president = person(values.presidentName);
     if (president) {
-        text += ` ${president.feminine ? 'της' : 'του'} Προέδρου${body ? ` ${body.genitive}` : ''} κ. ${president.name}`;
+        // The title is in the genitive, so the name is in the genitive also.
+        text += ` ${president.feminine ? 'της' : 'του'} Προέδρου${body ? ` ${body.genitive}` : ''} κ. ${nameGenitive(president.name, president.feminine)}`;
     } else {
         missing.push('presidentName');
     }

@@ -20,7 +20,7 @@ const values = (o: Partial<FixedSentenceValues> = {}): FixedSentenceValues => ({
 describe('invitationSentence', () => {
     it('prints each value of the meeting', () => {
         expect(invitationSentence(values())).toEqual({
-            text: 'Κατόπιν της με αρ. πρωτ. 12345/04-12-2026 πρόσκλησης του Προέδρου του Δημοτικού Συμβουλίου κ. Γεώργιος Παπαδόπουλος, '
+            text: 'Κατόπιν της με αρ. πρωτ. 12345/04-12-2026 πρόσκλησης του Προέδρου του Δημοτικού Συμβουλίου κ. Γεωργίου Παπαδόπουλου, '
                 + 'συνήλθε, σε τακτική συνεδρίαση, το Δημοτικό Συμβούλιο του Δήμου Χανίων, '
                 + 'την 10η Δεκεμβρίου 2026, ημέρα Πέμπτη και ώρα 18:00, δια ζώσης, στον χώρο «Αίθουσα Δημοτικού Συμβουλίου, Δημαρχείο».',
             missing: [],
@@ -29,14 +29,14 @@ describe('invitationSentence', () => {
 
     it('prints the feminine article for a president who is a woman', () => {
         const { text } = invitationSentence(values({ presidentName: 'Τίνα Καφατσάκη', bodyName: 'Δημοτική Επιτροπή' }));
-        expect(text).toContain('πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Τίνα Καφατσάκη, συνήλθε');
+        expect(text).toContain('πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Τίνας Καφατσάκη, συνήλθε');
         expect(text).toContain('η Δημοτική Επιτροπή του Δήμου Χανίων,');
     });
 
     // G12: the meeting with no protocol number of the invitation.
     it('prints without the protocol phrase when the invitation has no protocol number', () => {
         const sentence = invitationSentence(values({ invitationProtocol: null }));
-        expect(sentence.text).toMatch(/^Κατόπιν της πρόσκλησης του Προέδρου του Δημοτικού Συμβουλίου κ\. Γεώργιος Παπαδόπουλος, συνήλθε/);
+        expect(sentence.text).toMatch(/^Κατόπιν της πρόσκλησης του Προέδρου του Δημοτικού Συμβουλίου κ\. Γεωργίου Παπαδόπουλου, συνήλθε/);
         expect(sentence.text).not.toContain('αρ. πρωτ.');
         expect(sentence.missing).toEqual(['invitationProtocol']);
     });
@@ -49,13 +49,13 @@ describe('invitationSentence', () => {
 
     it('prints without the kind phrase when the meeting has no kind', () => {
         const sentence = invitationSentence(values({ kind: null }));
-        expect(sentence.text).toContain('κ. Γεώργιος Παπαδόπουλος, συνήλθε το Δημοτικό Συμβούλιο του Δήμου Χανίων, την 10η');
+        expect(sentence.text).toContain('κ. Γεωργίου Παπαδόπουλου, συνήλθε το Δημοτικό Συμβούλιο του Δήμου Χανίων, την 10η');
         expect(sentence.missing).toEqual(['meetingKind']);
     });
 
     it.each([null, '5η Δημοτική Κοινότητα'])('prints without the body when the sentence cannot name it (%s)', bodyName => {
         const sentence = invitationSentence(values({ bodyName }));
-        expect(sentence.text).toContain('πρόσκλησης του Προέδρου κ. Γεώργιος Παπαδόπουλος, συνήλθε, σε τακτική συνεδρίαση, την 10η Δεκεμβρίου 2026');
+        expect(sentence.text).toContain('πρόσκλησης του Προέδρου κ. Γεωργίου Παπαδόπουλου, συνήλθε, σε τακτική συνεδρίαση, την 10η Δεκεμβρίου 2026');
         expect(sentence.text).not.toContain('Δήμου');
         expect(sentence.missing).toEqual(['bodyName']);
     });
@@ -149,11 +149,42 @@ describe('quorumStartSentence', () => {
     });
 });
 
+// #1130: «του Προέδρου» is in the genitive, so the name after it is in the genitive also.
+// «ο Πρόεδρος» is in the nominative, so the name after it stays as the roster holds it.
+describe('the case of the name of the president', () => {
+    const male = buildFixedSentences(values({ presidentName: 'Γεώργιος Παπαδόπουλος', bodyName: 'Δημοτική Επιτροπή' }));
+    const female = buildFixedSentences(values({ presidentName: 'Μαρία Παπαδοπούλου', bodyName: 'Δημοτική Επιτροπή' }));
+
+    // G1
+    it('prints the first name and the surname of a man in the genitive in the invitation', () => {
+        expect(male.invitation.text).toContain('πρόσκλησης του Προέδρου της Δημοτικής Επιτροπής κ. Γεωργίου Παπαδόπουλου, συνήλθε');
+    });
+
+    // G2
+    it('prints the first name of a woman in the genitive in the invitation, and keeps her surname', () => {
+        expect(female.invitation.text).toContain('πρόσκλησης της Προέδρου της Δημοτικής Επιτροπής κ. Μαρίας Παπαδοπούλου, συνήλθε');
+    });
+
+    // G3
+    it('prints the two names in the nominative in the quorum and start sentence', () => {
+        expect(male.quorumStart.text)
+            .toBe('Αφού διαπιστώθηκε η απαρτία, ο Πρόεδρος της Δημοτικής Επιτροπής κ. Γεώργιος Παπαδόπουλος κήρυξε την έναρξη της 12ης συνεδρίασης.');
+        expect(female.quorumStart.text)
+            .toBe('Αφού διαπιστώθηκε η απαρτία, η Πρόεδρος της Δημοτικής Επιτροπής κ. Μαρία Παπαδοπούλου κήρυξε την έναρξη της 12ης συνεδρίασης.');
+    });
+
+    // G3: the person who presided in the place of the president is the subject of the sentence.
+    it('prints the name of a stand-in in the nominative', () => {
+        expect(quorumStartSentence(values({ standIn: { name: 'Νικόλαος Αλεξίου' } })).text)
+            .toContain('ο Προεδρεύων κ. Νικόλαος Αλεξίου κήρυξε');
+    });
+});
+
 // G13: a person other than the president presided.
 describe('a meeting where another person presided', () => {
     it('names the president in the invitation and the person who presided at the start', () => {
         const sentences = buildFixedSentences(values({ standIn: { name: 'Χρήστος Πετσέλης' } }));
-        expect(sentences.invitation.text).toContain('πρόσκλησης του Προέδρου του Δημοτικού Συμβουλίου κ. Γεώργιος Παπαδόπουλος, συνήλθε');
+        expect(sentences.invitation.text).toContain('πρόσκλησης του Προέδρου του Δημοτικού Συμβουλίου κ. Γεωργίου Παπαδόπουλου, συνήλθε');
         expect(sentences.invitation.text).not.toContain('Πετσέλης');
         expect(sentences.quorumStart).toEqual({
             text: 'Αφού διαπιστώθηκε η απαρτία, ο Προεδρεύων κ. Χρήστος Πετσέλης κήρυξε την έναρξη της 12ης συνεδρίασης.',
