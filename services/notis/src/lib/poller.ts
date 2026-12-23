@@ -17,6 +17,7 @@ import { seedProfileFromPreferences } from "@/agent/profileSeed";
 import {
   type EnrollmentOrigin,
   type TemplateName,
+  currentTemplate,
   introTemplateFor,
   renderTemplate,
 } from "@/agent/templates";
@@ -374,8 +375,9 @@ async function enrollNewTargets(
   if (byUser.size === 0) return;
 
   const origin: EnrollmentOrigin = "signup";
-  const template = introTemplateFor(origin);
-  if (!bird.canSendTemplate(template)) {
+  const canSend = (name: TemplateName) => bird.canSendTemplate(name);
+  const template = currentTemplate(introTemplateFor(origin), canSend);
+  if (!canSend(template)) {
     result.enrollmentDeferred += byUser.size;
     // Checked with readers in hand, not every tick, and once per process:
     // alerting on an idle misconfiguration would page on every tick

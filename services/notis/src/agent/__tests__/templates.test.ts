@@ -11,7 +11,9 @@ const BRIEF = {
 };
 import {
   TEMPLATES,
+  TEMPLATE_SUCCESSOR,
   type TemplateName,
+  currentTemplate,
   introTemplateFor,
   isWindowOpen,
   linkPathForEvent,
@@ -50,6 +52,56 @@ describe("templates", () => {
     const r = renderTemplate("notis_intro", "ignored");
     expect(r.body).toContain("Η εγγραφή σου στις ειδοποιήσεις του OpenCouncil ολοκληρώθηκε.");
     expect(r.buttons.map((b) => b.label)).toEqual(["Περισσότερα", "Τι θα λαμβάνω;"]);
+  });
+
+  describe("the shells that name no kind of authority (#994)", () => {
+    const successors = Object.entries(TEMPLATE_SUCCESSOR) as [TemplateName, TemplateName][];
+
+    it("a shell gives its place to its successor only when the successor can be sent", () => {
+      const none = () => false;
+      const all = () => true;
+      expect(currentTemplate("notis_intro", none)).toBe("notis_intro");
+      expect(currentTemplate("notis_intro", all)).toBe("notis_intro_v2");
+      expect(currentTemplate("demos_update_news", none)).toBe("demos_update_news");
+      expect(currentTemplate("demos_update_news", all)).toBe("notis_update_news");
+      // One id can arrive before the other.
+      const onlyNews = (name: TemplateName) => name === "notis_update_news";
+      expect(currentTemplate("notis_intro", onlyNews)).toBe("notis_intro");
+      expect(currentTemplate("demos_update_news", onlyNews)).toBe("notis_update_news");
+      // A shell with no successor stays.
+      expect(currentTemplate("demos_update_agenda", all)).toBe("demos_update_agenda");
+      expect(currentTemplate("demos_followup", all)).toBe("demos_followup");
+    });
+
+    it("a successor says nothing that is true for a municipality only", () => {
+      for (const [, successor] of successors) {
+        const { body } = renderTemplate(successor, "κείμενο");
+        expect(body).not.toMatch(/δήμο|δημοτ|περιφέρει/i);
+        // The site says «ενημερώσεις», and so does a shell written after it.
+        expect(body).not.toContain("ειδοποιήσεις");
+      }
+    });
+
+    it("a successor has the wire shape of the shell it replaces", () => {
+      // The message row is written for the old shell or the new one from the
+      // same data, so both must take the same variables. The category decides
+      // the +1 hold and the proactive limit.
+      for (const [old, successor] of successors) {
+        expect(TEMPLATES[successor].hasVariable).toBe(TEMPLATES[old].hasVariable);
+        expect(TEMPLATES[successor].hasLinkPath).toBe(TEMPLATES[old].hasLinkPath);
+        expect(TEMPLATES[successor].category).toBe(TEMPLATES[old].category);
+        expect(TEMPLATES[successor].footer).toBe(TEMPLATES[old].footer);
+        expect(TEMPLATES[successor].buttons).toEqual(TEMPLATES[old].buttons);
+        // No chain: a successor has no successor of its own.
+        expect(TEMPLATE_SUCCESSOR[successor]).toBeUndefined();
+      }
+    });
+
+    it("renders the news shell around the agent text", () => {
+      expect(renderTemplate("notis_update_news", "Πέρασε η ανάπλαση.").body).toBe(
+        "Νέα από την περιοχή σου:\n\nΠέρασε η ανάπλαση.\n\nΠερισσότερα στο link.",
+      );
+    });
   });
 
   it("mirrors the categories WhatsApp Manager shows, appeals included", () => {

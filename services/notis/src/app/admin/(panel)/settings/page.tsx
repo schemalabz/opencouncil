@@ -180,6 +180,8 @@ export default async function SettingsPage() {
                 [
                   "BIRD_WHATSAPP_TEMPLATE_DEMOS_UPDATE_AGENDA",
                   "BIRD_WHATSAPP_TEMPLATE_DEMOS_UPDATE_NEWS",
+                  "BIRD_WHATSAPP_TEMPLATE_NOTIS_UPDATE_NEWS",
+                  "BIRD_WHATSAPP_TEMPLATE_NOTIS_INTRO_V2",
                   "BIRD_WHATSAPP_TEMPLATE_DEMOS_FOLLOWUP",
                 ] as const
               ).map((name) => (
