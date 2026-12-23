@@ -559,3 +559,137 @@ describe('getMinutesData — a youth council', () => {
         expect([...rollCall.present, ...rollCall.absent].map(m => m.member.personId)).not.toContain('mayor');
     });
 });
+
+describe('getMinutesData — the full composition of a committee (#1152)', () => {
+    const COMMITTEE = { id: 'committee', name: 'Δημοτική Επιτροπή', type: 'committee' };
+    type Dates = { startDate?: Date | null; endDate?: Date | null };
+    const role = (o: {
+        name?: string | null; isHead?: boolean; cityId?: string | null; administrativeBodyId?: string | null; electedOrder?: number | null;
+    } & Dates) => ({
+        id: `r-${Math.random()}`, name: o.name ?? null, isHead: o.isHead ?? false, cityId: o.cityId ?? null, partyId: null,
+        administrativeBodyId: o.administrativeBodyId ?? null, electedOrder: o.electedOrder ?? null,
+        startDate: o.startDate ?? null, endDate: o.endDate ?? null, party: null, administrativeBody: null,
+    });
+    const regular = (electedOrder: number | null, dates: Dates = {}) => role({ administrativeBodyId: COMMITTEE.id, electedOrder, ...dates });
+    const substitute = (electedOrder: number | null, dates: Dates = {}) => role({ name: 'Αναπληρωματικό Μέλος', administrativeBodyId: COMMITTEE.id, electedOrder, ...dates });
+    const person = (id: string, name: string, roles: ReturnType<typeof role>[]) => ({ id, name, name_short: name, roles });
+
+    const president = person('p', 'Σταύρος Προεδρίδης', [
+        role({ name: 'Πρόεδρος', isHead: true, administrativeBodyId: COMMITTEE.id }),
+        role({ name: 'Αντιδήμαρχος Τεχνικών Υπηρεσιών', cityId: CITY_ID }),
+    ]);
+    // Not in the order of the lines: the composition sorts by elected order.
+    const members = [
+        person('s2', 'Αντωνία Δελτά', [substitute(4)]),
+        person('m2', 'Θωμάς Βητάς', [regular(2)]),
+        person('s1', 'Ευσταθία Γαμμά', [substitute(3)]),
+        person('m1', 'Ιωάννα Αλφαίου', [regular(1)]),
+    ];
+    const attendanceOf = (rows: Array<[string, string, 'PRESENT' | 'ABSENT']>) =>
+        rows.map(([personId, name, status]) => ({ personId, status, person: { name } }));
+    const WHOLE = {
+        president: { personId: 'p', name: 'Προεδρίδης Σταύρος', office: 'Αντιδήμαρχος Τεχνικών Υπηρεσιών' },
+        regularMembers: [{ personId: 'm1', name: 'Αλφαίου Ιωάννα' }, { personId: 'm2', name: 'Βητάς Θωμάς' }],
+        substituteMembers: [{ personId: 's1', name: 'Γαμμά Ευσταθία' }, { personId: 's2', name: 'Δελτά Αντωνία' }],
+    };
+
+    const meetingOn = (dateTime: string, administrativeBody: object | null = COMMITTEE) => mockGetCouncilMeetingDirect.mockResolvedValue({
+        id: MEETING_ID, cityId: CITY_ID, name: 'Συνεδρίαση', dateTime: new Date(dateTime), administrativeBody,
+    });
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        meetingOn('2026-12-16T18:00:00Z');
+        mockGetCity.mockResolvedValue({ name: 'Ζωγράφου', name_municipality: 'Δήμος Ζωγράφου', timezone: 'Europe/Athens', logoImage: null, realm: 'greece', language: 'el', authorityType: 'municipality' });
+        mockGetSubjectsForMeeting.mockResolvedValue([]);
+        mockUtteranceFindMany.mockResolvedValue([]);
+        mockGetPeopleOfCityForContent.mockResolvedValue([...members, president]);
+    });
+
+    afterEach(() => {
+        mockGetPeopleOfCityForContent.mockResolvedValue([]);
+        mockGetMeetingAttendance.mockResolvedValue([]);
+    });
+
+    // G2, first case
+    it('lists a substitute who is not in the attendance, and a regular member who was absent', async () => {
+        mockGetMeetingAttendance.mockResolvedValue(attendanceOf([
+            ['p', 'Σταύρος Προεδρίδης', 'PRESENT'], ['m1', 'Ιωάννα Αλφαίου', 'PRESENT'], ['m2', 'Θωμάς Βητάς', 'ABSENT'],
+        ]));
+        const data = await getMinutesData(CITY_ID, MEETING_ID);
+
+        // The roll call knows only the persons of the attendance.
+        expect(data.councilComposition!.substituteMembers).toEqual([]);
+        expect(data.committeeComposition).toEqual(WHOLE);
+    });
+
+    // G2, second case
+    it('lists every member of a meeting with no attendance', async () => {
+        const data = await getMinutesData(CITY_ID, MEETING_ID);
+        expect(data.committeeComposition).toEqual(WHOLE);
+    });
+
+    // G3
+    it('lists the members on the date of the meeting', async () => {
+        mockGetPeopleOfCityForContent.mockResolvedValue([
+            ...members, president,
+            person('later', 'Νίκος Ύστερος', [regular(5, { startDate: new Date('2027-01-01T00:00:00Z') })]),
+            person('earlier', 'Μαρία Πρώην', [substitute(6, { endDate: new Date('2026-07-01T00:00:00Z') })]),
+        ]);
+
+        expect((await getMinutesData(CITY_ID, MEETING_ID)).committeeComposition).toEqual(WHOLE);
+
+        meetingOn('2027-01-13T18:00:00Z');
+        expect((await getMinutesData(CITY_ID, MEETING_ID)).committeeComposition!.regularMembers.map(m => m.personId))
+            .toEqual(['m1', 'm2', 'later']);
+    });
+
+    it('lists a person with no elected order after the others, by name', async () => {
+        mockGetPeopleOfCityForContent.mockResolvedValue([
+            person('n2', 'Ζωή Ωμέγα', [regular(null)]), person('n1', 'Άννα Ψιλού', [regular(null)]), ...members, president,
+        ]);
+        const data = await getMinutesData(CITY_ID, MEETING_ID);
+        expect(data.committeeComposition!.regularMembers.map(m => m.personId)).toEqual(['m1', 'm2', 'n1', 'n2']);
+    });
+
+    it('does not list a person with a role on another body only', async () => {
+        mockGetPeopleOfCityForContent.mockResolvedValue([
+            ...members, president, person('c1', 'Πέτρος Σύμβουλος', [role({ administrativeBodyId: 'council', electedOrder: 1 })]),
+        ]);
+        expect((await getMinutesData(CITY_ID, MEETING_ID)).committeeComposition).toEqual(WHOLE);
+    });
+
+    // G4, from the roles to the data
+    it.each([
+        ['the full title of a deputy mayor', role({ name: 'Αντιδήμαρχος Τεχνικών Υπηρεσιών', cityId: CITY_ID }), 'Αντιδήμαρχος Τεχνικών Υπηρεσιών'],
+        ['the title of the mayor', role({ isHead: true, cityId: CITY_ID }), 'Δήμαρχος'],
+    ])('gives the president %s as the office', async (_case, office, title) => {
+        mockGetPeopleOfCityForContent.mockResolvedValue([
+            ...members, person('p', 'Σταύρος Προεδρίδης', [role({ isHead: true, administrativeBodyId: COMMITTEE.id }), office]),
+        ]);
+        expect((await getMinutesData(CITY_ID, MEETING_ID)).committeeComposition!.president).toEqual({ personId: 'p', name: 'Προεδρίδης Σταύρος', office: title });
+    });
+
+    it('gives no office to a president who holds none in the city, or whose office ended before the meeting', async () => {
+        const head = role({ isHead: true, administrativeBodyId: COMMITTEE.id });
+        mockGetPeopleOfCityForContent.mockResolvedValue([...members, person('p', 'Σταύρος Προεδρίδης', [head])]);
+        expect((await getMinutesData(CITY_ID, MEETING_ID)).committeeComposition!.president!.office).toBeNull();
+
+        const ended = role({ name: 'Αντιδήμαρχος Παιδείας', cityId: CITY_ID, endDate: new Date('2026-02-27T00:00:00Z') });
+        mockGetPeopleOfCityForContent.mockResolvedValue([...members, person('p', 'Σταύρος Προεδρίδης', [head, ended])]);
+        expect((await getMinutesData(CITY_ID, MEETING_ID)).committeeComposition!.president!.office).toBeNull();
+    });
+
+    it('has no president when no role heads the committee on the date', async () => {
+        mockGetPeopleOfCityForContent.mockResolvedValue(members);
+        expect((await getMinutesData(CITY_ID, MEETING_ID)).committeeComposition).toEqual({ ...WHOLE, president: null });
+    });
+
+    it('is null for a body that is not a committee', async () => {
+        meetingOn('2026-12-16T18:00:00Z', { id: COMMITTEE.id, name: 'Δημοτικό Συμβούλιο', type: 'council' });
+        expect((await getMinutesData(CITY_ID, MEETING_ID)).committeeComposition).toBeNull();
+
+        meetingOn('2026-12-16T18:00:00Z', null);
+        expect((await getMinutesData(CITY_ID, MEETING_ID)).committeeComposition).toBeNull();
+    });
+});

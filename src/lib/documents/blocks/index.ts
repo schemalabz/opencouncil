@@ -2,6 +2,7 @@
 // directory and one line in this list.
 import type { Block } from '../block';
 import { attendanceChanges } from './attendanceChanges';
+import { committeeComposition } from './committeeComposition';
 import { discussionOrder } from './discussionOrder';
 import { epilogue } from './epilogue';
 import { invitationParagraph } from './invitationParagraph';
@@ -17,6 +18,7 @@ import { transcriptTitlePage } from './transcriptTitlePage';
 export const BLOCKS: readonly Block[] = [
     minutesTitlePage,
     invitationParagraph,
+    committeeComposition,
     rollCall,
     quorumStart,
     attendanceChanges,

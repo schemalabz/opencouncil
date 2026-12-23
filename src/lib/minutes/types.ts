@@ -36,6 +36,29 @@ export interface MinutesCouncilComposition {
     substituteMembers: MinutesMember[];
 }
 
+/** A person on a line of the committee composition. The name has the surname first. */
+export interface MinutesCommitteeSeat {
+    personId: string;
+    name: string;
+}
+
+/**
+ * The full composition of a committee on the date of the meeting (#1152). It
+ * comes from the roles and not from the attendance: a member who did not
+ * attend is in it, and so is a substitute whom no document names.
+ */
+export interface MinutesCommitteeComposition {
+    /**
+     * `office` is the full title of the office that the president holds in the
+     * city («Αντιδήμαρχος Τεχνικών Υπηρεσιών»). Null when they hold none.
+     */
+    president: (MinutesCommitteeSeat & { office: string | null }) | null;
+    /** The regular members in elected order. The president is not in this list. */
+    regularMembers: MinutesCommitteeSeat[];
+    /** The substitute members in elected order. */
+    substituteMembers: MinutesCommitteeSeat[];
+}
+
 /** The office a roll-call list prints after an absent president's name: «ΠΡΟΕΔΡΟΣ», with «ΔΗΜΑΡΧΟΣ» when the president is the mayor. */
 export interface MinutesRollCallOffice {
     isMayor: boolean;
@@ -345,6 +368,12 @@ export interface MinutesData {
     };
     administrativeBody: { name: string; type: string } | null;
     councilComposition: MinutesCouncilComposition | null;
+    /**
+     * `getMinutesData` sets it for a body of type committee, and null for any
+     * other body. It is optional for the data that a caller builds by hand: the
+     * block that prints it then prints nothing.
+     */
+    committeeComposition?: MinutesCommitteeComposition | null;
     /** Members absent at the start of the meeting (initial roll call) */
     absentMembers: MinutesMember[] | null;
     /** Orphaned utterances before the first subject (opening remarks, procedural content) */
