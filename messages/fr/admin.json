@@ -34,6 +34,7 @@
     "pending": "En attente",
     "succeeded": "Terminée",
     "failed": "Échouée",
+    "cancelled": "Annulée",
     "unknownError": "Erreur inconnue",
     "deleteDialog": {
       "title": "Supprimer la tâche ?",

@@ -17,8 +17,8 @@ export const UNATTENDED_WINDOW_MS = 36 * HOUR_MS;
 /** How many failed attempts the pass makes on one meeting before it stops. */
 export const MAX_UNATTENDED_ATTEMPTS = 5;
 const MAX_STARTS_PER_RUN = 10;
-/** A transcription in one of these states means the meeting needs no start. */
-const TRANSCRIBE_ACTIVE_STATUSES = ["pending", "processing", "running", "succeeded"];
+/** A transcription in one of these states means the meeting needs no start. A cancelled one waits for a person. */
+const TRANSCRIBE_ACTIVE_STATUSES = ["pending", "processing", "running", "succeeded", "cancelled"];
 
 export interface UnattendedTranscriptionResult {
     cityId: string;

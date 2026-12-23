@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { TaskStatus } from "@prisma/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Loader2, Trash2, XCircle, HelpCircle, ChevronDown, ChevronUp, Code, RefreshCw } from "lucide-react";
+import { CheckCircle2, Loader2, Ban, Trash2, XCircle, HelpCircle, ChevronDown, ChevronUp, Code, RefreshCw } from "lucide-react";
 import { Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -91,6 +91,8 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                 return <CheckCircle2 className={`h-3 w-3 ${getStatusColor(task.status)}`} />
             case 'failed':
                 return <XCircle className={`h-3 w-3 ${getStatusColor(task.status)}`} />
+            case 'cancelled':
+                return <Ban className={`h-3 w-3 ${getStatusColor(task.status)}`} />
             default:
                 return <HelpCircle className={`h-3 w-3 ${getStatusColor(task.status)}`} />
         }

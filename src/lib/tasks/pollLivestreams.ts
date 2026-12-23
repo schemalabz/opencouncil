@@ -37,8 +37,11 @@ const ALERT_DEDUP_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
 const MAX_AUTO_TRANSCRIBE_ATTEMPTS = 5;
 /** Truncation for failure text carried into the give-up alert, matching pollDecisions. */
 const ERROR_PREVIEW_LENGTH = 200;
-/** Transcribe statuses that mean "already handled" — anything but a failed attempt. */
-const TRANSCRIBE_ACTIVE_STATUSES = new Set(["pending", "processing", "running", "succeeded"]);
+/**
+ * Transcribe statuses that mean "already handled" — anything but a failed attempt. A cancelled one
+ * counts: a person stopped it, so a person starts the next one.
+ */
+const TRANSCRIBE_ACTIVE_STATUSES = new Set(["pending", "processing", "running", "succeeded", "cancelled"]);
 /**
  * A shorter video is a stream that broke off at its start. Matched, it would be transcribed in
  * place of the restart, which is still live and not listed yet, and the meeting would count as

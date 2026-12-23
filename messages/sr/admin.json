@@ -34,6 +34,7 @@
         "pending": "На чекању",
         "succeeded": "Успешно",
         "failed": "Неуспешно",
+        "cancelled": "Отказано",
         "unknownError": "Непозната грешка",
         "deleteDialog": {
             "title": "Обрисати задатак?",

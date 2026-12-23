@@ -151,7 +151,7 @@ describe('checkTaskIdempotency', () => {
           councilMeetingId: MEETING_ID,
           cityId: CITY_ID,
           type: 'transcribe',
-          status: { notIn: ['failed', 'succeeded'] },
+          status: { notIn: ['succeeded', 'failed', 'cancelled'] },
         },
       });
     });
@@ -619,7 +619,7 @@ describe('handleTaskUpdate — duplicate terminal callbacks', () => {
     );
 
     expect(mockUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: 'task-1', status: { notIn: ['succeeded', 'failed'] }, responseBody: null },
+      where: { id: 'task-1', status: { notIn: ['succeeded', 'failed', 'cancelled'] }, responseBody: null },
     }));
     expect(sendTaskAdminAlert).not.toHaveBeenCalled();
     expect(mockTerminalHook).not.toHaveBeenCalled();

@@ -22,6 +22,13 @@ describe('mcpTaskSummary', () => {
         expect(done).not.toHaveProperty('error');
     });
 
+    it('reports a cancelled task as finished, with no error', () => {
+        const cancelled = mcpTaskSummary(row({ status: 'cancelled', percentComplete: 87 }));
+        expect(cancelled).toMatchObject({ status: 'cancelled', finishedAt: '2026-09-23T10:05:00.000Z' });
+        expect(cancelled).not.toHaveProperty('percentComplete');
+        expect(cancelled).not.toHaveProperty('error');
+    });
+
     it('cuts the error of a failed task to a readable length', () => {
         const failed = mcpTaskSummary(row({ status: 'failed', error: 'x'.repeat(2000) }));
         expect(failed.error).toHaveLength(500);

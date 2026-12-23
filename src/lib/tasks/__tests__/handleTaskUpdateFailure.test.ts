@@ -202,7 +202,7 @@ describe('handleTaskUpdate — failures', () => {
 
     // A late error callback never fails a task whose result already arrived.
     expect(mockUpdateMany).toHaveBeenCalledWith({
-      where: { id: TASK_ID, status: { notIn: ['succeeded', 'failed'] }, responseBody: null },
+      where: { id: TASK_ID, status: { notIn: ['succeeded', 'failed', 'cancelled'] }, responseBody: null },
       data: { status: 'failed', failureReason: 'backend failed', version: 11 },
     });
     expect(processResult).not.toHaveBeenCalled();
@@ -220,9 +220,18 @@ describe('media callback metadata', () => {
     const mediaFailure = { reason: 'login_required' as const, retryable: false, hint: 'Use a public recording.' };
     await handleTaskUpdate(TASK_ID, { status: 'error', stage: '', progressPercent: 0, version: 6, error: 'Sign in required', mediaFailure }, jest.fn());
     expect(mockUpdateMany).toHaveBeenCalledWith({
-      where: { id: TASK_ID, status: { notIn: ['succeeded', 'failed'] }, responseBody: null },
+      where: { id: TASK_ID, status: { notIn: ['succeeded', 'failed', 'cancelled'] }, responseBody: null },
       data: { status: 'failed', failureReason: 'Sign in required', version: 6, responseBody: encodeMediaFailureResponse(mediaFailure) },
     });
+  });
+  it('ends a cancelled task without an alert, unless its result already arrived', async () => {
+    await handleTaskUpdate(TASK_ID, { status: 'cancelled', stage: 'cancelled', progressPercent: 100, version: 7 }, jest.fn());
+    expect(mockUpdateMany).toHaveBeenCalledTimes(1);
+    expect(mockUpdateMany).toHaveBeenCalledWith({
+      where: { id: TASK_ID, status: { notIn: ['succeeded', 'failed', 'cancelled'] }, responseBody: null },
+      data: { status: 'cancelled', version: 7 },
+    });
+    expect(sendTaskAdminAlert).not.toHaveBeenCalled();
   });
   it('claims source metadata with the replayable success payload', async () => {
     const result = { source: { kind: 'yt-dlp', title: 'Council' } };
