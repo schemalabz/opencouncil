@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CityCombobox } from '@/components/cities/CityCombobox';
@@ -17,7 +17,10 @@ import { AdminPage, AdminPageHeader, AdminEmpty } from "@/components/admin/Admin
 
 type DateRangeOption = '7days' | '30days' | '90days' | 'all';
 
-export function NotificationDeliveries() {
+export function NotificationDeliveries({ tabs }: {
+    /** The tab bar of the page, for a person who can open the other tab. */
+    tabs?: ReactNode;
+}) {
     const [meetings, setMeetings] = useState<MeetingNotificationStats[]>([]);
     const [cities, setCities] = useState<Array<{ id: string; name: string }>>([]);
     const [loading, setLoading] = useState(true);
@@ -215,6 +218,8 @@ export function NotificationDeliveries() {
                     </Button>
                 </>
             } />
+
+            {tabs}
 
             {/* Filters */}
             <div className="flex flex-col gap-4 md:flex-row">

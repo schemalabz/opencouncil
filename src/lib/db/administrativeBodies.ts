@@ -2,9 +2,10 @@
 // src/lib/actions/administrativeBodies.ts, and the API routes check their
 // input with zod.
 import "server-only";
-import { AdministrativeBodyType, Prisma, Realm } from '@prisma/client';
+import { AdministrativeBodyType, NotificationBehavior, Prisma, Realm } from '@prisma/client';
 import prisma from "./prisma";
 import { createCache } from "../cache/index";
+import { revalidateAfterResponse } from "../cache/afterResponse";
 import { cityListTags } from "./cityListing";
 import { withRight, withUserAuthorizedToEdit } from "../auth";
 import { BadRequestError, ConflictError, NotFoundError } from "@/lib/api/errors";
@@ -317,6 +318,35 @@ export async function editAdministrativeBody(
     if (tierNeedsSuperadmin({ type: edit.type ?? stored.type, tier: edit.tier ?? stored.tier }, stored)) await withUserAuthorizedToEdit({});
     await withSuperadminForDocumentFields(documentSendSettings);
     return editAdministrativeBodyDirect(id, edit, documentSendSettings, stored);
+}
+
+/**
+ * Set the notification setting of many bodies in one write, for the
+ * Configuration tab of /admin/notifications (#1032). For a superadmin only:
+ * the bodies can be in any city of any realm. An unknown id stops the write,
+ * also when the body goes away between the read and the write, so the answer
+ * is never a partial change.
+ *
+ * The setting moves no content, so only the cached body lists of the cities
+ * learn it. The release of a meeting and Notis read the stored setting.
+ */
+export async function setNotificationBehavior(
+    bodyIds: string[],
+    notificationBehavior: NotificationBehavior,
+): Promise<{ updated: number }> {
+    await withUserAuthorizedToEdit({});
+    const ids = [...new Set(bodyIds)];
+    const bodies = await prisma.$transaction(async (tx) => {
+        const found = await tx.administrativeBody.findMany({ where: { id: { in: ids } }, select: { cityId: true } });
+        if (found.length !== ids.length) throw new NotFoundError('Administrative body not found');
+
+        const { count } = await tx.administrativeBody.updateMany({ where: { id: { in: ids } }, data: { notificationBehavior } });
+        if (count !== ids.length) throw new NotFoundError('Administrative body not found');
+        return found;
+    });
+
+    revalidateAfterResponse({ tags: [...new Set(bodies.map(body => `city:${body.cityId}:administrativeBodies`))] });
+    return { updated: ids.length };
 }
 
 /**
