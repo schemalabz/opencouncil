@@ -207,6 +207,8 @@ const PAIRS_WITH_ONE_TEXT: Record<string, readonly Locale[]> = {
     '/cityOverview.json.scopeCouncil': ['en', 'fr', 'sr'],
     '/cityOverview.json.governingParty': ['en', 'sr'],
     '/petition.json.isCitizen': ['fr', 'sr'],
+    // The text names the site of the reader, and not the authority.
+    '.json.EmbedConfigurator.accentColorHint': ['en', 'sr'],
 };
 
 describe('a pair with one text for the two kinds', () => {

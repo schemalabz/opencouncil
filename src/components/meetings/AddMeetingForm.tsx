@@ -589,7 +589,7 @@ export default function AddMeetingForm({ cityId, realm, authorityType, timezone,
                             // can give a new meeting another id than the form, so a file waits for the save.
                             return (
                                 <FormItem>
-                                    <FormLabel>{t('meetingMunicipalMinutes')}</FormLabel>
+                                    <FormLabel>{t(authorityKey('meetingMunicipalMinutes', { authorityType }))}</FormLabel>
                                     <FormControl>
                                         {meeting ? (
                                             <LinkOrDrop
@@ -608,7 +608,7 @@ export default function AddMeetingForm({ cityId, realm, authorityType, timezone,
                                         )}
                                     </FormControl>
                                     <FormDescription>
-                                        {t('meetingMunicipalMinutesDescription')}
+                                        {t(authorityKey('meetingMunicipalMinutesDescription', { authorityType }))}
                                         {!meeting && ` ${t('meetingMunicipalMinutesUploadAfterSave')}`}
                                     </FormDescription>
                                     <FormMessage />

@@ -332,10 +332,16 @@
         "typeMeetings": "Συνεδριάσεις",
         "typeSubjects": "Επίκαιρα θέματα",
         "numberOfSubjects": "Πόσα θέματα να εμφανίζονται",
-        "description": "Ενσωματώστε τις συνεδριάσεις του δήμου στο site σας. Ρυθμίστε την εμφάνιση, αντιγράψτε τον κώδικα iframe και επικολλήστε τον στο CMS σας (WordPress, Joomla κλπ).",
+        "description": {
+            "municipality": "Ενσωματώστε τις συνεδριάσεις του δήμου στο site σας. Ρυθμίστε την εμφάνιση, αντιγράψτε τον κώδικα iframe και επικολλήστε τον στο CMS σας (WordPress, Joomla κλπ).",
+            "region": "Ενσωματώστε τις συνεδριάσεις της περιφέρειας στο site σας. Ρυθμίστε την εμφάνιση, αντιγράψτε τον κώδικα iframe και επικολλήστε τον στο CMS σας (WordPress, Joomla κλπ)."
+        },
         "descriptionBody": "Ενσωματώστε τις συνεδριάσεις του οργάνου «{body}» στο site σας. Ρυθμίστε την εμφάνιση, αντιγράψτε τον κώδικα iframe και επικολλήστε τον στο CMS σας (WordPress, Joomla κλπ).",
         "accentColor": "Χρώμα",
-        "accentColorHint": "Το κύριο χρώμα του widget — χρησιμοποιείται σε τίτλους, links και badges. Βάλτε το χρώμα του δήμου σας για να ταιριάζει με το site.",
+        "accentColorHint": {
+            "municipality": "Το κύριο χρώμα του widget — χρησιμοποιείται σε τίτλους, links και badges. Βάλτε το χρώμα του δήμου σας για να ταιριάζει με το site.",
+            "region": "Το κύριο χρώμα του widget — χρησιμοποιείται σε τίτλους, links και badges. Βάλτε το χρώμα της περιφέρειάς σας για να ταιριάζει με το site."
+        },
         "darkMode": "Σκούρο φόντο",
         "numberOfMeetings": "Πόσες συνεδριάσεις να εμφανίζονται",
         "locationLabel": "Φιλτράρισμα κατά τοποθεσία (προαιρετικό)",
@@ -392,9 +398,15 @@
         "meetingAgenda": "Ημερήσια Διάταξη",
         "meetingAgendaPlaceholder": "https://... ή αποθέστε ένα αρχείο PDF",
         "meetingAgendaDescription": "Προσθέστε τον σύνδεσμο της ημερήσιας διάταξης ή ανεβάστε το αρχείο PDF.",
-        "meetingMunicipalMinutes": "Πρακτικά του Δήμου",
+        "meetingMunicipalMinutes": {
+            "municipality": "Πρακτικά του Δήμου",
+            "region": "Πρακτικά της Περιφέρειας"
+        },
         "meetingMunicipalMinutesPlaceholder": "https://... ή αποθέστε ένα αρχείο PDF ή DOCX",
-        "meetingMunicipalMinutesDescription": "Τα απομαγνητοφωνημένα πρακτικά του Δήμου. Η απομαγνητοφώνηση διορθώνεται από αυτά και η συνεδρίαση δεν περνάει από έλεγχο.",
+        "meetingMunicipalMinutesDescription": {
+            "municipality": "Τα απομαγνητοφωνημένα πρακτικά του Δήμου. Η απομαγνητοφώνηση διορθώνεται από αυτά και η συνεδρίαση δεν περνάει από έλεγχο.",
+            "region": "Τα απομαγνητοφωνημένα πρακτικά της Περιφέρειας. Η απομαγνητοφώνηση διορθώνεται από αυτά και η συνεδρίαση δεν περνάει από έλεγχο."
+        },
         "meetingMunicipalMinutesUrlPlaceholder": "https://... (PDF ή DOCX)",
         "meetingMunicipalMinutesUploadAfterSave": "Για να ανεβάσετε αρχείο, αποθηκεύστε πρώτα τη συνεδρίαση και μετά επεξεργαστείτε την.",
         "processAgenda": "Εκτέλεση pipeline",
