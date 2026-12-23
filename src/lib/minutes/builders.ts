@@ -307,6 +307,17 @@ export function compositionHeading(bodyType: string | null): string | null {
     return COMPOSITION_HEADING[toAdministrativeBodyType(bodyType ?? undefined) ?? 'council'];
 }
 
+/**
+ * Each member that a roll call of the body names, one time, in the order of
+ * the lists of the minutes: the members, and each substitute member where
+ * `interleaveSubstitutes` puts them.
+ */
+export function rollCallPool(composition: Pick<MinutesCouncilComposition, 'members' | 'substituteMembers'>): MinutesRollCallMember[] {
+    const substituteIds = new Set(composition.substituteMembers.map(m => m.personId));
+    return interleaveSubstitutes(composition.members, composition.substituteMembers)
+        .map(member => ({ member, isSubstitute: substituteIds.has(member.personId), office: null }));
+}
+
 export function buildRollCall(
     composition: MinutesCouncilComposition,
     absentIds: ReadonlySet<string>,
@@ -352,9 +363,7 @@ export function buildRollCall(
         })()
         : null;
 
-    const substituteIds = new Set(composition.substituteMembers.map(m => m.personId));
-    const pool: MinutesRollCallMember[] = interleaveSubstitutes(composition.members, composition.substituteMembers)
-        .map(member => ({ member, isSubstitute: substituteIds.has(member.personId), office: null }));
+    const pool = rollCallPool(composition);
     const present = pool.filter(m => !absentIds.has(m.member.personId));
     const presidentOffice: MinutesRollCallOffice | null = president ? { isMayor: president.isMayor, feminine: president.feminine } : null;
     const absent = pool
