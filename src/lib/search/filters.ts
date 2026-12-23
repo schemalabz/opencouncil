@@ -6,7 +6,7 @@ import { getCities, getCity } from '@/lib/db/cities';
 import { cityListTags } from '@/lib/db/cityListing';
 import { getCityAuthoritiesInRealm } from '@/lib/db/cityAuthority';
 import type { CityAuthority } from '@/lib/db/types';
-import { isRegion } from '@/lib/utils/authority';
+import { AUTHORITY_FORMS_EL, isRegion } from '@/lib/utils/authority';
 import { placeAutocomplete, placeDetails } from '@/lib/google/geo';
 import { isRefusedLookup, placeFrom, suggestionsFrom } from '@/lib/google/placesShape';
 import { calculateGeometryBounds } from '@/lib/geo';
@@ -144,9 +144,6 @@ const REGION_RULE = `
    - Ο κανόνας αυτός αφορά μόνο το όνομα ολόκληρης της περιφέρειας. Συνοικίες, οδοί, πλατείες και άλλα σημεία μένουν τοποθεσίες όπως στον κανόνα 4, ακόμη και όταν το όνομά τους έχει το όνομα ή τη λέξη μιας περιφέρειας (π.χ. "Κυψέλη", "Αττική Οδός", "πλατεία Αττικής", "περιφερειακή οδός Υμηττού").
    - Όταν η ερώτηση ονομάζει δήμο (π.χ. "Δήμος Αθηναίων", "στην Αθήνα"), μην επιλέγετε την περιφέρεια στην οποία ανήκει.`;
 
-/** The word of the prompt for each kind of authority. The prompt is in Greek for every realm. */
-const AUTHORITY_WORD = { municipality: 'δήμος', region: 'περιφέρεια' } as const satisfies Record<AuthorityType, string>;
-
 /** Every filter absent. The neutral result of the extraction step. */
 export const NO_EXTRACTED_FILTERS: ExtractedFilters = {
     cityIds: null,
@@ -226,7 +223,7 @@ async function getCitiesForPrompt(realm: Realm): Promise<CityForPrompt[]> {
 export function filterExtractionPrompt(cities: CityForPrompt[], today: string): string {
     const hasRegion = cities.some(isRegion);
     const citiesList = cities.map(city => hasRegion
-        ? `- ${city.name} (${city.name_en}) [${AUTHORITY_WORD[city.authorityType]}, επίσημο όνομα: ${city.name_municipality}]: ${city.id}`
+        ? `- ${city.name} (${city.name_en}) [${AUTHORITY_FORMS_EL[city.authorityType].noun.nominative}, επίσημο όνομα: ${city.name_municipality}]: ${city.id}`
         : `- ${city.name} (${city.name_en}): ${city.id}`
     ).join('\n');
 
