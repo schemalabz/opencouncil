@@ -232,6 +232,9 @@
         "diavgeiaUid": "Diavgeia UID",
         "diavgeiaUidPlaceholder": "e.g. 6253",
         "diavgeiaUidDescription": "The organization UID on Diavgeia (diavgeia.gov.gr). Required for automatic decision polling.",
+        "partOf": "Region of the municipality",
+        "partOfNone": "No region",
+        "partOfDescription": "The region that the municipality is part of. When the region supports notifications, the signup for the notifications of the municipality also offers the notifications of the region.",
         "administrativeBodies": "Administrative Bodies",
         "CityMessageForm": {
             "sectionTitle": "City Message",

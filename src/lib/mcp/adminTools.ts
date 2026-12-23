@@ -522,7 +522,8 @@ function registerCityAdminTools(server: McpServer) {
             _meta: category('admin'),
             description: 'Update a city boundary with geojson (an admin of the city), publish a pending city with status: "demo" (an admin of its realm), '
                 + 'or change its settings (superadmin only): the names, the time zone, notifications, consultations, who may create highlights '
-                + 'and the Diavgeia uid. A setting that you omit stays as it is; pass diavgeiaUid: null to clear it. '
+                + 'the Diavgeia uid and, for a municipality, its region (regionId). A setting that you omit stays as it is; '
+                + 'pass diavgeiaUid: null or regionId: null to clear it. '
                 + 'Send boundary and publication changes in separate calls; a setting can go with either. Empty calls and unsupported fields are refused. '
                 + 'Status supported, the realm and the content language change on the admin page of the city only. '
                 + 'GeoJSON uses the same normalization and storage as the city edit form and replaces the existing boundary. '

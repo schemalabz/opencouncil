@@ -22,6 +22,7 @@ export const CitySchema = z.object({
     peopleOrdering: z.enum(PeopleOrdering),
     logoImage: z.string().nullable(),
     diavgeiaUid: z.string().nullable(),
+    regionId: z.string().nullable(),
     wikipediaId: z.string().nullable(),
     population: z.number().int().nullable(),
     createdAt: z.iso.datetime(),

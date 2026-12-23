@@ -47,9 +47,10 @@ describe('seed-pipeline catalog derivation on the real schema', () => {
         expect(segment?.refColumns).toEqual(['id', 'cityId'])
     })
 
-    test('finds the self-referencing keys on Subject and CouncilMeeting', async () => {
+    test('finds the self-referencing keys on City, Subject and CouncilMeeting', async () => {
         const fks = await listForeignKeys(client)
         expect(selfReferencingFks(fks).map((f) => f.constraint).sort()).toEqual([
+            'City_regionId_fkey',
             'CouncilMeeting_cityId_continuationOfId_fkey',
             'CouncilMeeting_cityId_postponedFromId_fkey',
             'Subject_discussedInId_fkey',

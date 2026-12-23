@@ -22,6 +22,7 @@ const storedCitySettingsSchema = z.object({
     consultationsEnabled: z.boolean(),
     highlightCreationPermission: highlightCreationPermissionSchema,
     diavgeiaUid: z.string().nullable(),
+    regionId: z.string().nullable(),
 } satisfies Record<CitySettingsKey, z.ZodType>);
 
 // Compose the existing REST entity fields, without inheriting its OpenAPI

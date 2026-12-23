@@ -424,6 +424,17 @@ describe('European meeting language acceptance', () => {
   });
 });
 
+describe('regionId', () => {
+  it('reads the blank value of the form as no region, and trims an id', () => {
+    expect(updateCityFormDataSchema.parse({ regionId: '' }).regionId).toBeNull();
+    expect(updateCityFormDataSchema.parse({ regionId: ' thessaly ' }).regionId).toBe('thessaly');
+  });
+
+  it('stays absent when the form sends no region, so the save leaves the link alone', () => {
+    expect(updateCityFormDataSchema.parse({ name: 'Λάρισα' })).not.toHaveProperty('regionId');
+  });
+});
+
 describe('diavgeiaUid', () => {
   it('accepts the digits of a Diavgeia organization, without the spaces around them', () => {
     expect(updateCityFormDataSchema.parse({ diavgeiaUid: ' 6314 ' }).diavgeiaUid).toBe('6314');
@@ -447,7 +458,7 @@ describe('newCityData', () => {
 
   it('fills every field that the caller does not name', () => {
     expect(newCityData(required)).toEqual({
-      ...required, ...CITY_DEFAULTS, logoImage: null, wikipediaId: null, diavgeiaUid: null, population: null,
+      ...required, ...CITY_DEFAULTS, logoImage: null, wikipediaId: null, diavgeiaUid: null, regionId: null, population: null,
     });
   });
 

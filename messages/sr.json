@@ -232,6 +232,9 @@
         "diavgeiaUid": "Diavgeia UID",
         "diavgeiaUidPlaceholder": "нпр. 6253",
         "diavgeiaUidDescription": "UID организације на платформи Diavgeia (diavgeia.gov.gr). Неопходан за аутоматско преузимање одлука.",
+        "partOf": "Регион општине",
+        "partOfNone": "Без региона",
+        "partOfDescription": "Регион коме општина припада. Када регион подржава обавештења, пријава за обавештења општине нуди и обавештења региона.",
         "administrativeBodies": "Управна тела",
         "CityMessageForm": {
             "sectionTitle": "Порука града",
