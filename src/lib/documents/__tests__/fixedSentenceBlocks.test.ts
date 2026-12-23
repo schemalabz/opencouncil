@@ -6,7 +6,7 @@ import { missingFixedValues, templateProblems } from '../catalog';
 import { renderDocument } from '../render';
 import { BUILT_IN_TEMPLATES, type DocumentTemplate } from '../templates';
 
-const INVITATION = 'Κατόπιν της πρόσκλησης του Προέδρου του Δημοτικού Συμβουλίου κ. Γεώργιος Παπαδόπουλος, συνήλθε.';
+const INVITATION = 'Κατόπιν της πρόσκλησης του Προέδρου του Δημοτικού Συμβουλίου κ. Γεωργίου Παπαδόπουλου, συνήλθε.';
 const QUORUM_START = 'Αφού διαπιστώθηκε η απαρτία, ο Πρόεδρος του Δημοτικού Συμβουλίου κ. Γεώργιος Παπαδόπουλος κήρυξε την έναρξη της συνεδρίασης.';
 
 const sentences: MinutesFixedSentences = {

@@ -157,3 +157,85 @@ export function geniki(word: string, onlyUppercase: boolean = true): string {
     // If no pattern matches, return original word
     return word;
 } 
+
+const TONOS = '\u0301';
+const VOWELS = 'αεηιουωάέήίόύώϊϋΐΰ';
+const LAST_SYLLABLE = new RegExp(`([${VOWELS}]+)([^${VOWELS}]*)$`, 'i');
+
+const hasTonos = (text: string) => text.normalize('NFD').includes(TONOS);
+
+/** Moves the accent to the last syllable: «Γεώργι» gives «Γεωργί», «Βασίλει» gives «Βασιλεί». */
+function accentLastSyllable(stem: string): string {
+    const plain = stem.normalize('NFD').split(TONOS).join('').normalize('NFC');
+    return plain.replace(LAST_SYLLABLE, (_, vowels: string, tail: string) => `${vowels}${TONOS}`.normalize('NFC') + tail);
+}
+
+/** The first names of men that the rules of `masculineGenitive` put in a wrong form. */
+const IRREGULAR_FIRST_NAMES: Record<string, string> = {
+    'Αγαμέμνων': 'Αγαμέμνονος',
+    'Άλκις': 'Άλκι',
+    'Άρις': 'Άρι',
+    'Βίκτωρ': 'Βίκτωρος',
+    'Έκτωρ': 'Έκτορος',
+    'Ιάσων': 'Ιάσονος',
+    'Ξενοφών': 'Ξενοφώντος',
+    'Παντελεήμων': 'Παντελεήμονος',
+    'Πλάτων': 'Πλάτωνος',
+    'Σπυρίδων': 'Σπυρίδωνος',
+    'Φαίδων': 'Φαίδωνος',
+    'Χαράλαμπος': 'Χαραλάμπους',
+};
+
+const SYLLABLE = new RegExp(`ου|ού|αι|αί|ει|εί|οι|οί|υι|υί|αυ|αύ|ευ|εύ|[${VOWELS}]`, 'gi');
+
+/**
+ * A word in «-ιος», «-ειος» or «-αος» with three or more syllables before «-ος»
+ * moves the accent: «Γεώργιος» gives «Γεωργίου», «Νικόλαος» gives «Νικολάου».
+ * Each other word in «-ος» keeps it: «Παπαδόπουλος» gives «Παπαδόπουλου»,
+ * «Στέλιος» gives «Στέλιου». Some first names have a more formal form that moves
+ * the accent («Θεοδώρου» for «Θεόδωρου»). Only a list of names can find them.
+ */
+function movesAccent(stem: string): boolean {
+    return /[ια]$/.test(stem) && (stem.match(SYLLABLE) ?? []).length > 2;
+}
+
+/**
+ * One word of the name of a man. The rules read only an ending in «ς», so a
+ * word of another shape stays as it is: «Γεωργίου», «Μιχαήλ», a foreign name.
+ */
+function masculineGenitive(word: string): string {
+    if (IRREGULAR_FIRST_NAMES[word]) return IRREGULAR_FIRST_NAMES[word];
+    if (word.endsWith('ός')) return `${word.slice(0, -2)}ού`;
+    if (word.endsWith('ος')) {
+        const stem = word.slice(0, -2);
+        return `${hasTonos(stem) && movesAccent(stem) ? accentLastSyllable(stem) : stem}ου`;
+    }
+    if (word.endsWith('εύς')) return `${word.slice(0, -3)}έως`;
+    return /(?:[αάηήέ]|ού|[^οόεέαά][υύ])ς$/.test(word) ? word.slice(0, -1) : word;
+}
+
+/** The first name of a woman: «Μαρία» gives «Μαρίας», «Ελένη» gives «Ελένης», «Αργυρώ» gives «Αργυρώς». */
+function feminineFirstNameGenitive(word: string): string {
+    return /[αάηήωώ]$/.test(word) ? `${word}ς` : word;
+}
+
+/**
+ * The full name of a person in the genitive: «Γεώργιος Παπαδόπουλος» gives
+ * «Γεωργίου Παπαδόπουλου», «Μαρία Παπαδοπούλου» gives «Μαρίας Παπαδοπούλου».
+ *
+ * For a man, each word changes, in either order. For a woman, the name is first
+ * name first, and only the first word and a nickname in brackets or quotes
+ * change: the surname of a woman has the same form in each case. `geniki` does
+ * not know the gender, so it changes that surname also.
+ */
+export function nameGenitive(name: string, feminine: boolean): string {
+    // Some rosters hold the micro sign «µ» in place of the letter «μ», or a
+    // separate combining accent. The two split a Greek word in parts.
+    const words = name.normalize('NFC').replace(/\u00b5/g, 'μ').trim().split(/\s+/);
+    return words
+        .map((word, index) => {
+            if (feminine && index > 0 && !/^[("'«“‘]/.test(word)) return word;
+            return word.replace(/\p{Script=Greek}+/gu, part => (feminine ? feminineFirstNameGenitive(part) : masculineGenitive(part)));
+        })
+        .join(' ');
+}
