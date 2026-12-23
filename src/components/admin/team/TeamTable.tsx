@@ -18,6 +18,8 @@ import { formatDate } from "@/lib/formatters/time";
 import { PENDING_GRANT_DAYS, pendingUntil } from "@/lib/auth/rights";
 import { namedScope, scopeLabel, scopeOfGrant } from "@/lib/auth/grantScope";
 import { grantErrorCodeOf, type InviteGrantRequest } from "@/lib/zod-schemas/user";
+import { authorityKey } from "@/lib/utils/authority";
+import type { AuthorityType } from "@prisma/client";
 import type { GrantRow, GrantScopes, InvitedGrant } from "@/lib/db/grants";
 
 type TeamTableProps = {
@@ -25,7 +27,7 @@ type TeamTableProps = {
     scopes: GrantScopes;
     superadmin: boolean;
     /** The city of a Team tab. The admin page has none, and names the city of each scope. */
-    city?: { id: string; name: string };
+    city?: { id: string; name: string; authorityType: AuthorityType };
     /** The viewer's own account: the table offers no revoke of the viewer's own rows. */
     viewerId: string;
 };
@@ -161,7 +163,10 @@ export function TeamTable({ grants: initial, scopes, superadmin, city, viewerId 
     const scopeCell = (row: GrantRow) => {
         const scope = namedScope(row);
         const Icon = SCOPE_ICON[scope.kind];
-        const kind = t(`scopeKind.${scope.kind}`);
+        // A region is a city row, and it is not a municipality.
+        const kind = scope.authorityType
+            ? t(authorityKey('cityKind', { authorityType: scope.authorityType }))
+            : t(`scopeKind.${scope.kind}`);
         return (
             <TableCell>
                 <div className="flex items-center gap-2">
@@ -349,7 +354,7 @@ export function TeamTable({ grants: initial, scopes, superadmin, city, viewerId 
                 <div className="max-w-2xl">
                     {/* The global stylesheet centers every h2 and resets its weight. */}
                     <h2 className="!text-left text-2xl !font-bold tracking-tight">{t("title")}</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">{t("leadCity", { city: city.name })}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{t(authorityKey('leadCity', city), { city: city.name })}</p>
                 </div>
                 {inviteButton}
             </header>

@@ -1,5 +1,5 @@
 import "server-only";
-import { Prisma, type GrantRole, type Realm } from "@prisma/client";
+import { Prisma, type AuthorityType, type GrantRole, type Realm } from "@prisma/client";
 import prisma from "./prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { BadRequestError, ForbiddenError, NotFoundError, notAuthorizedError } from "@/lib/api/errors";
@@ -49,7 +49,7 @@ export const grantRowSelect = {
     user: { select: { id: true, email: true, name: true, isMachine: true } },
     grantedBy: { select: { id: true, name: true, email: true } },
     revokedBy: { select: { id: true, name: true } },
-    city: { select: { id: true, name: true } },
+    city: { select: { id: true, name: true, authorityType: true } },
     administrativeBody: { select: { id: true, name: true, cityId: true, city: { select: { name: true } } } },
     party: { select: { id: true, name: true, cityId: true, city: { select: { name: true } } } },
     person: { select: { id: true, name: true, cityId: true, city: { select: { name: true } } } },
@@ -68,7 +68,7 @@ export type InvitedGrant = GrantRow & { inviteEmailSent: boolean };
  */
 export type GrantScopes = {
     realms: Realm[];
-    cities: { id: string; name: string; realm: Realm }[];
+    cities: { id: string; name: string; realm: Realm; authorityType: AuthorityType }[];
     bodies: { id: string; name: string; cityId: string }[];
     parties: { id: string; name: string; cityId: string }[];
 };
@@ -248,7 +248,7 @@ export async function listGrantScopes(realms: Realm[] | null): Promise<GrantScop
     const cityWhere = realms === null ? {} : { realm: { in: realms } };
     const byName = { name: 'asc' } as const;
     const [cities, bodies] = await Promise.all([
-        prisma.city.findMany({ where: cityWhere, select: { id: true, name: true, realm: true }, orderBy: byName }),
+        prisma.city.findMany({ where: cityWhere, select: { id: true, name: true, realm: true, authorityType: true }, orderBy: byName }),
         prisma.administrativeBody.findMany({ where: { city: cityWhere }, select: { id: true, name: true, cityId: true }, orderBy: byName }),
     ]);
     return { realms: realms ?? ALL_REALMS, cities, bodies, parties: [] };
@@ -262,7 +262,7 @@ export async function listGrantScopes(realms: Realm[] | null): Promise<GrantScop
 export async function listCityGrantScopes(cityId: string): Promise<GrantScopes> {
     const { actor } = await requireViewer();
     const byName = { name: 'asc' } as const;
-    const city = await prisma.city.findUnique({ where: { id: cityId }, select: { id: true, name: true, realm: true } });
+    const city = await prisma.city.findUnique({ where: { id: cityId }, select: { id: true, name: true, realm: true, authorityType: true } });
     if (!city) throw new NotFoundError('City not found');
 
     if (!resolve(actor, 'admin', { level: 'city', realm: city.realm, cityId })) {

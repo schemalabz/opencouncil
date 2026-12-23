@@ -8,7 +8,7 @@ jest.mock('@/i18n/routing', () => ({
 
 const t = (key: string) => key;
 const roleLabel = (role: string) => `role:${role}`;
-const kindLabel = (kind: string) => `kind:${kind}`;
+const kindLabel = (scope: { kind: string; authorityType: string | null }) => `kind:${scope.authorityType ?? scope.kind}`;
 
 const now = new Date('2026-11-03T10:00:00Z');
 const grant = (overrides: Partial<React.ComponentProps<typeof AdminSection>['user']['administers'][number]>) => ({
@@ -49,6 +49,19 @@ describe('AdminSection', () => {
         );
         expect(screen.getByText('Αργιθέα')).toBeInTheDocument();
         expect(screen.getByText('kind:city · role:records')).toBeInTheDocument();
+    });
+
+    // A region is a city row. The label of its kind must not be the label of a municipality.
+    it('passes the kind of the city to the label', () => {
+        render(
+            <AdminSection
+                user={{ isSuperAdmin: false, administers: [grant({ city: { id: 'attica', name: 'Αττική', authorityType: 'region' } })] }}
+                t={t}
+                roleLabel={roleLabel}
+                kindLabel={kindLabel}
+            />,
+        );
+        expect(screen.getByText('kind:region · role:admin')).toBeInTheDocument();
     });
 
     it('shows no row for a pending invite, and nothing at all without a right', () => {

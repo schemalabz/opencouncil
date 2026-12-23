@@ -1,12 +1,11 @@
 import { ChevronRight, ShieldCheck, type LucideIcon } from "lucide-react";
-import type { GrantRole, Realm } from "@prisma/client";
+import type { AuthorityType, GrantRole, Realm } from "@prisma/client";
 // The locale-aware Link: next/link would drop the locale prefix.
 import { Link } from "@/i18n/routing";
 import { RailCard } from "@/components/ui/rail-card";
 import { SCOPE_ICON } from "@/components/admin/team/scope";
-import { namedScope, scopeLabel } from "@/lib/auth/grantScope";
+import { namedScope, scopeLabel, type NamedScope } from "@/lib/auth/grantScope";
 import { activeGrants } from "@/lib/auth/rights";
-import type { AdminEntityType } from "@/lib/db/adminEntities";
 
 type AdminSectionProps = {
     user: {
@@ -18,7 +17,7 @@ type AdminSectionProps = {
             acceptedAt: Date | null;
             revokedAt: Date | null;
             realm?: Realm | null;
-            city?: { id: string; name: string } | null;
+            city?: { id: string; name: string; authorityType?: AuthorityType } | null;
             party?: { id: string; cityId: string; name: string; city?: { name: string } } | null;
             person?: { id: string; cityId: string; name: string; city?: { name: string } } | null;
             administrativeBody?: { id: string; cityId: string; name: string; city?: { name: string } } | null;
@@ -28,8 +27,8 @@ type AdminSectionProps = {
     t: (key: string, params?: Record<string, string>) => string;
     /** The name of a role, from the `team` namespace. */
     roleLabel: (role: GrantRole) => string;
-    /** The name of a kind of scope, from the `team` namespace. */
-    kindLabel: (kind: AdminEntityType) => string;
+    /** The name of the kind of a scope, from the `team` namespace. A city scope is a municipality or a region. */
+    kindLabel: (scope: NamedScope) => string;
 };
 
 interface AdminEntry {
@@ -66,7 +65,7 @@ export function AdminSection({ user, t, roleLabel, kindLabel }: AdminSectionProp
             key: grant.id,
             href: scope.path,
             icon: SCOPE_ICON[scope.kind],
-            label: `${kindLabel(scope.kind)} · ${roleLabel(grant.role)}`,
+            label: `${kindLabel(scope)} · ${roleLabel(grant.role)}`,
             name: scopeLabel(scope),
         });
     }

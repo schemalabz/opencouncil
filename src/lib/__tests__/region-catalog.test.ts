@@ -198,6 +198,8 @@ const PAIRS_WITH_ONE_TEXT: Record<string, readonly Locale[]> = {
     '/notificationSignup.json.places.searchLabel': ['en'],
     '/petition.json.doneLead': ['en'],
     '/petition.json.introTitle': ['en'],
+    '/team.json.dialog.wholeCity': ['en'],
+    '/team.json.leadCity': ['en'],
     '.json.Common.locationSearchNoResults': ['en'],
     '.json.Common.searchAddressInMunicipality': ['en'],
     '.json.Common.searchAddressPlaceholder': ['en'],
