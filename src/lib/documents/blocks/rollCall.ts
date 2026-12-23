@@ -1,9 +1,26 @@
 import { HeadingLevel, Paragraph, TextRun } from 'docx';
 import { buildRollCall, formatRollCallMemberLabel, formatRollCallSentenceName } from '@/lib/minutes/builders';
 import type { MinutesRollCallMember } from '@/lib/minutes/types';
-import { block } from '../block';
+import { block, type Choices } from '../block';
 import { AFTER_BLOCK, blockEnd } from '../choices';
 import { FONT_SIZE } from '../docx/style';
+
+const SETTINGS = {
+    // A template that also prints the full composition of a committee names the
+    // president there. The line stays when it says more than the name: the
+    // president was absent, another person presided, or the mayor has a note.
+    presidentLine: {
+        label: { el: 'Γραμμή «ΠΡΟΕΔΡΟΣ»', en: 'The «ΠΡΟΕΔΡΟΣ» line' },
+        options: [
+            { value: 'always', label: { el: 'Πάντα', en: 'Always' } },
+            {
+                value: 'whenNoted',
+                label: { el: 'Μόνο όταν ο πρόεδρος λείπει ή η γραμμή έχει σημείωση', en: 'Only when the president is absent or the line has a note' },
+            },
+        ],
+    },
+    after: AFTER_BLOCK,
+} as const satisfies Choices;
 
 /**
  * The composition of the body and who was absent at the start. The lines
@@ -19,8 +36,8 @@ export const rollCall = block({
         el: 'Τα μέλη του οργάνου, και ποια ήταν παρόντα ή απόντα στην έναρξη της συνεδρίασης.',
         en: 'The members of the body, and who was present or absent at the start of the meeting.',
     },
-    settings: { after: AFTER_BLOCK },
-    async render(context, { after }) {
+    settings: SETTINGS,
+    async render(context, { presidentLine, after }) {
         const { councilComposition: composition, absentMembers, administrativeBody } = await context.minutes();
         if (!composition) return [];
 
@@ -40,7 +57,7 @@ export const rollCall = block({
             }));
         }
 
-        if (rollCall.president) {
+        if (rollCall.president && (presidentLine === 'always' || rollCall.president.printedNote !== null)) {
             paragraphs.push(new Paragraph({
                 spacing: { before: isCommittee ? 200 : 80, after: 200 },
                 children: [

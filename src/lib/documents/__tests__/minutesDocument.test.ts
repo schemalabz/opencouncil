@@ -416,6 +416,49 @@ describe('minutes roll call', () => {
         expect(runs.slice(line, line + 3)).toEqual(['ΠΡΟΕΔΡΟΣ: ', 'Παπαγιαννάκη Νίκη', ' (λόγω απουσίας της ΠΡΟΕΔΡΟΥ Καραγιάννη Τάνια)']);
         expect(runs).toContain('Καραγιάννη Τάνια (ΠΡΟΕΔΡΟΣ), Λαμπρόπουλος Παναγιώτης');
     });
+
+    describe('the choice for the ΠΡΟΕΔΡΟΣ line', () => {
+        const rollCallRuns = async (data: MinutesData, presidentLine?: 'always' | 'whenNoted') => runsIn(await docxPart(await renderDocument(
+            { name: 'Δοκιμή', layout: 'plain', blocks: [{ type: 'rollCall', settings: presidentLine ? { presidentLine } : {} }] },
+            documentContext({ minutes: data }),
+        )));
+        /** A committee whose president is a plain member: the line holds the name only. */
+        const committee = () => {
+            const data = committeeWithSubstitute();
+            data.councilComposition!.president = { name: 'Πετσέλης Χρήστος', personId: 'm1' };
+            return data;
+        };
+
+        it('leaves out a line that holds the name only, and keeps the lists', async () => {
+            const always = await rollCallRuns(committee());
+            const whenNoted = await rollCallRuns(committee(), 'whenNoted');
+
+            expect(await rollCallRuns(committee(), 'always')).toEqual(always);
+            expect(always.slice(0, 2)).toEqual(['ΠΡΟΕΔΡΟΣ: ', 'Πετσέλης Χρήστος']);
+            expect(whenNoted).toEqual(always.slice(2));
+            expect(whenNoted[0]).toBe('ΠΑΡΟΝΤΑ ΜΕΛΗ (4)');
+        });
+
+        it('keeps the line of a president who was absent', async () => {
+            const data = committee();
+            data.absentMembers = [...data.absentMembers!, data.councilComposition!.members.find(m => m.personId === 'm1')!];
+            expect((await rollCallRuns(data, 'whenNoted')).slice(0, 3)).toEqual(['ΠΡΟΕΔΡΟΣ: ', 'Πετσέλης Χρήστος', ' (ΑΠΩΝ)']);
+        });
+
+        it('keeps the line that names who presided for an absent president', async () => {
+            const data = councilWithAbsentPresident();
+            data.councilComposition!.presidedBy = { name: 'Παπαγιαννάκη Νίκη', personId: 'p3' };
+            const runs = await rollCallRuns(data, 'whenNoted');
+            const line = runs.indexOf('ΠΡΟΕΔΡΟΣ: ');
+            expect(runs.slice(line, line + 3)).toEqual(['ΠΡΟΕΔΡΟΣ: ', 'Παπαγιαννάκη Νίκη', ' (λόγω απουσίας της ΠΡΟΕΔΡΟΥ Καραγιάννη Τάνια)']);
+        });
+
+        it('keeps the line that holds the note of a mayor who presides', async () => {
+            const data = committeeWithSubstitute();
+            data.councilComposition!.mayor!.note = 'προσήλθε από το 3ο θέμα';
+            expect((await rollCallRuns(data, 'whenNoted')).slice(0, 3)).toEqual(['ΠΡΟΕΔΡΟΣ: ', 'Μαλτέζος Ιωάννης (ΔΗΜΑΡΧΟΣ)', ' (προσήλθε από το 3ο θέμα)']);
+        });
+    });
 });
 
 describe('minutes vote result from the phrase', () => {
