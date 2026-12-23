@@ -1077,6 +1077,9 @@
             "region": "e.g. Regional Council Hall, building of the Region"
         },
         "placeDescription": "Where the body meets as a rule. The page of every in-person meeting shows it, unless the meeting has its own place.",
+        "secretaryName": "Secretary who signs the minutes",
+        "secretaryNamePlaceholder": "First name Surname",
+        "secretaryNameDescription": "Fill it in only when no member of the body has the role «Γραμματέας», for example when the secretary is an employee of the authority. The name prints at the end of the minutes and does not show in public.",
         "notificationBehavior": "Notification Behavior",
         "notificationBehaviorDescription": "Choose the notification behavior for meetings of this body.",
         "notificationBehaviorOptions": {

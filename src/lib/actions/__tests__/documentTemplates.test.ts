@@ -71,10 +71,10 @@ describe('saveDocumentTemplate', () => {
     });
 
     it('answers with the sentence of the check for a template that cannot print', async () => {
-        mockCreate.mockRejectedValue(new BadRequestError('Block 2: the block "signatures" does not exist'));
+        mockCreate.mockRejectedValue(new BadRequestError('Block 2: the block "stamp" does not exist'));
 
         expect(await saveDocumentTemplate(null, committee))
-            .toEqual({ ok: false, reason: 'invalid', detail: 'Block 2: the block "signatures" does not exist' });
+            .toEqual({ ok: false, reason: 'invalid', detail: 'Block 2: the block "stamp" does not exist' });
     });
 
     it('answers nameTaken when another template has the name', async () => {

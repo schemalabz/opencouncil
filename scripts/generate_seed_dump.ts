@@ -211,17 +211,19 @@ async function extractCities(prisma: PrismaClient, cityIds: string[]) {
 /**
  * Extract administrative bodies with the documents they send. The recipient
  * addresses stay out: they belong to people in the back office, and the seed
- * pipeline treats them as private too.
+ * pipeline treats them as private too. The stored name of the secretary
+ * (#1050) stays out for the same reason.
  */
 async function extractAdministrativeBodies(prisma: PrismaClient, cityIds: string[]) {
   console.log('Extracting administrative bodies...');
-  return prisma.administrativeBody.findMany({
+  const bodies = await prisma.administrativeBody.findMany({
     where: { cityId: { in: cityIds } },
     // Don't include roles - they're captured in persons
     include: {
       documentSendSettings: { select: { kind: true, enabledAt: true } },
     },
   });
+  return bodies.map(({ secretaryName, ...body }) => body);
 }
 
 /**

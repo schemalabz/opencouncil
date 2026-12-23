@@ -47,6 +47,9 @@ export const diavgeiaUnitIdValue = z.string().trim().regex(/^\d+(:\d+)?$/, { err
 // The hall where the body meets as a rule.
 export const bodyPlaceValue = z.string().trim().max(200);
 
+// The secretary who signs the minutes of a body with no member in the role «Γραμματέας» (#1050).
+const bodySecretaryNameValue = z.string().trim().max(120);
+
 // In a request, an absent channel stays as it is. An empty string or null clears it.
 const youtubeChannelUrlRequest = blankToNull(z.union([youtubeChannelUrlValue, z.literal('')]));
 
@@ -85,6 +88,8 @@ export const administrativeBodySchema = z.object({
     showUnreviewedTranscript: z.boolean().optional(),
     // An empty string clears it.
     place: blankToNull(bodyPlaceValue),
+    // An empty string clears it. Only this schema takes it: an admin of the body does not set it.
+    secretaryName: blankToNull(bodySecretaryNameValue),
     // Comma-separated in the request, an array in the database. An empty string clears it.
     diavgeiaUnitIds: z.string().optional().transform(val => val?.split(',').map(s => s.trim()).filter(Boolean)),
 });
@@ -195,6 +200,7 @@ export const administrativeBodyFormSchema = z.object({
     tier: bodyTierSchema,
     notificationBehavior: notificationBehaviorSchema,
     place: z.string().max(200).optional(),
+    secretaryName: z.string().max(120).optional(),
     showUnreviewedTranscript: z.boolean(),
     diavgeiaUnitIds: z.string().optional(),
     // Edited through its own fields and written by its own Confirm button, not

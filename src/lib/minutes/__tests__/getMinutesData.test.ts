@@ -15,6 +15,7 @@ const mockGetPeopleOfCityForContent = jest.fn(async (): Promise<unknown[]> => []
 const mockGetMeetingAttendance = jest.fn(async (): Promise<unknown[]> => []);
 const mockAttendanceEventFindMany = jest.fn(async (): Promise<unknown[]> => []);
 const mockGetDecisionReadings = jest.fn(async (): Promise<Map<string, DecisionReading>> => new Map());
+const mockGetBodySecretaryName = jest.fn(async (_bodyId: string): Promise<string | null> => null);
 
 jest.mock('@/lib/db/meetings', () => ({ getCouncilMeetingDirect: (...a: unknown[]) => mockGetCouncilMeetingDirect(...a) }));
 jest.mock('@/lib/db/subject', () => ({ getSubjectsForMeeting: (...a: unknown[]) => mockGetSubjectsForMeeting(...a) }));
@@ -24,6 +25,7 @@ jest.mock('@/lib/db/decisions', () => ({
     getMeetingAttendance: () => mockGetMeetingAttendance(),
 }));
 jest.mock('@/lib/db/people', () => ({ getPeopleOfCityForContent: () => mockGetPeopleOfCityForContent() }));
+jest.mock('@/lib/db/administrativeBodies', () => ({ getBodySecretaryName: (bodyId: string) => mockGetBodySecretaryName(bodyId) }));
 // The subject payload carries no stored reading; the minutes load the readings
 // on their own, and each test states the ones it needs.
 jest.mock('@/lib/db/decisionFacts', () => ({ getDecisionReadingsForMeeting: () => mockGetDecisionReadings() }));
@@ -434,12 +436,15 @@ describe('getMinutesData — the labels of a member in the minutes of a committe
 
 describe('getMinutesData — the fixed sentences (#1036)', () => {
     const COMMITTEE = { id: 'committee', name: 'Δημοτική Επιτροπή', type: 'committee', place: 'Αίθουσα Δημοτικής Επιτροπής' };
-    const role = (o: { isHead?: boolean; administrativeBodyId?: string | null }) => ({
-        id: `r-${Math.random()}`, name: null, isHead: o.isHead ?? false, cityId: null, partyId: null,
-        administrativeBodyId: o.administrativeBodyId ?? null, startDate: null, endDate: null, party: null, administrativeBody: null,
+    const role = (o: { isHead?: boolean; administrativeBodyId?: string | null; name?: string; startDate?: Date; endDate?: Date }) => ({
+        id: `r-${Math.random()}`, name: o.name ?? null, isHead: o.isHead ?? false, cityId: null, partyId: null,
+        administrativeBodyId: o.administrativeBodyId ?? null, startDate: o.startDate ?? null, endDate: o.endDate ?? null, party: null, administrativeBody: null,
     });
     const person = (id: string, name: string, isHead = false) =>
         ({ id, name, name_short: name, roles: [role({ isHead, administrativeBodyId: COMMITTEE.id })] });
+    /** A member who holds the office of the secretary of a body between two dates. */
+    const secretary = (id: string, name: string, o: { administrativeBodyId?: string; startDate?: Date; endDate?: Date } = {}) =>
+        ({ id, name, name_short: name, roles: [role({ administrativeBodyId: COMMITTEE.id }), role({ name: 'Γραμματέας', administrativeBodyId: COMMITTEE.id, ...o })] });
     const meetingRow = (o: object = {}) => ({
         id: MEETING_ID, cityId: CITY_ID, name: 'Συνεδρίαση', dateTime: new Date('2026-07-21T11:00:00Z'), administrativeBody: COMMITTEE,
         kind: 'ordinary', urgent: false, sessionNumber: 14, format: 'inPerson', place: null, ...o,
@@ -464,6 +469,7 @@ describe('getMinutesData — the fixed sentences (#1036)', () => {
     afterEach(() => {
         mockGetPeopleOfCityForContent.mockResolvedValue([]);
         mockGetMeetingAttendance.mockResolvedValue([]);
+        mockGetBodySecretaryName.mockResolvedValue(null);
     });
 
     // G12: the app holds no protocol number of an invitation yet, so each meeting is this case.
@@ -581,6 +587,104 @@ describe('getMinutesData — the fixed sentences (#1036)', () => {
 
         expect(fixedSentences!.invitation.missing).toEqual(expect.arrayContaining(['bodyName', 'presidentName']));
         expect(fixedSentences!.quorumStart.missing).toEqual(['presidentName']);
+    });
+
+    describe('the signers (#1050)', () => {
+        const PRESIDENT = { title: 'Η Πρόεδρος', name: 'Τίνα Καφατσάκη' };
+        const members = [person('p1', 'Τίνα Καφατσάκη', true), person('m1', 'Χρήστος Πετσέλης')];
+
+        // G1: the secretary and the president are the persons with these roles on the date of the meeting.
+        it('names the member who holds the office of the secretary on the date of the meeting, and the president', async () => {
+            mockGetPeopleOfCityForContent.mockResolvedValue([
+                ...members,
+                // The secretary of another body and the secretary of the past are first in the list: the order must not decide.
+                secretary('s2', 'Άλλος Γραμματέας', { administrativeBodyId: 'another-body' }),
+                secretary('s0', 'Παλιός Γραμματέας', { endDate: new Date('2026-06-30T00:00:00Z') }),
+                secretary('s1', 'Ελένη Γραμματέως', { startDate: new Date('2026-07-01T00:00:00Z') }),
+            ]);
+            mockGetBodySecretaryName.mockResolvedValue('Υπάλληλος Δήμου');
+            const { signers } = await getMinutesData(CITY_ID, MEETING_ID);
+
+            expect(signers).toEqual({ presiding: PRESIDENT, secretary: { title: 'Γραμματέας', name: 'Ελένη Γραμματέως' }, missing: [] });
+            // The office of the roster has priority, so the stored name is not read.
+            expect(mockGetBodySecretaryName).not.toHaveBeenCalled();
+        });
+
+        // The roster gives the people in no fixed order, so the order of the list must not decide.
+        it.each([[['a', 'b']], [['b', 'a']]])('names the member whose office started last when two hold it (list order %j)', async (order) => {
+            const holders = {
+                a: secretary('a', 'Άννα Πρώτη', { startDate: new Date('2026-01-01T00:00:00Z') }),
+                b: secretary('b', 'Βασίλης Δεύτερος', { startDate: new Date('2026-07-01T00:00:00Z') }),
+            };
+            mockGetPeopleOfCityForContent.mockResolvedValue([...members, ...order.map(id => holders[id as 'a' | 'b'])]);
+
+            expect((await getMinutesData(CITY_ID, MEETING_ID)).signers!.secretary).toEqual({ title: 'Γραμματέας', name: 'Βασίλης Δεύτερος' });
+        });
+
+        // G2: a body with no member in the office prints the stored name.
+        it('names the stored secretary of a body with no member in the office', async () => {
+            mockGetBodySecretaryName.mockResolvedValue('  Γιώργος Υπαλλήλου ');
+            const { signers } = await getMinutesData(CITY_ID, MEETING_ID);
+
+            expect(mockGetBodySecretaryName).toHaveBeenCalledWith(COMMITTEE.id);
+            expect(signers).toEqual({ presiding: PRESIDENT, secretary: { title: 'Γραμματέας', name: 'Γιώργος Υπαλλήλου' }, missing: [] });
+        });
+
+        // G3: no office and no stored name.
+        it('names the president only, and the secretary as missing, for a body with no secretary', async () => {
+            const { signers } = await getMinutesData(CITY_ID, MEETING_ID);
+
+            expect(signers).toEqual({ presiding: PRESIDENT, secretary: null, missing: ['secretary'] });
+        });
+
+        // G4: the decisions name a different person who presided.
+        it('names the person who presided, with the title of a stand-in, in place of the president', async () => {
+            presidentIsAbsent();
+            documentNamesPresider({ name: 'ΠΕΤΣΕΛΗΣ ΧΡΗΣΤΟΣ', personId: 'm1' });
+            const { signers } = await getMinutesData(CITY_ID, MEETING_ID);
+
+            expect(signers!.presiding).toEqual({ title: 'Ο Προεδρεύων', name: 'Χρήστος Πετσέλης' });
+        });
+
+        it('gives a woman who presided the title «Η Προεδρεύουσα»', async () => {
+            mockGetPeopleOfCityForContent.mockResolvedValue([person('p1', 'Χρήστος Πετσέλης', true), person('m1', 'Τίνα Καφατσάκη')]);
+            documentNamesPresider({ name: 'ΚΑΦΑΤΣΑΚΗ ΤΙΝΑ', personId: 'm1' });
+            const { signers } = await getMinutesData(CITY_ID, MEETING_ID);
+
+            expect(signers!.presiding).toEqual({ title: 'Η Προεδρεύουσα', name: 'Τίνα Καφατσάκη' });
+        });
+
+        // The same person as the start sentence: a president who presided signs as the president.
+        it('names the president when the documents say that the president presided', async () => {
+            documentNamesPresider({ name: 'ΚΑΦΑΤΣΑΚΗ ΤΙΝΑ', personId: 'p1' });
+
+            expect((await getMinutesData(CITY_ID, MEETING_ID)).signers!.presiding).toEqual(PRESIDENT);
+        });
+
+        // The roll call is at the start of the meeting. A president who came later presided, and signs.
+        it('names the president when the roll call marks the president absent and the documents name the president', async () => {
+            presidentIsAbsent();
+            documentNamesPresider({ name: 'ΚΑΦΑΤΣΑΚΗ ΤΙΝΑ', personId: 'p1' });
+            const { signers } = await getMinutesData(CITY_ID, MEETING_ID);
+
+            expect(signers).toEqual({ presiding: PRESIDENT, secretary: null, missing: ['secretary'] });
+        });
+
+        it('names no person who presided when the president is absent and no roster person presided', async () => {
+            presidentIsAbsent();
+            documentNamesPresider({ name: 'ΑΓΝΩΣΤΟΣ ΝΙΚΟΣ', personId: null });
+            const { signers } = await getMinutesData(CITY_ID, MEETING_ID);
+
+            expect(signers).toEqual({ presiding: null, secretary: null, missing: ['secretary', 'presidingPerson'] });
+        });
+
+        it('names no signer for a meeting with no body', async () => {
+            mockGetCouncilMeetingDirect.mockResolvedValue(meetingRow({ administrativeBody: null }));
+            const { signers } = await getMinutesData(CITY_ID, MEETING_ID);
+
+            expect(signers).toEqual({ presiding: null, secretary: null, missing: ['secretary', 'presidentName'] });
+            expect(mockGetBodySecretaryName).not.toHaveBeenCalled();
+        });
     });
 });
 

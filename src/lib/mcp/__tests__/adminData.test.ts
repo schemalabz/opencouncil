@@ -810,6 +810,20 @@ describe('administrative body tools', () => {
         expect(result.administrativeBody.url).toMatch(/\/argos\/bodies\/committee$/);
     });
 
+    // G5 of #1050: the write answers with the whole row, and the tools do not pass the name of the secretary on.
+    it('does not return the stored name of the secretary of a body, from the create or from the update', async () => {
+        asSuperadmin();
+        const stored = { ...STORED, secretaryName: 'Secretary-name-marker' };
+        (createAdministrativeBodyDirect as jest.Mock).mockResolvedValue(stored);
+        (editAdministrativeBodyDirect as jest.Mock).mockResolvedValue({ before: stored, body: { ...stored, place: 'Αίθουσα' } });
+
+        const created = await mcpCreateAdministrativeBody(SUPERADMIN_TOKEN, { cityId: 'argos', name: 'Δημοτική Επιτροπή', name_en: 'Municipal Committee', type: 'committee' });
+        const updated = await mcpUpdateAdministrativeBody(SUPERADMIN_TOKEN, { cityId: 'argos', bodyId: 'committee', place: 'Αίθουσα' });
+
+        expect(JSON.stringify([created, updated])).not.toContain('Secretary-name-marker');
+        expect(JSON.stringify([created, updated])).not.toContain('secretaryName');
+    });
+
     it('refuses an unknown city before it writes', async () => {
         asSuperadmin();
         (requireRealmCity as jest.Mock).mockRejectedValueOnce(new NotFoundError('Unknown municipality: nowhere. See list_cities.'));

@@ -205,6 +205,19 @@ A block that reads a new kind of data also needs a new part:
 1. Add the part to `DocumentData` in `block.ts`.
 2. Add the loader of the part to `meetingContext`.
 
+A block that can print without a value names the value in `missingValues`. `missingFixedValues` (`src/lib/documents/catalog.ts`) collects the values of the blocks that the template of the meeting holds. The minutes card of the decisions page lists them. A value needs a text in `admin.MinutesFixedSentences.values` of each `messages/<locale>/admin.json`.
+
+### The signers
+
+The minutes end with the block `signatures` (#1050). The block prints the person who presided on the left and the secretary on the right. Each signer has a title, empty lines for the signature, and a name. `buildSigners` (`src/lib/minutes/signers.ts`) decides the two signers:
+
+- **The secretary**: the member with a role named exactly «Γραμματέας» on the body, active on the date of the meeting (`secretaryAt`). When two members hold the role on the date, the member whose role started last signs. A body with no such member prints `AdministrativeBody.secretaryName`, which an admin of the city sets on the form of the body. A body with neither prints the president only, and the card names the secretary as missing.
+- **The person who presided**: the person of the start sentence (`presiderOf` in `fixedSentences.ts` holds the rule for both). A roster person who presided in place of the president gets the title «Ο Προεδρεύων» or «Η Προεδρεύουσα». In each other case the president of the body signs. One case differs from the start sentence: when the roll call marks the president absent and the documents name the president as the person who presided, the president signs.
+
+The first name gives the article of the title of the person who presided. The title of the secretary is «Γραμματέας» for each body, with no article: a stored name is free text, so the minutes read no gender from it. `AdministrativeBody.secretaryName` is personal data of a municipal employee, who is not in the public record. No public select and no select of the MCP server names the column. The seed pipeline sets it to null. The minutes of an old meeting print the name that the body holds today.
+
+A template that an admin stored prints the block only when the template names it. The migration `20261223120000_add_body_secretary_name` added the block to each stored template of minutes. It left out a template that a transcript send carries, because the block prints the stored name and a transcript has other readers (`transcript.export`). Do not add the block to a template of a transcript. A new template of minutes needs the block at its end.
+
 `src/lib/documents/__tests__/sameDocument.test.ts` compares each XML part of both documents with a snapshot. The parts include `docProps/core.xml`, which holds the properties of the file. The test replaces the two times of the render in that part with a fixed word. A change to that snapshot is a change to what a municipality receives. Read the difference before you record it again.
 
 ## Sending the minutes to the back office

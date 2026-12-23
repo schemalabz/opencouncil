@@ -75,7 +75,7 @@ export function defaultNotificationBehavior(tier: BodyTier): NotificationBehavio
  * the default of the type: see {@link newAdministrativeBodyData}.
  */
 export type NewAdministrativeBody = Pick<AdministrativeBody, 'cityId' | 'name' | 'name_en' | 'type'>
-    & Partial<Pick<AdministrativeBody, 'tier' | 'notificationBehavior' | 'showUnreviewedTranscript' | 'youtubeChannelUrl' | 'place'>>
+    & Partial<Pick<AdministrativeBody, 'tier' | 'notificationBehavior' | 'showUnreviewedTranscript' | 'youtubeChannelUrl' | 'place' | 'secretaryName'>>
     & { diavgeiaUnitIds?: string[] | null };
 
 /**
@@ -98,6 +98,7 @@ export function newAdministrativeBodyData(body: NewAdministrativeBody): Prisma.A
         youtubeChannelUrl: body.youtubeChannelUrl ?? null,
         diavgeiaUnitIds: body.diavgeiaUnitIds ?? [],
         place: body.place ?? null,
+        secretaryName: body.secretaryName ?? null,
     };
 }
 

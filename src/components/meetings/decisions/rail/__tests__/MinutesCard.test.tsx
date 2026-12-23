@@ -1,5 +1,10 @@
 import { render, screen, fireEvent } from '@testing-library/react';
+import type { MissingValue } from '@/lib/minutes/types';
 import { MinutesCard } from '../MinutesCard';
+import elAdmin from '../../../../../../messages/el/admin.json';
+import enAdmin from '../../../../../../messages/en/admin.json';
+import frAdmin from '../../../../../../messages/fr/admin.json';
+import srAdmin from '../../../../../../messages/sr/admin.json';
 
 jest.mock('next-intl', () => ({
     useTranslations: () => (key: string, params?: Record<string, unknown>) =>
@@ -76,6 +81,25 @@ describe('MinutesCard', () => {
         expect(screen.getByText('title')).toBeInTheDocument();
         expect(screen.getAllByRole('listitem').map(item => item.textContent))
             .toEqual(['values.invitationProtocol', 'values.sessionNumber']);
+    });
+
+    // G3 of #1050: the card says that the secretary is missing.
+    it('names the secretary who signs the minutes when the body has none (#1050)', () => {
+        renderCard({ missingValues: ['secretary'] });
+        expect(screen.getByText('title')).toBeInTheDocument();
+        expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['values.secretary']);
+    });
+
+    it('has a text for each value that can be missing, in each language', () => {
+        // A record with each value as a key: a new value does not compile until it is here.
+        const values: Record<MissingValue, true> = {
+            invitationProtocol: true, presidentName: true, presidingPerson: true, secretary: true, bodyName: true,
+            municipalityName: true, meetingKind: true, sessionNumber: true, meetingFormat: true, place: true,
+        };
+        for (const messages of [elAdmin, enAdmin, frAdmin, srAdmin]) {
+            expect(Object.keys(messages.MinutesFixedSentences.values).sort()).toEqual(Object.keys(values).sort());
+        }
+        expect(elAdmin.MinutesFixedSentences.values.secretary).toContain('Γραμματέας');
     });
 
     it('says nothing about the fixed sentences when no value is missing', () => {

@@ -380,11 +380,11 @@ describe('the document templates page (#1036)', () => {
     });
 
     it('names a block that the platform has no more, and saves after its removal', async () => {
-        renderPage([{ ...STORED, blocks: [{ type: 'rollCall' }, { type: 'signatures' }] }]);
+        renderPage([{ ...STORED, blocks: [{ type: 'rollCall' }, { type: 'stamp' }] }]);
         fireEvent.click(screen.getByRole('button', { name: 'Edit: Πρακτικά Επιτροπής' }));
 
-        expect(screen.getByRole('alert')).toHaveTextContent('The block «signatures» does not exist any more.');
-        fireEvent.click(screen.getByRole('button', { name: 'Remove: signatures' }));
+        expect(screen.getByRole('alert')).toHaveTextContent('The block «stamp» does not exist any more.');
+        fireEvent.click(screen.getByRole('button', { name: 'Remove: stamp' }));
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Save the changes' })).toBeEnabled();
     });

@@ -14,7 +14,7 @@ import type { DirectoryBodyType } from "@/lib/realm";
 import { parseDecisionConventions } from "@/lib/decisionConventions";
 import {
     ADMINISTRATIVE_BODY_CONTACT_KEYS,
-    ADMINISTRATIVE_BODY_EDIT_KEYS,
+    ADMINISTRATIVE_BODY_WRITE_KEYS,
     administrativeBodySettingsSelect,
     editableAdministrativeBodySelect,
     publicAdministrativeBodySelect,
@@ -209,6 +209,17 @@ export async function getMeetingBodySettings(cityId: string, meetingId: string):
 }
 
 /**
+ * The stored name of the secretary of a body (#1050), for the signature block
+ * of the minutes. The secretary of a committee is a municipal employee, not a
+ * person of the public record: the minutes are the only reader besides the body
+ * form. The caller authorizes, as for the rest of the minutes.
+ */
+export async function getBodySecretaryName(bodyId: string): Promise<string | null> {
+    const body = await prisma.administrativeBody.findUnique({ where: { id: bodyId }, select: { secretaryName: true } });
+    return body?.secretaryName ?? null;
+}
+
+/**
  * A region has a council and committees only (#993): a write does not give it
  * a body of another type. authorityAllowsBodyType holds the rule.
  */
@@ -290,7 +301,7 @@ export async function editAdministrativeBodyDirect(
     const before = stored ?? await getStoredBody(id);
     // A body keeps the type it has: only a change of type meets the rule.
     if (edit.type !== undefined && edit.type !== before.type) await withBodyTypeAllowed(before.cityId, edit.type);
-    const data = definedFields(edit, ADMINISTRATIVE_BODY_EDIT_KEYS);
+    const data = definedFields(edit, ADMINISTRATIVE_BODY_WRITE_KEYS);
     try {
         const updated = await prisma.$transaction(async (tx) => {
             const row = await tx.administrativeBody.update({

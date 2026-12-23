@@ -8,9 +8,10 @@ import { getAttendanceEventsForMeeting } from '@/lib/db/derivationFacts';
 import { readingStatesFacts } from '@/lib/derivation/load';
 import { getPeopleOfCityForContent } from '@/lib/db/people';
 import { getCity } from '@/lib/db/cities';
+import { getBodySecretaryName } from '@/lib/db/administrativeBodies';
 import { getRoleTitles } from '@/i18n/roleTitles';
 import { getElectedOrderForBody } from '@/lib/sorting/people';
-import { getSpeakerLabels, isRoleActiveAt, isMayorRole, isSubstituteMemberRole, mayorIsMemberOf } from '@/lib/utils/roles';
+import { getSpeakerLabels, isRoleActiveAt, isMayorRole, isSubstituteMemberRole, mayorIsMemberOf, secretaryAt } from '@/lib/utils/roles';
 import { isYouthCouncil } from '@/lib/utils/youthCouncil';
 import { agendaItemTitleOrName, isRecordSubject } from '@/lib/utils/subjects';
 import { PersonWithRelations } from '@/lib/db/people';
@@ -45,6 +46,7 @@ import {
 import { buildTranscriptEntriesFromUtterances, CrossSubjectInfo, SpeakerResolver } from './transcriptEntries';
 import { buildCommitteeComposition } from './committeeComposition';
 import { buildFixedSentences } from './fixedSentences';
+import { buildSigners } from './signers';
 import { meetingLabel } from '@/lib/meetingName';
 
 /** Who a document says presided, read off the raw extraction it was stored with. */
@@ -383,6 +385,23 @@ export async function getMinutesData(
     // `presidentStandIn`. A name that is not a person of the roster can be the
     // president, so it does not count here.
     const presiderOfSentence = presidedBy?.personId && presidedBy.personId !== presidentPersonId ? presidedBy.personId : null;
+    // The start sentence and the signature block name a person first name
+    // first: the roster name, not the name of the lists. An absent president
+    // did not preside, also when no document names who did.
+    const presidentName = president?.name ?? null;
+    const presiderStandIn = presiderOfSentence
+        ? { name: peopleMap.get(presiderOfSentence)?.name ?? null }
+        : presidentAbsent ? { name: null } : null;
+    // The president signs when the documents name the president as the person
+    // who presided, also when the roll call marks the president absent: the
+    // signature is at the end of the meeting, and the roll call is at its start.
+    const documentsNamePresident = presidentPersonId !== null && presidedBy?.personId === presidentPersonId;
+    const signerStandIn = documentsNamePresident ? null : presiderStandIn;
+
+    // The secretary who signs (#1050): the member with the role on the date of
+    // the meeting. A body with no such member has a stored name, or none.
+    const secretaryOfRoster = secretaryAt(people, adminBodyId, meetingDate)?.name ?? null;
+    const storedSecretaryName = !secretaryOfRoster && adminBodyId ? await getBodySecretaryName(adminBodyId) : null;
 
     // Arrivals and departures: from the events the documents state when we hold
     // them, else reconstructed from per-subject attendance diffs (older polls).
@@ -481,12 +500,8 @@ export async function getMinutesData(
         fixedSentences: buildFixedSentences({
             // The app does not hold the invitation's protocol number and date yet (opencouncil-tasks#131).
             invitationProtocol: null,
-            presidentName: president?.name ?? null,
-            // A sentence names a person first name first, so it reads the roster name, not the name of the lists.
-            // An absent president did not open the meeting, also when no document names who did.
-            standIn: presiderOfSentence
-                ? { name: peopleMap.get(presiderOfSentence)?.name ?? null }
-                : presidentAbsent ? { name: null } : null,
+            presidentName,
+            standIn: presiderStandIn,
             bodyName: meeting.administrativeBody?.name ?? null,
             municipalityName: city.name_municipality,
             kind: meeting.kind,
@@ -498,5 +513,6 @@ export async function getMinutesData(
             // The place of the meeting, else the hall of its body. The sentence leaves it out for a format with no place.
             place: meeting.place ?? meeting.administrativeBody?.place ?? null,
         }),
+        signers: buildSigners({ presidentName, standIn: signerStandIn, secretaryOfRoster, storedSecretaryName }),
     };
 }

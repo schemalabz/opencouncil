@@ -96,6 +96,12 @@ describe('GET /api/cities/[cityId]/meetings/[meetingId]/minutes', () => {
             expect((await json()).missingFixedValues).toEqual(['invitationProtocol', 'presidentName', 'sessionNumber']);
         });
 
+        // #1050, G3: the signature block of the built-in template names a missing secretary.
+        it('names the missing values of the signers', async () => {
+            mockGetMinutesData.mockResolvedValue({ ...dataOf('municipality'), signers: { presiding: null, secretary: null, missing: ['secretary'] } });
+            expect((await json()).missingFixedValues).toEqual(['secretary']);
+        });
+
         it('keeps the minutes as they are beside the list', async () => {
             expect(await json()).toEqual({ ...dataOf('municipality'), fixedSentences, missingFixedValues: [] });
         });

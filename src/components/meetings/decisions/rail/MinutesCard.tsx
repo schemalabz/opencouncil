@@ -29,9 +29,10 @@ export function MinutesCard({ available, onPreview, onExport, previewDisabled, r
      * and says nothing about the document, rather than describing it from the
      * decisions payload, which is a different request and can be older. */
     readiness: { subjects: number; undecided: number } | null;
-    /** The values that the fixed sentences of the document print without
-     * (`missingFixedValues`). Each sentence prints without the phrase of such
-     * a value, so the card names the value: no other place says it. */
+    /** The values that the document prints without (`missingFixedValues`). A
+     * fixed sentence prints without the phrase of such a value, and the
+     * signature block prints without the signer, so the card names the value:
+     * no other place says it. */
     missingValues?: MissingValue[];
     onRederive: () => void;
     isRederiving: boolean;

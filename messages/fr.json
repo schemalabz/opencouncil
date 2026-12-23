@@ -1071,6 +1071,9 @@
       "region": "p. ex. Salle du conseil, Hôtel de ville"
     },
     "placeDescription": "Là où l’organe siège en règle générale. La page de chaque séance en présentiel l’affiche, sauf si la séance a son propre lieu.",
+    "secretaryName": "Secrétaire qui signe le procès-verbal",
+    "secretaryNamePlaceholder": "Prénom Nom",
+    "secretaryNameDescription": "À remplir seulement si aucun membre de l’organe n’a le rôle «Γραμματέας», par exemple quand le secrétaire est un agent de la collectivité. Le nom s’imprime à la fin du procès-verbal et n’est pas affiché publiquement.",
     "notificationBehavior": "Comportement des notifications",
     "notificationBehaviorDescription": "Choisissez le comportement des notifications pour les séances de cet organe.",
     "notificationBehaviorOptions": {
