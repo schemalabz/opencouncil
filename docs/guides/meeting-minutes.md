@@ -207,6 +207,14 @@ A block that reads a new kind of data also needs a new part:
 
 `src/lib/documents/__tests__/sameDocument.test.ts` compares each XML part of both documents with a snapshot. The parts include `docProps/core.xml`, which holds the properties of the file. The test replaces the two times of the render in that part with a fixed word. A change to that snapshot is a change to what a municipality receives. Read the difference before you record it again.
 
+### The preview on the decisions page
+
+The preview of the minutes on the decisions page shows the DOCX of the export. `MinutesPreviewDialog` gets the file from the minutes route and gives it to `DocumentViewDialog`, which draws it with `docx-preview`. No second renderer of the minutes exists, so the preview holds the blocks of the document template of the body, in their order.
+
+The preview has limits that the window names: the page breaks and the page numbers come from the browser, and the page column of the subject list is empty.
+
+A superadmin can see the classification of the transcript in the preview. The route takes `?marks=classification` from a superadmin only. `markClassification` (`src/lib/minutes/classification.ts`) then gives each speech a bookmark with the name `cls_<class>_<number>`. A bookmark prints nothing, so the marked document differs from the export in the bookmarks only. A test in `src/lib/documents/__tests__/minutesDocument.test.ts` holds this. `ClassificationLegend` reads the bookmarks from the pages and paints the speeches. A document that a municipality receives never holds these bookmarks.
+
 ## Sending the minutes to the back office
 
 The platform emails the minutes to the secretariat of the body (#874). A city admin switches the minutes on for each administrative body. The switch is in the "Αποστολή Εγγράφων" section of the body form, with the To and CC addresses. The transcript is in the same section. Switching the minutes on covers only the meetings held from that moment on. The transcript goes out when a reviewer ticks it, for any meeting.

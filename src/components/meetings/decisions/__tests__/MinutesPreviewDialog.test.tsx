@@ -1,6 +1,6 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { minutesDocxUrl } from '@/lib/export/download';
 import { MinutesPreviewDialog } from '../MinutesPreviewDialog';
-import type { MinutesData } from '@/lib/minutes/types';
 
 jest.mock('next-intl', () => ({
     useTranslations: () => (key: string) => (key === 'adminOnly' ? 'Μόνο για διαχειριστές' : key),
@@ -8,39 +8,173 @@ jest.mock('next-intl', () => ({
 }));
 jest.mock('@/components/meetings/CouncilMeetingDataContext', () => ({
     useCouncilMeetingData: () => ({
-        meeting: { name: 'Δημοτικό Συμβούλιο 26/08/26', name_en: null, kind: 'ordinary', dateTime: '2026-08-26T15:00:00Z', administrativeBody: null },
+        meeting: { id: 'aug26_2026', cityId: 'zografou', name: 'Δημοτικό Συμβούλιο 26/08/26', name_en: null, kind: 'ordinary', dateTime: '2026-08-26T15:00:00Z', administrativeBody: null },
         city: { timezone: 'Europe/Athens' },
     }),
 }));
-jest.mock('@/components/meetings/admin/MinutesPreviewContent', () => ({
-    MinutesPreviewContent: ({ debugMode }: { debugMode: boolean }) => <div data-testid="content">debug {String(debugMode)}</div>,
-}));
+// The package reads a real DOCX file. Here it draws what it draws for the minutes: a
+// bookmark is an empty span with the name as its id, and a link to a bookmark is an address.
+const mockRenderAsync = jest.fn(async (_file: Blob, pages: HTMLElement) => {
+    pages.innerHTML = `<section>
+        <p><a href="#subject_s1">Το άλλο θέμα</a></p>
+        <p><span id="subject_s1"></span>ΘΕΜΑ 1</p>
+        <p><span id="cls_SUBJECT_DISCUSSION_0"></span>Πρώτος λόγος</p>
+        <p><span id="cls_VOTE_1"></span>Πρώτη ψήφος</p>
+        <p><span id="cls_VOTE_2"></span>Δεύτερη ψήφος</p>
+    </section>`;
+});
+jest.mock('docx-preview', () => ({ renderAsync: (file: Blob, pages: HTMLElement) => mockRenderAsync(file, pages) }));
 
-const data = {} as MinutesData;
-const renderDialog = (cityAdmin: boolean) => render(
-    <MinutesPreviewDialog open onOpenChange={() => {}} data={data} cityAdmin={cityAdmin} />,
+const MINUTES_URL = '/api/cities/zografou/meetings/aug26_2026/minutes';
+const fetchMock = jest.fn();
+const originalFetch = global.fetch;
+const scrollIntoView = jest.fn();
+const serverAnswers = (status: number) => fetchMock.mockResolvedValue({ ok: status < 400, status, blob: async () => new Blob(['a DOCX file']) });
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    serverAnswers(200);
+    global.fetch = fetchMock;
+    Element.prototype.scrollIntoView = scrollIntoView;
+});
+afterAll(() => { global.fetch = originalFetch; });
+
+const renderDialog = (isSuperAdmin: boolean, open = true) => render(
+    <MinutesPreviewDialog open={open} onOpenChange={() => {}} isSuperAdmin={isSuperAdmin} />,
 );
+/** The pages in the window. They are in a shadow root, before the style that the window adds. */
+async function pages(): Promise<Element> {
+    const region = await screen.findByRole('region', { name: 'minutes.title' });
+    return waitFor(() => {
+        const element = [...region.querySelectorAll('div')].find(host => host.shadowRoot)?.shadowRoot?.firstElementChild;
+        if (!element) throw new Error('The window shows no pages yet');
+        return element;
+    });
+}
+const paragraph = (within: Element, text: string) => [...within.querySelectorAll('p')].find(p => p.textContent === text);
+const legend = () => screen.queryByRole('list');
 
 describe('MinutesPreviewDialog', () => {
-    it('shows a city admin the minutes and no debug control', () => {
+    // G1, G2: the window shows the file of the export, so the document template of the body decides its blocks.
+    it('shows a city admin the file that the export saves, with no debug control and no second save button', async () => {
         renderDialog(false);
-        expect(screen.getByTestId('content')).toHaveTextContent('debug false');
+
+        expect(await pages()).toHaveTextContent('Πρώτος λόγος');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock).toHaveBeenCalledWith(minutesDocxUrl('zografou', 'aug26_2026'));
+        expect(fetchMock).toHaveBeenCalledWith(MINUTES_URL);
+        expect(mockRenderAsync.mock.calls[0][0]).toBeInstanceOf(Blob);
         expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
         expect(screen.queryByText('Μόνο για διαχειριστές')).not.toBeInTheDocument();
+        expect(legend()).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'download' })).not.toBeInTheDocument();
     });
 
-    it('gives a superadmin the debug control inside the admin frame', () => {
-        renderDialog(true);
-        const frame = screen.getByText('Μόνο για διαχειριστές').parentElement!;
-        const toggle = screen.getByLabelText('debugClassification');
-        expect(frame).toContainElement(toggle);
-        fireEvent.click(toggle);
-        expect(screen.getByTestId('content')).toHaveTextContent('debug true');
+    it('asks for nothing while it is closed, and asks again each time it opens', async () => {
+        const { rerender } = renderDialog(false, false);
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        rerender(<MinutesPreviewDialog open onOpenChange={() => {}} isSuperAdmin={false} />);
+        await pages();
+        rerender(<MinutesPreviewDialog open={false} onOpenChange={() => {}} isSuperAdmin={false} />);
+        rerender(<MinutesPreviewDialog open onOpenChange={() => {}} isSuperAdmin={false} />);
+
+        // The page changed what the minutes print in between: the window waits for the new file
+        expect(screen.getByRole('status')).toHaveTextContent('rendering');
+        await pages();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
-    it('prints no provenance footer, for anyone', () => {
-        renderDialog(true);
-        expect(screen.queryByText(/changesFrom/)).not.toBeInTheDocument();
-        expect(screen.queryByText(/issues\.count/)).not.toBeInTheDocument();
+    // G3
+    describe('the classification of the transcript', () => {
+        it('gives a superadmin the control inside the admin frame, and the marked file from the start', async () => {
+            renderDialog(true);
+            await pages();
+
+            expect(fetchMock).toHaveBeenCalledWith(`${MINUTES_URL}?marks=classification`);
+            const frame = screen.getByText('Μόνο για διαχειριστές').parentElement!;
+            expect(frame).toContainElement(screen.getByLabelText('debugClassification'));
+            expect(legend()).not.toBeInTheDocument();
+            expect((await pages()).querySelector('style')).toBeNull();
+        });
+
+        it('shows the legend and paints the marked speeches, with no second request, and takes both away again', async () => {
+            renderDialog(true);
+            const shown = await pages();
+
+            fireEvent.click(screen.getByLabelText('debugClassification'));
+
+            const items = within(legend()!).getAllByRole('listitem').map(item => item.textContent);
+            expect(items).toEqual(expect.arrayContaining([expect.stringContaining('SUBJECT_DISCUSSION(1)'), expect.stringContaining('VOTE(2)'), 'ATTENDANCE(0)']));
+            expect(shown.querySelector('style')?.textContent).toContain('p:has([id^="cls_VOTE_"])');
+            // The same pages: the reader keeps the place
+            expect(await pages()).toBe(shown);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+
+            fireEvent.click(screen.getByLabelText('debugClassification'));
+            expect(legend()).not.toBeInTheDocument();
+            expect(shown.querySelector('style')).toBeNull();
+        });
+
+        it('goes from one speech of a class to the next, and around', async () => {
+            renderDialog(true);
+            const shown = await pages();
+            fireEvent.click(screen.getByLabelText('debugClassification'));
+            const next = screen.getByRole('button', { name: 'Next VOTE' });
+
+            fireEvent.click(next);
+            expect(scrollIntoView.mock.contexts.at(-1)).toBe(paragraph(shown, 'Πρώτη ψήφος'));
+            expect(legend()).toHaveTextContent('VOTE(1/2)');
+            fireEvent.click(next);
+            expect(scrollIntoView.mock.contexts.at(-1)).toBe(paragraph(shown, 'Δεύτερη ψήφος'));
+            fireEvent.click(next);
+            expect(scrollIntoView.mock.contexts.at(-1)).toBe(paragraph(shown, 'Πρώτη ψήφος'));
+
+            fireEvent.click(screen.getByRole('button', { name: 'Previous SUBJECT_DISCUSSION' }));
+            expect(scrollIntoView.mock.contexts.at(-1)).toBe(paragraph(shown, 'Πρώτος λόγος'));
+            expect(legend()).toHaveTextContent('SUBJECT_DISCUSSION(1/1)');
+            expect(legend()).toHaveTextContent('VOTE(2)');
+        });
+    });
+
+    it('follows a link of the document to its bookmark inside the pages, and leaves the address of the page alone', async () => {
+        renderDialog(false);
+        const shown = await pages();
+
+        const followed = fireEvent.click(shown.querySelector('a')!);
+
+        // False: the window stopped the browser from changing the address
+        expect(followed).toBe(false);
+        expect(scrollIntoView.mock.contexts.at(-1)).toBe(shown.querySelector('#subject_s1'));
+    });
+
+    describe('when the server gives no file', () => {
+        it('says so in the language of the page, and offers no second try after a refusal', async () => {
+            serverAnswers(403);
+            renderDialog(false);
+
+            expect(await screen.findByRole('alert')).toHaveTextContent('minutes.previewError');
+            expect(screen.queryByRole('button', { name: 'tryAgain' })).not.toBeInTheDocument();
+        });
+
+        it('asks again when the person tries again after a fault', async () => {
+            serverAnswers(500);
+            renderDialog(false);
+            const retry = await screen.findByRole('button', { name: 'tryAgain' });
+
+            serverAnswers(200);
+            await act(async () => { fireEvent.click(retry); });
+
+            expect(await pages()).toHaveTextContent('Πρώτος λόγος');
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+        });
+
+        it('offers a second try when the network fails', async () => {
+            fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+            renderDialog(false);
+
+            expect(await screen.findByRole('alert')).toHaveTextContent('minutes.previewError');
+            expect(screen.getByRole('button', { name: 'tryAgain' })).toBeInTheDocument();
+        });
     });
 });

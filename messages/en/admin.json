@@ -232,7 +232,8 @@
       "title": "Minutes Preview",
       "noSubjects": "No subjects found for this meeting.",
       "exportSuccess": "Minutes DOCX exported",
-      "exportError": "Error exporting minutes"
+      "exportError": "Error exporting minutes",
+      "previewError": "The preview of the minutes was not made. Try again."
     },
     "export": {
       "docx": "Export to DOCX",
