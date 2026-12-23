@@ -767,7 +767,10 @@
         "deleteConfirm": "Да ли сте сигурни да желите да обришете обавештења за {cityName}?",
         "cancel": "Откажи",
         "deleteError": "Брисање подешавања није успело",
-        "deleteNetworkError": "Грешка при брисању"
+        "deleteNetworkError": "Грешка при брисању",
+        "alsoFollow": "Обавештења и за: {region}",
+        "alsoFollowHint": "Са истим местима и истим темама",
+        "alsoFollowError": "Пријава на обавештења региона није завршена. Покушајте поново."
     },
     "Profile": {
         "voicePrintConsentError": "Пристанак није сачуван. Покушајте поново.",

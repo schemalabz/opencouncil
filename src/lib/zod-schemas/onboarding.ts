@@ -39,6 +39,9 @@ export const saveNotificationPreferencesSchema = z.object({
     // The secondary bodies of the city the reader follows (#829). Absent
     // for an older caller, which leaves the row's bodies as they are.
     bodyIds: z.array(z.string()).optional(),
+    // The reader ticked the offer of the region of the municipality (#994).
+    // The server finds the region itself; the client names none.
+    alsoRegion: z.boolean().optional(),
 });
 
 export const savePetitionSchema = z.object({

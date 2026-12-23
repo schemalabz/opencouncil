@@ -12,8 +12,9 @@ import { useCelebration } from '@/components/signup/useCelebration';
 import { surfaceCardClass } from '@/components/ui/surface-card';
 import { useLocalizeText } from '@/hooks/useLocalizeText';
 import type { CityWithGeometry } from '@/lib/db/cities';
+import type { NotificationRegion } from '@/lib/db/cityRegion';
 import type { RequestedSubject } from '@/lib/db/subjectInterest';
-import { getMunicipalityQualifier } from '@/lib/formatters/name';
+import { getLocalizedMunicipalityName, getMunicipalityQualifier } from '@/lib/formatters/name';
 import { findOsektutuNeighbourhood } from '@/lib/osektutu';
 import type { Location } from '@/lib/types/onboarding';
 import { CHAT_SURFACE } from '@/lib/notis/chat';
@@ -30,6 +31,7 @@ import { cn } from '@/lib/utils';
  */
 export function CompleteScreen({
     city,
+    region = null,
     subject,
     locations,
     phone,
@@ -39,6 +41,8 @@ export function CompleteScreen({
     signedIn,
 }: {
     city: CityWithGeometry;
+    /** The region the reader ticked (#994): the screen says that its updates come too. */
+    region?: NotificationRegion | null;
     /** The subject whose page the reader came from: the first way out leads back to it. */
     subject: RequestedSubject | null;
     locations: Location[];
@@ -52,6 +56,7 @@ export function CompleteScreen({
     const t = useTranslations('notificationSignup');
     const ts = useTranslations('signup');
     const tc = useTranslations('cityOverview');
+    const locale = useLocale();
     useCelebration();
     const osektutuNeighbourhood = findOsektutuNeighbourhood(locations);
     const maskedPhone = phone ? maskPhone(phone) : t('yourPhone');
@@ -71,6 +76,12 @@ export function CompleteScreen({
                           : t('doneLead', { phone: maskedPhone })
                 }
             />
+
+            {region && (
+                <p className="mt-3 text-[14px] leading-[1.45] text-foreground/80">
+                    {t('regionOffer.done', { region: getLocalizedMunicipalityName(region, locale) })}
+                </p>
+            )}
 
             {intro && (
                 <section className={cn(surfaceCardClass, 'mt-5 overflow-hidden lg:mt-7')} aria-label={t('firstMessageLabel')}>

@@ -8,6 +8,7 @@ import { Eyebrow } from '@/components/signup/SignupChrome';
 import { TopicPill } from '@/components/TopicPill';
 import { surfaceCardClass } from '@/components/ui/surface-card';
 import type { CityWithGeometry } from '@/lib/db/cities';
+import type { NotificationRegion } from '@/lib/db/cityRegion';
 import { getLocalizedMunicipalityName, getLocalizedName } from '@/lib/formatters/name';
 import { cn } from '@/lib/utils';
 import type { SignupScope, SignupState } from './signup-state';
@@ -20,10 +21,13 @@ import type { SignupScope, SignupState } from './signup-state';
 export function SignupSummary({
     city,
     scope = 'city',
+    region = null,
     state,
     onEdit,
 }: {
     city: CityWithGeometry;
+    /** The region the reader ticked on step 3 (#994), or null. */
+    region?: NotificationRegion | null;
     /** A signup for bodies alone (#829) has no places and no topics to show. */
     scope?: SignupScope;
     state: SignupState;
@@ -40,7 +44,14 @@ export function SignupSummary({
             <Eyebrow>{t('summaryEyebrow')}</Eyebrow>
             <div className="mt-3 flex items-center gap-3">
                 <CitySeal name={city.name} logoImage={city.logoImage} size={34} />
-                <span className="text-[15px] leading-tight">{getLocalizedMunicipalityName(city, locale)}</span>
+                <span className="text-[15px] leading-tight">
+                    {getLocalizedMunicipalityName(city, locale)}
+                    {region && (
+                        <span className="mt-0.5 block text-[13px] text-muted-foreground">
+                            {t('regionOffer.summary', { region: getLocalizedMunicipalityName(region, locale) })}
+                        </span>
+                    )}
+                </span>
             </div>
 
             <dl className="mt-4 flex flex-col gap-3.5">

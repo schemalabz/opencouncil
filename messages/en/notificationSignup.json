@@ -142,5 +142,11 @@
   "noCityTitle": "Don't see your municipality here?",
   "noCityCta": "Ask for your municipality to be supported",
   "pickerChannels": "Notifications arrive by WhatsApp or SMS — and by email, if you like.",
-  "summaryBodies": "Other bodies"
+  "summaryBodies": "Other bodies",
+  "regionOffer": {
+    "label": "Also send me updates about the {region}",
+    "description": "With the same places and topics. Change or stop them at any time from your profile.",
+    "summary": "and the {region}",
+    "done": "You also get updates about the {region}."
+  }
 }

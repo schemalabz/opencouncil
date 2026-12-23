@@ -870,7 +870,10 @@
     "deleteConfirm": "Voulez-vous vraiment supprimer les notifications pour {cityName} ?",
     "cancel": "Annuler",
     "deleteError": "Échec de la suppression des préférences",
-    "deleteNetworkError": "Erreur lors de la suppression"
+    "deleteNetworkError": "Erreur lors de la suppression",
+    "alsoFollow": "Recevoir aussi les notifications pour : {region}",
+    "alsoFollowHint": "Avec les mêmes lieux et les mêmes thèmes",
+    "alsoFollowError": "L'inscription aux notifications de la région n'a pas abouti. Réessayez."
   },
   "Profile": {
     "voicePrintConsentError": "Le consentement n'a pas pu être enregistré. Réessayez.",

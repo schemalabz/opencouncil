@@ -142,5 +142,11 @@
   "noCityTitle": "Vous ne voyez pas votre commune ?",
   "noCityCta": "Demandez le soutien de votre commune",
   "pickerChannels": "Les notifications arrivent par WhatsApp ou SMS — et par e-mail, si vous voulez.",
-  "summaryBodies": "Autres organes"
+  "summaryBodies": "Autres organes",
+  "regionOffer": {
+    "label": "Je veux aussi les alertes pour : {region}",
+    "description": "Avec les mêmes lieux et les mêmes thèmes. Vous les modifiez ou les arrêtez à tout moment depuis votre profil.",
+    "summary": "et {region}",
+    "done": "Vous recevez aussi les alertes pour : {region}."
+  }
 }

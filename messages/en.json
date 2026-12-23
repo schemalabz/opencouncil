@@ -767,7 +767,10 @@
         "deleteConfirm": "Are you sure you want to delete notifications for {cityName}?",
         "cancel": "Cancel",
         "deleteError": "Failed to delete preferences",
-        "deleteNetworkError": "Error while deleting"
+        "deleteNetworkError": "Error while deleting",
+        "alsoFollow": "Also get updates about the {region}",
+        "alsoFollowHint": "With the same places and topics",
+        "alsoFollowError": "The sign-up for the updates of the region did not complete. Try again."
     },
     "Profile": {
         "voicePrintConsentError": "The consent could not be saved. Try again.",
