@@ -16,6 +16,7 @@ import { partitionHits, reportOrphanedHits, type EsHit } from './hits';
 import { getCities, getListedCitiesCached } from '@/lib/db/cities';
 import { getCityAuthoritiesInRealm } from '@/lib/db/cityAuthority';
 import type { CityAuthority } from '@/lib/db/types';
+import { isRegion } from '@/lib/utils/authority';
 import { getSecondaryBodyIdsCached } from '@/lib/db/administrativeBodies';
 import { logSearchQuery } from '@/lib/db/searchQueries';
 import { createCache } from '@/lib/cache/index';
@@ -637,8 +638,11 @@ function relatedCacheKey(seed: RelatedSubjectSeed, scope: RelatedScope, realm: R
 
 /**
  * The subjects most similar to one subject, hydrated into the search's row
- * shape. `city` stays inside the subject's municipality, `other` looks at
- * every other municipality of the realm.
+ * shape. `city` stays inside the subject's authority, `other` looks at the
+ * other authorities of the realm. For a municipal subject those are the other
+ * municipalities: the page reads "Άλλοι δήμοι" over them, and a regional
+ * council is not one. For a regional subject they are every other authority,
+ * under "Αλλού".
  *
  * Reuses the search's tenant cap, retry, visibility re-check and hydration,
  * and none of its query text handling: there is no typed query to log, and
@@ -652,10 +656,14 @@ export async function searchRelatedSubjectsInRealm(
 ): Promise<SearchResultLight[]> {
     try {
         const realm = typeof realmSource === 'function' ? await realmSource() : realmSource;
-        const realmCityIds = (await getListedCitiesCached(realm)).map(city => city.id);
-        if (!realmCityIds.includes(seed.cityId)) return [];
+        const realmCities = await getListedCitiesCached(realm);
+        const seedCity = realmCities.find(city => city.id === seed.cityId);
+        if (!seedCity) return [];
+        const realmCityIds = realmCities
+            .filter(city => isRegion(seedCity) || !isRegion(city))
+            .map(city => city.id);
 
-        // The `other` scope of a realm with one municipality. The empty city
+        // The `other` scope of a realm with no other authority to look at. The empty city
         // filter would match nothing anyway, but only after the index has
         // embedded the title, which is the cost this function exists to spend
         // carefully.

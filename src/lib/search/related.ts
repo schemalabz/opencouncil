@@ -50,7 +50,7 @@ export const RELATED_SUBJECTS_SIZE = 5;
  */
 export const RELATED_MIN_SIMILARITY = DEFAULT_SCORE_PROFILE.relatedMinSimilarity;
 
-/** The municipalities one scope searches, out of the realm's `cityIds`. */
+/** The authorities one scope searches, out of the `cityIds` that the seed may relate to. */
 export function relatedScopeCityIds(seed: RelatedSubjectSeed, scope: RelatedScope, cityIds: string[]): string[] {
     return scope === 'city'
         ? cityIds.filter(id => id === seed.cityId)
@@ -69,8 +69,10 @@ export function relatedScopeCityIds(seed: RelatedSubjectSeed, scope: RelatedScop
  * same municipality and the same programmes in other municipalities, where
  * more_like_this surfaced subjects that merely share municipal vocabulary.
  *
- * `cityIds` is the realm's municipalities, already capped by the caller, and
- * `secondaryBodyIds` the ids of the realm's secondary bodies. The `city`
+ * `cityIds` is the realm's authorities that the seed may relate to (the
+ * municipalities for a municipal subject, every authority for a regional
+ * one), already capped by the caller, and `secondaryBodyIds` the ids of the
+ * realm's secondary bodies. The `city`
  * scope narrows to the seed's own municipality; `other` drops it. The city
  * filter is always present, even when it is empty: an absent filter
  * would search every realm, and an empty `terms` matches nothing, which is

@@ -806,6 +806,47 @@ describe('searchRelatedSubjectsInRealm', () => {
         expect(createCacheMock).not.toHaveBeenCalled();
     });
 
+    describe('in a realm with a region', () => {
+        const REGION_SEED = { ...SEED, id: 'region-seed', cityId: 'attica' };
+
+        beforeEach(() => {
+            getListedCitiesCachedMock.mockResolvedValue([
+                ...REALM_CITY_ROWS,
+                { id: 'attica', authorityType: 'region' },
+                { id: 'crete', authorityType: 'region' },
+            ] as never);
+        });
+
+        // The heading over the list reads "other municipalities". A regional
+        // council is another authority, not another municipality.
+        it('keeps the subjects of the regions out of the other municipalities', async () => {
+            await searchRelatedSubjectsInRealm(SEED, 'other', 'greece');
+
+            expect(buildRelatedSubjectsQueryMock.mock.calls[0][2]).toEqual(REALM_CITIES);
+            expect((createCacheMock.mock.calls[0][2] as { tags: string[] }).tags)
+                .toEqual(['cities:all', 'city:athens:meeting:meeting-1', 'city:chania:meetings', 'city:argos:meetings']);
+        });
+
+        // The heading of a region reads "Αλλού": its level may hold the
+        // subjects of the municipalities and of the other regions.
+        it('relates the subject of a region to every other authority', async () => {
+            await searchRelatedSubjectsInRealm(REGION_SEED, 'other', 'greece');
+
+            expect(buildRelatedSubjectsQueryMock.mock.calls[0][2]).toEqual([...REALM_CITIES, 'attica', 'crete']);
+            expect((createCacheMock.mock.calls[0][2] as { tags: string[] }).tags).toEqual([
+                'cities:all', 'city:attica:meeting:meeting-1',
+                'city:athens:meetings', 'city:chania:meetings', 'city:argos:meetings', 'city:crete:meetings',
+            ]);
+        });
+
+        it('keeps the city scope of a region inside the region', async () => {
+            await searchRelatedSubjectsInRealm(REGION_SEED, 'city', 'greece');
+
+            expect((createCacheMock.mock.calls[0][2] as { tags: string[] }).tags)
+                .toEqual(['cities:all', 'city:attica:meeting:meeting-1', 'city:attica:meetings']);
+        });
+    });
+
     it('alerts a failure with the seed and the scope, not as a typed search', async () => {
         esSearchMock.mockRejectedValue(new Error('index down'));
 
