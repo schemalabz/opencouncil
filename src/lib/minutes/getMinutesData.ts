@@ -43,6 +43,7 @@ import {
 } from './builders';
 
 import { buildTranscriptEntriesFromUtterances, CrossSubjectInfo, SpeakerResolver } from './transcriptEntries';
+import { buildCommitteeComposition } from './committeeComposition';
 import { buildFixedSentences } from './fixedSentences';
 import { meetingLabel } from '@/lib/meetingName';
 
@@ -456,6 +457,12 @@ export async function getMinutesData(
             ? { name: meeting.administrativeBody.name, type: meeting.administrativeBody.type }
             : null,
         councilComposition: councilCompositionResult,
+        committeeComposition: adminBodyId && meeting.administrativeBody?.type === 'committee'
+            ? buildCommitteeComposition({
+                people, bodyId: adminBodyId, date: meetingDate,
+                presidentId: president?.personId ?? null, substituteIds: substitutePersonIds, titles: roleTitles,
+            })
+            : null,
         absentMembers,
         preambleEntries,
         attendanceChanges,
