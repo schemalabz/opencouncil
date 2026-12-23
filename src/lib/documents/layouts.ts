@@ -4,6 +4,6 @@
  * The names are apart from it because the browser reads them, and the docx
  * library stays on the server.
  */
-export const LAYOUT_NAMES = ['plain', 'book'] as const;
+export const LAYOUT_NAMES = ['plain', 'book', 'pageNumber'] as const;
 
 export type Layout = (typeof LAYOUT_NAMES)[number];

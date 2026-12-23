@@ -1208,11 +1208,13 @@
     },
     "layouts": {
       "plain": "Sans en-tête",
-      "book": "Avec en-tête de livre"
+      "book": "Avec en-tête de livre",
+      "pageNumber": "Avec numéro de page en bas à droite"
     },
     "layoutDescriptions": {
-      "plain": "Les pages n'ont pas d'en-tête.",
-      "book": "Chaque page après la première a un en-tête, comme dans un livre imprimé : les pages de droite indiquent la séance, celles de gauche la commune, et toutes le numéro de page."
+      "plain": "Les pages n'ont ni en-tête ni numéro de page.",
+      "book": "Chaque page après la première a un en-tête, comme dans un livre imprimé : les pages de droite indiquent la séance, celles de gauche la commune, et toutes le numéro de page.",
+      "pageNumber": "Les pages n'ont pas d'en-tête. Chaque page après la première porte son numéro en bas à droite."
     },
     "editor": {
       "newTitle": "Nouveau modèle",
