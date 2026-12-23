@@ -28,7 +28,7 @@ import { BirdLike, realBird } from "./bird";
 import { hasNotisDb, notisDb } from "./db";
 import { buildDeps } from "./deps";
 import { isHeldForMarketing } from "./enrollment";
-import { toCityPreferences, followedBodyIds } from "./fanout";
+import { authorityTypeOf, toCityPreferences, followedBodyIds } from "./fanout";
 import { hasMainDb, mainDb } from "./main-db";
 import { normalizePhone } from "./phone";
 import { deliverPendingMessage } from "./queue";
@@ -888,6 +888,7 @@ async function processMeetingEvents(
       sessionNumber: row.sessionNumber,
       meetingDate: row.meetingDate.toISOString(),
       adminBody: row.adminBodyName,
+      authorityType: authorityTypeOf(row.authorityType),
       brief,
     };
     // Let sibling events settle before the wake runs: two sessions of one

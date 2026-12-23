@@ -51,9 +51,17 @@ export const preferenceLocationSchema = z.union([
   }),
 ]);
 
+/**
+ * The kind of the authority that a `City` of the main app is: a municipality
+ * (δήμος) or a region (περιφέρεια). The views carry it since #994.
+ */
+export const authorityTypeSchema = z.enum(["municipality", "region"]);
+
 export const cityPreferenceSchema = z.object({
   cityId: z.string(),
   cityName: z.string(),
+  /** Absent on a state stored before the field: read it as a municipality. */
+  authorityType: authorityTypeSchema.optional(),
   /** Greek topic labels, as MCP search accepts them. */
   topics: z.array(z.string()),
   /** Pinned streets/neighbourhoods. */
@@ -231,6 +239,8 @@ const meetingEventFields = {
   meetingDate: z.string(),
   /** Which body is meeting (Δημοτικό Συμβούλιο, Επιτροπή, Κοινότητα...). */
   adminBody: z.string().nullable().optional(),
+  /** Absent on an event queued before the field: read it as a municipality. */
+  authorityType: authorityTypeSchema.optional(),
   brief: editorialBriefSchema,
 };
 

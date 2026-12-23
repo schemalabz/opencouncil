@@ -6,11 +6,10 @@
 // Generate-only: the views are owned by the ROOT prisma migration history
 // (prisma/migrations/20260815120000_notis_views_and_rollout; notis_fanout_targets
 // and notis_meeting_events last replaced in
-// 20261120120000_notification_preference_bodies, which adds the bodies a
-// reader follows and the body an event belongs to, #829). A column added
-// here is required at read time, so the main database migrates before the
-// Notis build that reads the column deploys. Never run migrate against this
-// schema.
+// 20261223120100_notis_views_authority_type, which adds the kind of the
+// authority, #994). A column added here is required at read time, so the
+// main database migrates before the Notis build that reads the column
+// deploys. Never run migrate against this schema.
 
 generator client {
   provider = "prisma-client-js"
@@ -51,6 +50,8 @@ model FanoutTargetRow {
   // [{id, name, name_en}]: the bodies of the city the reader follows on
   // their own (#829). An event with followersOnly reaches these readers alone.
   bodies    Json
+  // The kind of the authority of the city: "municipality" or "region" (#994).
+  authorityType String
 
   @@id([userId, cityId])
   @@map("notis_fanout_targets")
@@ -81,6 +82,8 @@ model MeetingEventRow {
   // the followers of adminBodyId, not every subscriber of the city. The view
   // leaves out the event of a primary body in a city without notifications.
   followersOnly Boolean
+  // The kind of the authority of the city: "municipality" or "region" (#994).
+  authorityType String
 
   @@map("notis_meeting_events")
 }
