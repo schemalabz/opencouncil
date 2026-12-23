@@ -19,10 +19,12 @@ export async function GET(
         await withRight('minutes.export', { cityId: params.cityId, councilMeetingId: params.meetingId });
 
         const { searchParams } = new URL(request.url);
-        // The preview of a superadmin shows the class of each speech. The marks
-        // are bookmarks in the same document, and no other request gets them.
-        const marked = searchParams.get('marks') === 'classification';
-        if (marked) await withUserAuthorizedToEdit({});
+        // The preview of a superadmin asks for marks: `classification` for the
+        // class of each speech, `blocks` for the start of each block of the
+        // template (#1131). The marks are bookmarks in the same document, and
+        // no other request gets them.
+        const marks = new Set(searchParams.get('marks')?.split(','));
+        if (marks.size > 0) await withUserAuthorizedToEdit({});
 
         const data = await getMinutesData(params.cityId, params.meetingId);
 
@@ -45,7 +47,10 @@ export async function GET(
             throw new ConflictError('The minutes are not available for a region');
         }
 
-        const buffer = await generateMinutesDocxBuffer(marked ? markClassification(data) : data);
+        const buffer = await generateMinutesDocxBuffer(
+            marks.has('classification') ? markClassification(data) : data,
+            { anchors: marks.has('blocks') },
+        );
 
         return new NextResponse(new Uint8Array(buffer), {
             headers: {

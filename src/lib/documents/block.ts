@@ -14,6 +14,11 @@ export interface Label {
     en: string;
 }
 
+/** A label in the language of the page: Greek on the Greek page, English on each other page. */
+export function labelText(label: Label, locale: string): string {
+    return locale === 'el' ? label.el : label.en;
+}
+
 /**
  * The only kind of setting: one value out of a fixed list. No setting takes
  * text that a person types, so two bodies with the same choices get the same

@@ -11,7 +11,7 @@ import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { toast } from "@/hooks/use-toast"
 import { removeDocumentTemplate } from "@/lib/actions/documentTemplates"
 import type { DocumentTemplateWithUses, PreviewCity } from "@/lib/db/types"
-import type { BlockDescriptor } from "@/lib/documents/block"
+import { labelText, type BlockDescriptor } from "@/lib/documents/block"
 import { LAYOUT_NAMES } from "@/lib/documents/layouts"
 import type { DocumentTemplate } from "@/lib/documents/templates"
 import { formatDate } from "@/lib/formatters/time"
@@ -75,7 +75,7 @@ export function DocumentTemplatesPage({ templates, builtIn, catalog, cities }: D
     /** The blocks of a template by name, in the order of the print. */
     const blockNames = (blocks: DocumentTemplate["blocks"]) => blocks.map(({ type }) => {
         const descriptor = catalog.find(entry => entry.type === type)
-        return descriptor ? (locale === "el" ? descriptor.label.el : descriptor.label.en) : t("unknownBlock", { type })
+        return descriptor ? labelText(descriptor.label, locale) : t("unknownBlock", { type })
     }).join(" · ")
 
     const summary = (template: DocumentTemplate) => (

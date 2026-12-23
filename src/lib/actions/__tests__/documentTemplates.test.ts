@@ -8,19 +8,22 @@ const mockUpdate = jest.fn();
 const mockDelete = jest.fn();
 const mockOptions = jest.fn();
 const mockMeetings = jest.fn();
+const mockMeetingTemplate = jest.fn();
 jest.mock('@/lib/db/documentTemplates', () => ({
     createDocumentTemplate: (...args: unknown[]) => mockCreate(...args),
     updateDocumentTemplate: (...args: unknown[]) => mockUpdate(...args),
     deleteDocumentTemplate: (...args: unknown[]) => mockDelete(...args),
     listDocumentTemplateOptions: (...args: unknown[]) => mockOptions(...args),
     listPreviewMeetings: (...args: unknown[]) => mockMeetings(...args),
+    getMeetingDocumentTemplate: (...args: unknown[]) => mockMeetingTemplate(...args),
 }));
 
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '@/lib/api/errors';
-import { getDocumentTemplateOptions, getPreviewMeetings, removeDocumentTemplate, saveDocumentTemplate } from '../documentTemplates';
+import { MINUTES_TEMPLATE } from '@/lib/documents/templates';
+import { getDocumentTemplateOptions, getMinutesBlockLabels, getPreviewMeetings, removeDocumentTemplate, saveDocumentTemplate } from '../documentTemplates';
 
 const committee = { name: 'Πρακτικά Επιτροπής', layout: 'plain', blocks: [{ type: 'rollCall' }, { type: 'subjects' }] };
-const readsAndWrites = [mockCreate, mockUpdate, mockDelete, mockOptions, mockMeetings];
+const readsAndWrites = [mockCreate, mockUpdate, mockDelete, mockOptions, mockMeetings, mockMeetingTemplate];
 
 beforeEach(() => {
     for (const m of [mockWithUserAuthorizedToEdit, ...readsAndWrites]) m.mockReset();
@@ -42,6 +45,7 @@ describe('the superadmin gate', () => {
         await expect(saveDocumentTemplate('tpl-1', committee)).rejects.toBe(error);
         await expect(removeDocumentTemplate('tpl-1')).rejects.toBe(error);
         await expect(getPreviewMeetings('chania')).rejects.toBe(error);
+        await expect(getMinutesBlockLabels('chania', 'dec10_2026')).rejects.toBe(error);
         expect(mockWithUserAuthorizedToEdit).toHaveBeenCalledWith({});
         for (const m of readsAndWrites) expect(m).not.toHaveBeenCalled();
     });
@@ -127,5 +131,29 @@ describe('getPreviewMeetings', () => {
     it('gives nothing for no city, and reads nothing', async () => {
         expect(await getPreviewMeetings('')).toEqual([]);
         expect(mockMeetings).not.toHaveBeenCalled();
+    });
+});
+
+// #1131, G3: the minutes preview lists the blocks of the template of the body.
+describe('getMinutesBlockLabels', () => {
+    it('names the blocks of the minutes template of the meeting, in the order of the template', async () => {
+        mockMeetingTemplate.mockResolvedValue({ ...MINUTES_TEMPLATE, blocks: [{ type: 'subjects' }, { type: 'rollCall' }] });
+
+        expect(await getMinutesBlockLabels('chania', 'dec10_2026')).toEqual([
+            { el: 'Θέματα', en: 'Subjects' },
+            { el: 'Σύνθεση και παρουσίες', en: 'Composition and roll call' },
+        ]);
+        expect(mockMeetingTemplate).toHaveBeenCalledWith('chania', 'dec10_2026', 'minutes');
+    });
+
+    it('names a block that the platform has no more by its type', async () => {
+        mockMeetingTemplate.mockResolvedValue({ ...MINUTES_TEMPLATE, blocks: [{ type: 'oldBlock' }] });
+
+        expect(await getMinutesBlockLabels('chania', 'dec10_2026')).toEqual([{ el: 'oldBlock', en: 'oldBlock' }]);
+    });
+
+    it('gives nothing for no meeting, and reads nothing', async () => {
+        expect(await getMinutesBlockLabels('chania', '')).toEqual([]);
+        expect(mockMeetingTemplate).not.toHaveBeenCalled();
     });
 });

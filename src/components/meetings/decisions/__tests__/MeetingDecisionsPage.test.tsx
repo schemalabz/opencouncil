@@ -149,6 +149,8 @@ jest.mock('@/lib/actions/decisions', () => ({
 }));
 
 jest.mock('@/lib/actions/adaLookups', () => ({ readAdaLookup: jest.fn() }));
+// The minutes preview asks the server for the names of the blocks; the page tests never open it as a superadmin
+jest.mock('@/lib/actions/documentTemplates', () => ({ getMinutesBlockLabels: jest.fn(async () => []) }));
 // The send button of the minutes line refreshes the router after a send
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 // The minutes line's send button reaches the server action; the page tests never send
@@ -238,7 +240,7 @@ describe('MeetingDecisionsPage — the classification in the preview of the minu
         await openPreview(true);
 
         expect(screen.getByLabelText(admin.decisionsPage.debugClassification)).toBeInTheDocument();
-        expect(fetchMock).toHaveBeenCalledWith(`/api/cities/${CITY_ID}/meetings/${MEETING_ID}/minutes?marks=classification`);
+        expect(fetchMock).toHaveBeenCalledWith(`/api/cities/${CITY_ID}/meetings/${MEETING_ID}/minutes?marks=classification,blocks`);
     });
 
     it('gives a city admin no control, and asks for the document of the export', async () => {

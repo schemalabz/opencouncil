@@ -55,7 +55,8 @@ describe('GET /api/cities/[cityId]/meetings/[meetingId]/minutes', () => {
         expect(response.headers.get('Content-Disposition')).toBe('attachment; filename="minutes-thessalia-mar4_2026.docx"');
         expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('docx');
         expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledTimes(1);
-        expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledWith(dataOf('municipality'));
+        // The export: no mark of the speeches, no anchor of the blocks
+        expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledWith(dataOf('municipality'), { anchors: false });
         expect(mockWithUserAuthorizedToEdit).not.toHaveBeenCalled();
     });
 
@@ -73,7 +74,26 @@ describe('GET /api/cities/[cityId]/meetings/[meetingId]/minutes', () => {
             expect(response.status).toBe(200);
             // No target: the right on everything, which only a superadmin holds
             expect(mockWithUserAuthorizedToEdit).toHaveBeenCalledWith({});
-            expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledWith({ ...minutes, preambleEntries: [{ ...speech, bookmark: 'cls_VOTE_0' }] });
+            expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledWith({ ...minutes, preambleEntries: [{ ...speech, bookmark: 'cls_VOTE_0' }] }, { anchors: false });
+        });
+
+        // #1131, G3: the preview of a superadmin lists the blocks of the template.
+        it('gives a superadmin the anchors of the blocks, with or without the marks of the speeches', async () => {
+            expect((await GET(new Request(`${URL_BASE}?marks=blocks`), props)).status).toBe(200);
+            expect(mockWithUserAuthorizedToEdit).toHaveBeenCalledWith({});
+            expect(mockGenerateMinutesDocxBuffer).toHaveBeenLastCalledWith(minutes, { anchors: true });
+
+            expect((await GET(new Request(`${URL_BASE}?marks=classification,blocks`), props)).status).toBe(200);
+            expect(mockGenerateMinutesDocxBuffer).toHaveBeenLastCalledWith({ ...minutes, preambleEntries: [{ ...speech, bookmark: 'cls_VOTE_0' }] }, { anchors: true });
+        });
+
+        it.each(['blocks', 'classification,blocks', 'other', ''])('refuses the marks "%s" to any other person with 403', async marks => {
+            mockWithUserAuthorizedToEdit.mockRejectedValue(new ForbiddenError());
+
+            const response = await GET(new Request(`${URL_BASE}?marks=${marks}`), props);
+
+            expect(response.status).toBe(403);
+            expect(mockGenerateMinutesDocxBuffer).not.toHaveBeenCalled();
         });
 
         it('refuses any other person with 403, before it reads the minutes', async () => {
