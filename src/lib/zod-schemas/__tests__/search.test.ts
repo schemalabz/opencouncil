@@ -15,6 +15,15 @@ describe('searchRequestSchema', () => {
         expect(parsed.administrativeBodyTypes).toEqual(['committee']);
     });
 
+    it('takes the kinds of authority', () => {
+        expect(searchRequestSchema.parse({ query: 'πάρκα', authorityTypes: ['region'] }).authorityTypes).toEqual(['region']);
+    });
+
+    // An empty list would read as no filter and search every kind.
+    it.each([[['prefecture']], [[]]])('rejects the authority kinds %j', authorityTypes => {
+        expect(searchRequestSchema.safeParse({ query: 'πάρκα', authorityTypes }).success).toBe(false);
+    });
+
     it('rejects an unknown administrative body type', () => {
         expect(searchRequestSchema.safeParse({ query: 'πάρκα', administrativeBodyTypes: ['board'] }).success).toBe(false);
     });

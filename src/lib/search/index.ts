@@ -5,7 +5,7 @@ import { SearchRequest, SearchResponse } from './types';
 import { searchInRealm } from './core';
 import { admitPublicSearch } from './admission';
 import { getRealm } from '@/lib/realm.server';
-import { searchIdSchema, searchLocationSchema } from '@/lib/zod-schemas/search';
+import { searchAuthorityTypesSchema, searchIdSchema, searchLocationSchema } from '@/lib/zod-schemas/search';
 import { MAX_LIST_LIMIT } from '@/lib/zod-schemas/listQuery';
 
 // Re-export types
@@ -42,6 +42,9 @@ export async function search(
     // The location goes into a geo query as written, and Elasticsearch rejects
     // a bad point: a search failure and an alert for anyone who sends one.
     const location = request.location && searchLocationSchema.parse(request.location);
+    // A value that is not a list of kinds must not reach the filter: a string
+    // there matches a kind by its letters.
+    const authorityTypes = request.authorityTypes && searchAuthorityTypesSchema.parse(request.authorityTypes);
     // The id becomes the primary key of a row, so only a UUID passes.
     const searchId = options?.searchId === undefined ? undefined : searchIdSchema.parse(options.searchId);
     // The page asks for 15 results. The size is the caller's, like the rest
@@ -50,7 +53,7 @@ export async function search(
 
     const admission = await admitPublicSearch(
         'page',
-        { ...request, location, config: { ...request.config, size } },
+        { ...request, location, authorityTypes, config: { ...request.config, size } },
         await headers(),
         { skipQueryLog: options?.skipQueryLog === true, searchId },
     );

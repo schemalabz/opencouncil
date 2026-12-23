@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { format, subMonths } from "date-fns";
-import { AdministrativeBodyType, BodyTier, City, Party } from "@prisma/client";
+import { AdministrativeBodyType, AuthorityType, BodyTier, City, Party } from "@prisma/client";
 import type { PublicAdministrativeBody } from "@/lib/db/types";
 import { DateRange } from "react-day-picker";
 
@@ -13,7 +13,8 @@ import { getLocalizedName, getLocalizedShortName } from "@/lib/formatters/name";
 import { getDateFnsLocale, getIntlLocale } from "@/lib/formatters/time";
 import { useTopics } from "@/hooks/useTopics";
 import { getPartyFromRoles } from "@/lib/utils";
-import { ADMIN_BODY_TYPE_ORDER } from "@/lib/utils/administrativeBodies";
+import { ADMIN_BODY_TYPE_ORDER, getBodyTypeLabel, toAdministrativeBodyType } from "@/lib/utils/administrativeBodies";
+import { AUTHORITY_TYPES, authorityKey, isRegion, toAuthorityType } from "@/lib/utils/authority";
 import {
     formatFilterDate,
     parseFilterDate,
@@ -29,7 +30,25 @@ export type AdminBodyGroup = {
     bodies: { value: string; label: string; tier: BodyTier }[];
 };
 
+/** The cities of one kind of authority. */
+export type CityGroup = {
+    authorityType: AuthorityType;
+    /** The heading and the "all of this kind" row. Absent when the realm's list holds one kind only. */
+    heading?: string;
+    allLabel?: string;
+    cities: { id: string; label: string }[];
+};
+
 export const DATE_PRESET_MONTHS = [3, 6, 12] as const;
+
+/** The filters that belong to one city. A change of the city, or of the kind of authority, clears them. */
+const CITY_SCOPED_RESET = {
+    partyId: undefined,
+    personId: undefined,
+    adminBodyType: undefined,
+    adminBodyId: undefined,
+    tier: undefined,
+} satisfies FilterPatch;
 
 /** Everything `useSearchFilterData` hands to the two filter surfaces. */
 export type SearchFilterData = ReturnType<typeof useSearchFilterData>;
@@ -125,6 +144,37 @@ export function useSearchFilterData(filters: SearchFilterParams, setFilters: (pa
     );
 
     const selectedCity = cities.find(c => c.id === filters.cityId) ?? null;
+    // The bodies load for a picked city only, so the kind of that city words
+    // their types: «Περιφερειακό Συμβούλιο» for a region.
+    const selectedCityKind = selectedCity?.authorityType ?? 'municipality';
+
+    // A region has the name of an area that holds municipalities of the list
+    // ("Αττική" beside "Αθήνα"), so a list with both kinds names the kind of
+    // each row in a heading, and offers every authority of one kind as a row.
+    // A realm with no public region keeps the plain list.
+    const hasRegions = cities.some(isRegion);
+    const cityGroups = useMemo<CityGroup[]>(() => {
+        const kinds = AUTHORITY_TYPES.filter(authorityType => cities.some(city => city.authorityType === authorityType));
+        const mixed = kinds.length > 1;
+        return kinds.map(authorityType => ({
+            authorityType,
+            heading: mixed ? tFilters(authorityKey('cityGroup', { authorityType })) : undefined,
+            allLabel: mixed ? tFilters(authorityKey('allOfKind', { authorityType })) : undefined,
+            cities: cities
+                .filter(city => city.authorityType === authorityType)
+                .map(city => ({ id: city.id, label: getLocalizedName(city, locale) })),
+        }));
+    }, [cities, tFilters, locale]);
+
+    // A picked city wins over the kind: the search then sends the city alone.
+    const selectedAuthorityType = filters.cityId ? undefined : toAuthorityType(filters.authorityType);
+    const cityLabel = selectedCity
+        ? getLocalizedName(selectedCity, locale)
+        : selectedAuthorityType
+            ? tFilters(authorityKey('allOfKind', { authorityType: selectedAuthorityType }))
+            : null;
+    const cityFieldLabel = hasRegions ? tFilters("authority") : tFilters("city");
+    const cityFieldPlaceholder = hasRegions ? tFilters("authorityPlaceholder") : tFilters("cityPlaceholder");
     const selectedParty = parties.find(p => p.id === filters.partyId) ?? null;
     const selectedAdminBody = adminBodies.find(b => b.id === filters.adminBodyId) ?? null;
 
@@ -153,18 +203,19 @@ export function useSearchFilterData(filters: SearchFilterParams, setFilters: (pa
         const collator = new Intl.Collator(getIntlLocale(locale));
         return ADMIN_BODY_TYPE_ORDER.filter(type => present.has(type)).map(type => ({
             type,
-            typeLabel: tCommon(`adminBodyType_${type}`),
+            typeLabel: getBodyTypeLabel(type, { authorityType: selectedCityKind }, tCommon),
             bodies: adminBodies
                 .filter(b => b.type === type)
                 .map(b => ({ value: b.id, label: getLocalizedName(b, locale), tier: b.tier }))
                 .sort((a, b) => collator.compare(a.label, b.label)),
         }));
-    }, [adminBodies, tCommon, locale]);
+    }, [adminBodies, selectedCityKind, tCommon, locale]);
 
+    const selectedBodyType = toAdministrativeBodyType(filters.adminBodyType);
     const adminBodyLabel = selectedAdminBody
         ? getLocalizedName(selectedAdminBody, locale)
-        : filters.adminBodyType
-            ? tCommon(`adminBodyType_${filters.adminBodyType}`)
+        : selectedBodyType
+            ? getBodyTypeLabel(selectedBodyType, { authorityType: selectedCityKind }, tCommon)
             : null;
 
     const dateRange = useMemo<DateRange | undefined>(() => {
@@ -200,17 +251,23 @@ export function useSearchFilterData(filters: SearchFilterParams, setFilters: (pa
         return `${from} – ${format(dateRange.to, "d MMM yyyy", { locale: dateFnsLocale })}`;
     }, [dateRange, activePresetMonths, tFilters, dateFnsLocale]);
 
-    // Clearing the city invalidates everything scoped to it.
-    const onCityChange = useCallback((cityId: string | undefined) => {
-        setFilters({
-            cityId,
-            partyId: undefined,
-            personId: undefined,
-            adminBodyType: undefined,
-            adminBodyId: undefined,
-            tier: undefined,
-        });
+    // A city and a kind of authority are two answers to one question, so
+    // each replaces the other.
+    const onCityChange = useCallback((cityId: string) => {
+        setFilters({ cityId, authorityType: undefined, ...CITY_SCOPED_RESET });
     }, [setFilters]);
+
+    const onAuthorityTypeChange = useCallback((authorityType: AuthorityType) => {
+        setFilters({ cityId: undefined, authorityType, ...CITY_SCOPED_RESET });
+    }, [setFilters]);
+
+    // The clear control removes what the field shows. A city can come from
+    // the words of the query while the URL holds a kind that the reader
+    // picked: the clear then removes the city and the field shows the kind.
+    const hasCity = Boolean(filters.cityId);
+    const onCityClear = useCallback(() => {
+        setFilters(hasCity ? { cityId: undefined, ...CITY_SCOPED_RESET } : { authorityType: undefined });
+    }, [setFilters, hasCity]);
 
     const applyDateRange = useCallback((range: DateRange | undefined) => {
         setFilters({
@@ -222,11 +279,8 @@ export function useSearchFilterData(filters: SearchFilterParams, setFilters: (pa
     const clearAll = useCallback(() => {
         setFilters({
             cityId: undefined,
-            partyId: undefined,
-            personId: undefined,
-            adminBodyType: undefined,
-            adminBodyId: undefined,
-            tier: undefined,
+            authorityType: undefined,
+            ...CITY_SCOPED_RESET,
             topicIds: undefined,
             dateFrom: undefined,
             dateTo: undefined,
@@ -245,6 +299,11 @@ export function useSearchFilterData(filters: SearchFilterParams, setFilters: (pa
         selectedTopicIds,
         selectedTopics,
         selectedCity,
+        cityGroups,
+        selectedAuthorityType,
+        cityLabel,
+        cityFieldLabel,
+        cityFieldPlaceholder,
         selectedParty,
         selectedAdminBody,
         availablePeople,
@@ -255,6 +314,8 @@ export function useSearchFilterData(filters: SearchFilterParams, setFilters: (pa
         activePresetMonths,
         dateLabel,
         onCityChange,
+        onCityClear,
+        onAuthorityTypeChange,
         applyDateRange,
         clearAll,
     };

@@ -277,6 +277,68 @@ describe('searchInRealm — extraction is advisory', () => {
     });
 });
 
+describe('searchInRealm — the authority filter', () => {
+    const ROWS = [
+        { id: 'athens', authorityType: 'municipality' as const },
+        { id: 'chania', authorityType: 'municipality' as const },
+        { id: 'attica', authorityType: 'region' as const },
+    ];
+
+    beforeEach(() => {
+        getCitiesMock.mockResolvedValue(ROWS.map(row => ({ ...row, name: row.id })) as never);
+        getCityAuthoritiesInRealmMock.mockImplementation(async (ids: string[]) => ROWS.filter(city => ids.includes(city.id)));
+    });
+
+    // The index has no field for the kind of authority: the filter is the
+    // list of the city ids of that kind, as the realm cap is.
+    it('keeps the cities of the requested kind from the realm list', async () => {
+        await searchInRealm({ query: 'ανακύκλωση', authorityTypes: ['region'] }, 'greece');
+
+        expect(requestSentToElasticsearch().cityIds).toEqual(['attica']);
+        expect(processFiltersMock).toHaveBeenCalledWith(NO_EXTRACTED_FILTERS, 'greece', [ROWS[2]]);
+    });
+
+    it('searches every kind when the request names none', async () => {
+        await searchInRealm({ query: 'ανακύκλωση' }, 'greece');
+
+        expect(requestSentToElasticsearch().cityIds).toEqual(['athens', 'chania', 'attica']);
+    });
+
+    it('keeps a requested city only when it is of the requested kind', async () => {
+        await searchInRealm({ query: 'ανακύκλωση', cityIds: ['athens', 'attica'], authorityTypes: ['municipality'] }, 'greece');
+
+        expect(requestSentToElasticsearch().cityIds).toEqual(['athens']);
+    });
+
+    // An empty list would read as "no city filter" and search every realm.
+    it('returns nothing when no city is of the requested kind', async () => {
+        const response = await searchInRealm({ query: 'ανακύκλωση', cityIds: ['athens'], authorityTypes: ['region'] }, 'greece');
+
+        expect(response).toEqual({ results: [], total: 0, dropped: 0, derivedFilters: {} });
+        expect(esSearchMock).not.toHaveBeenCalled();
+    });
+
+    // "Χαλάνδρι" in the text must not bring a municipality into a search of
+    // the regions, and the page must not show it as a derived filter.
+    it('drops a city read from the text that is of another kind', async () => {
+        processFiltersMock.mockResolvedValue({ cityIds: ['athens'], dateRange: undefined, locations: undefined });
+
+        const response = await searchInRealm({ query: 'ανακύκλωση στην Αθήνα', authorityTypes: ['region'] }, 'greece');
+
+        expect(requestSentToElasticsearch().cityIds).toEqual(['attica']);
+        expect(response.derivedFilters).toEqual({});
+    });
+
+    it('takes a city read from the text that is of the requested kind', async () => {
+        processFiltersMock.mockResolvedValue({ cityIds: ['attica'], dateRange: undefined, locations: undefined });
+
+        const response = await searchInRealm({ query: 'ανακύκλωση Περιφέρεια Αττικής', authorityTypes: ['region'] }, 'greece');
+
+        expect(requestSentToElasticsearch().cityIds).toEqual(['attica']);
+        expect(response.derivedFilters).toEqual({ cityIds: ['attica'] });
+    });
+});
+
 describe('searchInRealm — realm isolation', () => {
     it('defaults an absent city filter to the realm', async () => {
         await searchInRealm({ query: 'ανακύκλωση' }, 'greece');

@@ -9,7 +9,7 @@ import { TopicFilterPill } from "@/components/TopicPill";
 import { Eyebrow } from "@/components/landing/v2/shared";
 import { Command, CommandEmpty, CommandGroup, CommandList } from "@/components/ui/command";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
-import { AdminBodyOptions, FilterListItem } from "./filterOptionList";
+import { AdminBodyOptions, CityOptions, FilterListItem } from "./filterOptionList";
 import { type SearchFilterData } from "./hooks/useSearchFilterData";
 import { hasActiveSearchFilters, type FilterPatch, type SearchFilterParams, type DerivedFilterKey } from "./searchFilterTypes";
 
@@ -119,13 +119,15 @@ export default function SearchFilterSections({
     const tCommon = useTranslations("Common");
     const {
         locale,
-        cities,
         parties,
         topics,
         topicsLoading,
         topicsError,
         selectedTopicIds,
-        selectedCity,
+        cityGroups,
+        selectedAuthorityType,
+        cityLabel,
+        cityFieldLabel,
         selectedParty,
         availablePeople,
         personLabel,
@@ -133,6 +135,8 @@ export default function SearchFilterSections({
         adminBodyLabel,
         dateRange,
         onCityChange,
+        onCityClear,
+        onAuthorityTypeChange,
         applyDateRange,
         clearAll,
     } = data;
@@ -158,35 +162,29 @@ export default function SearchFilterSections({
 
             {/* City — expands to reveal the list, like administration/party/person below. */}
             <SectionHeader
-                label={t("city")}
-                value={selectedCity ? getLocalizedName(selectedCity, locale) : null}
+                label={cityFieldLabel}
+                value={cityLabel}
                 icon={MapPin}
                 disabled={disabled}
                 expanded={expanded === "city"}
                 onToggle={() => toggleSection("city")}
-                onClear={selectedCity ? () => onCityChange(undefined) : undefined}
-                    clearLabel={t("clearField", { field: t("city") })}
+                onClear={cityLabel ? onCityClear : undefined}
+                    clearLabel={t("clearField", { field: cityFieldLabel })}
                 derivedHint={derivedKeys.includes("city") ? t("derivedFromQuery") : undefined}
             />
             {expanded === "city" && (
                 <Command value="" className="mb-1 mt-2 rounded-xl border border-border">
                     <CommandList className="max-h-56">
                         <CommandEmpty>{t("noOptions")}</CommandEmpty>
-                        <CommandGroup>
-                            {cities.map(city => (
-                                <FilterListItem
-                                    key={city.id}
-                                    searchValue={getLocalizedName(city, locale)}
-                                    label={getLocalizedName(city, locale)}
-                                    selected={filters.cityId === city.id}
-                                    className={MOBILE_ITEM_CLASS}
-                                    onSelect={() => {
-                                        onCityChange(city.id);
-                                        setExpanded(null);
-                                    }}
-                                />
-                            ))}
-                        </CommandGroup>
+                        <CityOptions
+                            cityGroups={cityGroups}
+                            selectedCityId={filters.cityId}
+                            selectedAuthorityType={selectedAuthorityType}
+                            itemClassName={MOBILE_ITEM_CLASS}
+                            onCityChange={onCityChange}
+                            onAuthorityTypeChange={onAuthorityTypeChange}
+                            onSelected={() => setExpanded(null)}
+                        />
                     </CommandList>
                 </Command>
             )}

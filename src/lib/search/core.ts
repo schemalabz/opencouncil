@@ -102,6 +102,7 @@ function searchFailureContext(request: SearchRequest, searchId: string | undefin
         searchId,
         query: request.query,
         cityIds: request.cityIds?.join(', '),
+        authorityTypes: request.authorityTypes?.join(', '),
         personIds: request.personIds?.join(', '),
         partyIds: request.partyIds?.join(', '),
         administrativeBodyIds: request.administrativeBodyIds?.join(', '),
@@ -242,16 +243,21 @@ export async function searchSubjectsInRealm(
         const hasExplicitCityFilter = Boolean(request.cityIds?.length);
         // Each city keeps its kind of authority: a region is no candidate
         // for the place lookups of processFilters.
-        const cities: CityAuthority[] = request.cityIds?.length
+        const realmCities: CityAuthority[] = request.cityIds?.length
             ? await getCityAuthoritiesInRealm(request.cityIds, realm)
             : (await getCities({}, realm)).map(({ id, authorityType }) => ({ id, authorityType }));
+        // The authority filter is a list of city ids too, like the realm cap:
+        // the index has no field for the kind of authority.
+        const ofRequestedKind = (city: CityAuthority) =>
+            !request.authorityTypes?.length || request.authorityTypes.includes(city.authorityType);
+        const cities = realmCities.filter(ofRequestedKind);
         const cityIds = cities.map(city => city.id);
 
         // Every candidate city was filtered out (or the realm has none), so
         // nothing can match. Returning early matters: an empty list means "no
         // city filter" to buildFilters, which would search every realm.
         if (cityIds.length === 0) {
-            logEssential('Search Session Skipped — no city in realm', { searchId, realm });
+            logEssential('Search Session Skipped — no city in realm', { searchId, realm, authorityTypes: request.authorityTypes });
             return { hits: [], total: 0, dropped: 0, derivedFilters: {}, searchId };
         }
 
@@ -264,6 +270,7 @@ export async function searchSubjectsInRealm(
             origin: options?.origin,
             filters: {
                 cityIds,
+                authorityTypes: request.authorityTypes,
                 personIds: request.personIds,
                 partyIds: request.partyIds,
                 administrativeBodyIds: request.administrativeBodyIds,
@@ -320,9 +327,11 @@ export async function searchSubjectsInRealm(
         // A caller's point names the place as well: a city read from the text
         // ("πάρκα στο Χαλάνδρι" with a point in Athens) would lie outside it and
         // leave nothing, so it is ignored. A period read from the text still
-        // applies.
+        // applies. An extracted city of a kind that the caller's authority
+        // filter excludes is dropped as well: "Χαλάνδρι" in the text does not
+        // bring a municipality into a search of the regions.
         const extractedCityIds = !hasExplicitCityFilter && !request.location && processedFilters.cityIds?.length
-            ? (await getCityAuthoritiesInRealm(processedFilters.cityIds, realm)).map(city => city.id)
+            ? (await getCityAuthoritiesInRealm(processedFilters.cityIds, realm)).filter(ofRequestedKind).map(city => city.id)
             : [];
 
         // Merge with explicit filters. A calendar day of the range is a day

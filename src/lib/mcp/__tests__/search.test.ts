@@ -47,6 +47,12 @@ describe('mcpSearch body filters', () => {
         });
     });
 
+    it('passes the kinds of authority to the search', async () => {
+        await mcpSearch({ query: 'πάρκα', authorityTypes: ['region'], page: 1, pageSize: 10 }, ANONYMOUS);
+
+        expect(searchInRealmMock.mock.calls[0][0]).toMatchObject({ authorityTypes: ['region'] });
+    });
+
     it('checks no body ids when none are given', async () => {
         await mcpSearch({ query: 'πάρκα', page: 1, pageSize: 10 }, ANONYMOUS);
 

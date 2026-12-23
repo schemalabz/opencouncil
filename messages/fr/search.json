@@ -8,7 +8,7 @@
     "welcomeBody": "Tapez pour rechercher des sujets de conseil",
     "noResultsTitle": "Aucun résultat trouvé",
     "noResultsBody": "Essayez de modifier vos termes de recherche ou vos filtres",
-    "coverageNote": "La recherche porte sur les séances comprises dans la période de couverture d'OpenCouncil pour chaque municipalité. <link>En savoir plus ici</link>.",
+    "coverageNote": "La recherche porte sur les séances comprises dans la période de couverture d'OpenCouncil pour chaque municipalité ou région. <link>En savoir plus ici</link>.",
     "resultsCount": "{count, plural, one {# résultat trouvé} other {# résultats trouvés}}",
     "previous": "Précédent",
     "next": "Suivant",
@@ -21,6 +21,16 @@
     "filters": {
         "city": "Ville",
         "cityPlaceholder": "Sélectionnez une ville",
+        "authority": "Commune ou région",
+        "authorityPlaceholder": "Sélectionnez une commune ou une région",
+        "cityGroup": {
+            "municipality": "Communes",
+            "region": "Régions"
+        },
+        "allOfKind": {
+            "municipality": "Toutes les communes",
+            "region": "Toutes les régions"
+        },
         "party": "Groupe",
         "partyPlaceholder": "Sélectionnez un groupe",
         "person": "Personne",

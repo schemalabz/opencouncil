@@ -2,6 +2,7 @@ import * as z from 'zod';
 import { latitude, longitude } from './primitives';
 import { isoUtcDateTime } from './dates';
 import { administrativeBodyTypeSchema, TIER_SCOPE_RULE, tierScopeSchema } from './administrativeBody';
+import { authorityTypeSchema } from './city';
 import type { Location } from '@/lib/search/types';
 import { jsonPageFields, MAX_LIST_LIMIT } from './listQuery';
 
@@ -30,12 +31,19 @@ export const MAX_SEARCH_QUERY_LENGTH = 1000;
  */
 export const MAX_EXTRACTION_QUERY_LENGTH = 300;
 
+/** The kinds of authority that a search keeps. An empty list is an error, not "no filter". */
+export const searchAuthorityTypesSchema = z.array(authorityTypeSchema).min(1);
+
 // Strict at every level: a key the API does not take is a 400. Stripped
 // silently, a filter under an old name (`adminBodyTypes`) or a point spelled
 // `lon` would widen the search and still answer 200.
 export const searchRequestSchema = z.strictObject({
     query: z.string().min(1).max(MAX_SEARCH_QUERY_LENGTH),
     cityIds: z.array(z.string()).optional(),
+    authorityTypes: searchAuthorityTypesSchema.optional()
+        .describe('Keep subjects of authorities of these kinds: municipality (δήμος) or region (περιφέρεια). '
+            + 'With `cityIds` also set, a city must be in the list and of one of the kinds. '
+            + 'A city that the query text names counts only when it is of one of the kinds'),
     personIds: z.array(z.string()).optional(),
     partyIds: z.array(z.string()).optional(),
     tier: tierScopeSchema.optional()

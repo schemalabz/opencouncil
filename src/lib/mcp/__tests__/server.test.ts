@@ -305,6 +305,18 @@ describe('administrative-body filtering', () => {
         expect(() => meta.search.inputSchema!.parse({ administrativeBodyTypes: ['κοινότητα'] })).toThrow();
     });
 
+    it('accepts the kinds of authority on search, and forwards them to the data layer', async () => {
+        const { meta, handlers } = advertised(USER);
+        const schema = meta.search.inputSchema!;
+
+        expect(schema.parse({ query: 'πάρκα', authorityTypes: ['region'] })).toMatchObject({ authorityTypes: ['region'] });
+        expect(() => schema.parse({ authorityTypes: ['περιφέρεια'] })).toThrow();
+        expect(() => schema.parse({ authorityTypes: [] })).toThrow();
+
+        await handlers.search({ query: 'πάρκα', page: 1, pageSize: 10, authorityTypes: ['region'] } as never, ctxFor(USER));
+        expect(data.mcpSearch).toHaveBeenCalledWith(expect.objectContaining({ authorityTypes: ['region'] }), USER);
+    });
+
     it('rejects an empty body filter on search rather than searching every body', () => {
         const schema = advertised(USER).meta.search.inputSchema!;
         expect(() => schema.parse({ administrativeBodyIds: [] })).toThrow();

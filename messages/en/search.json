@@ -8,7 +8,7 @@
     "welcomeBody": "Type to search council topics",
     "noResultsTitle": "No results found",
     "noResultsBody": "Try changing your search terms or filters",
-    "coverageNote": "Search covers the meetings within OpenCouncil's coverage period for each municipality. <link>Read more here</link>.",
+    "coverageNote": "Search covers the meetings within OpenCouncil's coverage period for each municipality or region. <link>Read more here</link>.",
     "resultsCount": "{count, plural, one {# result found} other {# results found}}",
     "previous": "Previous",
     "next": "Next",
@@ -21,6 +21,16 @@
     "filters": {
         "city": "City",
         "cityPlaceholder": "Select a city",
+        "authority": "Municipality or region",
+        "authorityPlaceholder": "Select a municipality or a region",
+        "cityGroup": {
+            "municipality": "Municipalities",
+            "region": "Regions"
+        },
+        "allOfKind": {
+            "municipality": "All municipalities",
+            "region": "All regions"
+        },
         "party": "Party",
         "partyPlaceholder": "Select a party",
         "person": "Person",

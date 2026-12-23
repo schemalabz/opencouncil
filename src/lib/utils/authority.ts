@@ -104,6 +104,14 @@ const OFFICIAL_NAME: Record<AuthorityType, { own: string; en: string }> = {
     region: { own: 'Περιφέρεια', en: 'Region of' },
 };
 
+/** The kinds of authority, in the order that a list shows them. */
+export const AUTHORITY_TYPES = Object.keys(OFFICIAL_NAME) as AuthorityType[];
+
+/** Narrow an unvalidated value — a URL parameter — to a kind of authority. */
+export function toAuthorityType(value: string | undefined): AuthorityType | undefined {
+    return AUTHORITY_TYPES.find(type => type === value);
+}
+
 /**
  * The official names that the city form proposes from the short name: "Δήμος
  * Χανιά", "Region of Thessalia". A proposal only: Greek puts the place in the

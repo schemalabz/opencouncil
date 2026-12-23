@@ -45,6 +45,27 @@ describe('search() Server Action location', () => {
     });
 });
 
+// The kinds go into an `includes` check on each city. A string there would
+// match by its letters, so only a list of known kinds passes.
+describe('search() Server Action authority kinds', () => {
+    it.each([['region'], [['prefecture']], [[]]])('rejects the kinds %j before the search runs', async (authorityTypes) => {
+        await expect(search({ query: 'πάρκα', authorityTypes } as never)).rejects.toThrow();
+        expect(mockAdmit).not.toHaveBeenCalled();
+    });
+
+    it('passes a list of known kinds to the search', async () => {
+        await search({ query: 'πάρκα', authorityTypes: ['region'] });
+
+        expect(searchInRealmMock.mock.calls[0][0].authorityTypes).toEqual(['region']);
+    });
+
+    it('searches with no kind filter when none is given', async () => {
+        await search({ query: 'πάρκα' });
+
+        expect(searchInRealmMock.mock.calls[0][0].authorityTypes).toBeUndefined();
+    });
+});
+
 // The id becomes the primary key of a SearchQuery row, and a browser can send anything.
 describe('search() Server Action search id', () => {
     it('passes a UUID on to the search', async () => {

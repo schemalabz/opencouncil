@@ -16,6 +16,7 @@ describe('hasActiveSearchFilters', () => {
 
     it.each([
         ['cityId', { cityId: 'athens' }],
+        ['authorityType', { authorityType: 'region' }],
         ['partyId', { partyId: 'p1' }],
         ['personId', { personId: 'x1' }],
         ['adminBodyType', { adminBodyType: 'committee' }],
@@ -24,6 +25,11 @@ describe('hasActiveSearchFilters', () => {
         ['dateFrom', { dateFrom: '2026-08-20' }],
     ])('is true when %s is set', (_field, filters) => {
         expect(hasActiveSearchFilters(filters)).toBe(true);
+    });
+
+    // The search reads a kind that is not one as no filter, so the button shows none.
+    it('is false when the kind is not a kind of authority', () => {
+        expect(hasActiveSearchFilters({ authorityType: 'prefecture' })).toBe(false);
     });
 });
 
@@ -107,6 +113,10 @@ describe('buildSearchHref', () => {
     it('carries the query and the filters that are set', () => {
         expect(buildSearchHref({ query: 'κατοικίδια', cityId: 'chania', topicIds: 't1,t2' }))
             .toBe('/search?query=%CE%BA%CE%B1%CF%84%CE%BF%CE%B9%CE%BA%CE%AF%CE%B4%CE%B9%CE%B1&cityId=chania&topicIds=t1%2Ct2');
+    });
+
+    it('carries the kind of authority', () => {
+        expect(buildSearchHref({ authorityType: 'region', topicIds: 't1' })).toBe('/search?authorityType=region&topicIds=t1');
     });
 
     it('leaves out what is not set', () => {

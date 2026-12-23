@@ -2,7 +2,7 @@ import { AdministrativeBodyType, AuthorityType } from '@prisma/client';
 import {
     authorityAllowsBodyType, authorityHasDocument, authorityKey, authorityMeetingKindNeedsReview,
     authorityRequiresMeetingBody, isRegion,
-    proposedOfficialName, proposedOfficialNameEn, REGION_BODY_TYPES,
+    proposedOfficialName, proposedOfficialNameEn, REGION_BODY_TYPES, AUTHORITY_TYPES, toAuthorityType,
 } from '../authority';
 
 describe('the kind of a local authority (#993)', () => {
@@ -20,6 +20,19 @@ describe('the kind of a local authority (#993)', () => {
 
     it.each(Object.values(AuthorityType))('picks the %s variant of a message', authorityType => {
         expect(authorityKey('introTitle', { authorityType })).toBe(`introTitle.${authorityType}`);
+    });
+
+    it('lists every kind, the municipality first', () => {
+        expect([...AUTHORITY_TYPES].sort()).toEqual(Object.values(AuthorityType).sort());
+        expect(AUTHORITY_TYPES[0]).toBe('municipality');
+    });
+
+    it.each(Object.values(AuthorityType))('reads the URL value %s as a kind', authorityType => {
+        expect(toAuthorityType(authorityType)).toBe(authorityType);
+    });
+
+    it.each([undefined, '', 'prefecture', 'toString'])('reads the URL value %p as no kind', value => {
+        expect(toAuthorityType(value)).toBeUndefined();
     });
 
     it.each(Object.values(AdministrativeBodyType))('lets a municipality have a %s', type => {

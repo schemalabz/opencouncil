@@ -9,6 +9,7 @@ import { cityProfileSchema, getCityToolInput } from './citySchemas';
 import { latitude, longitude } from '@/lib/zod-schemas/primitives';
 import { jsonPageFields } from '@/lib/zod-schemas/listQuery';
 import { TIER_SCOPE_RULE, tierScopeSchema } from '@/lib/zod-schemas/administrativeBody';
+import { authorityTypeSchema } from '@/lib/zod-schemas/city';
 import {
     mcpCreateHighlight,
     mcpFetch,
@@ -84,6 +85,8 @@ export function registerOpenCouncilServer(server: McpServer) {
             inputSchema: z.object({
                 query: z.string().optional().describe('Search query (Greek works best). Omit for a filter-only listing sorted by date'),
                 cityIds: z.array(z.string()).optional().describe('Restrict to these city IDs (see list_cities)'),
+                authorityTypes: z.array(authorityTypeSchema).min(1).optional()
+                    .describe('Restrict to authorities of these kinds: municipality (δήμος) or region (περιφέρεια). A region is its own authority with its own council: its subjects are not the subjects of the municipalities in its area. With cityIds also set, a city must match both'),
                 personIds: z.array(z.string()).optional().describe('Restrict to subjects a person spoke about'),
                 partyIds: z.array(z.string()).optional().describe('Restrict to subjects a party spoke about'),
                 administrativeBodyIds: z.array(z.string().min(1)).min(1).optional()

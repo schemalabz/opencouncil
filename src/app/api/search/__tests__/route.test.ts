@@ -36,6 +36,12 @@ describe('POST /api/search', () => {
         });
     });
 
+    it('passes the kinds of authority to the search', async () => {
+        await post({ query: 'πάρκα', authorityTypes: ['region'] });
+
+        expect(mockSearch.mock.calls[0][0]).toMatchObject({ authorityTypes: ['region'] });
+    });
+
     // Regression: the API's `location` once reached a search field of another
     // name, so the filter was validated and then ignored. The two now share
     // one name and one unit, and the route passes the filter through.

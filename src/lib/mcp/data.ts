@@ -1,5 +1,5 @@
 import prisma from '@/lib/db/prisma';
-import { Prisma, DiscussionStatus, type Realm, type AdministrativeBodyType, type CouncilMeeting, type MeetingFormat, type MeetingScheduleStatus } from '@prisma/client';
+import { Prisma, DiscussionStatus, type Realm, type AdministrativeBodyType, type AuthorityType, type CouncilMeeting, type MeetingFormat, type MeetingScheduleStatus } from '@prisma/client';
 import { noRecordingReason, takesPlace } from '@/lib/meetingLifecycleRules';
 import { stageSignalsFromPreview } from '@/lib/meetingStage';
 import { searchInRealm } from '@/lib/search/core';
@@ -988,6 +988,7 @@ export async function mcpSearch(
     args: {
         query?: string;
         cityIds?: string[];
+        authorityTypes?: AuthorityType[];
         personIds?: string[];
         partyIds?: string[];
         tier?: TierScope;
@@ -1026,6 +1027,7 @@ export async function mcpSearch(
     const response = await searchInRealm({
         query,
         cityIds: args.cityIds,
+        authorityTypes: args.authorityTypes,
         personIds: args.personIds,
         partyIds: args.partyIds,
         tier: args.tier,
