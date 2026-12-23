@@ -929,6 +929,60 @@ describe('getSpeakerLabels', () => {
   });
 });
 
+describe('getSpeakerLabels in the minutes of a committee (#1153)', () => {
+  const COMMITTEE = { id: 'committee-1', type: 'committee' as const };
+  const COUNCIL = { id: 'council-1', type: 'council' as const };
+  const party = makeParty();
+  const partyRole = (isHead: boolean) => makeRole({ id: 'party-role', partyId: party.id, party, isHead });
+  const councilSeat = makeRole({ id: 'council-seat', administrativeBodyId: COUNCIL.id, administrativeBody: { type: 'council', tier: 'primary' } });
+  const committeeSeat = (overrides: Partial<TestRole> = {}) => makeRole({ id: 'committee-seat', administrativeBodyId: COMMITTEE.id, ...overrides });
+  const vicePresident = committeeSeat({ name: 'Αντιπρόεδρος' });
+  const inCommittee = (roles: TestRole[]) => getSpeakerLabels(roles, roleT, meetingDate, COMMITTEE);
+
+  it('prints the party name only for a member who leads a party', () => {
+    expect(inCommittee([councilSeat, committeeSeat(), partyRole(true)])).toEqual({ party: 'TP', partyLabel: 'TP', role: null });
+  });
+
+  it('prints the stored title of the vice-president after the party, whether or not the member leads a party', () => {
+    expect(inCommittee([councilSeat, vicePresident, partyRole(true)])).toEqual({ party: 'TP', partyLabel: 'TP', role: 'Αντιπρόεδρος' });
+    expect(inCommittee([councilSeat, vicePresident, partyRole(false)])).toEqual({ party: 'TP', partyLabel: 'TP', role: 'Αντιπρόεδρος' });
+  });
+
+  it('keeps the title of the president of the committee', () => {
+    expect(inCommittee([councilSeat, committeeSeat({ isHead: true }), partyRole(true)])).toEqual({ party: 'TP', partyLabel: 'TP', role: 'Πρόεδρος' });
+  });
+
+  it('keeps the city office of a deputy mayor who is the vice-president', () => {
+    const deputyMayor = makeRole({ id: 'city-role', cityId: 'city-1', name: 'Αντιδήμαρχος Οικονομικών' });
+    expect(inCommittee([vicePresident, deputyMayor, partyRole(false)])).toEqual({ party: 'TP', partyLabel: 'TP', role: 'Αντιδήμαρχος' });
+  });
+
+  it('does not print «Αναπληρωματικό Μέλος» as an office', () => {
+    const substitute = committeeSeat({ name: 'Αναπληρωματικό Μέλος' });
+    expect(inCommittee([substitute, councilSeat, partyRole(true)])).toEqual({ party: 'TP', partyLabel: 'TP', role: null });
+    // Without a party the seat came first and its title printed.
+    expect(inCommittee([substitute, councilSeat]).role).toBe('Ανεξάρτητος Δημοτικός Σύμβουλος');
+    // One roster writes the title with a small letter.
+    expect(inCommittee([committeeSeat({ name: 'Αναπληρωματικό μέλος' }), partyRole(false)]).role).toBeNull();
+  });
+
+  it('prints a title only in the minutes of the committee that the title belongs to, and only while the seat is active', () => {
+    const otherCommittee = makeRole({ id: 'other-seat', administrativeBodyId: 'committee-2', name: 'Αντιπρόεδρος' });
+    expect(inCommittee([otherCommittee, committeeSeat(), partyRole(false)]).role).toBeNull();
+    const ended = committeeSeat({ name: 'Αντιπρόεδρος', endDate: new Date('2025-01-01') });
+    expect(inCommittee([ended, partyRole(false)]).role).toBeNull();
+  });
+
+  it('keeps «Επικεφαλής», and prints no committee title, in the minutes of every other body and in a document with no body', () => {
+    const roles = [councilSeat, vicePresident, partyRole(true)];
+    const unchanged = { party: 'TP', partyLabel: 'TP, Επικεφαλής', role: null };
+    expect(getSpeakerLabels(roles, roleT, meetingDate, COUNCIL)).toEqual(unchanged);
+    expect(getSpeakerLabels(roles, roleT, meetingDate, { id: 'community-1', type: 'community' })).toEqual(unchanged);
+    expect(getSpeakerLabels(roles, roleT, meetingDate, null)).toEqual(unchanged);
+    expect(getSpeakerLabels(roles, roleT, meetingDate)).toEqual(unchanged);
+  });
+});
+
 describe('getRoleKind', () => {
   it('names what a role is attached to', () => {
     expect(getRoleKind({ partyId: 'p', cityId: 'c' })).toBe('party');

@@ -40,7 +40,7 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 
 import { getMinutesData } from '@/lib/minutes/getMinutesData';
-import { buildRollCall } from '@/lib/minutes/builders';
+import { buildRollCall, formatRollCallMemberLabel } from '@/lib/minutes/builders';
 import { MinutesCrossSubjectEntry } from '@/lib/minutes/types';
 import type { DecisionReading } from '@/lib/db/decisionFacts';
 
@@ -343,6 +343,91 @@ describe('getMinutesData — a mayor who is a member of the committee', () => {
         // A page that names no one, and a subject with no page, fall back to the meeting's.
         expect(printedNameAt('s2')).toBe('Πετσέλης Χρήστος');
         expect(printedNameAt('s4')).toBe('Πετσέλης Χρήστος');
+    });
+});
+
+describe('getMinutesData — the labels of a member in the minutes of a committee (#1153)', () => {
+    const COMMITTEE = { id: 'committee', name: 'Δημοτική Επιτροπή', type: 'committee' };
+    const COUNCIL = { id: 'council', name: 'Δημοτικό Συμβούλιο', type: 'council' };
+    const PARTY = { id: 'party', name: 'Νέα Πορεία', name_short: 'ΝΠ' };
+    const role = (o: { name?: string; isHead?: boolean; cityId?: string; party?: boolean; body?: typeof COMMITTEE }) => ({
+        id: `r-${Math.random()}`, name: o.name ?? null, isHead: o.isHead ?? false, cityId: o.cityId ?? null,
+        partyId: o.party ? PARTY.id : null, party: o.party ? PARTY : null,
+        administrativeBodyId: o.body?.id ?? null, administrativeBody: o.body ? { type: o.body.type, tier: 'primary' } : null,
+        startDate: null, endDate: null,
+    });
+    const PEOPLE = [
+        { id: 'leader', name: 'Άννα Αλφα', roles: [role({ body: COUNCIL }), role({ body: COMMITTEE }), role({ party: true, isHead: true })] },
+        { id: 'viceLeader', name: 'Βασίλης Βήτας', roles: [role({ body: COMMITTEE, name: 'Αντιπρόεδρος' }), role({ party: true, isHead: true })] },
+        { id: 'vice', name: 'Γιώργος Γάμας', roles: [role({ body: COMMITTEE, name: 'Αντιπρόεδρος' }), role({ party: true })] },
+        { id: 'deputyMayor', name: 'Δήμητρα Δέλτα', roles: [role({ body: COMMITTEE, name: 'Αντιπρόεδρος' }), role({ cityId: CITY_ID, name: 'Αντιδήμαρχος Οικονομικών' }), role({ party: true })] },
+        { id: 'substituteLeader', name: 'Ελένη Έψιλον', roles: [role({ body: COMMITTEE, name: 'Αναπληρωματικό Μέλος' }), role({ party: true, isHead: true })] },
+        { id: 'substituteSmall', name: 'Ζωή Ζήτα', roles: [role({ body: COMMITTEE, name: 'Αναπληρωματικό μέλος' }), role({ party: true })] },
+    ].map(p => ({ ...p, name_short: p.name }));
+    const meetingOf = (administrativeBody: typeof COMMITTEE) =>
+        ({ id: MEETING_ID, cityId: CITY_ID, name: 'Συνεδρίαση', dateTime: new Date('2026-07-21T11:00:00Z'), administrativeBody });
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockGetCouncilMeetingDirect.mockResolvedValue(meetingOf(COMMITTEE));
+        mockGetCity.mockResolvedValue({ name: 'Άργος', name_municipality: 'Δήμος Άργους', timezone: 'Europe/Athens', logoImage: null, realm: 'greece', language: 'el', authorityType: 'municipality' });
+        mockGetSubjectsForMeeting.mockResolvedValue([subjectRow({ id: 's1', name: 'Ένα', agendaItemTitle: null, agendaItemIndex: 1 })]);
+        // One speech of each person, in the order of PEOPLE.
+        mockUtteranceFindMany.mockResolvedValue(PEOPLE.map((p, i) => ({
+            ...utterance({ id: `u${i}`, start: i * 10, end: i * 10 + 5, subjectId: 's1' }),
+            speakerSegment: { speakerTag: { label: 'Ομιλητής', personId: p.id } },
+        })));
+        mockGetPeopleOfCityForContent.mockResolvedValue(PEOPLE);
+        mockGetMeetingAttendance.mockResolvedValue(PEOPLE.map(p => ({
+            personId: p.id, status: p.id === 'vice' ? 'ABSENT' : 'PRESENT', person: { name: p.name },
+        })));
+    });
+
+    afterEach(() => {
+        mockGetPeopleOfCityForContent.mockResolvedValue([]);
+        mockGetMeetingAttendance.mockResolvedValue([]);
+    });
+
+    /** What the minutes print before each speech: the party label, then the office. */
+    const speechLabels = (data: Awaited<ReturnType<typeof getMinutesData>>) => Object.fromEntries(
+        data.subjects[0].transcriptEntries.flatMap(e => e.type === 'speaker' ? [[e.speakerName, [e.partyLabel, e.role]]] : []));
+
+    it('prints the party name only, the title «Αντιπρόεδρος» after it, and the city office before the title of the committee', async () => {
+        const data = await getMinutesData(CITY_ID, MEETING_ID);
+        expect(speechLabels(data)).toEqual({
+            'Άννα Αλφα': ['ΝΠ', null],
+            'Βασίλης Βήτας': ['ΝΠ', 'Αντιπρόεδρος'],
+            'Γιώργος Γάμας': ['ΝΠ', 'Αντιπρόεδρος'],
+            'Δήμητρα Δέλτα': ['ΝΠ', 'Αντιδήμαρχος'],
+            'Ελένη Έψιλον': ['ΝΠ', null],
+            'Ζωή Ζήτα': ['ΝΠ', null],
+        });
+    });
+
+    it('prints «Επικεφαλής» next to no member, in the speeches and in the attendance', async () => {
+        const data = await getMinutesData(CITY_ID, MEETING_ID);
+        const rollCall = buildRollCall(data.councilComposition!, new Set(data.absentMembers!.map(m => m.personId)), COMMITTEE.type);
+        const attendanceLabels = [...rollCall.present, ...rollCall.absent].map(formatRollCallMemberLabel);
+        expect(attendanceLabels).toEqual(expect.arrayContaining(['ΝΠ', 'αναπλ. μέλος, ΝΠ']));
+        expect(JSON.stringify(data)).not.toContain('Επικεφαλής');
+    });
+
+    it('counts a seat as the seat of a substitute whatever the capital letters of its title', async () => {
+        const data = await getMinutesData(CITY_ID, MEETING_ID);
+        expect(data.councilComposition!.substituteMembers.map(m => m.personId).sort()).toEqual(['substituteLeader', 'substituteSmall']);
+    });
+
+    it('keeps «Επικεφαλής», and prints no title of a committee, in the minutes of a council', async () => {
+        mockGetCouncilMeetingDirect.mockResolvedValue(meetingOf(COUNCIL));
+        const data = await getMinutesData(CITY_ID, MEETING_ID);
+        expect(speechLabels(data)).toMatchObject({
+            'Άννα Αλφα': ['ΝΠ, Επικεφαλής', null],
+            'Βασίλης Βήτας': ['ΝΠ, Επικεφαλής', null],
+            'Γιώργος Γάμας': ['ΝΠ', null],
+            'Δήμητρα Δέλτα': ['ΝΠ', 'Αντιδήμαρχος'],
+            'Ελένη Έψιλον': ['ΝΠ, Επικεφαλής', null],
+        });
+        expect(data.councilComposition!.members.find(m => m.personId === 'leader')!.partyLabel).toBe('ΝΠ, Επικεφαλής');
     });
 });
 

@@ -5,7 +5,7 @@ export interface MinutesMember {
     name: string;
     /** The party's short name; the lists group substitutes by it. */
     party: string | null;
-    /** What the minutes print for the party, «ΝΔ, Επικεφαλής» for its head (getSpeakerLabels). */
+    /** What the minutes print for the party: «ΝΔ, Επικεφαλής» for its head, and «ΝΔ» alone in the minutes of a committee (getSpeakerLabels). */
     partyLabel: string | null;
 }
 
@@ -173,7 +173,7 @@ export interface MinutesSpeakerEntry {
     type: 'speaker';
     speakerName: string;
     party: string | null;
-    /** What the minutes print for the party, «ΝΔ, Επικεφαλής» for its head (getSpeakerLabels). */
+    /** What the minutes print for the party: «ΝΔ, Επικεφαλής» for its head, and «ΝΔ» alone in the minutes of a committee (getSpeakerLabels). */
     partyLabel: string | null;
     role: string | null;
     text: string;

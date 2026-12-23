@@ -81,6 +81,18 @@ describe('transcript speaker line', () => {
         expect(xml).not.toContain('null');
     });
 
+    // #1153 changes the minutes of a committee only. The transcript document keeps the label.
+    it('keeps «Επικεφαλής» for a party leader who is a member of a committee', async () => {
+        const party = { id: 'party-1', name: 'Δημοτική Κίνηση', name_short: 'ΔΚ' };
+        const xml = await documentXml(makeData([
+            councilRole({ id: 'role-committee', administrativeBodyId: 'committee', administrativeBody: { type: 'committee' }, name: 'Αντιπρόεδρος' }),
+            councilRole({ id: 'role-party', administrativeBodyId: null, administrativeBody: null, partyId: party.id, party, isHead: true }),
+        ]));
+
+        expect(xml).toContain('(ΔΚ, Επικεφαλής)');
+        expect(xml).not.toContain('Αντιπρόεδρος');
+    });
+
     it('titles a president whose head role has no name', async () => {
         const party = { id: 'party-1', name: 'Νέα Πορεία', name_short: 'ΝΠ' };
         const xml = await documentXml(makeData([
