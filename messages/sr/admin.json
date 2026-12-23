@@ -16,7 +16,7 @@
         "addCity": "Додај град",
         "editCity": {
             "municipality": "Измени град",
-            "region": "Измени град"
+            "region": "Измени регион"
         },
         "searchPlaceholder": "Претражите градове...",
         "noCities": "Нису пронађени градови",
@@ -477,7 +477,7 @@
             "malformed": "са погрешно подешеном јединицом: {error}",
             "noOrg": {
                 "municipality": "Овај град нема ID организације на платформи Diavgeia — преузимање није могуће",
-                "region": "Овај град нема ID организације на платформи Diavgeia — преузимање није могуће"
+                "region": "Овај регион нема ID организације на платформи Diavgeia — преузимање није могуће"
             },
             "org": "у организацији {org}",
             "orgWide": "без подешене јединице",
@@ -554,22 +554,22 @@
         "presencePresentList": "Присутни ({n})",
         "presenceMayor": {
             "municipality": "Градоначелник:",
-            "region": "Градоначелник:"
+            "region": "Гувернер региона:"
         },
         "presencePresident": "Председник:",
         "presenceAbsentMark": "{gender, select, female {одсутна} other {одсутан}}",
         "presenceMayorSuffix": {
             "municipality": "(градоначелник)",
-            "region": "(градоначелник)"
+            "region": "(гувернер региона)"
         },
         "presenceSubstituteMark": "заменик члана",
         "presenceChairInAbsence": {
             "municipality": "због одсуства {gender, select, female {председнице} other {председника}}{mayor, select, yes {{gender, select, female {, градоначелнице} other {, градоначелника}}} other {}} {name}",
-            "region": "због одсуства {gender, select, female {председнице} other {председника}}{mayor, select, yes {{gender, select, female {, градоначелнице} other {, градоначелника}}} other {}} {name}"
+            "region": "због одсуства {gender, select, female {председнице} other {председника}}{mayor, select, yes {{gender, select, female {, гувернерке региона} other {, гувернера региона}}} other {}} {name}"
         },
         "presenceChairMark": {
             "municipality": "{gender, select, female {председница} other {председник}}{mayor, select, yes {{gender, select, female {, градоначелница} other {, градоначелник}}} other {}}",
-            "region": "{gender, select, female {председница} other {председник}}{mayor, select, yes {{gender, select, female {, градоначелница} other {, градоначелник}}} other {}}"
+            "region": "{gender, select, female {председница} other {председник}}{mayor, select, yes {{gender, select, female {, гувернерка региона} other {, гувернер региона}}} other {}}"
         },
         "presenceMembersHeadline": "{present} присутних чланова",
         "presenceMembersAbsentInline": "Одсутни чланови ({n}):",

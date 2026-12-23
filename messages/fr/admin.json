@@ -16,7 +16,7 @@
     "addCity": "Ajouter une commune",
     "editCity": {
       "municipality": "Modifier la commune",
-      "region": "Modifier la commune"
+      "region": "Modifier la région"
     },
     "searchPlaceholder": "Rechercher des communes...",
     "noCities": "Aucune commune trouvée",
@@ -477,7 +477,7 @@
       "malformed": "avec une unité mal configurée : {error}",
       "noOrg": {
         "municipality": "Cette municipalité n'a pas d'ID d'organisation Diavgeia — l'interrogation est impossible",
-        "region": "Cette municipalité n'a pas d'ID d'organisation Diavgeia — l'interrogation est impossible"
+        "region": "Cette région n'a pas d'ID d'organisation Diavgeia — l'interrogation est impossible"
       },
       "org": "dans l'organisation {org}",
       "orgWide": "sans unité configurée",
@@ -556,22 +556,22 @@
     "presencePresentList": "Présents ({n})",
     "presenceMayor": {
       "municipality": "Maire :",
-      "region": "Maire :"
+      "region": "Gouverneur régional :"
     },
     "presencePresident": "Président :",
     "presenceAbsentMark": "{gender, select, female {absente} other {absent}}",
     "presenceMayorSuffix": {
       "municipality": "(maire)",
-      "region": "(maire)"
+      "region": "(gouverneur régional)"
     },
     "presenceSubstituteMark": "membre suppléant",
     "presenceChairInAbsence": {
       "municipality": "en l'absence {gender, select, female {de la présidente} other {du président}}{mayor, select, yes {, maire} other {}}, {name}",
-      "region": "en l'absence {gender, select, female {de la présidente} other {du président}}{mayor, select, yes {, maire} other {}}, {name}"
+      "region": "en l'absence {gender, select, female {de la présidente} other {du président}}{mayor, select, yes {, {gender, select, female {gouverneure régionale} other {gouverneur régional}}} other {}}, {name}"
     },
     "presenceChairMark": {
       "municipality": "{gender, select, female {présidente} other {président}}{mayor, select, yes {, maire} other {}}",
-      "region": "{gender, select, female {présidente} other {président}}{mayor, select, yes {, maire} other {}}"
+      "region": "{gender, select, female {présidente} other {président}}{mayor, select, yes {, {gender, select, female {gouverneure régionale} other {gouverneur régional}}} other {}}"
     },
     "presenceMembersHeadline": "{present} membres présents",
     "presenceMembersAbsentInline": "Membres absents ({n}) :",

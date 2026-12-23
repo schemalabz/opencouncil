@@ -17,11 +17,11 @@
   "aboutTitle": "À propos",
   "aboutPrimary": {
     "municipality": "{type} de la commune. Ses séances apparaissent sur les pages de la commune avec les autres organes.",
-    "region": "{type} de la commune. Ses séances apparaissent sur les pages de la commune avec les autres organes."
+    "region": "{type} de la région. Ses séances apparaissent sur les pages de la région avec les autres organes."
   },
   "aboutSecondary": {
     "municipality": "{type}. L'organe publie lui-même ses séances ici. Elles restent séparées du conseil municipal sur les pages de la commune.",
-    "region": "{type}. L'organe publie lui-même ses séances ici. Elles restent séparées du conseil municipal sur les pages de la commune."
+    "region": "{type}. L'organe publie lui-même ses séances ici. Elles restent séparées du conseil régional sur les pages de la région."
   },
   "contactsTitle": "Coordonnées",
   "contactsIntro": "La chaîne qui diffuse les séances et les documents que la plateforme envoie par e-mail.",
@@ -47,7 +47,7 @@
   "removeFailed": "Retrait impossible",
   "lastAdmin": {
     "municipality": "Seul un administrateur de la commune peut retirer le dernier administrateur.",
-    "region": "Seul un administrateur de la commune peut retirer le dernier administrateur."
+    "region": "Seul un administrateur de la région peut retirer le dernier administrateur."
   },
   "importMembers": "Importer une liste",
   "importIntro": "Collez la liste des membres telle que la décision l’écrit. Une personne par ligne, avec son titre s’il y en a un.",

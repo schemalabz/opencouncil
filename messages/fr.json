@@ -35,7 +35,7 @@
     "filter": "Filtre : {label}",
     "municipalityMap": {
       "municipality": "Carte de la commune",
-      "region": "Carte de la commune"
+      "region": "Carte de la région"
     },
     "webglNotSupported": "La carte interactive n'est pas disponible",
     "webglFallbackMessage": "Votre navigateur ne prend pas en charge WebGL, qui est nécessaire pour la carte interactive. Vous consultez une version statique de la carte.",
@@ -43,11 +43,11 @@
     "meetingNavigation": "Navigation dans la séance",
     "searchAddressInMunicipality": {
       "municipality": "Rechercher une adresse dans {cityName}",
-      "region": "Rechercher une adresse dans {cityName}"
+      "region": "Rechercher une adresse dans la région {cityName}"
     },
     "searchAddressPlaceholder": {
       "municipality": "Rechercher une adresse dans {cityName}…",
-      "region": "Rechercher une adresse dans {cityName}…"
+      "region": "Rechercher une adresse dans la région {cityName}…"
     },
     "selectedLocationsCount": "Emplacements sélectionnés ({count})",
     "remove": "Supprimer",
@@ -57,7 +57,7 @@
     "locationLabel": "Emplacement {index}",
     "locationSearchNoResults": {
       "municipality": "Aucun résultat trouvé pour « {query} » dans {cityName}",
-      "region": "Aucun résultat trouvé pour « {query} » dans {cityName}"
+      "region": "Aucun résultat trouvé pour « {query} » dans la région {cityName}"
     },
     "locationSearchUnavailable": "Le service de recherche d'emplacements est actuellement indisponible. Veuillez réessayer plus tard.",
     "locationSearchLimitExceeded": "La limite de recherches a été dépassée. Veuillez réessayer plus tard.",
@@ -72,10 +72,10 @@
     "adminBodyType_committee": "Commission municipale",
     "adminBodyType_community": "Communautés",
     "adminBodyType_youthCouncil": "Conseil municipal des jeunes",
-    "regionBodyType_council": "Conseil municipal",
-    "regionBodyType_committee": "Commission municipale",
-    "regionBodyTypeOne_council": "Conseil municipal",
-    "regionBodyTypeOne_committee": "Commission municipale",
+    "regionBodyType_council": "Conseil régional",
+    "regionBodyType_committee": "Commissions",
+    "regionBodyTypeOne_council": "Conseil régional",
+    "regionBodyTypeOne_committee": "Commission",
     "showYouthCouncils": "Conseils des jeunes",
     "allPeople": "Tous",
     "allBodies": "Tous",
@@ -119,14 +119,14 @@
     "notificationsBreadcrumb": "Notifications",
     "petitionBreadcrumb": {
       "municipality": "Soutenez votre commune",
-      "region": "Soutenez votre commune"
+      "region": "Soutenez votre région"
     },
     "explain": "Guide des collectivités locales",
     "explainShort": "Guide",
     "canEditHint": "Ce que vous changez est publié aussitôt.",
     "canEditAuthority": {
       "municipality": "Vous pouvez modifier {qualifier}",
-      "region": "Vous pouvez modifier {qualifier}"
+      "region": "Vous pouvez modifier la région {qualifier}"
     }
   },
   "Footer": {
@@ -185,7 +185,7 @@
     "boundary": "Limites",
     "boundaryDescription": {
       "municipality": "Les limites géographiques de la commune, utilisées pour la carte et les fonctionnalités de localisation. Collez du GeoJSON pour les remplacer — une géométrie Polygon/MultiPolygon, une Feature ou une FeatureCollection complète (p. ex. depuis geojson.io ou un export OSM).",
-      "region": "Les limites géographiques de la commune, utilisées pour la carte et les fonctionnalités de localisation. Collez du GeoJSON pour les remplacer — une géométrie Polygon/MultiPolygon, une Feature ou une FeatureCollection complète (p. ex. depuis geojson.io ou un export OSM)."
+      "region": "Les limites géographiques de la région, utilisées pour la carte et les fonctionnalités de localisation. Collez du GeoJSON pour les remplacer — une géométrie Polygon/MultiPolygon, une Feature ou une FeatureCollection complète (p. ex. depuis geojson.io ou un export OSM)."
     },
     "boundaryPlaceholder": "Collez ici le GeoJSON des limites…",
     "boundaryShowingStored": "Affichage des limites actuellement enregistrées.",
@@ -199,19 +199,19 @@
     "cityNameEnDescription": "Saisissez le nom de la ville en anglais.",
     "cityMunicipalityPlaceholder": {
       "municipality": "Nom de la commune",
-      "region": "Nom de la commune"
+      "region": "Nom de la région"
     },
     "cityMunicipalityDescription": {
       "municipality": "Saisissez le nom de la commune.",
-      "region": "Saisissez le nom de la commune."
+      "region": "Saisissez le nom de la région."
     },
     "cityMunicipalityEnPlaceholder": {
       "municipality": "Nom de la commune (anglais)",
-      "region": "Nom de la commune (anglais)"
+      "region": "Nom de la région (anglais)"
     },
     "cityMunicipalityEnDescription": {
       "municipality": "Saisissez le nom de la commune en anglais.",
-      "region": "Saisissez le nom de la commune en anglais."
+      "region": "Saisissez le nom de la région en anglais."
     },
     "authorityType": "Type d'autorité",
     "selectAuthorityType": "Sélectionnez le type d'autorité",
@@ -220,7 +220,7 @@
     "selectRealm": "Sélectionnez le groupe",
     "realmDescription": {
       "municipality": "Le groupe/locataire auquel appartient cette commune.",
-      "region": "Le groupe/locataire auquel appartient cette commune."
+      "region": "Le groupe/locataire auquel appartient cette région."
     },
     "language": "Langue",
     "selectLanguage": "Sélectionnez la langue",
@@ -273,14 +273,14 @@
     },
     "sectionIdentity": {
       "municipality": "Informations sur la commune",
-      "region": "Informations sur la commune"
+      "region": "Informations sur la région"
     },
     "sectionIdentityHint": "Nom, type de collectivité et logo",
     "sectionSettings": "Paramètres",
     "sectionSettingsHint": "Adresse, fuseau horaire, notifications, consultations, Diavgeia",
     "administrativeBodiesHint": {
       "municipality": "Conseil, commissions et communes déléguées",
-      "region": "Conseil, commissions et communes déléguées"
+      "region": "Conseil régional et commissions"
     },
     "adminSettingsHint": "Statut, autorisations, pays et langue"
   },
@@ -310,7 +310,7 @@
     "filterByAdminBody": "Filtrer par organe administratif",
     "citySections": {
       "municipality": "Sections de la commune",
-      "region": "Sections de la commune"
+      "region": "Sections de la région"
     },
     "openConsultations": "{count, plural, one {# consultation ouverte} other {# consultations ouvertes}}",
     "widget": "Widget",
@@ -430,7 +430,7 @@
     "urgentDescription": "La convocation réunit la séance en urgence. Une séance de tout type peut être extraordinaire.",
     "councilOnly": {
       "municipality": "conseil uniquement",
-      "region": "conseil uniquement"
+      "region": "conseil régional uniquement"
     },
     "scheduleStatus": "Statut",
     "scheduleStatusOptions": {
@@ -442,7 +442,7 @@
     "scheduleStatusReason": "Motif",
     "scheduleStatusReasonPlaceholder": {
       "municipality": "Tel que publié par la commune",
-      "region": "Tel que publié par la commune"
+      "region": "Tel que publié par la région"
     },
     "postponedFrom": "Nouvelle séance d’une séance reportée",
     "postponedFromNone": "Aucune",
@@ -450,7 +450,7 @@
     "sessionNumber": "Numéro de séance",
     "sessionNumberDescription": {
       "municipality": "Tel que la commune l’imprime. Une séance annulée garde son numéro, et la nouvelle séance après un report prend le même.",
-      "region": "Tel que la commune l’imprime. Une séance annulée garde son numéro, et la nouvelle séance après un report prend le même."
+      "region": "Tel que la région l’imprime. Une séance annulée garde son numéro, et la nouvelle séance après un report prend le même."
     },
     "format": "Format",
     "formatOptions": {
@@ -612,7 +612,7 @@
     "partyLeader": "Chef de groupe",
     "formerMembers": "Anciens membres",
     "mayor": "Maire",
-    "regionalGovernor": "Maire",
+    "regionalGovernor": "Gouverneur régional",
     "president": "Président(e)",
     "member": "Membre",
     "partyLeaderShort": "Chef",
@@ -641,7 +641,7 @@
     "tryDifferentFilter": "Essayez de modifier les filtres",
     "breadcrumbHome": "Accueil",
     "independentCouncilMember": "Conseiller municipal indépendant",
-    "independentRegionalCouncilMember": "Conseiller municipal indépendant",
+    "independentRegionalCouncilMember": "Conseiller régional indépendant",
     "biography": "Biographie",
     "moreRoles": "+{count} autres",
     "present": "aujourd’hui",
@@ -749,7 +749,7 @@
     "types": {
       "city": {
         "municipality": "Ville",
-        "region": "Ville"
+        "region": "Région"
       },
       "party": "Groupe",
       "administrativeBody": "Organe administratif"
@@ -771,7 +771,7 @@
     "confirmDelete": "Êtes-vous sûr de vouloir supprimer ce rôle ?",
     "cityRole": {
       "municipality": "Conseiller municipal",
-      "region": "Conseiller municipal"
+      "region": "Conseiller régional"
     },
     "head": "Responsable",
     "from": "de",
@@ -1068,7 +1068,7 @@
     "place": "Salle des séances",
     "placePlaceholder": {
       "municipality": "p. ex. Salle du conseil, Hôtel de ville",
-      "region": "p. ex. Salle du conseil, Hôtel de ville"
+      "region": "p. ex. Salle du conseil régional, bâtiment de la Région"
     },
     "placeDescription": "Là où l’organe siège en règle générale. La page de chaque séance en présentiel l’affiche, sauf si la séance a son propre lieu.",
     "notificationBehavior": "Comportement des notifications",
@@ -1132,7 +1132,7 @@
     "title": "Ordre d'élection",
     "description": {
       "municipality": "Glissez-déposez les membres pour définir l'ordre d'élection au conseil municipal. Cet ordre est utilisé dans les comptes rendus officiels.",
-      "region": "Glissez-déposez les membres pour définir l'ordre d'élection au conseil municipal. Cet ordre est utilisé dans les comptes rendus officiels."
+      "region": "Glissez-déposez les membres pour définir l'ordre d'élection au conseil régional. Cet ordre est utilisé dans les comptes rendus officiels."
     },
     "currentOrder": "Ordre actuel : {order}",
     "save": "Enregistrer l'ordre",
@@ -1204,12 +1204,12 @@
     "relatedSubjects": "Sujets liés",
     "relatedOtherCities": {
       "municipality": "Autres communes",
-      "region": "Autres communes"
+      "region": "Ailleurs"
     },
     "relatedSeeMore": "Voir plus dans la recherche",
     "relatedSameCity": {
       "municipality": "Dans la même commune, au fil du temps",
-      "region": "Dans la même commune, au fil du temps"
+      "region": "Dans la même région, au fil du temps"
     },
     "relatedCurrent": "Ce sujet",
     "relatedRecurring": "Sujets similaires dans les six mois",

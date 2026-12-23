@@ -21,7 +21,7 @@
   "person": {
     "council": {
       "municipality": "Conseil municipal",
-      "region": "Conseil municipal"
+      "region": "Conseil régional"
     },
     "recent": "Interventions récentes"
   },
@@ -32,7 +32,7 @@
   "people": {
     "title": {
       "municipality": "Conseillers municipaux",
-      "region": "Conseillers municipaux"
+      "region": "Conseillers régionaux"
     }
   },
   "subject": {

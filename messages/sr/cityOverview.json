@@ -30,7 +30,7 @@
   "noMeetingsForScope": "Још нема седница овог тела.",
   "councilEyebrow": {
     "municipality": "Скупштина",
-    "region": "Скупштина"
+    "region": "Регионална скупштина"
   },
   "councilTitle": "Одборничке групе и људи",
   "allParties": "Све групе",
@@ -38,11 +38,11 @@
   "peopleEyebrow": "{count, plural, one {# члан} few {# члана} other {# чланова}}",
   "seatsInCouncil": {
     "municipality": "{count, plural, one {место у скупштини} few {места у скупштини} other {места у скупштини}}",
-    "region": "{count, plural, one {место у скупштини} few {места у скупштини} other {места у скупштини}}"
+    "region": "{count, plural, one {место у регионалној скупштини} few {места у регионалној скупштини} other {места у регионалној скупштини}}"
   },
   "inCommittees": {
     "municipality": "{count} у одбору",
-    "region": "{count} у одбору"
+    "region": "{count} у одборима"
   },
   "governingParty": {
     "municipality": "Владајућа група",
@@ -72,7 +72,7 @@
   "changePreferences": "Промени подешавања",
   "allMyCities": {
     "municipality": "Сви моји градови",
-    "region": "Сви моји градови"
+    "region": "Сва моја обавештења"
   },
   "notisMsg1": "Трг у твом крају се мења: високо дрвеће, вода, земља уместо бетона. Пројекат је синоћ усвојен једногласно.",
   "notisMsg2": "Хоће ли бити игралишта?",
@@ -91,7 +91,7 @@
   "notisExampleLabel": "пример",
   "scopeCommittee": {
     "municipality": "Одбор",
-    "region": "Одбор"
+    "region": "Одбори"
   },
   "scopeCommunity": "МЗ",
   "scopeYouthCouncil": "СМ",
@@ -105,11 +105,11 @@
   "subscribedSummary": "Пријављени сте на обавештења",
   "scopeCouncilFull": {
     "municipality": "Градска скупштина",
-    "region": "Градска скупштина"
+    "region": "Регионална скупштина"
   },
   "scopeCommitteeFull": {
     "municipality": "Градски одбор",
-    "region": "Градски одбор"
+    "region": "Одбори"
   },
   "scopeCommunityFull": "Месне заједнице",
   "scopeYouthCouncilFull": "Савет младих",

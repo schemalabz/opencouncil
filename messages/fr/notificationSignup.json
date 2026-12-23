@@ -7,7 +7,7 @@
   "pickerTitle": "Sachez ce qui se passe dans votre commune",
   "introTitle": {
     "municipality": "Sachez ce qui se passe à {qualifier}",
-    "region": "Sachez ce qui se passe en {qualifier}"
+    "region": "Sachez ce qui se passe dans la région {qualifier}"
   },
   "lead": "Notis suit les conseils municipaux et les commissions, et vous prévient quand quelque chose vous concerne.",
   "officialSupport": "Soutien officiel",
@@ -26,7 +26,7 @@
   "places": {
     "searchLabel": {
       "municipality": "Rechercher un lieu à {qualifier}",
-      "region": "Rechercher un lieu en {qualifier}"
+      "region": "Rechercher un lieu dans la région {qualifier}"
     },
     "placeholder": "Rue, place ou lieu…",
     "clear": "Effacer la recherche",
@@ -38,7 +38,7 @@
     "mapHint": "Choisissez un lieu pour voir ce qui a été discuté tout près.",
     "noResults": {
       "municipality": "Aucun résultat pour « {query} » à {qualifier}. Essayez une rue ou une place.",
-      "region": "Aucun résultat pour « {query} » en {qualifier}. Essayez une rue ou une place."
+      "region": "Aucun résultat pour « {query} » dans la région {qualifier}. Essayez une rue ou une place."
     },
     "searchFailed": "La recherche ne répond pas pour le moment. Réessayez dans un instant.",
     "locateDenied": "L’accès à votre position n’a pas été autorisé. Recherchez le lieu ci-dessus.",
@@ -110,7 +110,7 @@
   "meanwhileMeeting": "La dernière séance",
   "meanwhileMeetingHint": {
     "municipality": "Ce que {qualifier} a décidé dernièrement",
-    "region": "Ce que {qualifier} a décidé dernièrement"
+    "region": "Ce que la région {qualifier} a décidé dernièrement"
   },
   "meanwhilePreferences": "Vos préférences",
   "meanwhilePreferencesHint": "Lieux, thèmes et canaux, depuis votre profil",

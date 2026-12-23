@@ -5,7 +5,7 @@
   "adminBodyUnknown": "Organe non renseigné",
   "searchSubjects": {
     "municipality": "Rechercher parmi {count, number} points à {qualifier}",
-    "region": "Rechercher parmi {count, number} points en {qualifier}"
+    "region": "Rechercher parmi {count, number} points dans la région {qualifier}"
   },
   "statMeetings": "{count, plural, =0 {Aucune séance} =1 {<n>1</n> séance} other {<n>#</n> séances}}",
   "statPeople": "{count, plural, =0 {Aucune personne} =1 {<n>1</n> personne} other {<n>#</n> personnes}}",
@@ -30,7 +30,7 @@
   "noMeetingsForScope": "Aucune séance de cet organe pour l'instant.",
   "councilEyebrow": {
     "municipality": "Le conseil municipal",
-    "region": "Le conseil municipal"
+    "region": "Le conseil régional"
   },
   "councilTitle": "Groupes et élus",
   "allParties": "Tous les groupes",
@@ -38,15 +38,15 @@
   "peopleEyebrow": "{count, plural, one {# membre} other {# membres}}",
   "seatsInCouncil": {
     "municipality": "{count, plural, one {siège au conseil} other {sièges au conseil}}",
-    "region": "{count, plural, one {siège au conseil} other {sièges au conseil}}"
+    "region": "{count, plural, one {siège au conseil régional} other {sièges au conseil régional}}"
   },
   "inCommittees": {
     "municipality": "{count} en commission municipale",
-    "region": "{count} en commission municipale"
+    "region": "{count} en commissions"
   },
   "governingParty": {
     "municipality": "Majorité municipale",
-    "region": "Majorité municipale"
+    "region": "Majorité régionale"
   },
   "notisName": "Notis",
   "notisIntro": {
@@ -64,7 +64,7 @@
   "bodyFollowFollowing": "Vous recevez déjà les infos sur {count, plural, one {ses séances} other {leurs séances}}.",
   "subscribedTitle": {
     "municipality": "Vous êtes abonné aux notifications concernant {qualifier}",
-    "region": "Vous êtes abonné aux notifications concernant {qualifier}"
+    "region": "Vous êtes abonné aux notifications concernant la région {qualifier}"
   },
   "allTopics": "Tous les sujets",
   "channelEmail": "E-mail",
@@ -72,7 +72,7 @@
   "changePreferences": "Modifier les préférences",
   "allMyCities": {
     "municipality": "Toutes mes communes",
-    "region": "Toutes mes communes"
+    "region": "Toutes mes notifications"
   },
   "notisMsg1": "La place de votre quartier change : de grands arbres, de l'eau, de la terre au lieu du béton. Le projet a été adopté à l'unanimité hier soir.",
   "notisMsg2": "Y aura-t-il une aire de jeux ?",
@@ -91,7 +91,7 @@
   "notisExampleLabel": "exemple",
   "scopeCommittee": {
     "municipality": "Commission",
-    "region": "Commission"
+    "region": "Commissions"
   },
   "scopeCommunity": "Communes",
   "scopeYouthCouncil": "Jeunes",
@@ -105,11 +105,11 @@
   "subscribedSummary": "Vous êtes abonné aux notifications",
   "scopeCouncilFull": {
     "municipality": "Conseil municipal",
-    "region": "Conseil municipal"
+    "region": "Conseil régional"
   },
   "scopeCommitteeFull": {
     "municipality": "Commission municipale",
-    "region": "Commission municipale"
+    "region": "Commissions"
   },
   "scopeCommunityFull": "Communes déléguées",
   "scopeYouthCouncilFull": "Conseil des jeunes",

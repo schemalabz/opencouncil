@@ -406,7 +406,7 @@
         "urgentDescription": "The invitation convenes the meeting urgently. A meeting of any kind can be urgent.",
         "councilOnly": {
             "municipality": "council only",
-            "region": "council only"
+            "region": "regional council only"
         },
         "scheduleStatus": "Status",
         "scheduleStatusOptions": {
@@ -1138,7 +1138,7 @@
         "title": "Elected Order",
         "description": {
             "municipality": "Drag and drop members to set the council election order. This order is used in official meeting minutes.",
-            "region": "Drag and drop members to set the council election order. This order is used in official meeting minutes."
+            "region": "Drag and drop members to set the regional council election order. This order is used in official meeting minutes."
         },
         "currentOrder": "Current order: {order}",
         "save": "Save Order",

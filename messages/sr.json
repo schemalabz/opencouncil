@@ -35,7 +35,7 @@
         "filter": "Филтер: {label}",
         "municipalityMap": {
             "municipality": "Мапа општине",
-            "region": "Мапа општине"
+            "region": "Мапа региона"
         },
         "webglNotSupported": "Интерактивна мапа није доступна",
         "webglFallbackMessage": "Ваш прегледач не подржава WebGL, који је неопходан за интерактивну мапу. Уместо ње приказана вам је статична мапа.",
@@ -43,11 +43,11 @@
         "meetingNavigation": "Навигација кроз седницу",
         "searchAddressInMunicipality": {
             "municipality": "Претражите адресу у {cityName}",
-            "region": "Претражите адресу у {cityName}"
+            "region": "Претражите адресу у региону {cityName}"
         },
         "searchAddressPlaceholder": {
             "municipality": "Претражите адресу у {cityName}…",
-            "region": "Претражите адресу у {cityName}…"
+            "region": "Претражите адресу у региону {cityName}…"
         },
         "selectedLocationsCount": "Изабране локације ({count})",
         "remove": "Уклони",
@@ -57,7 +57,7 @@
         "locationLabel": "Локација {index}",
         "locationSearchNoResults": {
             "municipality": "Нема резултата за \"{query}\" у {cityName}",
-            "region": "Нема резултата за \"{query}\" у {cityName}"
+            "region": "Нема резултата за \"{query}\" у региону {cityName}"
         },
         "locationSearchUnavailable": "Услуга претраге локација тренутно није доступна. Молимо покушајте поново касније.",
         "locationSearchLimitExceeded": "Прекорачено је ограничење броја претрага. Молимо покушајте поново касније.",
@@ -72,9 +72,9 @@
         "adminBodyType_committee": "Одбор",
         "adminBodyType_community": "Заједнице",
         "adminBodyType_youthCouncil": "Савет младих",
-        "regionBodyType_council": "Скупштина",
-        "regionBodyType_committee": "Одбор",
-        "regionBodyTypeOne_council": "Скупштина",
+        "regionBodyType_council": "Регионална скупштина",
+        "regionBodyType_committee": "Одбори",
+        "regionBodyTypeOne_council": "Регионална скупштина",
         "regionBodyTypeOne_committee": "Одбор",
         "showYouthCouncils": "Савети младих",
         "allPeople": "Сви",
@@ -105,7 +105,7 @@
         "notificationsBreadcrumb": "Обавештења",
         "petitionBreadcrumb": {
             "municipality": "Подржите своју општину",
-            "region": "Подржите своју општину"
+            "region": "Подржите свој регион"
         },
         "explain": "Водич кроз локалну самоуправу",
         "explainShort": "Водич",
@@ -171,7 +171,7 @@
         "boundary": "Границе",
         "boundaryDescription": {
             "municipality": "Географске границе општине/града, које се користе за мапу и функције локације. Налепите GeoJSON да их замените — геометрију Polygon/MultiPolygon, Feature или цео FeatureCollection (нпр. са geojson.io или из OSM извоза).",
-            "region": "Географске границе општине/града, које се користе за мапу и функције локације. Налепите GeoJSON да их замените — геометрију Polygon/MultiPolygon, Feature или цео FeatureCollection (нпр. са geojson.io или из OSM извоза)."
+            "region": "Географске границе региона, које се користе за мапу и функције локације. Налепите GeoJSON да их замените — геометрију Polygon/MultiPolygon, Feature или цео FeatureCollection (нпр. са geojson.io или из OSM извоза)."
         },
         "boundaryPlaceholder": "Налепите овде GeoJSON граница…",
         "boundaryShowingStored": "Приказане су тренутно сачуване границе.",
@@ -185,19 +185,19 @@
         "cityNameEnDescription": "Унесите назив града на енглеском.",
         "cityMunicipalityPlaceholder": {
             "municipality": "Назив општине",
-            "region": "Назив општине"
+            "region": "Назив региона"
         },
         "cityMunicipalityDescription": {
             "municipality": "Унесите назив општине.",
-            "region": "Унесите назив општине."
+            "region": "Унесите назив региона."
         },
         "cityMunicipalityEnPlaceholder": {
             "municipality": "Назив општине (енглески)",
-            "region": "Назив општине (енглески)"
+            "region": "Назив региона (енглески)"
         },
         "cityMunicipalityEnDescription": {
             "municipality": "Унесите назив општине на енглеском.",
-            "region": "Унесите назив општине на енглеском."
+            "region": "Унесите назив региона на енглеском."
         },
         "authorityType": "Тип органа власти",
         "selectAuthorityType": "Изаберите тип органа власти",
@@ -206,7 +206,7 @@
         "selectRealm": "Изаберите домен",
         "realmDescription": {
             "municipality": "Тенантска група којој овај град припада.",
-            "region": "Тенантска група којој овај град припада."
+            "region": "Тенантска група којој овај регион припада."
         },
         "language": "Језик",
         "selectLanguage": "Изаберите језик",
@@ -259,14 +259,14 @@
         },
         "sectionIdentity": {
             "municipality": "Подаци о граду",
-            "region": "Подаци о граду"
+            "region": "Подаци о региону"
         },
         "sectionIdentityHint": "Назив, тип власти и логотип",
         "sectionSettings": "Подешавања",
         "sectionSettingsHint": "Адреса, временска зона, обавештења, јавне расправе, Диавгеиа",
         "administrativeBodiesHint": {
             "municipality": "Скупштина, одбори и месне заједнице",
-            "region": "Скупштина, одбори и месне заједнице"
+            "region": "Регионална скупштина и одбори"
         },
         "adminSettingsHint": "Статус, дозволе, држава и језик"
     },
@@ -296,16 +296,16 @@
         "filterByAdminBody": "Филтрирај по управном телу",
         "citySections": {
             "municipality": "Секције града",
-            "region": "Секције града"
+            "region": "Секције региона"
         },
         "openConsultations": "{count, plural, one {# отворена јавна расправа} few {# отворене јавне расправе} other {# отворених јавних расправа}}",
         "widget": "Виџет",
         "team": "Тим",
         "supportBadgeOfficialAthens": "Уз подршку града и компаније ДАЕМ",
         "supportBadgeOfficialMunicipality": "Уз подршку општине/града",
-        "supportBadgeOfficialRegion": "Уз подршку округа",
+        "supportBadgeOfficialRegion": "Уз подршку региона",
         "supportBadgeUnofficialMunicipality": "Без званичне подршке општине/града",
-        "supportBadgeUnofficialRegion": "Без званичне подршке округа",
+        "supportBadgeUnofficialRegion": "Без званичне подршке региона",
         "supportBadgeShortOfficial": "Званична подршка",
         "supportBadgeShortUnofficial": "Без званичне подршке",
         "supportBadgeShortYouthOnly": "Само Савет младих",
@@ -406,7 +406,7 @@
         "urgentDescription": "Позив сазива седницу по хитном поступку. Седница сваке врсте може бити хитна.",
         "councilOnly": {
             "municipality": "само скупштина",
-            "region": "само скупштина"
+            "region": "само регионална скупштина"
         },
         "scheduleStatus": "Статус",
         "scheduleStatusOptions": {
@@ -418,7 +418,7 @@
         "scheduleStatusReason": "Разлог",
         "scheduleStatusReasonPlaceholder": {
             "municipality": "Како га је општина објавила",
-            "region": "Како га је општина објавила"
+            "region": "Како га је регион објавио"
         },
         "postponedFrom": "Нова седница одложене седнице",
         "postponedFromNone": "Ниједна",
@@ -426,7 +426,7 @@
         "sessionNumber": "Број седнице",
         "sessionNumberDescription": {
             "municipality": "Како га општина штампа. Отказана седница задржава свој број, а нова седница после одлагања добија исти.",
-            "region": "Како га општина штампа. Отказана седница задржава свој број, а нова седница после одлагања добија исти."
+            "region": "Како га регион штампа. Отказана седница задржава свој број, а нова седница после одлагања добија исти."
         },
         "format": "Облик",
         "formatOptions": {
@@ -658,7 +658,7 @@
         "types": {
             "city": {
                 "municipality": "Град",
-                "region": "Град"
+                "region": "Регион"
             },
             "party": "Одборничка група",
             "administrativeBody": "Управно тело"
@@ -680,7 +680,7 @@
         "confirmDelete": "Да ли сте сигурни да желите да обришете ову функцију?",
         "cityRole": {
             "municipality": "Одборник скупштине",
-            "region": "Одборник скупштине"
+            "region": "Одборник регионалне скупштине"
         },
         "head": "Руководилац",
         "from": "од",
@@ -966,7 +966,7 @@
         "partyLeader": "Шеф одборничке групе",
         "formerMembers": "Бивши чланови",
         "mayor": "Градоначелник",
-        "regionalGovernor": "Градоначелник",
+        "regionalGovernor": "Гувернер региона",
         "president": "Председник",
         "member": "Члан",
         "partyLeaderShort": "Шеф групе",
@@ -995,7 +995,7 @@
         "tryDifferentFilter": "Покушајте да промените филтере",
         "breadcrumbHome": "Почетна",
         "independentCouncilMember": "Независни одборник",
-        "independentRegionalCouncilMember": "Независни одборник",
+        "independentRegionalCouncilMember": "Независни регионални одборник",
         "biography": "Биографија",
         "moreRoles": "+{count} још",
         "present": "данас",
@@ -1074,7 +1074,7 @@
         "place": "Сала за седнице",
         "placePlaceholder": {
             "municipality": "нпр. Сала скупштине, Градска кућа",
-            "region": "нпр. Сала скупштине, Градска кућа"
+            "region": "нпр. Сала регионалне скупштине, седиште Региона"
         },
         "placeDescription": "Где орган по правилу заседа. Страница сваке седнице уживо то приказује, осим ако седница има своје место.",
         "notificationBehavior": "Понашање обавештења",
@@ -1138,7 +1138,7 @@
         "title": "Изборни редослед",
         "description": {
             "municipality": "Превуците и отпустите чланове да бисте одредили редослед избора у скупштину. Овај редослед се користи у званичном записнику седнице.",
-            "region": "Превуците и отпустите чланове да бисте одредили редослед избора у скупштину. Овај редослед се користи у званичном записнику седнице."
+            "region": "Превуците и отпустите чланове да бисте одредили редослед избора у регионалну скупштину. Овај редослед се користи у званичном записнику седнице."
         },
         "currentOrder": "Тренутни редослед: {order}",
         "save": "Сачувај редослед",
@@ -1275,12 +1275,12 @@
         "relatedSubjects": "Повезане теме",
         "relatedOtherCities": {
             "municipality": "Друге општине",
-            "region": "Друге општине"
+            "region": "Другде"
         },
         "relatedSeeMore": "Погледајте више у претрази",
         "relatedSameCity": {
             "municipality": "У истој општини, кроз време",
-            "region": "У истој општини, кроз време"
+            "region": "У истом региону, кроз време"
         },
         "relatedCurrent": "Ова тема",
         "relatedRecurring": "Сличне теме у року од шест месеци"

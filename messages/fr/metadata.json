@@ -4,15 +4,15 @@
     "notFoundDescription": "La commune que vous recherchez n'est pas disponible.",
     "description": {
       "municipality": "Séances du conseil municipal de {cityName} : vidéos, transcriptions, points à l'ordre du jour et décisions, expliqués simplement.",
-      "region": "Séances du conseil municipal de {cityName} : vidéos, transcriptions, points à l'ordre du jour et décisions, expliqués simplement."
+      "region": "Séances du conseil régional de {cityName} : vidéos, transcriptions, points à l'ordre du jour et décisions, expliqués simplement."
     },
     "ogAlt": {
       "municipality": "OpenCouncil — Séances du conseil municipal de {cityName}",
-      "region": "OpenCouncil — Séances du conseil municipal de {cityName}"
+      "region": "OpenCouncil — Séances du conseil régional de {cityName}"
     },
     "author": {
       "municipality": "Commune de {cityName}",
-      "region": "Commune de {cityName}"
+      "region": "Région {cityName}"
     },
     "keywords": {
       "municipality": [
@@ -21,7 +21,7 @@
         "collectivités locales"
       ],
       "region": [
-        "conseil municipal",
+        "conseil régional",
         "séances",
         "collectivités locales"
       ]
@@ -34,15 +34,15 @@
     "notFoundDescription": "La liste des séances n'est pas disponible.",
     "description": {
       "municipality": "Les {meetingsCount} séances enregistrées du conseil municipal de {cityName} : vidéos, transcriptions, points à l'ordre du jour et décisions, par ordre chronologique.",
-      "region": "Les {meetingsCount} séances enregistrées du conseil municipal de {cityName} : vidéos, transcriptions, points à l'ordre du jour et décisions, par ordre chronologique."
+      "region": "Les {meetingsCount} séances enregistrées de la région {cityName} : vidéos, transcriptions, points à l'ordre du jour et décisions, par ordre chronologique."
     },
     "ogAlt": {
       "municipality": "Séances du conseil municipal de {cityName}",
-      "region": "Séances du conseil municipal de {cityName}"
+      "region": "Séances de la région {cityName}"
     },
     "author": {
       "municipality": "Commune de {cityName}",
-      "region": "Commune de {cityName}"
+      "region": "Région {cityName}"
     },
     "keywords": {
       "municipality": [
@@ -56,7 +56,7 @@
         "séances",
         "ordre du jour",
         "procès-verbaux",
-        "conseil municipal",
+        "conseil régional",
         "collectivités locales"
       ]
     }
@@ -64,25 +64,25 @@
   "people": {
     "title": {
       "municipality": "Conseillers municipaux | {cityName} | OpenCouncil",
-      "region": "Conseillers municipaux | {cityName} | OpenCouncil"
+      "region": "Conseillers régionaux | {cityName} | OpenCouncil"
     },
     "shortTitle": {
       "municipality": "Conseillers municipaux | {cityName}",
-      "region": "Conseillers municipaux | {cityName}"
+      "region": "Conseillers régionaux | {cityName}"
     },
     "notFoundTitle": "Conseillers municipaux introuvables | OpenCouncil",
     "notFoundDescription": "La liste des conseillers municipaux n'est pas disponible.",
     "description": {
       "municipality": "Liste de tous les conseillers municipaux et adjoints au maire de {cityName}. {peopleCount} conseillers issus de {partiesCount} groupes, leurs profils et leur activité au conseil municipal.",
-      "region": "Liste de tous les conseillers municipaux et adjoints au maire de {cityName}. {peopleCount} conseillers issus de {partiesCount} groupes, leurs profils et leur activité au conseil municipal."
+      "region": "Liste de tous les conseillers régionaux et vice-gouverneurs régionaux de {cityName}. {peopleCount} conseillers issus de {partiesCount} groupes, leurs profils et leur activité au conseil régional."
     },
     "ogAlt": {
       "municipality": "Conseillers municipaux de {cityName}",
-      "region": "Conseillers municipaux de {cityName}"
+      "region": "Conseillers régionaux de {cityName}"
     },
     "author": {
       "municipality": "Commune de {cityName}",
-      "region": "Commune de {cityName}"
+      "region": "Région {cityName}"
     },
     "keywords": {
       "municipality": [
@@ -95,10 +95,10 @@
         "formations politiques"
       ],
       "region": [
-        "conseillers municipaux",
-        "conseil municipal",
+        "conseillers régionaux",
+        "conseil régional",
         "collectivités locales",
-        "adjoints au maire",
+        "vice-gouverneurs régionaux",
         "groupes politiques",
         "liste des conseillers",
         "formations politiques"
@@ -109,7 +109,7 @@
     "title": "Groupes | {cityName} | OpenCouncil",
     "description": {
       "municipality": "Les groupes politiques de {cityName}, leurs membres et leur activité au conseil municipal.",
-      "region": "Les groupes politiques de {cityName}, leurs membres et leur activité au conseil municipal."
+      "region": "Les groupes politiques de {cityName}, leurs membres et leur activité au conseil régional."
     }
   },
   "consultations": {
@@ -119,20 +119,20 @@
     "notFoundDescription": "La commune demandée est introuvable ou n'a pas de consultations.",
     "descriptionActive": {
       "municipality": "Consultez {activeCount, plural, one {# consultation active} other {# consultations actives}} sur {totalCount} à {cityName} et participez. Donnez votre avis sur les nouveaux règlements et les politiques qui concernent votre commune.",
-      "region": "Consultez {activeCount, plural, one {# consultation active} other {# consultations actives}} sur {totalCount} à {cityName} et participez. Donnez votre avis sur les nouveaux règlements et les politiques qui concernent votre commune."
+      "region": "Consultez {activeCount, plural, one {# consultation active} other {# consultations actives}} sur {totalCount} dans la région {cityName} et participez. Donnez votre avis sur les nouveaux règlements et les politiques qui concernent votre région."
     },
     "descriptionPast": {
       "municipality": "Consultez {totalCount, plural, one {# consultation passée} other {# consultations passées}} à {cityName}. Aucune consultation n'est active pour le moment.",
-      "region": "Consultez {totalCount, plural, one {# consultation passée} other {# consultations passées}} à {cityName}. Aucune consultation n'est active pour le moment."
+      "region": "Consultez {totalCount, plural, one {# consultation passée} other {# consultations passées}} dans la région {cityName}. Aucune consultation n'est active pour le moment."
     },
     "descriptionNone": {
       "municipality": "Il n'y a pas de consultation à {cityName} pour le moment. Revenez bientôt pour de nouvelles occasions de participer.",
-      "region": "Il n'y a pas de consultation à {cityName} pour le moment. Revenez bientôt pour de nouvelles occasions de participer."
+      "region": "Il n'y a pas de consultation dans la région {cityName} pour le moment. Revenez bientôt pour de nouvelles occasions de participer."
     },
     "ogAlt": "Consultations publiques | {cityName}",
     "author": {
       "municipality": "Commune de {cityName}",
-      "region": "Commune de {cityName}"
+      "region": "Région {cityName}"
     },
     "keywords": [
       "consultations",
@@ -149,15 +149,15 @@
     "notFoundDescription": "Le groupe que vous recherchez n'est pas disponible.",
     "description": {
       "municipality": "Le groupe {partyName} au conseil municipal de {cityName}. Consultez ses membres, ses interventions et son activité lors des séances.",
-      "region": "Le groupe {partyName} au conseil municipal de {cityName}. Consultez ses membres, ses interventions et son activité lors des séances."
+      "region": "Le groupe {partyName} au conseil régional de {cityName}. Consultez ses membres, ses interventions et son activité lors des séances."
     },
     "ogAlt": {
       "municipality": "{partyName} — Commune de {cityName}",
-      "region": "{partyName} — Commune de {cityName}"
+      "region": "{partyName} — Région {cityName}"
     },
     "author": {
       "municipality": "Commune de {cityName}",
-      "region": "Commune de {cityName}"
+      "region": "Région {cityName}"
     },
     "keywords": {
       "municipality": [
@@ -167,7 +167,7 @@
       ],
       "region": [
         "groupe politique",
-        "conseil municipal",
+        "conseil régional",
         "collectivités locales"
       ]
     }
@@ -177,7 +177,7 @@
     "notFoundDescription": "La personne que vous recherchez est introuvable ou n'est pas disponible.",
     "description": {
       "municipality": "Profil de {personName} {roleDescription} | {cityName} | Statistiques de participation, interventions et activité au conseil municipal.",
-      "region": "Profil de {personName} {roleDescription} | {cityName} | Statistiques de participation, interventions et activité au conseil municipal."
+      "region": "Profil de {personName} {roleDescription} | {cityName} | Statistiques de participation, interventions et activité au conseil régional."
     },
     "keywords": {
       "municipality": [
@@ -186,8 +186,8 @@
         "collectivités locales"
       ],
       "region": [
-        "conseiller municipal",
-        "conseil municipal",
+        "conseiller régional",
+        "conseil régional",
         "collectivités locales"
       ]
     },
@@ -200,7 +200,7 @@
   "meeting": {
     "description": {
       "municipality": "OpenCouncil utilise l'intelligence artificielle pour suivre les conseils municipaux et les rendre simples et clairs",
-      "region": "OpenCouncil utilise l'intelligence artificielle pour suivre les conseils municipaux et les rendre simples et clairs"
+      "region": "OpenCouncil utilise l'intelligence artificielle pour suivre les conseils régionaux et les rendre simples et clairs"
     }
   },
   "landing": {
