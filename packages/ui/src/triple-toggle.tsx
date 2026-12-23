@@ -3,7 +3,7 @@
 import { Button } from "./button";
 import { cn } from "./lib/utils";
 
-interface TripleToggleOption<T extends string> {
+export interface TripleToggleOption<T extends string> {
     value: T;
     label: string;
     icon?: React.ReactNode;
@@ -54,6 +54,7 @@ export function TripleToggle<T extends string>({
                     size="sm"
                     onClick={() => !disabled && onChange(option.value)}
                     disabled={disabled}
+                    aria-pressed={value === option.value}
                     className={cn(
                         "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-all",
                         getColorClasses(index, value === option.value)

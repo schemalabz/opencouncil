@@ -283,6 +283,18 @@ A failure in these triggers does not fail the task or the release. A Discord ale
 - Release All, Release Selected, View Failed Deliveries
 - Convert administrative body to NOTIFICATIONS_AUTO
 
+#### The Configuration tab (#1032)
+
+`/admin/notifications?tab=configuration` shows the notification setting of each body of each city. Only a superadmin sees the tab, because it covers every realm. A realm admin sees the deliveries list only.
+
+- The default view lists the supported cities. A switch adds the pending and demo cities, each with its status.
+- The cities with sign-up off (`City.supportsNotifications` is false) are in their own group. A primary body there sends to nobody, whatever its setting. A secondary body there still sends to its followers when it is not Disabled.
+- Each city shows its email subscribers (`NotificationPreference.notifyByEmail`) and its phone subscribers. The phone count is the roster of Notis through `summarizeSignups`, the same read as `/admin/signups`. When Notis does not answer, the phone counts show a dash.
+- A superadmin changes one body with the control of its row, or selects many bodies and uses **Disable notifications** or **Set to Automatic**. The write is `PATCH /api/admin/notifications/configuration` (`setNotificationBehavior` in `src/lib/db/administrativeBodies.ts`). The write changes every body of the request or none: when one body no longer exists, the answer is 404 and the tab loads the list again.
+- The tab says what each setting sends. Automatic sends email and WhatsApp. With Approval holds the email for approval and sends WhatsApp. Disabled sends neither.
+- A change away from Disabled asks first. While a body is Disabled, Notis does not record the news of its meetings as sent. After the change, Notis can send that recent news on WhatsApp.
+- Disable does not recall a pending email or a message that Notis has already queued.
+
 ### 7. User Notification Preferences
 
 #### Signup
@@ -356,6 +368,7 @@ A reader can prove that they own their mobile number with a code ([issue #813](h
 POST /api/cities/[cityId]/meetings/[meetingId]/notifications - Create notifications manually
 GET /api/admin/notifications - List all notifications with filters
 POST /api/admin/notifications/release - Release pending notifications
+PATCH /api/admin/notifications/configuration - Set the notification setting of bodies (superadmin)
 
 // Administrative body management
 GET /api/admin/administrative-bodies - List with notification behavior

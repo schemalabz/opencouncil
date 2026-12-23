@@ -12,6 +12,15 @@ export const administrativeBodyTypeSchema = z.enum(AdministrativeBodyType);
 export const notificationBehaviorSchema = z.enum(NotificationBehavior);
 export const bodyTierSchema = z.enum(BodyTier);
 
+/** The most bodies that one request changes. The bodies of every city together are fewer. */
+const MAX_BODIES_PER_SETTING_CHANGE = 2000;
+
+// JSON body of PATCH /api/admin/notifications/configuration
+export const setNotificationBehaviorRequestSchema = z.object({
+    bodyIds: z.array(z.string().min(1)).min(1).max(MAX_BODIES_PER_SETTING_CHANGE),
+    notificationBehavior: notificationBehaviorSchema,
+});
+
 /** The rule of the `tier` input of every reader list, for the API and MCP descriptions. */
 export const TIER_SCOPE_RULE = 'primary (the default), secondary or all. A secondary body (`tier: secondary` on the body; every youth council by default) shows only when you pass `tier` or its id. A body type narrows inside the tier and never widens it.';
 
