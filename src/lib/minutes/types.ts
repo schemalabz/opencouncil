@@ -75,9 +75,8 @@ export interface MinutesRollCallMember {
 }
 
 /**
- * The roll call as the minutes print it, before a renderer draws it: the DOCX,
- * the on-screen minutes and the decisions page all read these lines from
- * `buildRollCall`.
+ * The roll call as the minutes print it, before a renderer draws it: the DOCX
+ * and the decisions page both read these lines from `buildRollCall`.
  *
  * `note` is the parenthesis the documents give (the mayor's note); `printedNote`
  * is what the minutes print in its place, which falls back to ΑΠΩΝ/ΑΠΟΥΣΑ.
@@ -205,6 +204,8 @@ export interface MinutesSpeakerEntry {
     debugStatus?: string | null;
     /** Debug: discussionSubjectId of the first utterance in this block */
     debugSubjectId?: string | null;
+    /** The name of a bookmark at the start of the speech. Only `markClassification` sets one. */
+    bookmark?: string;
 }
 
 export interface MinutesCrossSubjectEntry {

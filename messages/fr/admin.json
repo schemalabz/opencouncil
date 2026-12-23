@@ -232,7 +232,8 @@
       "title": "Aperçu des procès-verbaux",
       "noSubjects": "Aucun sujet trouvé pour cette séance.",
       "exportSuccess": "Procès-verbaux DOCX exportés",
-      "exportError": "Erreur lors de l'exportation des procès-verbaux"
+      "exportError": "Erreur lors de l'exportation des procès-verbaux",
+      "previewError": "L'aperçu du procès-verbal n'a pas été créé."
     },
     "export": {
       "docx": "Exporter en DOCX",
