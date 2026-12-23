@@ -10,7 +10,7 @@ import { getPeopleOfCityForContent } from '@/lib/db/people';
 import { getCity } from '@/lib/db/cities';
 import { getRoleTitles } from '@/i18n/roleTitles';
 import { getElectedOrderForBody } from '@/lib/sorting/people';
-import { getSpeakerLabels, isRoleActiveAt, isMayorRole, mayorIsMemberOf } from '@/lib/utils/roles';
+import { getSpeakerLabels, isRoleActiveAt, isMayorRole, isSubstituteMemberRole, mayorIsMemberOf } from '@/lib/utils/roles';
 import { isYouthCouncil } from '@/lib/utils/youthCouncil';
 import { agendaItemTitleOrName, isRecordSubject } from '@/lib/utils/subjects';
 import { PersonWithRelations } from '@/lib/db/people';
@@ -138,11 +138,12 @@ export async function getMinutesData(
     const mayorHasLine = !isYouthCouncil(meeting.administrativeBody);
     const mayorPersonId = mayorPersonRow?.id ?? null;
     // On a body the mayor sits on (the Δημοτική Επιτροπή) they vote like a member and stay in the rows.
-    const mayorExcludedFromRows = mayorPersonRow && !mayorIsMemberOf(mayorPersonRow, meeting.administrativeBody ? { id: meeting.administrativeBody.id, type: meeting.administrativeBody.type } : null, meetingDate) ? mayorPersonId : null;
+    const meetingBody = meeting.administrativeBody ? { id: meeting.administrativeBody.id, type: meeting.administrativeBody.type } : null;
+    const mayorExcludedFromRows = mayorPersonRow && !mayorIsMemberOf(mayorPersonRow, meetingBody, meetingDate) ? mayorPersonId : null;
 
     const roleTitles = await getRoleTitles(city);
     const speakerLabels = (person: (typeof people)[number] | null | undefined) =>
-        getSpeakerLabels(person?.roles ?? [], roleTitles, meetingDate);
+        getSpeakerLabels(person?.roles ?? [], roleTitles, meetingDate, meetingBody);
 
     const resolveSpeaker: SpeakerResolver = (personId, label) => {
         const person = personId ? peopleMap.get(personId) : null;
@@ -317,14 +318,14 @@ export async function getMinutesData(
         }
     }
 
-    // Build a set of substitute member IDs (those with "Αναπληρωματικό Μέλος" role)
+    // Build a set of substitute member IDs (those with an «Αναπληρωματικό Μέλος» role)
     const substitutePersonIds = new Set<string>();
     if (adminBodyId) {
         for (const person of people) {
             const substituteRole = person.roles.find(r =>
                 isRoleActiveAt(r, meetingDate) &&
                 r.administrativeBodyId === adminBodyId &&
-                r.name === 'Αναπληρωματικό Μέλος'
+                isSubstituteMemberRole(r)
             );
             if (substituteRole) substitutePersonIds.add(person.id);
         }

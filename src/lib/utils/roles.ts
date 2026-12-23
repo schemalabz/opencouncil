@@ -396,22 +396,59 @@ export function isIndependentCouncilMember(
     && activeRoles.some(role => role.administrativeBody?.type === 'council');
 }
 
+/** The title that a roster stores on the seat of a substitute member, in small letters. */
+const SUBSTITUTE_MEMBER_TITLE = 'αναπληρωματικό μέλος';
+
+/**
+ * Whether a role is the seat of a substitute member («Αναπληρωματικό Μέλος»)
+ * of a body. The title names a kind of seat, not an office. Rosters differ in
+ * its capital letters.
+ */
+export function isSubstituteMemberRole(role: { name: string | null }): boolean {
+  return role.name?.trim().toLocaleLowerCase('el') === SUBSTITUTE_MEMBER_TITLE;
+}
+
+/**
+ * The role whose title the minutes of a committee print before a speech
+ * (#1153): a city office when the person holds one, else the seat on this
+ * committee that has a title (its president, or a title that the roster
+ * stores, as «Αντιπρόεδρος»), else the role that every other document prints.
+ */
+function getCommitteeSpeakerRole(roles: SpeakerRole[], committeeId: string, primaryRole: Role | null, date?: Date): Role | null {
+  if (primaryRole && getRoleKind(primaryRole) === 'city') return primaryRole;
+  const seats = roles.filter(role => role.administrativeBodyId === committeeId && isRoleActiveAt(role, date ?? new Date()));
+  return seats.find(role => role.isHead) ?? seats.find(role => role.name) ?? primaryRole;
+}
+
 /**
  * The text a document prints after a speaker's name: the short party name, the
  * party label to print («ΝΔ, Επικεφαλής» for the head of the party), and the
  * role title (getRoleTitle), or the independent label for a council member
  * without a party.
+ *
+ * `minutesOf` is the body of the meeting, and only the minutes pass it. The
+ * minutes of a committee print other labels (#1153): the party name without
+ * «Επικεφαλής», and the title of the member on that committee (see
+ * getCommitteeSpeakerRole). A substitute seat gives no title there.
  */
-export function getSpeakerLabels(roles: SpeakerRole[], titles: RoleTitles, date?: Date): {
+export function getSpeakerLabels(
+  roles: SpeakerRole[],
+  titles: RoleTitles,
+  date?: Date,
+  minutesOf?: { id: string; type: AdministrativeBodyType } | null,
+): {
   party: string | null;
   partyLabel: string | null;
   role: string | null;
 } {
-  const { party, role, isPartyHead, isIndependent } = getSpeakerDisplayInfo(roles, date);
+  const committee = minutesOf?.type === 'committee' ? minutesOf : null;
+  const shownRoles = committee ? roles.filter(role => !isSubstituteMemberRole(role)) : roles;
+  const { party, role: primaryRole, isPartyHead, isIndependent } = getSpeakerDisplayInfo(shownRoles, date);
+  const role = committee ? getCommitteeSpeakerRole(shownRoles, committee.id, primaryRole, date) : primaryRole;
   const shortName = party?.name_short ?? null;
   return {
     party: shortName,
-    partyLabel: shortName && isPartyHead ? `${shortName}, ${titles.t('partyLeader')}` : shortName,
+    partyLabel: shortName && isPartyHead && !committee ? `${shortName}, ${titles.t('partyLeader')}` : shortName,
     role: simplifyRoleName(role ? getRoleTitle(role, titles) : null) ?? (isIndependent ? getIndependentMemberLabel(titles) : null),
   };
 }
