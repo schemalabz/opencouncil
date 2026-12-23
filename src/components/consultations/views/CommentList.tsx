@@ -6,11 +6,13 @@ import { ThumbsUp } from "lucide-react";
 import { useRouter } from "@/i18n/routing";
 import { RelativeTime } from "@/components/RelativeTime";
 import { captureConsultationResponsePublished } from "../analytics";
+import { useConsultationAuthority } from "../authorityContext";
 import { MunicipalityResponse, ResponseEditor } from "./CommentResponse";
 import { smallActionClass, ViewLink } from "./ui";
 import { getSafeCommentHtml } from "@/lib/utils/sanitize";
 import { commentHtmlToPlainText } from "@/lib/utils/commentText";
 import { cn } from "@/lib/utils";
+import { authorityNounEl } from "@/lib/utils/authority";
 import type { ConsultationCommentWithUpvotes } from "@/lib/db/consultations";
 import type { RespondResult } from "@/lib/db/consultationResponses";
 import type { ConsultationCommentResponseView } from "@/lib/db/types";
@@ -42,6 +44,7 @@ const NOTICE_TEXT: Record<Notice['kind'], string> = {
 /** Comments with their author, age, place, agreement count and the municipality's response. Agreeing needs an account: a signed-out reader goes to sign in. */
 export default function CommentList({ comments, placeFor, currentUserId, hasDraft, municipalityName, canRespond, onUpvoted, onDeleted, onResponded }: CommentListProps) {
     const router = useRouter();
+    const authorityType = useConsultationAuthority();
     const [busy, setBusy] = useState<string | null>(null);
     const [editing, setEditing] = useState<{ commentId: string; text: string } | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
@@ -112,7 +115,7 @@ export default function CommentList({ comments, placeFor, currentUserId, hasDraf
     };
 
     const removeResponse = async (commentId: string) => {
-        if (busy || !confirm('Να διαγραφεί η απάντηση του Δήμου;')) return;
+        if (busy || !confirm(`Να διαγραφεί η απάντηση ${authorityNounEl(authorityType, 'genitive', { capital: true })};`)) return;
         setBusy(commentId);
         setNotice(null);
         try {
@@ -170,7 +173,7 @@ export default function CommentList({ comments, placeFor, currentUserId, hasDraf
                             )}
                             {canRespond && !comment.response && !isEditing && (
                                 <button type="button" onClick={() => startEditing(comment.id, '')} disabled={responseLocked} className={cn(smallActionClass, "ml-auto disabled:opacity-50")}>
-                                    Απάντηση ως Δήμος
+                                    Απάντηση ως {authorityNounEl(authorityType, 'nominative', { capital: true, article: false })}
                                 </button>
                             )}
                         </div>

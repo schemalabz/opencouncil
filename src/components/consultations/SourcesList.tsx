@@ -1,8 +1,12 @@
+"use client";
+
 import { ExternalLink } from "lucide-react";
 import type { Realm } from "@prisma/client";
 import { Link } from "@/i18n/routing";
 import { getRealmContactPhone } from "@/lib/realm";
 import { cn } from "@/lib/utils";
+import { toAuthorityEl } from "@/lib/utils/authority";
+import { useConsultationAuthority } from "./authorityContext";
 import { Source } from "./types";
 import { cardClass, SectionLabel, textLinkClass } from "./views/ui";
 
@@ -25,6 +29,7 @@ export default function SourcesList({
     cityId,
     realm
 }: SourcesListProps) {
+    const authorityType = useConsultationAuthority();
     return (
         <>
             {sources.length > 0 && (
@@ -50,7 +55,7 @@ export default function SourcesList({
                 <SectionLabel>Επικοινωνία</SectionLabel>
                 <div className={cn(cardClass, "flex flex-col gap-2.5 p-5 text-[17px] leading-relaxed text-stone-700")}>
                     <p>
-                        Τα σχόλια που αφήνετε εδώ φτάνουν στον Δήμο στο <a href={`mailto:${contactEmail}`} className={textLinkClass}>{contactEmail}</a>.
+                        Τα σχόλια που αφήνετε εδώ φτάνουν {toAuthorityEl(authorityType, { capital: true })} στο <a href={`mailto:${contactEmail}`} className={textLinkClass}>{contactEmail}</a>.
                         {' '}Μπορείτε να γράψετε και απευθείας εκεί.
                         {ccEmails && ccEmails.length > 0 && ` Κοινοποίηση: ${ccEmails.join(', ')}.`}
                     </p>

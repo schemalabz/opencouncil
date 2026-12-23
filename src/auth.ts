@@ -8,7 +8,7 @@ import { claimMagicLinkSend } from "@/lib/auth/magicLinkLimit"
 import { rateLimitedSignInPath } from "@/lib/auth/signInResult"
 import { headers } from "next/headers"
 import { usesSecureCookies } from "@/lib/auth/sessionMirror"
-import { pendingCommentQuote } from "@/lib/db/consultationComments"
+import { pendingCommentForEmail } from "@/lib/db/consultationComments"
 import { acceptPendingGrants } from "@/lib/db/grantLifecycle"
 
 declare module "next-auth" {
@@ -99,7 +99,7 @@ export const authOptions = {
     },
     ...authConfig,
     // The same providers as the proxy's, plus the quote of the comment a confirmation link publishes.
-    providers: authProviders(pendingCommentQuote),
+    providers: authProviders(pendingCommentForEmail),
 } satisfies NextAuthConfig
 
 export const { handlers, signIn, signOut, auth } = NextAuth(authOptions)

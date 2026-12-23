@@ -6,6 +6,8 @@ import { Link } from "@/i18n/routing";
 import type { CityWithGeometry } from "@/lib/db/cities";
 import type { Location } from "@/lib/types/onboarding";
 import { cn } from "@/lib/utils";
+import { authorityNounEl, toAuthorityEl } from "@/lib/utils/authority";
+import { useConsultationAuthority } from "../authorityContext";
 import MarkdownContent from "../MarkdownContent";
 import type { RegulationData } from "../types";
 import AddressSearchBar from "./AddressSearchBar";
@@ -55,13 +57,14 @@ export default function HomeView({
     studyHref,
     savedAddress,
 }: HomeViewProps) {
+    const authorityType = useConsultationAuthority();
     return (
         <div className={cn(pageClass, "flex flex-col gap-5 px-5 pb-8 pt-8 lg:pt-6")}>
             {/* On a computer the top bar carries the municipality. */}
             <Link href={cityHref} className="flex items-center gap-3 self-start lg:hidden">
                 {cityLogoUrl && <Image src={cityLogoUrl} alt="" width={36} height={36} className="h-9 w-9 rounded-full bg-white object-contain" />}
                 <span className="text-[15px] leading-tight text-stone-600">
-                    {municipalityName ?? 'Δήμος'}<br />Δημόσια διαβούλευση
+                    {municipalityName ?? authorityNounEl(authorityType, 'nominative', { capital: true, article: false })}<br />Δημόσια διαβούλευση
                 </span>
             </Link>
 
@@ -122,7 +125,7 @@ export default function HomeView({
             </nav>
 
             <p className="px-1 text-[15px] leading-relaxed text-stone-600">
-                Τα σχόλια φτάνουν στον Δήμο με το όνομά σας και δημοσιεύονται εδώ.
+                Τα σχόλια φτάνουν {toAuthorityEl(authorityType, { capital: true })} με το όνομά σας και δημοσιεύονται εδώ.
             </p>
             <OpenCouncilCredit />
         </div>

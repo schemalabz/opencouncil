@@ -9,6 +9,7 @@ import LayerControlsPanel from "./LayerControlsPanel";
 import { computeDerivedGeometry } from "./derivedGeometry";
 import EditingToolsPanel from "./EditingToolsPanel";
 import AddressSearchBar from "./views/AddressSearchBar";
+import { useConsultationAuthority } from "./authorityContext";
 import { CheckboxState } from "./GeoSetItem";
 import { CityWithGeometry } from "@/lib/db/cities";
 import { Location } from "@/lib/types/onboarding";
@@ -140,6 +141,7 @@ export default function ConsultationMap({
     leading,
     children
 }: ConsultationMapProps) {
+    const authorityType = useConsultationAuthority();
     const [enabledGeoSets, setEnabledGeoSets] = useState<Set<string>>(new Set());
     const [enabledGeometries, setEnabledGeometries] = useState<Set<string>>(new Set());
     const [expandedGeoSets, setExpandedGeoSets] = useState<Set<string>>(new Set());
@@ -457,7 +459,7 @@ export default function ConsultationMap({
     return (
         <div className={cn("relative", className)}>
             <Map
-                authorityType={cityData?.authorityType ?? 'municipality'}
+                authorityType={authorityType}
                 center={[23.7275, 37.9755]} // Athens fallback
                 zoom={12}
                 pitch={0}

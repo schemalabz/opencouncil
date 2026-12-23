@@ -8,6 +8,8 @@ import { Link } from "@/i18n/routing";
 import { captureEvent } from "@/lib/analytics/capture";
 import { captureConsultationNextStep } from "../analytics";
 import { cn } from "@/lib/utils";
+import { authorityNounEl, officialNameEl, toAuthorityEl } from "@/lib/utils/authority";
+import { useConsultationAuthority } from "../authorityContext";
 import type { ConsultationCommentWithUpvotes } from "@/lib/db/consultations";
 import type { EntityDisplay } from "../entityDisplay";
 import type { ConfirmedPendingComment, PendingCommentConfirmation } from "../types";
@@ -74,8 +76,12 @@ export default function CommentView({ display, backHref, consultationId, cityId,
     const commentIsIn = outcome?.kind === 'published' || outcome?.kind === 'pending' || result === 'published';
     const nextStep = (target: 'notifications' | 'city' | 'another_place') =>
         captureConsultationNextStep({ consultation_id: consultationId, city_id: cityId, target });
+    const authorityType = useConsultationAuthority();
+    const toAuthority = toAuthorityEl(authorityType, { capital: true });
     // `municipalityName` is the full name, "Δήμος Παπάγου - Χολαργού".
-    const municipality = municipalityName ? `ο ${municipalityName}` : 'ο Δήμος';
+    const municipality = municipalityName
+        ? officialNameEl({ authorityType, name_municipality: municipalityName }, 'nominative')
+        : authorityNounEl(authorityType, 'nominative', { capital: true });
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
@@ -101,7 +107,7 @@ export default function CommentView({ display, backHref, consultationId, cityId,
             }
             if (response.status === 202 && data.emailSent === false) {
                 // The server kept nothing it could confirm, so the form stays filled in for another try.
-                setOutcome({ kind: 'error', message: 'Δεν μπορέσαμε να στείλουμε το email επιβεβαίωσης. Ελέγξτε τη διεύθυνση και πατήστε ξανά «Αποστολή στον Δήμο».' });
+                setOutcome({ kind: 'error', message: `Δεν μπορέσαμε να στείλουμε το email επιβεβαίωσης. Ελέγξτε τη διεύθυνση και πατήστε ξανά «Αποστολή ${toAuthority}».` });
                 return;
             }
             captureEvent('consultation_comment_submitted', {
@@ -129,7 +135,7 @@ export default function CommentView({ display, backHref, consultationId, cityId,
                 {result === 'published' && (
                     <div role="status" className="flex items-start gap-3 rounded-2xl bg-green-50 p-4 text-green-900">
                         <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                        <p className="text-[17px]">Το σχόλιό σας δημοσιεύτηκε και στάλθηκε στον Δήμο. Ευχαριστούμε.</p>
+                        <p className="text-[17px]">Το σχόλιό σας δημοσιεύτηκε και στάλθηκε {toAuthority}. Ευχαριστούμε.</p>
                     </div>
                 )}
                 {confirmation && result && result !== 'published' && (
@@ -163,7 +169,7 @@ export default function CommentView({ display, backHref, consultationId, cityId,
                 ) : outcome?.kind === 'published' ? (
                     <div role="status" className="flex items-start gap-3 rounded-2xl bg-green-50 p-4 text-green-900">
                         <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                        <p className="text-[17px]">Το σχόλιό σας δημοσιεύτηκε και στάλθηκε στον Δήμο.</p>
+                        <p className="text-[17px]">Το σχόλιό σας δημοσιεύτηκε και στάλθηκε {toAuthority}.</p>
                     </div>
                 ) : outcome?.kind === 'pending' ? (
                     <div role="status" className="flex items-start gap-3 rounded-2xl bg-[#fff7ed] p-4 text-[#431407]">
@@ -202,10 +208,10 @@ export default function CommentView({ display, backHref, consultationId, cityId,
                         )}
                         {outcome?.kind === 'error' && <p role="alert" className="text-[15px] font-semibold text-red-700">{outcome.message}</p>}
                         <button type="submit" disabled={submitting || !text.trim()} className={primaryButtonClass}>
-                            {submitting ? 'Αποστολή…' : 'Αποστολή στον Δήμο'}
+                            {submitting ? 'Αποστολή…' : `Αποστολή ${toAuthority}`}
                         </button>
                         <p className="text-[13px] leading-relaxed text-stone-600">
-                            Το σχόλιο δημοσιεύεται εδώ με το όνομά σας και στέλνεται στον Δήμο μαζί με το email σας. Μπορείτε να το διαγράψετε όποτε θέλετε.
+                            Το σχόλιο δημοσιεύεται εδώ με το όνομά σας και στέλνεται {toAuthority} μαζί με το email σας. Μπορείτε να το διαγράψετε όποτε θέλετε.
                         </p>
                     </form>
                 )}

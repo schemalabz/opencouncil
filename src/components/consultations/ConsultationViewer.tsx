@@ -11,6 +11,7 @@ import { formatClockTime, formatDate } from "@/lib/formatters/time";
 import type { Location } from "@/lib/types/onboarding";
 import ConsultationBar from "./ConsultationBar";
 import ConsultationMap from "./ConsultationMap";
+import { useConsultationAuthority } from "./authorityContext";
 import { computeAddressLookup } from "./addressLookup";
 import { captureConsultationAddressSearched, captureConsultationEntityOpened, type ConsultationEntityOpenSource } from "./analytics";
 import {
@@ -201,6 +202,8 @@ export default function ConsultationViewer({
         setAddressLoaded(true);
     }, [addressKey]);
 
+    // The page knows the kind from the first render. `cityData` comes later.
+    const authorityType = useConsultationAuthority();
     const [cityData, setCityData] = useState<CityWithGeometry | null>(null);
     useEffect(() => {
         fetch(`/api/cities/${cityId}`)
@@ -373,7 +376,7 @@ export default function ConsultationViewer({
                         overview={regulationData.overview}
                         href={href}
                         commentCounts={commentCounts}
-                        miniMap={isDesktop === false ? <MiniMap address={address} items={lookup.street} zone={lookup.zone} authorityType={cityData?.authorityType ?? 'municipality'} /> : undefined}
+                        miniMap={isDesktop === false ? <MiniMap address={address} items={lookup.street} zone={lookup.zone} authorityType={authorityType} /> : undefined}
                         regulationData={regulationData}
                         onReferenceClick={openReference}
                     />

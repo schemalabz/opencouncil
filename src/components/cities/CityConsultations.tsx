@@ -3,15 +3,18 @@ import { Badge } from "@/components/ui/badge";
 import { CalendarDays, FileText, MapPin } from "lucide-react";
 import { ClickableCard } from "@/components/ui/clickable-card";
 import { formatConsultationEndDate } from "@/lib/utils/date";
+import type { AuthorityType } from "@prisma/client";
 import { isConsultationActive, ConsultationWithCity } from "@/lib/db/consultations";
+import { AUTHORITY_FORMS_EL, authorityNounEl } from "@/lib/utils/authority";
 
 interface CityConsultationsProps {
     consultations: ConsultationWithCity[];
     cityId: string;
+    authorityType: AuthorityType;
     canEdit: boolean;
 }
 
-export default function CityConsultations({ consultations, cityId, canEdit }: CityConsultationsProps) {
+export default function CityConsultations({ consultations, cityId, authorityType, canEdit }: CityConsultationsProps) {
 
     if (consultations.length === 0) {
         return (
@@ -19,7 +22,7 @@ export default function CityConsultations({ consultations, cityId, canEdit }: Ci
                 <FileText className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
                 <h3 className="text-lg font-semibold mb-2">Δεν υπάρχουν διαβουλεύσεις</h3>
                 <p className="text-muted-foreground">
-                    Δεν υπάρχουν διαθέσιμες διαβουλεύσεις για αυτόν τον δήμο.
+                    Δεν υπάρχουν διαθέσιμες διαβουλεύσεις για {AUTHORITY_FORMS_EL[authorityType].thisAccusative} {authorityNounEl(authorityType, 'accusative')}.
                 </p>
             </div>
         );

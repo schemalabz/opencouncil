@@ -49,6 +49,7 @@ describe('sendConsultationResponseEmail', () => {
         adminEmail: 'admin@dpapxol.gov.gr',
         contactEmail: 'info@dpapxol.gov.gr',
         municipalityName: 'Δήμος Παπάγου - Χολαργού',
+        authorityType: 'municipality' as const,
         consultationTitle: 'ΣΕΣ',
         entityLabel: 'Βουτσινά, δεξιά πλευρά',
         commentText: 'Λίγες θέσεις.',

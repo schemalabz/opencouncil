@@ -122,6 +122,7 @@ export default async function ConsultationsPage(
         <CityConsultations
             consultations={consultations}
             cityId={cityId}
+            authorityType={city.authorityType}
             canEdit={canEdit}
         />
     );

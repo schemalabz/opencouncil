@@ -6,12 +6,14 @@ import type { ConfirmedPendingComment, PendingCommentConfirmation } from "@/comp
 import { notificationsSignupHref } from "@/lib/utils/notificationsSignupHref";
 import { notFound } from "next/navigation";
 import { ConsultationViewer } from "@/components/consultations";
+import { ConsultationAuthorityProvider } from "@/components/consultations/authorityContext";
 import { auth } from "@/auth";
 import { isUserAuthorizedToEdit } from "@/lib/auth";
 import { Suspense } from "react";
 import { withCanonicalUrl } from '@/lib/utils/hreflang';
 import { getRealm, getRealmBaseUrlFromRequest } from '@/lib/realm.server';
 import { getLocalizedName } from '@/lib/formatters/name';
+import { authorityWithShortNameEl } from '@/lib/utils/authority';
 import { localizeText } from '@/lib/serbian';
 import { getOgLocale } from '@/i18n/config';
 import { buildOgImageUrl } from '@/lib/og/locale';
@@ -52,7 +54,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     // Generate rich description
     const title = localizeText(regulationData?.title || consultation.name, params.locale);
     const cityName = getLocalizedName(city, params.locale);
-    const description = `${isActive ? 'Ενεργή δημόσια διαβούλευση' : 'Δημόσια διαβούλευση που έχει λήξει'} για "${title}" στον Δήμο ${cityName}. ${chaptersCount > 0 ? `Περιλαμβάνει ${chaptersCount} κεφάλαια${geosetsCount > 0 ? ` και ${geosetsCount} γεωγραφικές περιοχές` : ''}.` : ''} Μάθετε περισσότερα και συμμετέχετε στη διαβούλευση.`;
+    const description = `${isActive ? 'Ενεργή δημόσια διαβούλευση' : 'Δημόσια διαβούλευση που έχει λήξει'} για "${title}" σ${authorityWithShortNameEl(city, cityName, 'accusative')}. ${chaptersCount > 0 ? `Περιλαμβάνει ${chaptersCount} κεφάλαια${geosetsCount > 0 ? ` και ${geosetsCount} γεωγραφικές περιοχές` : ''}.` : ''} Μάθετε περισσότερα και συμμετέχετε στη διαβούλευση.`;
 
     // Generate OG image URL
     const ogImageUrl = buildOgImageUrl(params.locale, { cityId: params.cityId, consultationId: params.id });
@@ -69,7 +71,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
             'OpenCouncil',
             ...(isActive ? ['ενεργή διαβούλευση'] : ['παλαιότερη διαβούλευση'])
         ],
-        authors: [{ name: `Δήμος ${cityName}` }],
+        authors: [{ name: authorityWithShortNameEl(city, cityName, 'nominative', { article: false }) }],
         openGraph: {
             title: `${title} | ${cityName}`,
             description,
@@ -80,7 +82,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
                     url: ogImageUrl,
                     width: 1200,
                     height: 630,
-                    alt: `Διαβούλευση για ${title} στον Δήμο ${cityName}`,
+                    alt: `Διαβούλευση για ${title} σ${authorityWithShortNameEl(city, cityName, 'accusative')}`,
                 }
             ],
             locale: getOgLocale(params.locale),
@@ -176,11 +178,11 @@ export default async function ConsultationPage(props: PageProps) {
         "@context": "https://schema.org",
         "@type": "GovernmentPermit",
         "name": regulationData?.title || consultation.name,
-        "description": `Δημόσια διαβούλευση για ${regulationData?.title || consultation.name} στον Δήμο ${city.name}`,
+        "description": `Δημόσια διαβούλευση για ${regulationData?.title || consultation.name} σ${authorityWithShortNameEl(city, city.name, 'accusative')}`,
         "url": consultationUrl.toString(),
         "issuedBy": {
             "@type": "GovernmentOrganization",
-            "name": `Δήμος ${city.name}`,
+            "name": authorityWithShortNameEl(city, city.name, 'nominative', { article: false }),
             "url": cityUrl.toString()
         },
         "validFrom": consultation.createdAt.toISOString(),
@@ -205,6 +207,7 @@ export default async function ConsultationPage(props: PageProps) {
                 }}
             />
             <Suspense fallback={null}>
+              <ConsultationAuthorityProvider authorityType={city.authorityType}>
                 <ConsultationViewer
                     header={header}
                     pendingConfirmation={pendingConfirmation}
@@ -220,6 +223,7 @@ export default async function ConsultationPage(props: PageProps) {
                     notificationsHref={notificationsSignupHref(city)}
                     canRespond={canRespond}
                 />
+              </ConsultationAuthorityProvider>
             </Suspense>
         </>
     );
