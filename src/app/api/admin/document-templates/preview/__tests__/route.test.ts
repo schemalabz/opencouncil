@@ -53,7 +53,7 @@ describe('POST /api/admin/document-templates/preview', () => {
         expect(response.headers.get('Cache-Control')).toBe('no-store');
         expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('docx');
         expect(mockMeetingContext).toHaveBeenCalledWith('chania', 'dec10_2026');
-        expect(mockRenderDocument).toHaveBeenCalledWith(committee, context);
+        expect(mockRenderDocument).toHaveBeenCalledWith(committee, context, { anchors: true });
     });
 
     it('names the faults of a template that cannot print, and renders nothing', async () => {

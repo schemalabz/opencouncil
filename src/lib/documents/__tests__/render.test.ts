@@ -1,7 +1,7 @@
 /** @jest-environment node */
-import { Paragraph, TextRun } from 'docx';
+import { Paragraph, Table, TableCell, TableRow, TextRun } from 'docx';
 import { docxPart } from '../../../../tests/helpers/docx';
-import { block, documentContext, type DocumentContext, type DocumentData } from '../block';
+import { block, blockAnchor, documentContext, type DocumentContext, type DocumentData } from '../block';
 import { BLOCKS } from '../blocks';
 import { renderDocument } from '../render';
 import { MINUTES_TEMPLATE, TRANSCRIPT_TEMPLATE, type DocumentTemplate } from '../templates';
@@ -34,7 +34,7 @@ const closing = block({
 });
 
 const templateOf = (...blocks: DocumentTemplate['blocks']): DocumentTemplate => ({ name: 'Δοκιμή', layout: 'plain', blocks });
-const render = async (template: DocumentTemplate, context = contextOf()) => docxPart(await renderDocument(template, context, [...BLOCKS, closing]));
+const render = async (template: DocumentTemplate, context = contextOf()) => docxPart(await renderDocument(template, context, { blocks: [...BLOCKS, closing] }));
 
 describe('renderDocument', () => {
     it('prints a block with the first option when the template holds no value', async () => {
@@ -74,6 +74,74 @@ describe('renderDocument', () => {
         expect(core).toContain('<dc:description>Δοκιμή</dc:description>');
         expect(core).toContain('<dc:creator>OpenCouncil</dc:creator>');
         expect(core).toContain('<cp:lastModifiedBy>OpenCouncil</cp:lastModifiedBy>');
+    });
+});
+
+describe('a document with anchors', () => {
+    const blockOf = (type: string, render: () => Promise<(Paragraph | Table)[]>) => block({
+        type, label: { el: type, en: type }, description: { el: type, en: type }, settings: {}, render,
+    });
+    // The three ways that a block starts: with a paragraph that has properties, with a table, with nothing
+    const heading = blockOf('heading', async () => [
+        new Paragraph({ alignment: 'center', children: [new TextRun('ΤΙΤΛΟΣ')] }),
+        new Paragraph({ children: [new TextRun('Κείμενο')] }),
+    ]);
+    const table = blockOf('table', async () => [
+        new Table({ rows: [new TableRow({ children: [new TableCell({ children: [new Paragraph('Πρώτο κελί')] }), new TableCell({ children: [new Paragraph('Δεύτερο κελί')] })] })] }),
+    ]);
+    const empty = blockOf('empty', async () => []);
+    const template = templateOf({ type: 'heading' }, { type: 'empty' }, { type: 'table' }, { type: 'heading' });
+    const anchored = async (anchors: boolean) => docxPart(await renderDocument(template, contextOf(), { blocks: [heading, table, empty], anchors }));
+    const anchorNames = (xml: string) => [...xml.matchAll(/<w:bookmarkStart w:name="([^"]+)"/g)].map(match => match[1]);
+
+    it('starts each block that prints with the bookmark of its place in the template', async () => {
+        expect(anchorNames(await anchored(true))).toEqual([blockAnchor(0), blockAnchor(2), blockAnchor(3)]);
+    });
+
+    it('puts the bookmark after the properties of the paragraph and before its text', async () => {
+        const xml = await anchored(true);
+
+        expect(xml).toMatch(/<w:p><w:pPr>.*?<\/w:pPr><w:bookmarkStart w:name="_block_0" w:id="(\d+)"\/><w:bookmarkEnd w:id="\1"\/><w:r>/);
+    });
+
+    it('puts the bookmark of a block that starts with a table in the first cell', async () => {
+        const xml = await anchored(true);
+
+        // The preview reads a bookmark only inside a paragraph, so the cell itself cannot hold it
+        expect(xml).toMatch(/<w:tc>(?:<w:tcPr>.*?<\/w:tcPr>)?<w:p>(?:<w:pPr>.*?<\/w:pPr>)?<w:bookmarkStart w:name="_block_2"/);
+        expect(xml.indexOf(blockAnchor(2))).toBeLessThan(xml.indexOf('Πρώτο κελί'));
+    });
+
+    it('gives each bookmark its own number', async () => {
+        const ids = [...(await anchored(true)).matchAll(/<w:bookmarkStart w:name="[^"]+" w:id="(\d+)"/g)].map(match => match[1]);
+
+        expect(new Set(ids).size).toBe(3);
+    });
+
+    it('puts the bookmark in a first paragraph that is empty', async () => {
+        const blank = blockOf('blank', async () => [new Paragraph({}), new Paragraph('Κείμενο')]);
+        const xml = await docxPart(await renderDocument(templateOf({ type: 'blank' }), contextOf(), { blocks: [blank], anchors: true }));
+
+        expect(xml).toMatch(/<w:p><w:bookmarkStart w:name="_block_0" w:id="(\d+)"\/><w:bookmarkEnd w:id="\1"\/><\/w:p>/);
+    });
+
+    // The export and the email pass no option: the document that a municipality receives has no bookmark of a block.
+    it('adds no bookmark when the caller does not ask for anchors', async () => {
+        const xml = await docxPart(await renderDocument(template, contextOf(), { blocks: [heading, table, empty] }));
+
+        expect(anchorNames(xml)).toEqual([]);
+        expect(xml).toContain('ΤΙΤΛΟΣ');
+        expect(xml).toContain('Κείμενο');
+    });
+
+    it('names a bookmark with an underscore first, because Word hides such a bookmark from the person', () => {
+        expect(blockAnchor(3)).toBe('_block_3');
+    });
+
+    it('changes nothing else in the document', async () => {
+        const withoutBookmarks = (await anchored(true)).replace(/<w:bookmark(Start|End)[^>]*\/>/g, '');
+
+        expect(withoutBookmarks).toBe(await anchored(false));
     });
 });
 
