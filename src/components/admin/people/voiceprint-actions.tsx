@@ -49,6 +49,9 @@ export function VoiceprintActions({ personId, personName, voicePrint, consentGiv
                 const latestTask = tasks[0];
                 if (latestTask.status === "pending") {
                     setLatestPendingTask(latestTask);
+                } else if (latestTask.status === "cancelled" || latestTask.status === "failed") {
+                    // Nothing comes of it: offer the samples again
+                    setLatestPendingTask(null);
                 } else if (latestTask.status === "succeeded" && !voicePrint) {
                     const voiceprintJustGenerated = Date.now() - latestTask.updatedAt.getTime() < 2 * POLLING_INTERVAL;
                     if (voiceprintJustGenerated) {

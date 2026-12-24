@@ -23,7 +23,7 @@ import { meetingNameSelect } from '@/lib/db/types';
 import { meetingLabelInCity } from '@/lib/meetingName';
 import { notifySubscribersOfTask } from '@/lib/notifications/meetingNotifications';
 import { isNewsPhase } from '@/lib/notifications/freshness';
-import { CLAIM_REPLAY_AFTER_MS, RESULT_PERSISTING_STAGE } from './resultStage';
+import { CANCELLING_STAGE, CLAIM_REPLAY_AFTER_MS, RESULT_PERSISTING_STAGE } from './resultStage';
 
 export interface TaskIdempotencyResult {
     proceed: boolean;
@@ -281,7 +281,8 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
 
     const successClaimWhere: Prisma.TaskStatusWhereInput = {
         id: taskId,
-        status: { not: 'succeeded' },
+        // A person ended a cancelled task, and another run may have started since.
+        status: { notIn: ['succeeded', 'cancelled'] },
         ...(task.type === 'transcribe' ? {
             OR: [
                 { responseBody: null },
@@ -427,6 +428,8 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
                 id: taskId,
                 status: { notIn: FINISHED_TASK_STATUSES },
                 responseBody: null,
+                // A report sent before the cancel must not hide it. SQL: null <> 'x' is not true.
+                OR: [{ stage: null }, { stage: { not: CANCELLING_STAGE } }],
             },
             data: { status: 'pending', stage: update.stage, percentComplete: update.progressPercent, version: update.version }
         });

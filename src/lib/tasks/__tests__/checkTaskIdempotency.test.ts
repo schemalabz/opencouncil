@@ -577,7 +577,7 @@ describe('handleTaskUpdate — duplicate terminal callbacks', () => {
     mockUpdateMany.mockResolvedValue({ count: 1 });
   });
 
-  it('claims success with the payload, from a status other than succeeded', async () => {
+  it('claims success with the payload, from a status other than succeeded or cancelled', async () => {
     mockFindUnique.mockResolvedValue({ ...task, type: 'summarize', status: 'pending' });
 
     await handleTaskUpdate(
@@ -587,7 +587,7 @@ describe('handleTaskUpdate — duplicate terminal callbacks', () => {
     );
 
     expect(mockUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: 'task-1', status: { not: 'succeeded' }, responseBody: null },
+      where: { id: 'task-1', status: { notIn: ['succeeded', 'cancelled'] }, responseBody: null },
     }));
     expect(mockProcessResult).toHaveBeenCalledTimes(1);
     expect(sendTaskAdminAlert).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed' }));
