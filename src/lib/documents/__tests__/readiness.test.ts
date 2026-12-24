@@ -3,10 +3,12 @@ import {
     evaluateManualReadiness,
     evaluateReadiness,
     isAutomaticDocument,
+    isOverdueForReading,
     isSendable,
     minutesDueAt,
     missingSubjectIdsOf,
     readinessInputFor,
+    unreadCountOf,
     type ReadinessInput,
     type ReadinessMeeting,
 } from '../readiness';
@@ -24,7 +26,7 @@ function input(overrides: Omit<Partial<ReadinessInput>, 'meeting'> & { meeting?:
         summarized: true,
         pollable: false,
         polledAfterSummarize: false,
-        subjects: [{ id: 's1', decided: true }, { id: 's2', decided: true }],
+        subjects: [{ id: 's1', decided: true, unread: false }, { id: 's2', decided: true, unread: false }],
         hasAgenda: true,
         now: daysAfter(3),
         ...overrides,
@@ -41,7 +43,7 @@ function input(overrides: Omit<Partial<ReadinessInput>, 'meeting'> & { meeting?:
     };
 }
 
-const undecided = [{ id: 's1', decided: true }, { id: 's2', decided: false }];
+const undecided = [{ id: 's1', decided: true, unread: false }, { id: 's2', decided: false, unread: false }];
 
 describe('evaluateReadiness', () => {
     describe('the gates every document shares', () => {
@@ -109,7 +111,7 @@ describe('evaluateReadiness', () => {
 
     describe('the transcript', () => {
         it('is complete as soon as the review is, whatever the decisions or the summarize say', () => {
-            expect(evaluateReadiness('transcript', input({ subjects: [{ id: 's1', decided: false }] }))).toEqual({ state: 'complete' });
+            expect(evaluateReadiness('transcript', input({ subjects: [{ id: 's1', decided: false, unread: false }] }))).toEqual({ state: 'complete' });
             expect(evaluateReadiness('transcript', input({ subjects: [] }))).toEqual({ state: 'complete' });
             expect(evaluateReadiness('transcript', input({ summarized: false }))).toEqual({ state: 'complete' });
         });
@@ -134,7 +136,7 @@ describe('evaluateReadiness', () => {
         });
 
         it('go out incomplete once the threshold passes, naming the subjects without a decision', () => {
-            const subjects = [{ id: 's1', decided: true }, { id: 's2', decided: false }, { id: 's3', decided: false }];
+            const subjects = [{ id: 's1', decided: true, unread: false }, { id: 's2', decided: false, unread: false }, { id: 's3', decided: false, unread: false }];
             expect(evaluateReadiness('minutes', input({ subjects, now: daysAfter(MINUTES_THRESHOLD_DAYS) })))
                 .toEqual({ state: 'incomplete', missingSubjectIds: ['s2', 's3'] });
         });
@@ -158,12 +160,12 @@ describe('evaluateReadiness', () => {
             expect(minutesDueAt(meetingDate, 'Europe/Athens', 10)).toEqual(new Date(dueAt.getTime() + 5 * 24 * 60 * 60 * 1000));
             const waits = { ...setting, maxWaitDays: 10 };
             // Day 6: past the 5 days of every other body, and still a wait for this one
-            expect(evaluateReadiness('minutes', input({ setting: waits, subjects: [{ id: 's1', decided: false }], now: daysAfter(6) })))
+            expect(evaluateReadiness('minutes', input({ setting: waits, subjects: [{ id: 's1', decided: false, unread: false }], now: daysAfter(6) })))
                 .toEqual({ state: 'wait', reason: 'decisions', dueAt: minutesDueAt(meetingDate, 'Europe/Athens', 10) });
-            expect(evaluateReadiness('minutes', input({ setting: waits, subjects: [{ id: 's1', decided: false }], now: daysAfter(11) })))
+            expect(evaluateReadiness('minutes', input({ setting: waits, subjects: [{ id: 's1', decided: false, unread: false }], now: daysAfter(11) })))
                 .toEqual({ state: 'incomplete', missingSubjectIds: ['s1'] });
             // A shorter wait sends sooner
-            expect(evaluateReadiness('minutes', input({ setting: { ...setting, maxWaitDays: 2 }, subjects: [{ id: 's1', decided: false }], now: daysAfter(3) })))
+            expect(evaluateReadiness('minutes', input({ setting: { ...setting, maxWaitDays: 2 }, subjects: [{ id: 's1', decided: false, unread: false }], now: daysAfter(3) })))
                 .toEqual({ state: 'incomplete', missingSubjectIds: ['s1'] });
         });
 
@@ -219,7 +221,7 @@ describe('evaluateReadiness', () => {
             });
 
             it('is complete once summarized for a λογοδοσία with agenda subjects too, which never get a decision', () => {
-                const allUndecided = [{ id: 's1', decided: false }, { id: 's2', decided: false }];
+                const allUndecided = [{ id: 's1', decided: false, unread: false }, { id: 's2', decided: false, unread: false }];
                 expect(evaluateReadiness('minutes', input({ subjects: allUndecided, meeting: { kind: 'accountability' }, now: daysAfter(MINUTES_THRESHOLD_DAYS + 1), pollable: true })))
                     .toEqual({ state: 'complete' });
                 expect(evaluateReadiness('minutes', input({ subjects: allUndecided, meeting: { kind: 'activityReport' }, now: daysAfter(1) })))
@@ -227,7 +229,7 @@ describe('evaluateReadiness', () => {
             });
 
             it('is complete once summarized for a meeting of a secondary body, which publishes no decisions (#829)', () => {
-                const allUndecided = [{ id: 's1', decided: false }, { id: 's2', decided: false }];
+                const allUndecided = [{ id: 's1', decided: false, unread: false }, { id: 's2', decided: false, unread: false }];
                 expect(evaluateReadiness('minutes', input({ subjects: allUndecided, meeting: { administrativeBody: { tier: 'secondary' } }, now: daysAfter(1) })))
                     .toEqual({ state: 'complete' });
             });
@@ -285,23 +287,106 @@ describe('isSendable and missingSubjectIdsOf', () => {
     });
 });
 
+describe('a linked decision that we did not read', () => {
+    const owed = [{ id: 's1', decided: true, unread: false }, { id: 's2', decided: true, unread: true }];
+    const owedAndMissing = [...owed, { id: 's3', decided: false, unread: false }];
+
+    it('holds the minutes before and after the threshold, when every subject has its decision', () => {
+        for (const now of [daysAfter(3), dueAt, daysAfter(60)]) for (const polledAfterSummarize of [false, true]) {
+            expect(evaluateReadiness('minutes', input({ subjects: owed, now, pollable: true, polledAfterSummarize })))
+                .toEqual({ state: 'wait', reason: 'reading', dueAt: null });
+        }
+    });
+
+    it('holds the minutes after the other waits, when another subject has no decision', () => {
+        const at = (now: Date, poll: Pick<ReadinessInput, 'pollable' | 'polledAfterSummarize'>) =>
+            evaluateReadiness('minutes', input({ subjects: owedAndMissing, now, ...poll }));
+        const notPolled = { pollable: true, polledAfterSummarize: false };
+        const polled = { pollable: true, polledAfterSummarize: true };
+        const neverPolled = { pollable: false, polledAfterSummarize: false };
+
+        for (const poll of [notPolled, polled, neverPolled]) for (const now of [daysAfter(2), daysAfter(3)]) {
+            expect(at(now, poll)).toEqual({ state: 'wait', reason: 'decisions', dueAt });
+        }
+        for (const now of [dueAt, daysAfter(60)]) {
+            expect(at(now, notPolled)).toEqual({ state: 'wait', reason: 'poll', dueAt: null });
+            expect(at(now, polled)).toEqual({ state: 'wait', reason: 'reading', dueAt: null });
+            expect(at(now, neverPolled)).toEqual({ state: 'wait', reason: 'reading', dueAt: null });
+        }
+    });
+
+    it('never holds the transcript', () => {
+        expect(evaluateReadiness('transcript', input({ subjects: owed }))).toEqual({ state: 'complete' });
+    });
+
+    it('lets a superadmin send by hand, and names only the subjects with no decision', () => {
+        expect(evaluateManualReadiness('minutes', input({ subjects: owed }))).toEqual({ state: 'complete' });
+        expect(evaluateManualReadiness('minutes', input({ subjects: owedAndMissing }))).toEqual({ state: 'incomplete', missingSubjectIds: ['s3'] });
+        expect(unreadCountOf(input({ subjects: owedAndMissing }))).toBe(1);
+    });
+
+    it('is overdue from the threshold on', () => {
+        const overdueAt = (now: Date, subjects = owed, pollable = false) => {
+            const at = input({ subjects, now, pollable });
+            return isOverdueForReading(at, evaluateReadiness('minutes', at));
+        };
+        expect(overdueAt(new Date(dueAt.getTime() - minute))).toBe(false);
+        expect(overdueAt(dueAt)).toBe(true);
+        expect(overdueAt(dueAt, undecided)).toBe(false);
+        // Due, and the poll after the summarize did not end yet
+        expect(overdueAt(new Date(dueAt.getTime() - minute), owedAndMissing, true)).toBe(false);
+        expect(overdueAt(dueAt, owedAndMissing, true)).toBe(true);
+        expect(overdueAt(dueAt, undecided, true)).toBe(false);
+    });
+
+    it('is overdue from the wait of the body when it has its own', () => {
+        const overdueAt = (now: Date) => {
+            const at = input({ subjects: owed, setting: { ...setting, maxWaitDays: 10 }, now });
+            return isOverdueForReading(at, evaluateReadiness('minutes', at));
+        };
+        expect(overdueAt(daysAfter(6))).toBe(false);
+        expect(overdueAt(daysAfter(11))).toBe(true);
+    });
+});
+
 describe('readinessInputFor', () => {
     const pollableCity = { timezone: 'Europe/Athens', status: 'supported' as const, diavgeiaUid: '6104', authorityType: 'municipality' as const };
 
     it('reads the setting of the kind, the review, the subjects and the agenda from the facts', () => {
         const minutesSetting = settingOf('minutes', { recipientEmails: ['m@example.org'] });
-        const facts = readinessFacts({ administrativeBody: { tier: 'primary' as const, documentSendSettings: [settingOf('transcript'), minutesSetting] } });
+        const facts = readinessFacts({ administrativeBody: { tier: 'primary' as const, decisionConventions: null, documentSendSettings: [settingOf('transcript'), minutesSetting] } });
         const result = readinessInputFor(facts, 'minutes', daysAfter(3));
         expect(result).toMatchObject({
             setting: minutesSetting,
             reviewed: true,
             summarized: true,
-            subjects: [{ id: 's1', decided: true }, { id: 's2', decided: false }],
+            subjects: [{ id: 's1', decided: true, unread: false }, { id: 's2', decided: false, unread: false }],
             hasAgenda: true,
             now: daysAfter(3),
         });
         expect(readinessInputFor(readinessFacts({ administrativeBody: null }), 'minutes', daysAfter(3)).setting).toBeNull();
         expect(readinessInputFor(readinessFacts({ _count: { subjects: 0 } }), 'minutes', daysAfter(3)).hasAgenda).toBe(false);
+    });
+
+    it('marks an unread decision as owed, only for a body whose decisions a poll reads', () => {
+        const conventions = {
+            version: 1, rollCallLayout: 'present_and_absent', presentListMeaning: 'opening', attendanceChangeAnchors: ['agenda_item'],
+            statesPerDecisionAttendance: true, statesPerVoteAbsence: false, usesSubstitutes: false, namedVoters: 'dissenters_only',
+            mayorStatedSeparately: true, provenance: { source: 'profile', documentsSampled: 8 },
+        };
+        const inputOf = (decisionConventions: typeof conventions | null) => readinessInputFor(readinessFacts({
+            administrativeBody: { tier: 'primary' as const, decisionConventions, documentSendSettings: [settingOf('minutes')] },
+            subjects: [
+                { id: 'read', decision: { id: 'd1', extractorVersion: '4' }, votes: [] },
+                { id: 'unread', decision: { id: 'd2', extractorVersion: null }, votes: [] },
+                { id: 'unlinked', decision: null, votes: [] },
+            ],
+        }), 'minutes', daysAfter(3)).subjects;
+        const ids = (subjects: ReadinessInput['subjects'], key: 'decided' | 'unread', value: boolean) => subjects.filter(s => s[key] === value).map(s => s.id);
+
+        expect(ids(inputOf(conventions), 'unread', true)).toEqual(['unread']);
+        expect(ids(inputOf(conventions), 'decided', false)).toEqual(['unlinked']);
+        expect(ids(inputOf(null), 'unread', true)).toEqual([]);
     });
 
     it('reads the review from a humanReview row, and lets the review dialog assume it', () => {

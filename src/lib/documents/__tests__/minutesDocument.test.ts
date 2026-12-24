@@ -97,7 +97,7 @@ describe('the minutes document', () => {
                         protocolNumber: '123/2024',
                         excerpt: 'Εγκρίνει **ομόφωνα** τον προϋπολογισμό.',
                         references: '- Ν. 3852/2010\n- Ν. 4555/2018',
-                        voteResultPhrase: null,
+                        voteResultPhrase: null, unread: false,
                     },
                     voteResult: {
                         forMembers: [
@@ -222,7 +222,7 @@ describe('minutes TOC order', () => {
 });
 
 describe('minutes TOC page links', () => {
-    const decision = { decisionNumber: '425/2026', protocolNumber: null, excerpt: null, references: null, voteResultPhrase: null };
+    const decision = { decisionNumber: '425/2026', protocolNumber: null, excerpt: null, references: null, voteResultPhrase: null, unread: false };
 
     it('makes each TOC page number a link to its subject heading, which Word needs `\\h` for', async () => {
         const xml = await docxText(makeMinutesData({ subjects: [makeSubject({ subjectId: 'cmabc123', decision })] }));
@@ -246,7 +246,7 @@ describe('minutes decision number', () => {
     it('renders decisionNumber, not protocolNumber', async () => {
         const text = await docxText(makeMinutesData({
             subjects: [makeSubject({
-                decision: { decisionNumber: '425/2026', protocolNumber: '29967', excerpt: null, references: null, voteResultPhrase: null },
+                decision: { decisionNumber: '425/2026', protocolNumber: '29967', excerpt: null, references: null, voteResultPhrase: null, unread: false },
             })],
         }));
         expect(text).toContain('425/2026');
@@ -256,7 +256,7 @@ describe('minutes decision number', () => {
     it('renders nothing when decisionNumber is unknown, even if protocolNumber is set', async () => {
         const text = await docxText(makeMinutesData({
             subjects: [makeSubject({
-                decision: { decisionNumber: null, protocolNumber: '29967', excerpt: null, references: null, voteResultPhrase: null },
+                decision: { decisionNumber: null, protocolNumber: '29967', excerpt: null, references: null, voteResultPhrase: null, unread: false },
             })],
         }));
         expect(text).not.toContain('29967');
@@ -305,7 +305,7 @@ describe('minutes output', () => {
             atSubject: { id: 'subject-1', name: 'Έγκριση προϋπολογισμού', agendaItemIndex: 1, nonAgendaReason: null, outOfAgendaIndex: null },
         }],
         subjects: [makeSubject({
-            decision: { decisionNumber: '425/2026', protocolNumber: '29967', excerpt: 'Εγκρίνει ομόφωνα.', references: null, voteResultPhrase: null },
+            decision: { decisionNumber: '425/2026', protocolNumber: '29967', excerpt: 'Εγκρίνει ομόφωνα.', references: null, voteResultPhrase: null, unread: false },
             transcriptEntries: [{
                 type: 'speaker', speakerName: 'Άλφα', party: null, partyLabel: null, role: null,
                 text: 'Τοποθέτηση επί του θέματος.', timestamp: 120,
@@ -326,7 +326,7 @@ describe('minutes output', () => {
         const before = await docxRuns(populated());
         const after = await docxRuns(populated({
             subjects: [makeSubject({
-                decision: { decisionNumber: '425/2026', protocolNumber: '29967', excerpt: 'Εγκρίνει ομόφωνα.', references: null, voteResultPhrase: null },
+                decision: { decisionNumber: '425/2026', protocolNumber: '29967', excerpt: 'Εγκρίνει ομόφωνα.', references: null, voteResultPhrase: null, unread: false },
                 transcriptEntries: [{
                     type: 'speaker', speakerName: 'Άλφα', party: null, partyLabel: null, role: null,
                     text: 'Τοποθέτηση επί του θέματος.', timestamp: 120,
@@ -569,7 +569,7 @@ describe('the settings of the blocks (#1036)', () => {
         preambleEntries: [speech('Κ. Κασάπης', 'Πρόεδρος', 'Αρχίζει η συνεδρίαση.')],
         subjects: [
             makeSubject({
-                decision: { decisionNumber: '425/2026', protocolNumber: null, excerpt: 'Εγκρίνει ομόφωνα.', references: null, voteResultPhrase: null },
+                decision: { decisionNumber: '425/2026', protocolNumber: null, excerpt: 'Εγκρίνει ομόφωνα.', references: null, voteResultPhrase: null, unread: false },
                 voteResult: {
                     forMembers: [{ personId: 'p1', name: 'Άλφα', party: null, partyLabel: null }],
                     againstMembers: [], abstainMembers: [], presentMembers: [], didNotVoteMembers: [], absentMembers: [],

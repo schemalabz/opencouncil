@@ -1,4 +1,5 @@
 import { readDerivationRows } from '@/lib/db/derivationFacts';
+import { versionStatesFacts } from '@/lib/decisionReading';
 import { outForOwnVote, pageStatementsOf } from './anchors';
 import { CONVENTION_FIELDS, parseDecisionConventions, type RollCallLayout } from '@/lib/decisionConventions';
 import { discussionOrderKeys, orderedMinutesSubjects } from '@/lib/minutes/builders';
@@ -33,11 +34,6 @@ function readRollCallLayout(raw: Record<string, unknown>): RollCallLayout | null
  */
 export function readingStatesFacts(d: { extraction: unknown; extractorVersion: string | null }): boolean {
     return d.extraction != null && versionStatesFacts(d.extractorVersion);
-}
-
-/** The version half of `readingStatesFacts`, for a query that does not load the reading itself. */
-export function versionStatesFacts(extractorVersion: string | null): boolean {
-    return Number(extractorVersion) >= 4;
 }
 
 /**

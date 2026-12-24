@@ -16,7 +16,7 @@ export const decisionTableSubjectSelect = {
     nonAgendaReason: true,
     withdrawn: true,
     outcome: true,
-    decision: { select: { decisionNumber: true, protocolNumber: true, pdfUrl: true, ada: true, summary: true } },
+    decision: { select: { decisionNumber: true, protocolNumber: true, pdfUrl: true, ada: true, summary: true, extractorVersion: true } },
     votes: { select: { voteType: true } },
 } satisfies Prisma.SubjectSelect;
 

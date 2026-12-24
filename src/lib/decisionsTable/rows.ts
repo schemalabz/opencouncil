@@ -1,4 +1,5 @@
 import type { NonAgendaReason, VoteType } from '@prisma/client';
+import { isUnreadDecision } from '@/lib/decisionReading';
 import { compareAgendaPosition } from '@/lib/utils';
 import { agendaItemTitleOrName, isRecordSubject, recordSection, type RecordSection } from '@/lib/utils/subjects';
 import { hasRecordedVote, resultKey, type ResultKey } from '@/lib/utils/decisionResult';
@@ -27,6 +28,8 @@ export interface DecisionTableSubject {
         ada: string | null;
         /** What the document decides, in a sentence or two (`Decision.summary`). */
         summary: string | null;
+        /** The task version that read the document; null when nobody did. */
+        extractorVersion: string | null;
     } | null;
     votes: ReadonlyArray<{ voteType: VoteType }>;
 }
@@ -68,6 +71,7 @@ export const RESULT_MESSAGE_KEY: Record<Exclude<ResultKey, 'withdrawn'>, string>
     majority: 'result.majority',
     rejected: 'result.rejected',
     none: 'result.none',
+    unread: 'result.unread',
     noVote: 'result.noVote',
 };
 
@@ -111,7 +115,12 @@ export function orderRecordSubjects<T extends {
 }
 
 function buildRow(subject: DecisionTableSubject): DecisionTableRow {
-    const result = resultKey({ withdrawn: subject.withdrawn, hasDecision: subject.decision !== null, votes: subject.votes });
+    const result = resultKey({
+        withdrawn: subject.withdrawn,
+        hasDecision: subject.decision !== null,
+        unread: subject.decision !== null && isUnreadDecision(subject.decision, subject.votes.length > 0),
+        votes: subject.votes,
+    });
     return {
         subject: {
             id: subject.id,

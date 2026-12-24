@@ -8,6 +8,7 @@ jest.mock('@/lib/tasks/generateHighlight', () => ({
 import prisma from '@/lib/db/prisma'
 import { findDecisionPollCandidates, getPollingHistoryForMeeting } from '@/lib/tasks/pollDecisions'
 import { getPollingStats } from '@/lib/tasks/pollingStats'
+import { owedReadingWhere } from '@/lib/db/decisionEligibility'
 import { getPollableMeetingDateRange } from '@/lib/tasks/pollDecisionsBackoff'
 import { resetDatabase } from '../helpers/test-db'
 import { createAdministrativeBody, createCity, createMeeting, createSubject, createTaskStatus } from '../helpers/factories'
@@ -113,6 +114,11 @@ describe('findDecisionPollCandidates', () => {
 
         const ids = (await findDecisionPollCandidates()).map((m) => m.id).sort()
         expect(ids).toEqual(['undecided', 'unread'])
+
+        // What the poll's alert counts: the same decisions, meeting by meeting
+        const owed = (meetingId: string) => prisma.subject.count({ where: owedReadingWhere('c1', meetingId) })
+        expect(await Promise.all(['unread', 'read', 'old-version', 'unread-withdrawn', 'unread-no-conventions', 'undecided'].map(owed)))
+            .toEqual([1, 0, 0, 0, 0, 0])
     })
 
     test('keeps a meeting whose name is null', async () => {

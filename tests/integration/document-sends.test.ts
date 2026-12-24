@@ -376,6 +376,30 @@ describe('document sends', () => {
             expect(mockPayload).toHaveBeenCalledWith(expect.objectContaining({ id: meetingId }), expect.objectContaining({ state: 'incomplete' }))
         })
 
+        test('holds the minutes for a decision we did not read, past the threshold too, and sends them once it is read', async () => {
+            await prisma.administrativeBody.update({
+                where: { id: bodyId },
+                data: { decisionConventions: {
+                    version: 1, rollCallLayout: 'present_and_absent', presentListMeaning: 'opening', attendanceChangeAnchors: ['agenda_item'],
+                    statesPerDecisionAttendance: true, statesPerVoteAbsence: false, usesSubstitutes: false, namedVoters: 'dissenters_only',
+                    mayorStatedSeparately: true, provenance: { source: 'profile', documentsSampled: 8 },
+                } },
+            })
+            const subject = await createSubject(meetingId, cityId, { name: 'Θέμα 1', agendaItemIndex: 1 })
+            await prisma.decision.create({ data: { subjectId: subject.id, pdfUrl: 'https://example.com/1.pdf' } })
+
+            // Before the threshold: every subject is linked, and nothing goes out
+            expect(await sendDueDocuments({ now: daysAfter(MINUTES_THRESHOLD_DAYS - 1) })).toMatchObject({ sent: [], waiting: 1 })
+            // After it: still nothing for the back office, and the run names the meeting for the team
+            expect(await sendDueDocuments({ now: daysAfter(MINUTES_THRESHOLD_DAYS + 1) }))
+                .toMatchObject({ sent: [], waiting: 1, heldForReading: [{ cityId, meetingId, unread: 1 }] })
+            expect(await sends()).toEqual([])
+
+            await prisma.decision.update({ where: { subjectId: subject.id }, data: { extractorVersion: '4', extraction: {} } })
+            expect(await sendDueDocuments({ now: daysAfter(MINUTES_THRESHOLD_DAYS + 2) }))
+                .toMatchObject({ sent: [{ cityId, meetingId, document: 'minutes', complete: true }], heldForReading: [] })
+        })
+
         test('releases only the pending claims older than the stale limit, never a sent row', async () => {
             const now = daysAfter(20)
             const ago = (minutes: number) => new Date(now.getTime() - minutes * MINUTE_MS)

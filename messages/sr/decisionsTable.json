@@ -15,9 +15,11 @@
     "majority": "Већином гласова",
     "rejected": "Одбијено",
     "none": "—",
+    "unread": "—",
     "noVote": "—"
   },
   "noVoteHint": "Документ не бележи гласање",
+  "unreadHint": "Још немамо резултат",
   "fromDiscussion": "Из расправе",
   "openDocument": "Отвори одлуку (PDF)",
   "export": "Преузми DOCX",

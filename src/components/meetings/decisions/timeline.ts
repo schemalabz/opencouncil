@@ -163,10 +163,11 @@ export function isPendingDecision(subject: { withdrawn: boolean }, hasDecision: 
  * requests, so a failed or older decisions refresh made the card describe a
  * document other than the one its own buttons produce.
  */
-export function minutesReadiness(data: Pick<MinutesData, 'subjects'>): { subjects: number; undecided: number } {
+export function minutesReadiness(data: Pick<MinutesData, 'subjects'>): { subjects: number; undecided: number; unread: number } {
     const decidable = data.subjects.filter(s => !s.withdrawn);
     return {
         subjects: decidable.length,
         undecided: decidable.filter(s => isPendingDecision(s, s.decision !== null)).length,
+        unread: decidable.filter(s => s.decision?.unread).length,
     };
 }

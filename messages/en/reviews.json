@@ -58,7 +58,8 @@
         "later": "The minutes go to {toEmail} when every subject has its decision, at the latest on {dueDate}.",
         "noAgenda": "The minutes go to {toEmail} once the subjects of the meeting are recorded.",
         "afterSummarize": "The minutes go to {toEmail} once the summary of the meeting is ready.",
-        "afterPoll": "The minutes go to {toEmail} after one more check for their decisions on Diavgeia."
+        "afterPoll": "The minutes go to {toEmail} after one more check for their decisions on Diavgeia.",
+        "afterReading": "The minutes go to {toEmail} once we have read every decision."
       }
     }
   },

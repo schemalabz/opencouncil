@@ -20,7 +20,7 @@ import { captureEvent } from '@/lib/analytics/capture';
 import { buildDecisionTable, RESULT_MESSAGE_KEY, type DecisionTableRow } from '@/lib/decisionsTable/rows';
 import { downloadFromUrl } from '@/lib/export/download';
 import { cn } from '@/lib/utils';
-import type { ResultKey } from '@/lib/utils/decisionResult';
+import { hasRecordedVote } from '@/lib/utils/decisionResult';
 import { getWithdrawnLabel, sectionHeadingAt } from '@/lib/utils/subjects';
 import { voteCountsPhrase } from '@/lib/utils/votes';
 import { inlinePdfUrl } from '@/components/meetings/decisions/pdfUrl';
@@ -43,8 +43,6 @@ const ROW_GRID = 'md:grid md:grid-cols-[36px_minmax(0,1fr)_110px_230px] md:items
  * hidden cell under a label that stayed shifts every label on the row.
  */
 const INDEX_COLUMN = 'hidden md:block';
-
-const RESULT_MUTED: ReadonlyArray<ResultKey> = ['withdrawn', 'none', 'noVote'];
 
 /**
  * The counts beside the result word, always on screen: «Ομόφωνα · 9 υπέρ».
@@ -145,7 +143,8 @@ export function DecisionsTablePanel({ open, onOpenChange }: { open: boolean; onO
 }
 
 function Row({ row, t, tSubject, cityId, meetingId }: { row: DecisionTableRow; t: Translate; tSubject: Translate; cityId: string; meetingId: string }) {
-    const muted = RESULT_MUTED.includes(row.result);
+    const muted = !hasRecordedVote(row.result);
+    const resultHint = row.result === 'noVote' ? t('noVoteHint') : row.result === 'unread' ? t('unreadHint') : undefined;
     const index = row.subject.agendaItemIndex;
     return (
         <div role="row" className={cn(ROW_GRID, 'flex flex-wrap items-start gap-x-3 gap-y-1 border-b border-foreground/5 py-3')}>
@@ -190,8 +189,8 @@ function Row({ row, t, tSubject, cityId, meetingId }: { row: DecisionTableRow; t
                     <span className="text-muted-foreground">—</span>
                 ) : (
                     <span
-                        className={cn(muted ? 'text-muted-foreground' : 'font-medium text-foreground', row.result === 'noVote' && 'cursor-help border-b border-dotted border-muted-foreground/50')}
-                        title={row.result === 'noVote' ? t('noVoteHint') : undefined}
+                        className={cn(muted ? 'text-muted-foreground' : 'font-medium text-foreground', resultHint && 'cursor-help border-b border-dotted border-muted-foreground/50')}
+                        title={resultHint}
                     >
                         {t(RESULT_MESSAGE_KEY[row.result])}
                     </span>

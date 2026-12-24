@@ -159,11 +159,11 @@ const writeFailure = async (response: Response): Promise<DecisionWriteError> => 
     return new DecisionWriteError(causeFromPayload(payload), `HTTP ${response.status}`);
 };
 
-export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings, minutesSend: minutesSendAtLoad }: {
+export function MeetingDecisionsPage({ cityAdmin, isSuperAdmin, bodySettings, minutesSend: minutesSendAtLoad }: {
     /** The viewer holds the `admin` right on the city: the audit mode and the extraction actions. */
     cityAdmin: boolean;
     /** The viewer may send the minutes by hand, which only a superadmin may. */
-    canSendDocuments: boolean;
+    isSuperAdmin: boolean;
     /** Where the minutes stand with the back office of the body, at the server render. Null when the body does not send its minutes. */
     minutesSend: DocumentState | null;
     /** The settings of the meeting's body. The page reads them for an editor; the public meeting does not carry them. */
@@ -514,7 +514,7 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
             withdrawn: subject.withdrawn,
             outcome: subject.outcome,
             decision: decision
-                ? { decisionNumber: decision.decisionNumber, protocolNumber: decision.protocolNumber, pdfUrl: decision.pdfUrl, ada: decision.ada, summary: decision.summary }
+                ? { decisionNumber: decision.decisionNumber, protocolNumber: decision.protocolNumber, pdfUrl: decision.pdfUrl, ada: decision.ada, summary: decision.summary, extractorVersion: decision.extractorVersion }
                 : null,
             votes: extractedData[subject.id]?.votes ?? [],
         };
@@ -568,6 +568,8 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
      * audit line looks the counts up here instead of `src/lib/minutes` carrying them too. */
     const eventDocumentCounts = useMemo(() => documentCountsByChange(derivation?.events ?? []), [derivation]);
 
+    // A poll reads the documents of a body only by its recorded rules.
+    const readsDecisions = conventionsPanel?.rules != null;
     const rows: TableRow[] = table.rows.map(row => {
         const subject = row.subject;
         const decision = decisions[subject.id];
@@ -581,10 +583,14 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
                 }
                 : null,
             result: row.result,
-            // A dash means two different things and only one of them explains
-            // itself: a linked decision whose document records no vote. A row
-            // with nothing linked yet has nothing to explain.
-            resultHint: row.result === 'noVote' ? tPage('table.noVoteHint') : null,
+            // A linked decision with no result explains itself: its document
+            // records no vote, or nobody read it. A row with nothing linked yet
+            // has nothing to explain.
+            resultHint: row.result === 'noVote' ? tPage('table.noVoteHint')
+                : row.result !== 'unread' ? null
+                : !isSuperAdmin ? tTable('unreadHint')
+                : readsDecisions ? null : tPage('table.unreadNoRulesHint'),
+            unread: row.result === 'unread' && isSuperAdmin ? { note: readsDecisions ? tPage('table.unreadNote') : null } : null,
             voteCounts: row.voteCounts ? voteCountsPhrase(tPage, row.voteCounts) : null,
             proposal: proposal
                 ? {
@@ -750,16 +756,16 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
      * Reload what a write just invalidated.
      *
      * The minutes carry each subject's decision number and excerpt, so a write
-     * that changed a subject's decision leaves them stale too — the preview
-     * would then show an item the DOCX export, which fetches fresh, contains.
+     * that changed a subject's decision, or what we read from it, leaves them
+     * stale too — the preview would then show an item the DOCX export, which
+     * fetches fresh, contains. Answers the fresh decisions, or null when they
+     * did not load.
      */
-    const refreshAfterWrite = async (changesDecision: boolean): Promise<void> => {
-        if (changesDecision) {
-            // A linked decision can complete the minutes, so their send line moves too
-            await Promise.all([fetchDecisions(), fetchMinutes(), refreshMinutesSend()]);
-            return;
-        }
-        await fetchDecisions();
+    const refreshAfterWrite = async (changesDecision: boolean): Promise<DecisionsPayload | null> => {
+        if (!changesDecision) return fetchDecisions();
+        // The minutes wait for each decision and for its reading, so their send line moves too
+        const [data] = await Promise.all([fetchDecisions(), fetchMinutes(), refreshMinutesSend()]);
+        return data;
     };
 
     /**
@@ -811,7 +817,7 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
      * toast says the subject has none.
      */
     const relinkAfterFailure = async (subjectId: string, removed: DecisionWithSource): Promise<boolean> => {
-        const [data] = await Promise.all([fetchDecisions(), fetchMinutes()]);
+        const data = await refreshAfterWrite(true);
         if (!removed.candidateBacked || !removed.ada) return false;
         const candidate = data?.candidates?.find(c => c.ada === removed.ada);
         if (!candidate) return false;
@@ -820,7 +826,7 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
         } catch {
             return false;
         }
-        await Promise.all([fetchDecisions(), fetchMinutes()]);
+        await refreshAfterWrite(true);
         return true;
     };
 
@@ -1096,7 +1102,7 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
         try {
             await postAction({ action: 'resetExtraction', subjectId });
             toast({ title: tPage('extractionReset') });
-            await Promise.all([fetchDecisions(), fetchMinutes()]);
+            await refreshAfterWrite(true);
         } catch (error) {
             toast({ title: tPage('resetError'), description: failureSentence(error), variant: 'destructive' });
         } finally {
@@ -1110,7 +1116,7 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
         try {
             await postAction({ action: 'clearExtractedData' });
             toast({ title: tPage('resetExtractions') });
-            await Promise.all([fetchDecisions(), fetchMinutes()]);
+            await refreshAfterWrite(true);
         } catch (error) {
             toast({ title: tPage('resetError'), description: failureSentence(error), variant: 'destructive' });
         } finally {
@@ -1128,8 +1134,7 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
                 body: JSON.stringify({ action: 'rederive' }),
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            // The derived rows are what the minutes read, so both are refetched.
-            await Promise.all([fetchDecisions(), fetchMinutes()]);
+            await refreshAfterWrite(true);
         } catch (error) {
             toast({ title: tPage('rederive'), description: `${error}`, variant: 'destructive' });
         } finally {
@@ -1734,6 +1739,8 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
                         cityAdmin={cityAdmin}
                         canEdit={canEdit}
                         canExport={canExport}
+                        readsDecisions={readsDecisions}
+                        isSuperAdmin={isSuperAdmin}
                         minutesAvailable={authorityHasDocument(city, 'minutes')}
                         authorityType={city.authorityType}
                         onPreviewMinutes={() => setPreviewOpen(true)}
@@ -1755,7 +1762,7 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
                         isRederiving={isRederiving}
                         onExplainDerivation={explainDerivation}
                         minutesSend={minutesSend && (
-                            <MinutesSendLine minutes={minutesSend} cityId={meeting.cityId} meetingId={meeting.id} timezone={city.timezone} isSuperAdmin={canSendDocuments} />
+                            <MinutesSendLine minutes={minutesSend} cityId={meeting.cityId} meetingId={meeting.id} timezone={city.timezone} isSuperAdmin={isSuperAdmin} />
                         )}
                         auditMode={auditMode}
                         onAuditModeChange={setAuditMode}

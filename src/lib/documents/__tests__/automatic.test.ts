@@ -11,6 +11,8 @@ jest.mock('@/lib/db/documentSends', () => ({
     getReadinessFacts: (...a: unknown[]) => mockGetFacts(...a),
 }));
 const mockSendDocument = jest.fn();
+const mockHeldAlert = jest.fn().mockResolvedValue(undefined);
+jest.mock('@/lib/discord', () => ({ sendMinutesHeldForReadingAlert: (...a: unknown[]) => mockHeldAlert(...a) }));
 jest.mock('../send', () => ({ sendDocument: (...a: unknown[]) => mockSendDocument(...a) }));
 
 import type { ReadinessFacts } from '@/lib/db/types';
@@ -25,15 +27,15 @@ const settings = [setting('transcript', { recipientEmails: ['t@example.org'] }),
 function facts(id: string, overrides: Partial<ReadinessFacts> = {}): ReadinessFacts {
     return readinessFacts({
         id,
-        administrativeBody: { tier: 'primary' as const, documentSendSettings: settings },
-        subjects: [{ id: 's1', decision: { id: 'd1' } }],
+        administrativeBody: { tier: 'primary' as const, decisionConventions: null, documentSendSettings: settings },
+        subjects: [{ id: 's1', decision: { id: 'd1', extractorVersion: '4' }, votes: [] }],
         _count: { subjects: 1 },
         ...overrides,
     });
 }
 
 /** A candidate that waits for its decisions at `now`. */
-const waiting = (id: string, cityId = 'c1') => facts(id, { cityId, subjects: [{ id: 's1', decision: null }] });
+const waiting = (id: string, cityId = 'c1') => facts(id, { cityId, subjects: [{ id: 's1', decision: null, votes: [] }] });
 
 const failedAutomatic = (n: number) => Array.from({ length: n }, (_, i) => send({ id: `f${i}`, status: 'failed', trigger: 'complete', sentAt: null }));
 
@@ -45,6 +47,7 @@ beforeEach(() => {
     mockFindCandidates.mockResolvedValue([]);
     mockFailStale.mockResolvedValue(0);
     mockSendDocument.mockResolvedValue(sent);
+    mockHeldAlert.mockResolvedValue(undefined);
 });
 
 describe('sendDueDocuments', () => {
@@ -72,6 +75,41 @@ describe('sendDueDocuments', () => {
     it('reports a sent complete document as complete', async () => {
         mockFindCandidates.mockResolvedValueOnce([facts('a')]);
         expect((await sendDueDocuments({ now })).sent).toEqual([{ cityId: 'c1', meetingId: 'a', document: 'minutes', complete: true }]);
+    });
+
+    describe('minutes that wait for us to read a decision', () => {
+        const conventions = {
+            version: 1, rollCallLayout: 'present_and_absent', presentListMeaning: 'opening', attendanceChangeAnchors: ['agenda_item'],
+            statesPerDecisionAttendance: true, statesPerVoteAbsence: false, usesSubstitutes: false, namedVoters: 'dissenters_only',
+            mayorStatedSeparately: true, provenance: { source: 'profile', documentsSampled: 8 },
+        };
+        const unread = (id: string) => facts(id, {
+            administrativeBody: { tier: 'primary' as const, decisionConventions: conventions, documentSendSettings: settings },
+            subjects: [{ id: 's1', decision: { id: 'd1', extractorVersion: null }, votes: [] }],
+        });
+
+        it('sends the team one alert for all of them once they are overdue, and the back office nothing', async () => {
+            mockFindCandidates.mockResolvedValueOnce([unread('a'), unread('b')]);
+            const summary = await sendDueDocuments({ now: daysAfter(20) });
+
+            const held = [{ cityId: 'c1', meetingId: 'a', unread: 1 }, { cityId: 'c1', meetingId: 'b', unread: 1 }];
+            expect(summary).toMatchObject({ waiting: 2, sent: [], heldForReading: held });
+            expect(mockSendDocument).not.toHaveBeenCalled();
+            expect(mockHeldAlert.mock.calls).toEqual([[held]]);
+        });
+
+        it('stays quiet before the threshold, and when nothing is held', async () => {
+            mockFindCandidates.mockResolvedValueOnce([unread('a'), waiting('b')]);
+            expect(await sendDueDocuments({ now })).toMatchObject({ waiting: 2, heldForReading: [] });
+            expect(mockHeldAlert).not.toHaveBeenCalled();
+        });
+
+        it('reports the run even when the alert fails', async () => {
+            jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+            mockHeldAlert.mockRejectedValueOnce(new Error('discord is down'));
+            mockFindCandidates.mockResolvedValueOnce([unread('a')]);
+            expect(await sendDueDocuments({ now: daysAfter(20) })).toMatchObject({ waiting: 1 });
+        });
     });
 
     it('counts a candidate whose automatic attempts are used up, and does not evaluate it', async () => {
@@ -119,7 +157,7 @@ describe('sendDueDocuments', () => {
 
     it('counts a candidate the setting does not cover apart from one that waits, and sends neither', async () => {
         mockFindCandidates.mockResolvedValueOnce([
-            facts('before-switch', { administrativeBody: { tier: 'primary' as const, documentSendSettings: [setting('minutes', { enabledAt: daysAfter(1) })] } }),
+            facts('before-switch', { administrativeBody: { tier: 'primary' as const, decisionConventions: null, documentSendSettings: [setting('minutes', { enabledAt: daysAfter(1) })] } }),
             facts('later-part', { continuationOfId: 'first', kind: null, continuationOf: { kind: 'ordinary' } }),
             waiting('decisions'),
         ]).mockResolvedValueOnce([facts('not-summarized', { taskStatuses: [] })]);
@@ -199,7 +237,7 @@ describe('documentsAfterReview', () => {
         expect(await documentsAfterReview('c1', 'm1', now)).toEqual([]);
         mockGetFacts.mockResolvedValue(facts('m1', { documentSends: failedAutomatic(MAX_AUTOMATIC_ATTEMPTS) }));
         expect(await documentsAfterReview('c1', 'm1', now)).toEqual([]);
-        mockGetFacts.mockResolvedValue(facts('m1', { administrativeBody: { tier: 'primary' as const, documentSendSettings: [setting('minutes', { enabledAt: daysAfter(1) })] } }));
+        mockGetFacts.mockResolvedValue(facts('m1', { administrativeBody: { tier: 'primary' as const, decisionConventions: null, documentSendSettings: [setting('minutes', { enabledAt: daysAfter(1) })] } }));
         expect(await documentsAfterReview('c1', 'm1', now)).toEqual([]);
     });
 

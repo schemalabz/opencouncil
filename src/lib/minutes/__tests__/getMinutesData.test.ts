@@ -126,6 +126,16 @@ describe('getMinutesData — subject names carry the agenda title', () => {
         expect(byId.get('s3')!.name).toBe('ΤΙΤΛΟΣ ΤΡΙΑ');
     });
 
+    it('marks a linked decision that nobody read', async () => {
+        const decision = (extractorVersion: string | null) => ({ decisionNumber: '1/2026', protocolNumber: null, excerpt: null, references: null, voteResultPhrase: null, extractorVersion });
+        mockGetSubjectsForMeeting.mockResolvedValue([
+            { ...subjectRow({ id: 's1', name: 'Θέμα ένα', agendaItemTitle: null, agendaItemIndex: 1 }), decision: decision(null) },
+            { ...subjectRow({ id: 's2', name: 'Θέμα δύο', agendaItemTitle: null, agendaItemIndex: 2 }), decision: decision('4') },
+        ]);
+        const data = await getMinutesData(CITY_ID, MEETING_ID);
+        expect(data.subjects.map(s => [s.subjectId, s.decision?.unread])).toEqual([['s1', true], ['s2', false]]);
+    });
+
     it('reads the role titles in the city language', async () => {
         mockGetCity.mockResolvedValue({
             name: 'Rouen', name_municipality: 'Ville de Rouen', timezone: 'Europe/Paris', logoImage: null, language: 'fr', authorityType: 'municipality',

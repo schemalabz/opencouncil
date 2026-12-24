@@ -4,7 +4,7 @@ import * as z from 'zod';
 import { DocumentKind } from '@prisma/client';
 import { getCurrentUser, withRight, withUserAuthorizedToEdit } from '@/lib/auth';
 import { getReadinessFacts } from '@/lib/db/documentSends';
-import { evaluateManualReadiness, readinessInputFor, type Readiness } from '@/lib/documents/readiness';
+import { evaluateManualReadiness, readinessInputFor, unreadCountOf, type Readiness } from '@/lib/documents/readiness';
 import { recipientsFor } from '@/lib/documents/settings';
 import { sendDocument, type SendDocumentResult } from '@/lib/documents/send';
 import { shownDocumentState, type DocumentState } from '@/lib/documents/status';
@@ -20,6 +20,8 @@ const documentTargetSchema = z.object({
 export interface DocumentSendPreview {
     recipientEmails: string[];
     readiness: Readiness;
+    /** Linked decisions that we did not read: the dialog warns the superadmin that the minutes lack them. */
+    unreadDecisions: number;
 }
 
 /**
@@ -46,7 +48,11 @@ export async function previewDocumentSend(cityId: string, meetingId: string, kin
     const facts = await getReadinessFacts(target.cityId, target.meetingId);
     if (!facts) return null;
     const input = readinessInputFor(facts, target.kind, new Date());
-    return { recipientEmails: recipientsFor(input.setting), readiness: evaluateManualReadiness(target.kind, input) };
+    return {
+        recipientEmails: recipientsFor(input.setting),
+        readiness: evaluateManualReadiness(target.kind, input),
+        unreadDecisions: target.kind === 'minutes' ? unreadCountOf(input) : 0,
+    };
 }
 
 /**

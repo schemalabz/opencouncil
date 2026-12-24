@@ -25,7 +25,7 @@ export default async function DecisionsPage(props: { params: Promise<{ cityId: s
     return (
         <MeetingDecisionsPage
             cityAdmin={cityAdmin}
-            canSendDocuments={user?.isSuperAdmin ?? false}
+            isSuperAdmin={user?.isSuperAdmin ?? false}
             bodySettings={bodySettings}
             minutesSend={minutesSend}
         />

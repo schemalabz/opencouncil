@@ -96,6 +96,7 @@ export function ReviewCompletionOptions({
                                     dueDate: readiness.dueAt ? formatDate(readiness.dueAt, state.timezone, locale) : '',
                                 })}
                                 {readiness.state === 'wait' && readiness.reason === 'poll' && t(`automatic.${document}.afterPoll`, { toEmail })}
+                                {readiness.state === 'wait' && readiness.reason === 'reading' && t(`automatic.${document}.afterReading`, { toEmail })}
                                 {readiness.state === 'wait' && readiness.reason === 'agenda' && t(`automatic.${document}.noAgenda`, { toEmail })}
                             </span>
                         </div>

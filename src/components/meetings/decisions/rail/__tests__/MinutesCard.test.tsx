@@ -13,7 +13,9 @@ function renderCard(overrides: Partial<React.ComponentProps<typeof MinutesCard>>
             onPreview={jest.fn()}
             onExport={jest.fn()}
             previewDisabled={false}
-            readiness={{ subjects: 12, undecided: 3 }}
+            readiness={{ subjects: 12, undecided: 3, unread: 0 }}
+            readsDecisions
+            isSuperAdmin
             onRederive={jest.fn()}
             isRederiving={false}
             showRederive={false}
@@ -53,22 +55,45 @@ describe('MinutesCard', () => {
     });
 
     it('counts the subjects still without a decision, and says what the document will print', () => {
-        renderCard({ readiness: { subjects: 12, undecided: 3 } });
+        renderCard({ readiness: { subjects: 12, undecided: 3, unread: 0 } });
         expect(screen.getByText('rail.minutesUndecided{"n":3}')).toBeInTheDocument();
         expect(screen.getByText('rail.minutesUndecidedHint{"n":3}')).toBeInTheDocument();
         expect(screen.queryByText('rail.minutesAllDecided')).not.toBeInTheDocument();
     });
 
     it('states the count as a fact, never as an error', () => {
-        const { container } = renderCard({ readiness: { subjects: 12, undecided: 3 } });
+        const { container } = renderCard({ readiness: { subjects: 12, undecided: 3, unread: 0 } });
         expect(screen.getByText('rail.minutesUndecided{"n":3}')).toHaveClass('text-amber-700');
         expect(container.querySelector('[class*="destructive"]')).toBeNull();
     });
 
     it('reports a complete record with no second line', () => {
-        renderCard({ readiness: { subjects: 12, undecided: 0 } });
+        renderCard({ readiness: { subjects: 12, undecided: 0, unread: 0 } });
         expect(screen.getByText('rail.minutesAllDecided')).toBeInTheDocument();
         expect(screen.queryByText(/rail\.minutesUndecided/)).not.toBeInTheDocument();
+    });
+
+    it('is not green while a decision is unread, and says that a poll reads it', () => {
+        renderCard({ readiness: { subjects: 12, undecided: 0, unread: 1 } });
+        expect(screen.getByText('rail.minutesUnread{"n":1}')).toHaveClass('text-amber-700');
+        expect(screen.getByText('rail.minutesUnreadHint{"n":1}')).toBeInTheDocument();
+        expect(screen.queryByText('rail.minutesAllDecided')).not.toBeInTheDocument();
+        expect(screen.queryByText(/rail\.minutesUndecided/)).not.toBeInTheDocument();
+    });
+
+    it('tells everyone else that we work on it, with nothing to do and no warning colour', () => {
+        renderCard({ isSuperAdmin: false, readiness: { subjects: 12, undecided: 0, unread: 1 } });
+        expect(screen.getByText('rail.minutesProcessing{"n":1}')).not.toHaveClass('text-amber-700');
+        expect(screen.getByText('rail.minutesProcessingHint{"n":1}')).toBeInTheDocument();
+        expect(screen.queryByText(/rail\.minutesUnread/)).not.toBeInTheDocument();
+        expect(screen.queryByText('rail.minutesAllDecided')).not.toBeInTheDocument();
+    });
+
+    it('promises no poll for a body with no reading rules', () => {
+        renderCard({ readsDecisions: false, readiness: { subjects: 12, undecided: 2, unread: 10 } });
+        expect(screen.getByText('rail.minutesUndecided{"n":2}')).toBeInTheDocument();
+        expect(screen.getByText('rail.minutesUnreadNoRulesHint{"n":10}')).toBeInTheDocument();
+        expect(screen.queryByText(/rail\.minutesUnreadHint/)).not.toBeInTheDocument();
     });
 
     it('names each value that the fixed sentences of the document print without (#1036)', () => {
@@ -100,7 +125,7 @@ describe('MinutesCard', () => {
     });
 
     it('explains the unavailable preview when the meeting has no subjects, instead of only greying it', () => {
-        renderCard({ readiness: { subjects: 0, undecided: 0 } });
+        renderCard({ readiness: { subjects: 0, undecided: 0, unread: 0 } });
         expect(screen.getByText('minutes.noSubjects')).toBeInTheDocument();
         expect(screen.getByText('previewMinutes').closest('button')).toBeDisabled();
         // A readiness line over zero subjects would report a readiness nobody asked about.

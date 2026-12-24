@@ -41,6 +41,8 @@ export function MinutesSendLine({ minutes, cityId, meetingId, timezone, isSuperA
                 if (minutes.waitReason === 'summarize') return t('waitSummarize');
                 if (minutes.waitReason === 'agenda') return t('waitAgenda');
                 if (minutes.waitReason === 'poll') return t('waitPoll');
+                // The gap is ours: the line says that we work on it, not which decision
+                if (minutes.waitReason === 'reading') return t('waitReading');
                 return minutes.dueAt ? t('waitDecisions', { date: date(minutes.dueAt) }) : null;
             case 'unsent':
                 return t('unsent');

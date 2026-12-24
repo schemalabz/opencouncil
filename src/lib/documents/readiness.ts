@@ -4,6 +4,8 @@
 import type { AuthorityType, BodyTier, DocumentKind, MeetingKind, MeetingScheduleStatus } from '@prisma/client';
 import { fromZonedTime } from 'date-fns-tz';
 import type { ReadinessFacts } from '@/lib/db/types/documentSend';
+import { parseDecisionConventions } from '@/lib/decisionConventions';
+import { isUnreadDecision } from '@/lib/decisionReading';
 import { isPolledOnItsOwn } from '@/lib/db/decisionEligibility';
 import { localCalendarDate } from '@/lib/formatters/time';
 import { takesPlace } from '@/lib/meetingLifecycleRules';
@@ -41,8 +43,12 @@ export interface ReadinessInput {
      * decisions of the subjects that summarize added.
      */
     polledAfterSummarize: boolean;
-    /** The decision-eligible subjects (DECISION_ELIGIBLE_SUBJECT_WHERE), each with whether it has its decision. */
-    subjects: Array<{ id: string; decided: boolean }>;
+    /**
+     * The decision-eligible subjects (DECISION_ELIGIBLE_SUBJECT_WHERE), each with
+     * whether it has its decision, and whether we still owe its reading. An unread
+     * decision of a body with no conventions record owes none: no poll reads it.
+     */
+    subjects: Array<{ id: string; decided: boolean; unread: boolean }>;
     /** The meeting has an agenda, withdrawn items included: a meeting can have one and no subject left to decide. */
     hasAgenda: boolean;
     now: Date;
@@ -67,7 +73,13 @@ export type WaitReason =
     | 'agenda'
     | 'decisions'
     /** Due, with subjects still missing: one poll looks for them after the summarize first. */
-    | 'poll';
+    | 'poll'
+    /**
+     * A linked decision was not read, and nothing else holds the minutes. The gap
+     * is ours, so nothing goes out until we close it, not even past the threshold:
+     * the back office cannot help, and the team gets an alert (sendDueDocuments).
+     */
+    | 'reading';
 
 export type Readiness =
     | { state: 'none'; reason: NotSentReason }
@@ -111,13 +123,17 @@ const minutesRule: DocumentRule = ({ setting, meeting, subjects, hasAgenda, summ
     // were all withdrawn), and a wait for the agenda when it does not yet.
     if (subjects.length === 0) return hasAgenda ? { state: 'complete' } : { state: 'wait', reason: 'agenda', dueAt: null };
     const missingSubjectIds = undecidedSubjectIds({ subjects });
-    if (missingSubjectIds.length === 0) return { state: 'complete' };
-    const dueAt = minutesDueAt(meeting.dateTime, meeting.city.timezone, maxWaitDaysOf(setting));
-    if (now.getTime() < dueAt.getTime()) return { state: 'wait', reason: 'decisions', dueAt };
-    // Due: one poll first looks for the decisions of the subjects that the
-    // summarize added, so the minutes do not list as missing what Diavgeia has.
-    if (pollable && !polledAfterSummarize) return { state: 'wait', reason: 'poll', dueAt: null };
-    return { state: 'incomplete', missingSubjectIds };
+    if (missingSubjectIds.length > 0) {
+        const dueAt = minutesDueAt(meeting.dateTime, meeting.city.timezone, maxWaitDaysOf(setting));
+        if (now.getTime() < dueAt.getTime()) return { state: 'wait', reason: 'decisions', dueAt };
+        // Due: one poll first looks for the decisions of the subjects that the
+        // summarize added, so the minutes do not list as missing what Diavgeia has.
+        if (pollable && !polledAfterSummarize) return { state: 'wait', reason: 'poll', dueAt: null };
+    }
+    // Last, so that it hides no other wait: the summarize hook starts its poll
+    // on `poll`, and the page shows the date of `decisions`.
+    if (owesReading({ subjects })) return { state: 'wait', reason: 'reading', dueAt: null };
+    return missingSubjectIds.length > 0 ? { state: 'incomplete', missingSubjectIds } : { state: 'complete' };
 };
 
 /**
@@ -155,11 +171,17 @@ function undecidedSubjectIds(input: Pick<ReadinessInput, 'subjects'>): string[] 
     return input.subjects.filter(subject => !subject.decided).map(subject => subject.id);
 }
 
+/** Whether we still owe the reading of a linked decision of the input. */
+function owesReading(input: Pick<ReadinessInput, 'subjects'>): boolean {
+    return input.subjects.some(subject => subject.unread);
+}
+
 /**
  * The readiness input of one document of a meeting, from the facts of the
  * meeting. `reviewed` lets the review dialog ask as if the review were done.
  */
 export function readinessInputFor(facts: ReadinessFacts, kind: DocumentKind, now: Date, { reviewed }: { reviewed?: boolean } = {}): ReadinessInput {
+    const readsDecisions = parseDecisionConventions(facts.administrativeBody?.decisionConventions) !== null;
     const summaries = facts.taskStatuses.filter(task => task.type === 'summarize');
     // A summarize reads as done when its row last changed: the flip to succeeded
     const lastSummarizedAt = summaries.reduce<Date | null>((latest, task) => (!latest || task.updatedAt > latest ? task.updatedAt : latest), null);
@@ -171,7 +193,11 @@ export function readinessInputFor(facts: ReadinessFacts, kind: DocumentKind, now
         pollable: isPolledOnItsOwn(facts, now),
         polledAfterSummarize: lastSummarizedAt !== null
             && facts.taskStatuses.some(task => task.type === 'pollDecisions' && task.createdAt > lastSummarizedAt),
-        subjects: facts.subjects.map(subject => ({ id: subject.id, decided: subject.decision !== null })),
+        subjects: facts.subjects.map(({ id, decision, votes }) => ({
+            id,
+            decided: decision !== null,
+            unread: decision !== null && readsDecisions && isUnreadDecision(decision, votes.length > 0),
+        })),
         hasAgenda: facts._count.subjects > 0,
         now,
     };
@@ -209,13 +235,32 @@ export function evaluateReadiness(document: DocumentKind, input: ReadinessInput,
 
 /**
  * What a send by hand would send now. It keeps every gate of the rule but
- * one: before the threshold, or before the poll after the summarize, it sends
- * the minutes with what is there, as provisional.
+ * the waits for decisions: before the threshold, before the poll after the
+ * summarize, or before we read a decision, it sends the minutes with what is
+ * there. They are provisional when a subject has no decision. The dialog warns
+ * the superadmin about the unread ones (unreadCountOf); the email never names them.
  */
 export function evaluateManualReadiness(document: DocumentKind, input: ReadinessInput): Readiness {
     const readiness = evaluateReadiness(document, input, { byHand: true });
-    if (readiness.state === 'wait' && (readiness.reason === 'decisions' || readiness.reason === 'poll')) {
-        return { state: 'incomplete', missingSubjectIds: undecidedSubjectIds(input) };
+    if (readiness.state === 'wait' && (readiness.reason === 'decisions' || readiness.reason === 'poll' || readiness.reason === 'reading')) {
+        const missingSubjectIds = undecidedSubjectIds(input);
+        return missingSubjectIds.length > 0 ? { state: 'incomplete', missingSubjectIds } : { state: 'complete' };
     }
     return readiness;
+}
+
+/** How many linked decisions of the meeting we did not read yet. */
+export function unreadCountOf(input: Pick<ReadinessInput, 'subjects'>): number {
+    return input.subjects.filter(subject => subject.unread).length;
+}
+
+/**
+ * Whether the minutes are past the threshold with a decision that we owe unread.
+ * They can wait for the poll after the summarize first. The team hears of them
+ * then too: the start of that poll can fail, and the wait has no end date.
+ */
+export function isOverdueForReading(input: ReadinessInput, readiness: Readiness): boolean {
+    return readiness.state === 'wait' && (readiness.reason === 'reading' || readiness.reason === 'poll')
+        && owesReading(input)
+        && input.now >= minutesDueAt(input.meeting.dateTime, input.meeting.city.timezone, maxWaitDaysOf(input.setting));
 }

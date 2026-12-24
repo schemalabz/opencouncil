@@ -96,13 +96,17 @@ export const readinessMeetingSelect = {
     continuationOf: { select: { kind: true } },
     city: { select: { timezone: true, status: true, diavgeiaUid: true, authorityType: true } },
     administrativeBodyId: true,
-    administrativeBody: { select: { tier: true, documentSendSettings: { select: documentSendSettingSelect } } },
+    administrativeBody: { select: { tier: true, decisionConventions: true, documentSendSettings: { select: documentSendSettingSelect } } },
     taskStatuses: {
         where: readinessTaskWhere,
         select: { type: true, status: true, createdAt: true, updatedAt: true },
         orderBy: { createdAt: 'desc' as const },
     },
-    subjects: { where: DECISION_ELIGIBLE_SUBJECT_WHERE, select: { id: true, decision: { select: { id: true } } } },
+    subjects: {
+        where: DECISION_ELIGIBLE_SUBJECT_WHERE,
+        // One vote is enough for isUnreadDecision
+        select: { id: true, decision: { select: { id: true, extractorVersion: true } }, votes: { select: { id: true }, take: 1 } },
+    },
     documentSends: { select: documentSendSummarySelect, orderBy: { createdAt: 'desc' as const } },
     _count: { select: { subjects: { where: RECORD_SUBJECT_WHERE } } },
 } satisfies Prisma.CouncilMeetingSelect;

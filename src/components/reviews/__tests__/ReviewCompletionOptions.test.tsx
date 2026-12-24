@@ -40,6 +40,7 @@ describe('ReviewCompletionOptions — the minutes line', () => {
         [{ state: 'incomplete', missingSubjectIds: ['s1', 's2'] }, 'The provisional minutes go to clerk@example.org now: 2 subjects have no decision yet.'],
         [{ state: 'wait', reason: 'summarize', dueAt: null }, 'The minutes go to clerk@example.org once the summary of the meeting is ready.'],
         [{ state: 'wait', reason: 'poll', dueAt: null }, 'The minutes go to clerk@example.org after one more check for their decisions on Diavgeia.'],
+        [{ state: 'wait', reason: 'reading', dueAt: null }, 'The minutes go to clerk@example.org once we have read every decision.'],
         [{ state: 'wait', reason: 'agenda', dueAt: null }, 'The minutes go to clerk@example.org once the subjects of the meeting are recorded.'],
     ] as Array<[Readiness, string]>)('tells the reviewer: %j', (readiness, text) => {
         renderOptions(controls(readiness));

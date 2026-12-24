@@ -57,6 +57,19 @@ const UNREAD_DECISION_SUBJECT_WHERE = {
     decision: { is: { extraction: { equals: Prisma.AnyNull } } },
 } satisfies Prisma.SubjectWhereInput;
 
+/** A body whose decisions a poll reads: it has a conventions record. */
+const READS_DECISIONS_WHERE = { is: { decisionConventions: { not: Prisma.AnyNull } } } satisfies Prisma.CouncilMeetingWhereInput['administrativeBody'];
+
+/** The subjects of a meeting whose linked decision a poll should have read, and did not. */
+export function owedReadingWhere(cityId: string, councilMeetingId: string) {
+    return {
+        ...UNREAD_DECISION_SUBJECT_WHERE,
+        cityId,
+        councilMeetingId,
+        councilMeeting: { administrativeBody: READS_DECISIONS_WHERE },
+    } satisfies Prisma.SubjectWhereInput;
+}
+
 /**
  * The meetings that the decision-polling cron polls on its own: in the pollable
  * date window, in a supported city with a Diavgeia org uid, and waiting on a
@@ -72,10 +85,7 @@ export function decisionPollCandidateWhere(now: Date = new Date()) {
         ...TAKES_PLACE_WHERE,
         OR: [
             { subjects: AWAITING_DECISIONS_MEETING_WHERE.subjects },
-            {
-                administrativeBody: { is: { decisionConventions: { not: Prisma.AnyNull } } },
-                subjects: { some: UNREAD_DECISION_SUBJECT_WHERE },
-            },
+            { administrativeBody: READS_DECISIONS_WHERE, subjects: { some: UNREAD_DECISION_SUBJECT_WHERE } },
         ],
         dateTime: getPollableMeetingDateRange(now),
         city: { diavgeiaUid: { not: null }, ...CUSTOMER_CITY_WHERE },

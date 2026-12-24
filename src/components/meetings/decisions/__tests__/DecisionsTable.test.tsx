@@ -12,7 +12,7 @@ const subject = (over: Partial<TableRow['subject']> = {}): TableRow['subject'] =
     id: 's1', name: 'Καθαρισμός τμημάτων', agendaItemIndex: 2, nonAgendaReason: null, withdrawn: false, ...over,
 });
 const row = (over: Partial<TableRow> = {}): TableRow => ({
-    subject: subject(), decision: null, result: 'none', resultHint: null, voteCounts: null, proposal: null, rejected: null,
+    subject: subject(), decision: null, result: 'none', resultHint: null, unread: null, voteCounts: null, proposal: null, rejected: null,
     audit: null, ...over,
 });
 
@@ -209,6 +209,35 @@ describe('DecisionsTable', () => {
             resultHint: 'Το έγγραφο δεν αναφέρει ψηφοφορία',
         })] });
         expect(screen.getByTitle('Το έγγραφο δεν αναφέρει ψηφοφορία')).toBeInTheDocument();
+    });
+
+    describe('a decision that nobody read', () => {
+        const note = 'Η απόφαση συνδέθηκε, αλλά δεν έχει διαβαστεί.';
+        const unread = (over: Partial<TableRow> = {}) => row({ decision: { number: '644/2026', manualBy: null }, result: 'unread', unread: { note }, ...over });
+
+        it('says so on the row, and never that the document records no vote', () => {
+            renderTable({ rows: [unread()] });
+            expect(screen.getByText('Δεν διαβάστηκε')).toHaveClass('text-amber-700');
+            expect(screen.getByText(note)).toBeInTheDocument();
+            expect(screen.queryByTitle('Το έγγραφο δεν αναφέρει ψηφοφορία')).not.toBeInTheDocument();
+        });
+
+        it('shows everyone but a superadmin the quiet dash of the public table', () => {
+            renderTable({ rows: [unread({ unread: null, resultHint: 'Δεν έχουμε ακόμη το αποτέλεσμα' })] });
+            expect(screen.getByTitle('Δεν έχουμε ακόμη το αποτέλεσμα')).toHaveTextContent('—');
+            expect(screen.queryByText('Δεν διαβάστηκε')).not.toBeInTheDocument();
+        });
+
+        it('leaves the note to the audit line in audit mode', () => {
+            renderTable({ rows: [unread({ audit: signal() })] });
+            expect(screen.getByText('Δεν διαβάστηκε')).toBeInTheDocument();
+            expect(screen.queryByText(note)).not.toBeInTheDocument();
+        });
+
+        it('stays quiet and explains itself for a body whose decisions are not read', () => {
+            renderTable({ rows: [unread({ unread: { note: null }, resultHint: 'Δεν υπάρχουν κανόνες' })] });
+            expect(screen.getByTitle('Δεν υπάρχουν κανόνες')).toHaveClass('text-muted-foreground');
+        });
     });
 
     it('carries the counts beside the result word, hidden until the row is hovered at the table width', () => {

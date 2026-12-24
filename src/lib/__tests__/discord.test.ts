@@ -25,6 +25,7 @@ import {
     sendMeetingCreatedAdminAlert,
     sendTaskAdminAlert,
     sendPollDecisionsBatchCompletedAlert,
+    sendMinutesHeldForReadingAlert,
     sendUserOnboardedAdminAlert,
     sendLivestreamMatcherFailingAlert,
     sendAccountDeletedAdminAlert,
@@ -93,13 +94,13 @@ describe('alert links', () => {
         mockGetCityRealm.mockImplementation(async cityId => realmOf[cityId] ?? null);
         const meetingResult = {
             matches: 1, reassignments: 0, conflicts: 0, extractions: 0,
-            unplaced: 0, suggested: 0, unmatchedSubjects: 0, readIssues: 0,
+            unplaced: 0, suggested: 0, unmatchedSubjects: 0, readIssues: 0, unread: 0,
             status: 'succeeded' as const,
         };
         await sendPollDecisionsBatchCompletedAlert({
             succeededCount: 3, failedCount: 0, totalMatches: 3, totalReassignments: 0,
             totalConflicts: 0, totalExtractions: 0, totalUnplaced: 0, totalSuggested: 0,
-            totalUnmatchedSubjects: 0, totalReadIssues: 0,
+            totalUnmatchedSubjects: 0, totalReadIssues: 0, totalUnread: 0,
             meetingBreakdown: [
                 { ...meetingResult, cityId: 'athens', meetingId: 'a-1' },
                 { ...meetingResult, cityId: 'nis', meetingId: 'n-1' },
@@ -123,6 +124,31 @@ describe('alert links', () => {
         mockGetCityRealm.mockRejectedValue(new Error('database is down'));
         await expect(sendMeetingCreatedAdminAlert(meeting)).resolves.toBeUndefined();
         expect(postedLinks()).toEqual(['https://opencouncil.gr/rennes/cm-1']);
+    });
+});
+
+describe('decisions that we did not read', () => {
+    it('shows in the poll alert, in orange, with a link to the meeting', async () => {
+        await sendPollDecisionsBatchCompletedAlert({
+            succeededCount: 1, failedCount: 0, totalMatches: 0, totalReassignments: 0,
+            totalConflicts: 0, totalExtractions: 0, totalUnplaced: 0, totalSuggested: 0,
+            totalUnmatchedSubjects: 0, totalReadIssues: 0, totalUnread: 2,
+            meetingBreakdown: [{
+                cityId: 'rennes', meetingId: 'cm-1', matches: 0, reassignments: 0, conflicts: 0, extractions: 0,
+                unplaced: 0, suggested: 0, unmatchedSubjects: 0, readIssues: 0, unread: 2, status: 'succeeded',
+            }],
+        });
+        expect(postedEmbed()).toMatchObject({ title: '📋 pollDecisions: 2 not read', color: 0xf39c12 });
+        expect(postedEmbed().fields).toContainEqual({ name: 'Linked, not read', value: '2 (poll the meeting again)', inline: true });
+        expect(JSON.stringify(postedEmbed().fields)).toContain('2 linked, not read');
+        expect(postedLinks()).toEqual(['https://opencouncil.fr/rennes/cm-1/decisions']);
+    });
+
+    it('names each meeting whose minutes wait for us, in one message', async () => {
+        await sendMinutesHeldForReadingAlert([{ cityId: 'rennes', meetingId: 'cm-1', unread: 1 }, { cityId: 'rennes', meetingId: 'cm-2', unread: 3 }]);
+        expect(postedEmbed().title).toContain('2 meeting(s)');
+        expect(postedEmbed().fields[0].value).toContain('— 3 not read');
+        expect(postedLinks()).toEqual(['https://opencouncil.fr/rennes/cm-1/decisions', 'https://opencouncil.fr/rennes/cm-2/decisions']);
     });
 });
 

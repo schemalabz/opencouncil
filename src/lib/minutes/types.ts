@@ -254,6 +254,8 @@ export interface MinutesSubject {
         references: string | null;
         /** What the document itself says about the vote («Ομόφωνα»), verbatim. */
         voteResultPhrase: string | null;
+        /** Nobody read the document (`isUnreadDecision`): the minutes lack its text and its votes. */
+        unread: boolean;
     } | null;
 
     /**

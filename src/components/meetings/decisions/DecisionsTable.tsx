@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { surfaceCardClass } from '@/components/ui/surface-card';
 import { getWithdrawnLabel, sectionHeadingAt, type RecordSection } from '@/lib/utils/subjects';
-import type { ResultKey } from '@/lib/utils/decisionResult';
+import { hasRecordedVote, type ResultKey } from '@/lib/utils/decisionResult';
 import { RESULT_MESSAGE_KEY } from '@/lib/decisionsTable/rows';
 import { QuietButton } from '@/components/meetings/decisions/controls';
 import { Chip } from '@/components/meetings/decisions/RecordRow';
@@ -99,8 +99,14 @@ export interface TableRow {
     subject: { id: string; name: string; agendaItemIndex: number | null; nonAgendaReason: string | null; withdrawn: boolean };
     decision: { number: string; manualBy: string | null } | null;
     result: ResultKey;
-    /** Why this row shows a dash, when the dash needs explaining. */
+    /** Why this row shows no result, when that needs explaining. */
     resultHint: string | null;
+    /** Set when nobody read the linked decision, for a superadmin only: the gap
+     * is ours, and the clerk can do nothing about it, so everyone else gets the
+     * quiet dash of the public table. `note` says what is missing when a poll can
+     * still read it; it is null for a body whose decisions are never read, and the
+     * hint then says why. */
+    unread: { note: string | null } | null;
     /** The counts behind the result word — "8 υπέρ, 1 κατά" — shown when the
      * row is hovered. Null for a row whose document records no vote. */
     voteCounts: string | null;
@@ -149,8 +155,6 @@ export interface DecisionsTableProps {
 const issueRowId = (subjectId: string) => `audit-issues-${subjectId}`;
 
 type T = ReturnType<typeof useTranslations>;
-
-const RESULT_MUTED: ResultKey[] = ['withdrawn', 'none', 'noVote'];
 
 /**
  * The counts under the result word: the row's own quiet companion, revealed on
@@ -204,20 +208,21 @@ const CHANGE_ACTION =
  * comes from the `decisionsTable` namespace the public table reads too, so the
  * two tables cannot name one result differently.
  */
-function ResultCell({ row, tResult, tSubject }: { row: TableRow; tResult: T; tSubject: T }) {
+function ResultCell({ row, t, tResult, tSubject }: { row: TableRow; t: T; tResult: T; tSubject: T }) {
     return (
         <span className="relative block">
             <span
                 className={cn(
                     'text-[13px]',
-                    RESULT_MUTED.includes(row.result) ? 'text-muted-foreground' : 'text-foreground font-medium',
+                    row.unread?.note ? 'font-medium text-amber-700'
+                        : hasRecordedVote(row.result) ? 'text-foreground font-medium' : 'text-muted-foreground',
                     row.resultHint && 'cursor-help border-b border-dotted border-muted-foreground/50',
                 )}
                 title={row.resultHint ?? undefined}
             >
                 {row.result === 'withdrawn'
                     ? getWithdrawnLabel(tSubject, row.subject)
-                    : tResult(RESULT_MESSAGE_KEY[row.result])}
+                    : row.unread ? t('table.unread') : tResult(RESULT_MESSAGE_KEY[row.result])}
             </span>
             {row.voteCounts && <span className={VOTE_COUNTS}>{row.voteCounts}</span>}
         </span>
@@ -630,7 +635,7 @@ export function DecisionsTable({
                                     'group items-center border-b border-foreground/5 py-3',
                                     // The issue row under it closes the row instead.
                                     openAuditSubjectId === row.subject.id && (row.audit?.issues.length ?? 0) > 0 && 'border-b-0',
-                                    proposal && 'bg-amber-50',
+                                    (proposal || row.unread?.note) && 'bg-amber-50',
                                 )}
                             >
                                 <div role="cell" className={cn(INDEX_COLUMN, 'text-[13px] tabular-nums text-muted-foreground')}>
@@ -651,6 +656,10 @@ export function DecisionsTable({
                                     {proposal && (
                                         <ProposalLine proposal={proposal} subjectId={row.subject.id} onOpenProposalDocument={onOpenProposalDocument} t={t} />
                                     )}
+                                    {/* In audit mode the audit line names the same gap. */}
+                                    {row.unread?.note && !row.audit && (
+                                        <p className="mt-1 text-[13px] text-amber-700">{row.unread.note}</p>
+                                    )}
                                     {row.audit && (
                                         <AuditLine
                                             signal={row.audit}
@@ -662,7 +671,7 @@ export function DecisionsTable({
                                 </div>
                                 <StackBreak />
                                 <div role="cell" className="order-4 text-right md:order-0 md:text-left">
-                                    <ResultCell row={row} tResult={tResult} tSubject={tSubject} />
+                                    <ResultCell row={row} t={t} tResult={tResult} tSubject={tSubject} />
                                 </div>
                                 <div role="cell" className="order-3 flex grow justify-start md:order-0 md:justify-end">
                                     <NumberCell

@@ -4,6 +4,7 @@ import { getCouncilMeetingDirect } from '@/lib/db/meetings';
 import { getSubjectsForMeeting } from '@/lib/db/subject';
 import { getExtractedDataForMeeting, getMeetingAttendance, SubjectExtractedData } from '@/lib/db/decisions';
 import { getDecisionReadingsForMeeting } from '@/lib/db/decisionFacts';
+import { isUnreadDecision } from '@/lib/decisionReading';
 import { getAttendanceEventsForMeeting } from '@/lib/db/derivationFacts';
 import { readingStatesFacts } from '@/lib/derivation/load';
 import { getPeopleOfCityForContent } from '@/lib/db/people';
@@ -267,6 +268,7 @@ export async function getMinutesData(
                 excerpt: s.decision.excerpt ?? null,
                 references: s.decision.references ?? null,
                 voteResultPhrase: s.decision.voteResultPhrase ?? null,
+                unread: isUnreadDecision(s.decision, (ed?.votes.length ?? 0) > 0),
             } : null,
             presidedBy: documentedPresidedBy.get(s.id) ?? presidedBy,
             attendance,

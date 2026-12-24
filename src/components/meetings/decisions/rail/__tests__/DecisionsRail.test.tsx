@@ -74,6 +74,8 @@ const conventions: ConventionsPanel = {
 function renderRail(overrides: Partial<React.ComponentProps<typeof DecisionsRail>> = {}) {
     return render(
         <DecisionsRail
+            readsDecisions
+            isSuperAdmin={false}
             minutes={minutes}
             timeline={buildTimeline(minutes)}
             cityAdmin={false}

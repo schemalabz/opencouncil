@@ -8,4 +8,5 @@ export const sendNotificationsCreatedAdminAlert = jest.fn().mockResolvedValue(un
 export const sendNotificationsSentAdminAlert = jest.fn().mockResolvedValue(undefined)
 export const sendNotificationsFailedAdminAlert = jest.fn().mockResolvedValue(undefined)
 export const sendDocumentSentAdminAlert = jest.fn().mockResolvedValue(undefined)
+export const sendMinutesHeldForReadingAlert = jest.fn().mockResolvedValue(undefined)
 export const sendDocumentSendFailedAdminAlert = jest.fn().mockResolvedValue(undefined)
