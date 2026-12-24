@@ -1,6 +1,7 @@
 "use server";
 
 import { processTaskResponse as processResponse } from "@/lib/tasks/tasks";
+import { cancelTask as cancel, type CancelTaskOutcome } from "@/lib/tasks/cancelTask";
 import { requestTranscribe as transcribe } from "@/lib/tasks/transcribe";
 import { requestSummarize as summarize } from "@/lib/tasks/summarize";
 import { requestProcessAgenda as processAgenda } from "@/lib/tasks/processAgenda";
@@ -29,6 +30,11 @@ export async function processTaskResponse(
     options?: { force?: boolean },
 ): Promise<void> {
     return processResponse(taskType, taskId, options);
+}
+
+/** Cancel for the admin task lists. cancelTask gates on the task's own scope. */
+export async function cancelTask(taskId: string): Promise<CancelTaskOutcome> {
+    return cancel(taskId);
 }
 
 export async function requestTranscribe(

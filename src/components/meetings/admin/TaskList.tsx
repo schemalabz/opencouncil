@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 
 interface TaskListProps {
     tasks: TaskStatus[];
-    /** Absent for a reader who may not delete: the list then shows no delete control. */
+    /** Absent for a reader who may not delete: the list then shows no delete and no cancel control. */
     onDelete?: (taskId: string) => void;
     isLoading: boolean;
     showMeetingInfo?: boolean;

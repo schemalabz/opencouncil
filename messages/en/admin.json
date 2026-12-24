@@ -35,7 +35,24 @@
     "succeeded": "Succeeded",
     "failed": "Failed",
     "cancelled": "Cancelled",
+    "cancelling": "Cancelling…",
     "unknownError": "Unknown error",
+    "details": "Task details",
+    "cancelTask": "Cancel task…",
+    "cancellingInfo": "The task stops when its current step ends. This can take several minutes.",
+    "checkCancel": "Check again",
+    "cancelDialog": {
+      "title": "Cancel this running task?",
+      "description": "The work done so far is lost. A new run starts from the beginning and costs again. Nothing restarts it automatically.",
+      "started": "Started",
+      "typeToConfirm": "Type <strong>{taskType}</strong> to confirm.",
+      "keepRunning": "Keep it running",
+      "confirm": "Cancel task"
+    },
+    "cancelErrors": {
+      "starting": "The task is still starting. Try again in a minute.",
+      "unavailable": "The task server did not confirm the request. Nothing changed. Try again."
+    },
     "deleteDialog": {
       "title": "Delete task?",
       "description": "This will permanently remove the task status and any related progress information.",

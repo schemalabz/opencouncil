@@ -75,7 +75,7 @@ describe('handleTaskUpdate — failures', () => {
     // The claim stores the payload before the handler runs, and leaves the
     // status pending: a task reads as succeeded only once its results are written.
     expect(mockUpdateMany).toHaveBeenCalledWith({
-      where: { id: TASK_ID, status: { not: 'succeeded' }, responseBody: null },
+      where: { id: TASK_ID, status: { notIn: ['succeeded', 'cancelled'] }, responseBody: null },
       data: { status: 'pending', responseBody: JSON.stringify(result), stage: 'persisting results', failureReason: null, version: 7 },
     });
     // The failure write leaves responseBody alone, so a replay can use it, and
@@ -174,7 +174,7 @@ describe('handleTaskUpdate — failures', () => {
     await handleTaskUpdate(TASK_ID, update, processResult);
 
     expect(mockUpdateMany).toHaveBeenCalledWith({
-      where: { id: TASK_ID, status: { not: 'succeeded' }, responseBody: null },
+      where: { id: TASK_ID, status: { notIn: ['succeeded', 'cancelled'] }, responseBody: null },
       data: { status: 'succeeded', failureReason: null, version: 2 },
     });
     expect(processResult).not.toHaveBeenCalled();
@@ -258,7 +258,7 @@ it('admits a late transcribe success atomically even when its initial read prece
     mockFindUnique.mockResolvedValue({ ...baseTask, type: 'transcribe', responseBody: null });
     mockUpdateMany.mockResolvedValue({ count: 1 });
     await handleTaskUpdate(TASK_ID, { status: 'success', stage: '', progressPercent: 100, version: 6, result: { source: { kind: 'file' } } }, jest.fn());
-    expect(mockUpdateMany.mock.calls.at(-2)[0].where).toEqual({ id: TASK_ID, status: { not: 'succeeded' }, OR: [
+    expect(mockUpdateMany.mock.calls.at(-2)[0].where).toEqual({ id: TASK_ID, status: { notIn: ['succeeded', 'cancelled'] }, OR: [
         { responseBody: null }, { status: 'failed', responseBody: { startsWith: MEDIA_FAILURE_RESPONSE_PREFIX } },
     ] });
 });

@@ -1,3 +1,5 @@
+import { isTaskFinished } from './types';
+
 /**
  * The stage a task shows between the arrival of its result and the end of the
  * handler that writes it. The panel shows the stage of a pending task.
@@ -11,3 +13,23 @@ export const RESULT_PERSISTING_STAGE = 'persisting results';
  * Above the 10-minute transaction budget of the transcribe handler.
  */
 export const CLAIM_REPLAY_AFTER_MS = 15 * 60_000;
+
+/** The stage of a task that a person asked to cancel, until the task server confirms. */
+export const CANCELLING_STAGE = 'cancelling';
+
+type TaskProgress = { status: string; responseBody: string | null; updatedAt: Date };
+
+/** The task server still works on the task: it has not ended, and no result arrived. */
+export function isTaskRunning(task: Pick<TaskProgress, 'status' | 'responseBody'>): boolean {
+    return !isTaskFinished(task.status) && task.responseBody === null;
+}
+
+/**
+ * Whether the row may go. The delete of a running task would hide it while the
+ * task server works on, and would let a second run start next to it: cancel it
+ * first. A result being written is left alone for as long as a replay leaves it.
+ */
+export function isTaskDeletable(task: TaskProgress, now: number = Date.now()): boolean {
+    return isTaskFinished(task.status)
+        || (task.responseBody !== null && now - task.updatedAt.getTime() >= CLAIM_REPLAY_AFTER_MS);
+}
