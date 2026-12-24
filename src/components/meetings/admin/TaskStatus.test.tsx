@@ -55,6 +55,7 @@ describe('cancel and delete', () => {
         version: 6, createdAt: new Date(0), updatedAt: new Date(0), cityId: 'city', councilMeetingId: 'meeting',
         requestBody: '{}', responseBody: null, failureReason: null };
     const deleteButton = () => screen.queryByRole('button', { name: 'deleteDialog.confirm' });
+    const cancelButton = () => screen.queryByRole('button', { name: 'cancelTask' });
     const open = (task: TaskStatus, onDelete: jest.Mock | undefined = jest.fn()) => {
         const view = render(<TaskStatusComponent task={task} onDelete={onDelete} />);
         fireEvent.click(screen.getByText('transcribe'));
@@ -63,34 +64,34 @@ describe('cancel and delete', () => {
 
     beforeEach(() => mockCancelTask.mockReset());
 
-    it('offers no delete for a running task, and a cancel only once the card is open', () => {
+    it('offers a cancel in place of the delete for a running task, without opening the card', () => {
         render(<TaskStatusComponent task={running} onDelete={jest.fn()} />);
         expect(deleteButton()).toBeNull();
-        expect(screen.queryByText('cancelTask')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'details' }));
-        expect(screen.getByText('cancelTask')).toBeInTheDocument();
+        fireEvent.click(cancelButton()!);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'details', hidden: true })).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('offers a delete and no cancel for an ended task', () => {
         open({ ...running, status: 'cancelled' });
         expect(deleteButton()).toBeInTheDocument();
-        expect(screen.queryByText('cancelTask')).toBeNull();
+        expect(cancelButton()).toBeNull();
     });
 
     it('offers neither while a result is being written, or to a reader without the right', () => {
         const { unmount } = open({ ...running, responseBody: '{}', updatedAt: new Date() });
         expect(deleteButton()).toBeNull();
-        expect(screen.queryByText('cancelTask')).toBeNull();
+        expect(cancelButton()).toBeNull();
         unmount();
         render(<TaskStatusComponent task={running} />);
         fireEvent.click(screen.getByText('transcribe'));
-        expect(screen.queryByText('cancelTask')).toBeNull();
+        expect(cancelButton()).toBeNull();
     });
 
     it('cancels only after the task type is typed, then reads as cancelling', async () => {
         mockCancelTask.mockResolvedValue('cancelling');
         open(running);
-        fireEvent.click(screen.getByText('cancelTask'));
+        fireEvent.click(cancelButton()!);
         const confirm = screen.getByRole('button', { name: 'confirm' });
         const input = screen.getByRole('textbox');
         fireEvent.change(input, { target: { value: 'summarize' } });
@@ -102,13 +103,14 @@ describe('cancel and delete', () => {
         await waitFor(() => expect(screen.getByText('cancelling')).toBeInTheDocument());
         expect(mockCancelTask).toHaveBeenCalledWith('task');
         expect(screen.queryByRole('dialog')).toBeNull();
+        expect(cancelButton()).toBeNull();
         expect(screen.getByText('checkCancel')).toBeInTheDocument();
     });
 
     it('keeps the dialog open with the reason when the request did not go through', async () => {
         mockCancelTask.mockResolvedValue('unavailable');
         open(running);
-        fireEvent.click(screen.getByText('cancelTask'));
+        fireEvent.click(cancelButton()!);
         fireEvent.change(screen.getByRole('textbox'), { target: { value: 'transcribe' } });
         fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
         expect(await screen.findByRole('alert')).toHaveTextContent('cancelErrors.unavailable');

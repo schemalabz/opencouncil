@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { TaskStatus } from "@prisma/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Loader2, Ban, Trash2, XCircle, HelpCircle, ChevronDown, ChevronUp, Code, RefreshCw } from "lucide-react";
+import { CheckCircle2, CircleStop, Loader2, Ban, Trash2, XCircle, HelpCircle, ChevronDown, ChevronUp, Code, RefreshCw } from "lucide-react";
 import { Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -167,6 +167,20 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                         >
                             <Trash2 className="h-3 w-3" />
                         </Button>}
+                        {onDelete && isRunning && !isCancelling && <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-5 w-5 p-0"
+                            aria-label={tStatus('cancelTask')}
+                            title={tStatus('cancelTask')}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setCancelError(null);
+                                setShowCancelDialog(true);
+                            }}
+                        >
+                            <CircleStop className="h-3 w-3" />
+                        </Button>}
                         <button
                             type="button"
                             aria-expanded={isExpanded}
@@ -218,23 +232,6 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                                         <RefreshCw className={`mr-1 h-3 w-3 ${isRequestingCancel ? 'animate-spin' : ''}`} />
                                         {tStatus('checkCancel')}
                                     </Button>}
-                                </div>
-                            )}
-                            {onDelete && isRunning && !isCancelling && (
-                                <div className="mt-2 flex justify-end">
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setCancelError(null);
-                                            setShowCancelDialog(true);
-                                        }}
-                                    >
-                                        <Ban className="mr-1 h-3 w-3" />
-                                        {tStatus('cancelTask')}
-                                    </Button>
                                 </div>
                             )}
                             {task.status === 'failed' && (
