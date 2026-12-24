@@ -306,8 +306,9 @@ export async function findDecisionPollCandidates() {
 /**
  * Polls decisions for recent meetings across the supported cities with Diavgeia configured.
  * Called by the cron endpoint. Finds meetings in the pollable date window
- * (see getPollableMeetingDateRange) that still have subjects without linked
- * decisions, and dispatches pollDecisions tasks for them.
+ * (see getPollableMeetingDateRange) that still have subjects without a linked
+ * decision, or with a linked decision that was not read, and dispatches
+ * pollDecisions tasks for them.
  *
  * Uses progressive backoff based on time elapsed since the first poll for each
  * meeting (derived from TaskStatus records). This avoids endlessly polling meetings
