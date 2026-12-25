@@ -188,6 +188,7 @@ The minutes and the transcript are documents of blocks (#1036). A block prints o
 - **The checks**: `templateProblems` (`src/lib/documents/catalog.ts`) names why a template cannot print. A document holds each block one time: a second copy of the subjects would write the same bookmarks. A block names in `needs` the blocks that the document must also hold. When only one form of a block needs another block, the option of that form names it: the table of the list of subjects needs the subjects, and the plain list does not.
 - **The data**: a block reads the context (`DocumentContext`). The context loads the minutes or the transcript on the first read, one time for the whole document. `meetingContext` (`src/lib/documents/meetingContext.ts`) is the context of one meeting.
 - **The templates**: `MINUTES_TEMPLATE` and `TRANSCRIPT_TEMPLATE` in `src/lib/documents/templates.ts`. Every body gets these two today.
+- **The anchors**: the preview on the template page lists the blocks of the template, and a click on a block shows where that block starts (#1131). For this, `renderDocument` takes `anchors: true`. Each block that prints then starts with an empty bookmark, `blockAnchor` (`src/lib/documents/block.ts`), in its first paragraph. A block that starts with a table has the bookmark in the first cell. A block that prints nothing has no bookmark, and the list says that the block is not in the document. Two requests ask for anchors, and only a superadmin can make them: the preview route of the template page, and the minutes route with `blocks` in `?marks=` (see the preview of the minutes below). So the file that a superadmin saves from the template page has the anchors too. Word hides a bookmark whose name starts with an underscore. The export and the email do not ask, so the document that a municipality receives has none. The wrapper that adds the bookmark (`src/lib/documents/docx/anchored.ts`) is correct for a layout of one section, which is each layout today. A layout of two or more sections must check two things: the width of a table that starts a block, and the last paragraph of a section, which gets one more empty paragraph after it when a block ends the section with its first paragraph.
 
 To add a block:
 
@@ -206,6 +207,16 @@ A block that reads a new kind of data also needs a new part:
 2. Add the loader of the part to `meetingContext`.
 
 `src/lib/documents/__tests__/sameDocument.test.ts` compares each XML part of both documents with a snapshot. The parts include `docProps/core.xml`, which holds the properties of the file. The test replaces the two times of the render in that part with a fixed word. A change to that snapshot is a change to what a municipality receives. Read the difference before you record it again.
+
+### The preview on the decisions page
+
+The preview of the minutes on the decisions page shows the DOCX of the export. `MinutesPreviewDialog` gets the file from the minutes route and gives it to `DocumentViewDialog`, which draws it with `docx-preview`. No second renderer of the minutes exists, so the preview holds the blocks of the document template of the body, in their order.
+
+The preview has limits that the window names: the page breaks and the page numbers come from the browser, and the page column of the subject list is empty.
+
+A superadmin can see the classification of the transcript in the preview. The route takes `?marks=classification` from a superadmin only. `markClassification` (`src/lib/minutes/classification.ts`) then gives each speech a bookmark with the name `cls_<class>_<number>`. A bookmark prints nothing, so the marked document differs from the export in the bookmarks only. A test in `src/lib/documents/__tests__/minutesDocument.test.ts` holds this. `ClassificationLegend` reads the bookmarks from the pages and paints the speeches. A document that a municipality receives never holds these bookmarks.
+
+A superadmin also sees the blocks of the document template of the body in a list beside the pages, and a click on a block shows where that block starts (#1131). The request of a superadmin is `?marks=classification,blocks`. The route gives any request with `marks` to a superadmin only. With `blocks`, the file has the anchors of the blocks (see **The anchors** above). The file holds no name of a block, so `getMinutesBlockLabels` (`src/lib/actions/documentTemplates.ts`) gives the names, to a superadmin only. The window shows the pages when the file and the names are there. A city admin or a body admin gets the file of the export, and sees no list.
 
 ## Sending the minutes to the back office
 

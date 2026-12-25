@@ -14,11 +14,14 @@ import { BadRequestError, ConflictError, NotFoundError } from "@/lib/api/errors"
 import {
     createDocumentTemplate,
     deleteDocumentTemplate,
+    getMeetingDocumentTemplate,
     listDocumentTemplateOptions,
     listPreviewMeetings,
     updateDocumentTemplate,
 } from "@/lib/db/documentTemplates";
 import type { DocumentTemplateOption, PreviewMeeting } from "@/lib/db/types";
+import type { Label } from "@/lib/documents/block";
+import { blockCatalog } from "@/lib/documents/catalog";
 import { documentTemplateInputSchema } from "@/lib/zod-schemas/documentTemplate";
 import { entityIdSchema } from "@/lib/zod-schemas/user";
 
@@ -75,4 +78,19 @@ export async function getPreviewMeetings(cityId: string): Promise<PreviewMeeting
     await withUserAuthorizedToEdit({});
     const id = entityIdSchema.safeParse(cityId);
     return id.success ? listPreviewMeetings(id.data) : [];
+}
+
+/**
+ * The names of the blocks of the minutes of a meeting, in the order of the
+ * document template of its body. The minutes preview lists them (#1131).
+ */
+export async function getMinutesBlockLabels(cityId: string, meetingId: string): Promise<Label[]> {
+    await withUserAuthorizedToEdit({});
+    const city = entityIdSchema.safeParse(cityId);
+    const meeting = entityIdSchema.safeParse(meetingId);
+    if (!city.success || !meeting.success) return [];
+    const template = await getMeetingDocumentTemplate(city.data, meeting.data, 'minutes');
+    const catalog = blockCatalog();
+    // A block that the platform has no more: its type is its name
+    return template.blocks.map(({ type }) => catalog.find(entry => entry.type === type)?.label ?? { el: type, en: type });
 }

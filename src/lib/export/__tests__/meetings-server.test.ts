@@ -17,7 +17,8 @@ jest.mock('next-intl/server', () => ({
         jest.requireActual('../../../../tests/helpers/catalog').getTranslationsFromCatalog(o),
 }));
 
-import { generateMeetingDocxBuffer } from '../meetings-server';
+import { generateMeetingDocxBuffer, generateMinutesDocxBuffer } from '../meetings-server';
+import { councilWithAbsentPresident } from '@/lib/minutes/__tests__/rollCallFixtures';
 import { docxPart } from '../../../../tests/helpers/docx';
 import { NotFoundError } from '@/lib/api/errors';
 
@@ -53,5 +54,16 @@ describe('generateMeetingDocxBuffer', () => {
         mockGetTranscript.mockResolvedValue([]);
 
         await expect(generateMeetingDocxBuffer('rouen', 'm1')).rejects.toBeInstanceOf(NotFoundError);
+    });
+});
+
+describe('generateMinutesDocxBuffer', () => {
+    // #1131: the anchors are for the preview of a superadmin. The export and the email ask for none.
+    it('marks the start of each block only for a caller that asks for anchors', async () => {
+        const plain = await docxPart(await generateMinutesDocxBuffer(councilWithAbsentPresident()));
+        const anchored = await docxPart(await generateMinutesDocxBuffer(councilWithAbsentPresident(), { anchors: true }));
+
+        expect(plain).not.toContain('w:name="_block_');
+        expect(anchored).toContain('w:name="_block_0"');
     });
 });

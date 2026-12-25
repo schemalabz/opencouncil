@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
-import { withRight } from '@/lib/auth';
+import { withRight, withUserAuthorizedToEdit } from '@/lib/auth';
 import { ConflictError, handleApiError } from '@/lib/api/errors';
 import { getMeetingDocumentTemplate } from '@/lib/db/documentTemplates';
 import { missingFixedValues } from '@/lib/documents/catalog';
+import { markClassification } from '@/lib/minutes/classification';
 import { getMinutesData } from '@/lib/minutes/getMinutesData';
 import type { MinutesJson } from '@/lib/minutes/types';
 import { generateMinutesFileName } from '@/lib/export/download';
@@ -17,10 +18,17 @@ export async function GET(
     try {
         await withRight('minutes.export', { cityId: params.cityId, councilMeetingId: params.meetingId });
 
+        const { searchParams } = new URL(request.url);
+        // The preview of a superadmin asks for marks: `classification` for the
+        // class of each speech, `blocks` for the start of each block of the
+        // template (#1131). The marks are bookmarks in the same document, and
+        // no other request gets them.
+        const marks = new Set(searchParams.get('marks')?.split(','));
+        if (marks.size > 0) await withUserAuthorizedToEdit({});
+
         const data = await getMinutesData(params.cityId, params.meetingId);
 
         const hasDocument = authorityHasDocument(data.city, 'minutes');
-        const { searchParams } = new URL(request.url);
         if (searchParams.get('format') === 'json') {
             // The minutes card names the values that the document of this body
             // prints without. Only the template says which sentences print.
@@ -39,8 +47,10 @@ export async function GET(
             throw new ConflictError('The minutes are not available for a region');
         }
 
-        // Default: return DOCX binary
-        const buffer = await generateMinutesDocxBuffer(data);
+        const buffer = await generateMinutesDocxBuffer(
+            marks.has('classification') ? markClassification(data) : data,
+            { anchors: marks.has('blocks') },
+        );
 
         return new NextResponse(new Uint8Array(buffer), {
             headers: {

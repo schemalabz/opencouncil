@@ -50,7 +50,7 @@ import type { MinutesJson, MinutesSubject } from '@/lib/minutes/types';
 import { buildTimeline } from '@/components/meetings/decisions/timeline';
 import { SubjectPresence } from '@/components/meetings/decisions/SubjectPresence';
 import { buildAttendance, buildSubjectRollCall } from '@/lib/minutes/builders';
-import { downloadFromUrl, generateMinutesFileName } from '@/lib/export/download';
+import { downloadFromUrl, generateMinutesFileName, minutesDocxUrl } from '@/lib/export/download';
 import { MinutesPreviewDialog } from '@/components/meetings/decisions/MinutesPreviewDialog';
 import { DerivationDialog } from '@/components/meetings/decisions/DerivationDialog';
 import { DecisionsRail } from '@/components/meetings/decisions/rail/DecisionsRail';
@@ -162,7 +162,7 @@ const writeFailure = async (response: Response): Promise<DecisionWriteError> => 
 export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings, minutesSend: minutesSendAtLoad }: {
     /** The viewer holds the `admin` right on the city: the audit mode and the extraction actions. */
     cityAdmin: boolean;
-    /** The viewer may send the minutes by hand, which only a superadmin may. */
+    /** The viewer is a superadmin: the send of the minutes by hand, and the classification in their preview. */
     canSendDocuments: boolean;
     /** Where the minutes stand with the back office of the body, at the server render. Null when the body does not send its minutes. */
     minutesSend: DocumentState | null;
@@ -312,7 +312,7 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
         if (!canExport) return;
         setMinutesFailed(false);
         try {
-            const response = await fetch(`/api/cities/${meeting.cityId}/meetings/${meeting.id}/minutes?format=json`);
+            const response = await fetch(`${minutesDocxUrl(meeting.cityId, meeting.id)}?format=json`);
             if (!response.ok) { setMinutesFailed(true); return; }
             setMinutes(await response.json() as MinutesJson);
         } catch {
@@ -1139,7 +1139,7 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
 
     const handleExportDocx = async () => {
         try {
-            await downloadFromUrl(`/api/cities/${meeting.cityId}/meetings/${meeting.id}/minutes`, generateMinutesFileName(city.id, meeting.id));
+            await downloadFromUrl(minutesDocxUrl(meeting.cityId, meeting.id), generateMinutesFileName(city.id, meeting.id));
             toast({ title: t('minutes.exportSuccess') });
         } catch {
             toast({ title: t('minutes.exportError'), variant: 'destructive' });
@@ -1713,14 +1713,7 @@ export function MeetingDecisionsPage({ cityAdmin, canSendDocuments, bodySettings
                         );
                     })()}
 
-                    {minutes && (
-                        <MinutesPreviewDialog
-                            open={previewOpen}
-                            onOpenChange={setPreviewOpen}
-                            data={minutes}
-                            cityAdmin={cityAdmin}
-                        />
-                    )}
+                    <MinutesPreviewDialog open={previewOpen} onOpenChange={setPreviewOpen} isSuperAdmin={canSendDocuments} />
 
                     {cityAdmin && (
                         <DerivationDialog open={derivationOpen} onOpenChange={setDerivationOpen} />

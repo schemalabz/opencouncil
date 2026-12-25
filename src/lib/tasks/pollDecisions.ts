@@ -1266,7 +1266,7 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
                     // TODO: Re-enable once the codebase stops using `agendaItemIndex !== null`
                     // as a proxy for "is a regular agenda item". Currently, most display
                     // and categorization logic (categorizeSubjects, sidebar, the meeting decisions page,
-                    // subject-card, MinutesPreviewContent, subject-helpers upsert matching,
+                    // subject-card, subject-helpers upsert matching,
                     // etc.) assumes outOfAgenda subjects have agendaItemIndex === null.
                     // Setting it here causes them to be miscategorized as regular agenda
                     // items across the UI. To enable this, those checks need to use

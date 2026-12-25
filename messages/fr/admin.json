@@ -232,7 +232,8 @@
       "title": "Aperçu des procès-verbaux",
       "noSubjects": "Aucun sujet trouvé pour cette séance.",
       "exportSuccess": "Procès-verbaux DOCX exportés",
-      "exportError": "Erreur lors de l'exportation des procès-verbaux"
+      "exportError": "Erreur lors de l'exportation des procès-verbaux",
+      "previewError": "L'aperçu du procès-verbal n'a pas été créé. Réessayez."
     },
     "export": {
       "docx": "Exporter en DOCX",
@@ -1281,6 +1282,9 @@
       "download": "Télécharger pour Word (.docx)",
       "pagesLabel": "Le document de test",
       "pagesNote": "Cet aperçu est approximatif. Les sauts de page et les numéros de page peuvent être différents dans Word.",
+      "blocksLabel": "Blocs du document",
+      "blocksHint": "Choisissez un bloc pour voir où il commence.",
+      "blockAbsent": "Absent du document de cette séance",
       "tryAgain": "Réessayer",
       "rendering": "Création du document…",
       "failed": "Le document de test n'a pas été créé. Réessayez.",

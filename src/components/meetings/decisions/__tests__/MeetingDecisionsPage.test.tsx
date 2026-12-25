@@ -149,6 +149,8 @@ jest.mock('@/lib/actions/decisions', () => ({
 }));
 
 jest.mock('@/lib/actions/adaLookups', () => ({ readAdaLookup: jest.fn() }));
+// The minutes preview asks the server for the names of the blocks; the page tests never open it as a superadmin
+jest.mock('@/lib/actions/documentTemplates', () => ({ getMinutesBlockLabels: jest.fn(async () => []) }));
 // The send button of the minutes line refreshes the router after a send
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 // The minutes line's send button reaches the server action; the page tests never send
@@ -205,12 +207,15 @@ beforeEach(() => {
 
 afterAll(() => { global.fetch = originalFetch; });
 
-/** A records keeper's page, or a superadmin's with `cityAdmin`: the superadmin may also send the documents. */
-const renderPage = async (cityAdmin = false) => {
+/**
+ * A records keeper's page, or a superadmin's with `cityAdmin`: the superadmin may also send the documents.
+ * A city admin has `cityAdmin` and not `canSendDocuments`.
+ */
+const renderPage = async (cityAdmin = false, canSendDocuments = cityAdmin) => {
     render(
         <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
             <TranscriptOptionsProvider rights={['records.read', 'records.edit', 'minutes.export']} canCreateHighlights={false}>
-                <MeetingDecisionsPage cityAdmin={cityAdmin} canSendDocuments={cityAdmin} bodySettings={null} minutesSend={null} />
+                <MeetingDecisionsPage cityAdmin={cityAdmin} canSendDocuments={canSendDocuments} bodySettings={null} minutesSend={null} />
             </TranscriptOptionsProvider>
         </NextIntlClientProvider>,
     );
@@ -218,6 +223,33 @@ const renderPage = async (cityAdmin = false) => {
 };
 
 const postsOf = (action: string) => store.posts.filter(p => p.action === action);
+
+// G3 of #1132: the classification of the transcript is a tool of a superadmin.
+describe('MeetingDecisionsPage — the classification in the preview of the minutes (#1132)', () => {
+    const openPreview = async (canSendDocuments: boolean) => {
+        // The card offers the preview only for minutes with a subject
+        store.minutes = withSubject(committeeWithSubstitute(), { subjectId: 's1', attendance: [], votes: [] });
+        await renderPage(true, canSendDocuments);
+        const preview = screen.getByRole('button', { name: admin.decisionsPage.previewMinutes });
+        await waitFor(() => expect(preview).toBeEnabled());
+        await userEvent.click(preview);
+        await screen.findByRole('dialog', { name: admin.adminActions.minutes.title });
+    };
+
+    it('gives a superadmin the control, and asks for the marked document', async () => {
+        await openPreview(true);
+
+        expect(screen.getByLabelText(admin.decisionsPage.debugClassification)).toBeInTheDocument();
+        expect(fetchMock).toHaveBeenCalledWith(`/api/cities/${CITY_ID}/meetings/${MEETING_ID}/minutes?marks=classification,blocks`);
+    });
+
+    it('gives a city admin no control, and asks for the document of the export', async () => {
+        await openPreview(false);
+
+        expect(screen.queryByLabelText(admin.decisionsPage.debugClassification)).not.toBeInTheDocument();
+        expect(fetchMock).toHaveBeenCalledWith(`/api/cities/${CITY_ID}/meetings/${MEETING_ID}/minutes`);
+    });
+});
 
 describe('MeetingDecisionsPage — the minutes of a region (#993)', () => {
     afterEach(() => { mockMeetingData.city.authorityType = 'municipality'; });

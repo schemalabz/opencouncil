@@ -27,7 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "@/hooks/use-toast"
 import { saveDocumentTemplate, type TemplateRefusal } from "@/lib/actions/documentTemplates"
 import type { PreviewCity } from "@/lib/db/types"
-import { neededBlocks, type BlockDescriptor, type Label as BlockLabel } from "@/lib/documents/block"
+import { labelText, neededBlocks, type BlockDescriptor, type Label as BlockLabel } from "@/lib/documents/block"
 import { LAYOUT_NAMES } from "@/lib/documents/layouts"
 import type { DocumentTemplate } from "@/lib/documents/templates"
 import { MAX_TEMPLATE_BLOCKS, type DocumentTemplateInput } from "@/lib/zod-schemas/documentTemplate"
@@ -53,8 +53,9 @@ interface EditorBlock {
 
 type NameOf = (label: BlockLabel) => string
 
-function BlockRow({ block, position, last, descriptor, nameOf, onSetting, onStep, onRemove }: {
+function BlockRow({ block, name, position, last, descriptor, nameOf, onSetting, onStep, onRemove }: {
     block: EditorBlock
+    name: string
     /** The place of the block in the document, from 1. */
     position: number
     last: boolean
@@ -67,7 +68,6 @@ function BlockRow({ block, position, last, descriptor, nameOf, onSetting, onStep
 }) {
     const t = useTranslations("admin.documentTemplates.editor")
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.key })
-    const name = descriptor ? nameOf(descriptor.label) : block.type
 
     return (
         <li
@@ -169,8 +169,13 @@ export function TemplateEditor({ template, catalog, cities, onClose, onSaved }: 
 }) {
     const t = useTranslations("admin.documentTemplates")
     const locale = useLocale()
-    const nameOf: NameOf = label => locale === "el" ? label.el : label.en
+    const nameOf: NameOf = label => labelText(label, locale)
     const descriptorOf = (type: string) => catalog.find(entry => entry.type === type)
+    /** The name of a block for the person. The type itself, for a type that the platform has no more. */
+    const blockName = (type: string) => {
+        const descriptor = descriptorOf(type)
+        return descriptor ? nameOf(descriptor.label) : type
+    }
 
     const [name, setName] = useState(template.name)
     const [layout, setLayout] = useState(template.layout)
@@ -220,10 +225,7 @@ export function TemplateEditor({ template, catalog, cities, onClose, onSaved }: 
             if (!descriptor) return [t("problems.unknown", { type: block.type })]
             return neededBlocks(descriptor, block.settings)
                 .filter(needed => !held.has(needed))
-                .map(needed => {
-                    const neededBlock = descriptorOf(needed)
-                    return t("problems.needs", { block: nameOf(descriptor.label), needed: neededBlock ? nameOf(neededBlock.label) : needed })
-                })
+                .map(needed => t("problems.needs", { block: nameOf(descriptor.label), needed: blockName(needed) }))
         }),
     ])]
 
@@ -319,6 +321,7 @@ export function TemplateEditor({ template, catalog, cities, onClose, onSaved }: 
                                         <BlockRow
                                             key={block.key}
                                             block={block}
+                                            name={blockName(block.type)}
                                             position={index + 1}
                                             last={index === blocks.length - 1}
                                             descriptor={descriptorOf(block.type)}
@@ -342,10 +345,7 @@ export function TemplateEditor({ template, catalog, cities, onClose, onSaved }: 
                     <ul aria-labelledby="available-blocks" className="grid gap-2 sm:grid-cols-2">
                         {catalog.map(entry => {
                             const entryName = nameOf(entry.label)
-                            const missing = neededBlocks(entry).filter(needed => !held.has(needed)).map(needed => {
-                                const neededBlock = descriptorOf(needed)
-                                return neededBlock ? nameOf(neededBlock.label) : needed
-                            })
+                            const missing = neededBlocks(entry).filter(needed => !held.has(needed)).map(blockName)
                             return (
                                 <li key={entry.type} className="flex items-start gap-3 rounded-lg border bg-card p-3">
                                     {/* A block of the document is quiet here, so the blocks that the document does not have stand out */}
@@ -376,7 +376,12 @@ export function TemplateEditor({ template, catalog, cities, onClose, onSaved }: 
             </section>
             </div>
 
-            <TemplatePreview template={input} cities={cities} disabled={problems.length > 0} />
+            <TemplatePreview
+                template={input}
+                blockNames={input.blocks.map(({ type }) => blockName(type))}
+                cities={cities}
+                disabled={problems.length > 0}
+            />
 
             <section className="space-y-3 border-t pt-6" aria-labelledby="template-save">
                 <h2 id="template-save" className={SECTION_HEADING}>{t("editor.steps.save")}</h2>
