@@ -77,7 +77,7 @@ export default async function EmbedSubjectsPage(props: EmbedSubjectsPageProps) {
                 </div>
             )}
 
-            <EmbedFooter baseUrl={baseUrl} cityId={city?.id} />
+            <EmbedFooter surface="subjects" baseUrl={baseUrl} linkTo="city" cityId={city?.id} />
         </div>
     );
 }

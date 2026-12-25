@@ -11,7 +11,7 @@ A site owner opens the configurator at `/{cityId}/widget`, chooses a widget type
 1. Reads its configuration from the query string. `parseEmbedConfig` handles the params that every widget shares (accent color, dark mode, corner radius, card limit, administrative-body filter). Widget-specific params stay in the route.
 2. Loads data through the public cached queries in `src/lib/cache/queries.ts`. These queries return released meetings only and never call `headers()`, so a page can be served from the CDN.
 3. Renders plain HTML with a small stylesheet (`embed.css`) driven by `--embed-*` CSS variables from `generateThemeVars`. The pages are Server Components. The subjects widget is the exception: it renders the app's shared `SubjectCardContent`, so it also applies `generateAppThemeShim`.
-4. Links back to OpenCouncil with `realmBaseUrl(city.realm)`. In production the links use the realm's own domain (a Cypriot city links to opencouncil.cy). On a preview or local host the links keep `NEXTAUTH_URL`.
+4. Links back to OpenCouncil with `realmBaseUrl(city.realm)`. In production the links use the realm's own domain (a Cypriot city links to opencouncil.cy). On a preview or local host the links keep `NEXTAUTH_URL`. `embedLink` adds the UTM tags to every one of these links (see "Traffic attribution").
 
 The `(embed)` route group has a minimal layout with `robots: noindex`. `next.config.mjs` adds `Content-Security-Policy: frame-ancestors *` and a CDN `Cache-Control` header to every `/:locale/embed/:path*` response. `EMBED_PATH` in `src/lib/utils/embed.ts` keeps analytics, SEO redirects and the dev login bar out of the iframe.
 
@@ -24,6 +24,25 @@ The `(embed)` route group has a minimal layout with `robots: noindex`. `next.con
 Shared params: `accent` (hex without `#`), `mode` (`light`/`dark`), `radius` (`sharp`/`rounded`/`pill`), `limit`, `bodies` (comma-separated body types), `bodyIds` (comma-separated body ids).
 
 `/api/embed/subjects` returns the subjects widget's data as JSON with open CORS, so an embedding site can hide the iframe when there is nothing to show.
+
+**Traffic attribution**
+
+The links of the iframe widgets open with `noreferrer`, and analytics is off inside the iframe. Without a tag, a visit from a widget counts as direct traffic. A site that uses the API writes its own links, so we cannot rely on a referrer there. `embedLink` therefore adds these params to each link to OpenCouncil:
+
+| Param | Iframe widgets | `/api/embed/subjects` |
+|---|---|---|
+| `utm_source` | `widget` | The `ref` param of the request, or `embed_api` without one |
+| `utm_medium` | `embed` | `embed` |
+| `utm_campaign` | `meetings`, `subjects`, `summary` or `subject` | `api` |
+| `utm_content` | The city id. Absent only when no city exists: `/embed/subjects` with a `geohash` outside every covered municipality | The city id |
+
+A site that uses the API adds `ref` with its own name, for example `ref=osektutu`. The value has at most 40 Latin letters, digits, `_` or `-`. The API changes it to lower case. The API ignores a different value and uses `embed_api`.
+
+The tags name the city of the widget, not the site that shows it. They do not count views of a widget.
+
+To measure the traffic in PostHog, count sessions by their entry UTM values. Do not count events: PostHog adds the tags to the later events of the same visit. The number of sessions is approximate, because a reader who accepts cookies starts a new session, so one click can give two sessions.
+
+Each page that a widget opens keeps the tags in its address. A link that a reader copies from the address bar or with the Share button therefore also counts as widget traffic. So does a click in our own preview of a widget, in the embed dialog or in the configurator.
 
 **Sequence Diagram**
 
@@ -58,7 +77,7 @@ Routes and layout:
 - Pre-flight JSON: [`src/app/api/embed/subjects/route.ts`](../../src/app/api/embed/subjects/route.ts)
 
 Configuration and theming:
-- `parseEmbedConfig`, `parseBoundedInt`, `EMBED_SUMMARY_LIMITS`, `embedLocalePrefix`: [`src/lib/utils/embedParams.ts`](../../src/lib/utils/embedParams.ts)
+- `parseEmbedConfig`, `parseBoundedInt`, `EMBED_SUMMARY_LIMITS`, `embedLocalePrefix`, `embedLink`, `parseEmbedRef`: [`src/lib/utils/embedParams.ts`](../../src/lib/utils/embedParams.ts)
 - `realmBaseUrl`: [`src/lib/utils/realmBaseUrl.ts`](../../src/lib/utils/realmBaseUrl.ts) (realm-aware link base, shared with alerts and emails)
 - `generateThemeVars`, `generateAppThemeShim`: [`src/lib/utils/embedTheme.ts`](../../src/lib/utils/embedTheme.ts)
 - `EMBED_PATH`: [`src/lib/utils/embed.ts`](../../src/lib/utils/embed.ts)
