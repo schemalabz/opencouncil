@@ -200,7 +200,7 @@
     "tailwindcss": "^4.3.3",
     "testcontainers": "^12.2.3",
     "ts-jest": "^29.4.15",
-    "typescript": "^5",
+    "typescript": "^7",
     "@tailwindcss/postcss": "^4.3.3"
   }
 }
