@@ -49,6 +49,7 @@ const CITY_ADMIN: McpAdminAccess = actorWith([cityGrant('athens')]);
 const SUPERADMIN: McpAdminAccess = superadmin();
 
 type RecordedToolConfig = {
+    title?: string;
     annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
     _meta?: { category?: string };
     description?: string;
@@ -216,6 +217,30 @@ describe('tool metadata', () => {
     });
 });
 
+describe('the wording of the tools for the two kinds of authority (#994)', () => {
+    // A city is a municipality or a region. A tool text that says only
+    // "municipality" tells the assistant that a region is one.
+    // `list_nearby_subjects` gets its region text with the map change.
+    const NOT_YET = ['list_nearby_subjects'];
+
+    it('names the region in each tool text that names the municipality', () => {
+        const { meta } = advertised(USER, { adminAccess: SUPERADMIN });
+        const municipalOnly = Object.keys(meta).filter(name => {
+            const text = `${meta[name].title ?? ''} ${meta[name].description ?? ''}`;
+            return /municipalit/i.test(text) && !/region/i.test(text);
+        });
+
+        expect(municipalOnly).toEqual(NOT_YET);
+    });
+
+    it.each(['list_cities', 'get_city'])('%s says that a city is a municipality or a region', name => {
+        const { meta } = advertised(USER);
+
+        expect(meta[name].title).toMatch(/municipalit.* region/i);
+        expect(meta[name].description).toContain('authorityType');
+    });
+});
+
 describe('administrative-body filtering', () => {
     // Regression guard for a real incident: an assistant asked "when did the
     // 3rd κοινότητα last meet", found no body filter on list_meetings, fell
@@ -303,6 +328,30 @@ describe('administrative-body filtering', () => {
 
         expect(parsed).toMatchObject({ administrativeBodyIds: ['body-1'], administrativeBodyTypes: ['community'] });
         expect(() => meta.search.inputSchema!.parse({ administrativeBodyTypes: ['κοινότητα'] })).toThrow();
+    });
+
+    it('accepts the kinds of authority on search, and forwards them to the data layer', async () => {
+        const { meta, handlers } = advertised(USER);
+        const schema = meta.search.inputSchema!;
+
+        expect(schema.parse({ query: 'πάρκα', authorityTypes: ['region'] })).toMatchObject({ authorityTypes: ['region'] });
+        expect(() => schema.parse({ authorityTypes: ['περιφέρεια'] })).toThrow();
+        expect(() => schema.parse({ authorityTypes: [] })).toThrow();
+
+        await handlers.search({ query: 'πάρκα', page: 1, pageSize: 10, authorityTypes: ['region'] } as never, ctxFor(USER));
+        expect(data.mcpSearch).toHaveBeenCalledWith(expect.objectContaining({ authorityTypes: ['region'] }), USER);
+    });
+
+    it('accepts the kinds of authority on list_hot_subjects, and forwards them to the data layer', async () => {
+        const { meta, handlers } = advertised(USER);
+        const schema = meta.list_hot_subjects.inputSchema!;
+
+        expect(schema.parse({ authorityTypes: ['region'] })).toMatchObject({ authorityTypes: ['region'] });
+        expect(() => schema.parse({ authorityTypes: ['περιφέρεια'] })).toThrow();
+        expect(() => schema.parse({ authorityTypes: [] })).toThrow();
+
+        await handlers.list_hot_subjects({ daysBack: 7, limit: 10, authorityTypes: ['region'] } as never, ctxFor(USER));
+        expect(data.mcpListHotSubjects).toHaveBeenCalledWith(expect.objectContaining({ authorityTypes: ['region'] }));
     });
 
     it('rejects an empty body filter on search rather than searching every body', () => {

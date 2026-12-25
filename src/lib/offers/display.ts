@@ -6,7 +6,7 @@
  *
  * Keep this file renderer-agnostic: no JSX, no react-pdf, plain data out.
  */
-import type { Offer } from '@prisma/client';
+import type { AuthorityType, Offer } from '@prisma/client';
 import {
     calculateOfferTotals,
     getCorrectnessPricing,
@@ -14,11 +14,15 @@ import {
     type OfferTotals,
 } from '@/lib/pricing';
 import { formatCurrency } from '@/lib/utils';
+import { AUTHORITY_FORMS_EL, authorityNounEl } from '@/lib/utils/authority';
 
 // ─── Grammar ────────────────────────────────────────────────────────────────
 
 export type OfferGrammar = {
     isRegion: boolean;
+    authorityType: AuthorityType;
+    /** "ο δήμος" / "η περιφέρεια" */
+    nominative: string;
     /** "τον" / "την" — για τον Δήμο Χ, για την Περιφέρεια Ψ */
     articleAcc: string;
     /** "το" / "την" — Έκπτωση για το Δήμο Χ */
@@ -35,29 +39,27 @@ export type OfferGrammar = {
     bodyAdj: string;
 };
 
+/**
+ * The words of an offer for the kind of its recipient. An offer has no city
+ * until the recipient accepts it, so the kind comes from the recipient name.
+ */
 export function offerGrammar(offer: Offer): OfferGrammar {
     const isRegion = offer.recipientName.startsWith('Περιφέρεια');
-    return isRegion
-        ? {
-              isRegion,
-              articleAcc: 'την',
-              accusative: 'την',
-              def: 'την περιφέρεια',
-              possessive: 'της περιφέρειας',
-              possessivePronoun: 'της',
-              demonym: 'πολίτες',
-              bodyAdj: 'περιφερειακού',
-          }
-        : {
-              isRegion,
-              articleAcc: 'τον',
-              accusative: 'το',
-              def: 'τον δήμο',
-              possessive: 'του δήμου',
-              possessivePronoun: 'του',
-              demonym: 'δημότες',
-              bodyAdj: 'δημοτικού',
-          };
+    const authorityType: AuthorityType = isRegion ? 'region' : 'municipality';
+    const forms = AUTHORITY_FORMS_EL[authorityType];
+    return {
+        isRegion,
+        authorityType,
+        nominative: authorityNounEl(authorityType, 'nominative'),
+        articleAcc: forms.article.accusative,
+        // The offer documents write "για το Δήμο", the older spelling of the article.
+        accusative: isRegion ? forms.article.accusative : 'το',
+        def: authorityNounEl(authorityType, 'accusative'),
+        possessive: authorityNounEl(authorityType, 'genitive'),
+        possessivePronoun: forms.article.genitive,
+        demonym: forms.residents,
+        bodyAdj: forms.councilAdjectiveGenitive,
+    };
 }
 
 // ─── Optional services ──────────────────────────────────────────────────────

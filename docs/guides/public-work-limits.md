@@ -59,7 +59,7 @@ A query longer than 300 characters (`MAX_EXTRACTION_QUERY_LENGTH`) is not read f
 | Budget | Cap | Counted in | Past the budget |
 |---|---|---|---|
 | `search-extraction` | 3,000 per day | `src/lib/search/filters.ts`, on a cache miss | The search runs on the text alone |
-| `search-geocode` | 700 per day | `src/lib/search/filters.ts`, one per place and municipality, on a cache miss | The search runs without the proximity boost |
+| `search-geocode` | 700 per day | `src/lib/search/filters.ts`, one per place and municipality, on a cache miss. A region costs none | The search runs without the proximity boost |
 | `google-places-autocomplete` | 4,000 per day | `src/lib/google/geo.ts` | The lookup answers `OVER_QUERY_LIMIT` |
 | `google-places-details` | 1,500 per day | `src/lib/google/geo.ts` | The lookup answers `OVER_QUERY_LIMIT` |
 | `google-geocoding` | 2,000 per day | `src/lib/google/geo.ts` | The lookup answers `OVER_QUERY_LIMIT` |
@@ -77,7 +77,7 @@ The numbers are a first estimate. A normal day in September 2026 was about 180 P
 
 Inside one day window of a client, its part per day is at most a quarter of the budget that its surface draws on. The two windows do not start at the same time, so one window of a budget can hold two day windows of one client. In that window one client can take up to half of the budget. Each of the two geocoding surfaces takes at most 300 of the 2,000 requests of `google-geocoding` in one of its own day windows. The windows of the two surfaces and the window of the budget do not start together. So in one window of the budget, the two surfaces together can take up to three fifths of `google-geocoding`.
 
-The place lookups of a search are the exception. They have no part per client, because one search that names a place and no municipality costs one lookup for each municipality of the realm: a part per client would stop a real reader after a few such searches. One client can therefore spend all of `search-geocode` in a day, about 54 such searches with 13 municipalities. Search then runs without the proximity boost for every reader until the window ends, and that client has also taken up to 700 requests of each Places budget, or up to 1,400 when two windows of `search-geocode` fall inside one window of a Places budget. Add a part per client if the alerts show such a client.
+The place lookups of a search are the exception. They have no part per client, because one search that names a place and no municipality costs one lookup for each municipality of the realm: a part per client would stop a real reader after a few such searches. A region (a city with `authorityType` `region`) is not in that count: `processFilters` looks a place up near municipalities only, and a search that names a region and no municipality looks nothing up. One client can therefore spend all of `search-geocode` in a day, about 54 such searches with 13 municipalities. Search then runs without the proximity boost for every reader until the window ends, and that client has also taken up to 700 requests of each Places budget, or up to 1,400 when two windows of `search-geocode` fall inside one window of a Places budget. Add a part per client if the alerts show such a client.
 
 A shared budget can also be spent by several clients together. The feature is then off for every reader until the window ends. The other choice is no ceiling.
 

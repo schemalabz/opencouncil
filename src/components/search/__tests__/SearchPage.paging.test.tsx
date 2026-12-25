@@ -109,3 +109,22 @@ describe('SearchPage — reading the query for filters', () => {
         jest.restoreAllMocks();
     });
 });
+
+describe('SearchPage — the kind of authority', () => {
+    it('sends the kind that the URL names', async () => {
+        await open('query=σχολειο&authorityType=region', 5);
+        expect(searchMock.mock.calls[0][0].authorityTypes).toEqual(['region']);
+    });
+
+    // The pill leaves an unknown kind unlabelled, so a filter on it would
+    // empty the results with nothing on screen to explain why.
+    it('drops a kind that is not one', async () => {
+        await open('query=σχολειο&authorityType=prefecture', 5);
+        expect(searchMock.mock.calls[0][0].authorityTypes).toBeUndefined();
+    });
+
+    it('sends the city alone when the URL names a city too', async () => {
+        await open('query=σχολειο&authorityType=region&cityId=athens', 5);
+        expect(searchMock.mock.calls[0][0]).toMatchObject({ cityIds: ['athens'], authorityTypes: undefined });
+    });
+});

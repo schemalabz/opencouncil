@@ -1,8 +1,11 @@
 import { format, isValid, parseISO } from "date-fns";
+import { toAuthorityType } from "@/lib/utils/authority";
 
 /** Filter state, exactly as it is carried in the URL. */
 export type SearchFilterParams = {
     cityId?: string;
+    /** `municipality` or `region`: every authority of one kind. A picked city replaces it. */
+    authorityType?: string;
     partyId?: string;
     personId?: string;
     adminBodyType?: string;
@@ -65,7 +68,7 @@ export const LITERAL_QUERY_PARAM = "literal";
 
 /** The filter params, in the order a /search link spells them. */
 const SEARCH_FILTER_KEYS = [
-    "cityId", "partyId", "personId", "adminBodyType", "adminBodyId", "tier", "topicIds", "dateFrom", "dateTo",
+    "cityId", "authorityType", "partyId", "personId", "adminBodyType", "adminBodyId", "tier", "topicIds", "dateFrom", "dateTo",
 ] as const;
 
 /**
@@ -94,8 +97,9 @@ export function buildSearchHref(params: SearchFilterParams & { query?: string; l
 
 /** Whether any filter is currently set — drives the filter button's active (dot) state. */
 export function hasActiveSearchFilters(filters: SearchFilterParams): boolean {
+    // The kind reads as the search reads it: a value that is no kind filters nothing.
     return Boolean(
-        filters.cityId || filters.partyId || filters.personId ||
+        filters.cityId || toAuthorityType(filters.authorityType) || filters.partyId || filters.personId ||
         filters.adminBodyType || filters.adminBodyId ||
         filters.topicIds || filters.dateFrom
     );

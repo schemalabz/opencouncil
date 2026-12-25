@@ -44,7 +44,7 @@ export async function sendContactEmail(data: ContactFormData) {
       <li>Όνομα: ${escapeHtml(contactName)}</li>
       <li>Θέση: ${escapeHtml(contactPosition)}</li>
       <li>Email: ${escapeHtml(contactEmail)}</li>
-      <li>Δήμος: ${escapeHtml(contactMunicipality)}</li>
+      <li>Δήμος ή Περιφέρεια: ${escapeHtml(contactMunicipality)}</li>
       ${phone ? `<li>Τηλέφωνο: ${escapeHtml(phone.e164)}</li>` : ''}
     </ul>
     ${priceInfo}

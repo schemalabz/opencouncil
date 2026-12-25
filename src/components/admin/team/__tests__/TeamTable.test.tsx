@@ -15,7 +15,7 @@ const base = {
     city: null, administrativeBody: null, party: null, person: null,
 };
 const cityGrant: GrantRow = {
-    ...base, id: 'g1', role: 'admin', cityId: 'athens', city: { id: 'athens', name: 'Athens' },
+    ...base, id: 'g1', role: 'admin', cityId: 'athens', city: { id: 'athens', name: 'Athens', authorityType: 'municipality' },
     user: { id: 'u1', email: 'anna@example.com', name: 'Anna', isMachine: false }, status: 'active',
 };
 const bodyInvite: GrantRow = {
@@ -24,21 +24,26 @@ const bodyInvite: GrantRow = {
     user: { id: 'u2', email: 'nobody@example.com', name: null, isMachine: false }, status: 'pending',
 };
 const expiredInvite: GrantRow = {
-    ...base, id: 'g5', role: 'viewer', cityId: 'athens', city: { id: 'athens', name: 'Athens' }, acceptedAt: null,
+    ...base, id: 'g5', role: 'viewer', cityId: 'athens', city: { id: 'athens', name: 'Athens', authorityType: 'municipality' }, acceptedAt: null,
     user: { id: 'u5', email: 'late@example.com', name: 'Late', isMachine: false }, status: 'expired',
 };
 const revokedGrant: GrantRow = {
-    ...base, id: 'g3', role: 'viewer', cityId: 'athens', city: { id: 'athens', name: 'Athens' },
+    ...base, id: 'g3', role: 'viewer', cityId: 'athens', city: { id: 'athens', name: 'Athens', authorityType: 'municipality' },
     revokedAt: new Date('2026-10-02'), revokedBy: { id: 'u0', name: 'Mayor' },
     user: { id: 'u3', email: 'gone@example.com', name: 'Gone', isMachine: false }, status: 'revoked',
 };
 const scopes: GrantScopes = {
     realms: ['greece'],
-    cities: [{ id: 'athens', name: 'Athens', realm: 'greece' }],
+    cities: [{ id: 'athens', name: 'Athens', realm: 'greece', authorityType: 'municipality' }],
     bodies: [{ id: 'b1', name: 'Council', cityId: 'athens' }],
     parties: [],
 };
-const athens = { id: 'athens', name: 'Athens' };
+const athens = { id: 'athens', name: 'Athens', authorityType: 'municipality' as const };
+const attica = { id: 'attica', name: 'Attica', authorityType: 'region' as const };
+const regionGrant: GrantRow = {
+    ...base, id: 'g6', role: 'admin', cityId: 'attica', city: attica,
+    user: { id: 'u6', email: 'rhea@example.com', name: 'Rhea', isMachine: false }, status: 'active',
+};
 
 const rowOf = (text: string) => screen.getByText(text).closest('tr')!;
 const requestOf = (method: string) => fetchMock.mock.calls.find(([, init]) => init?.method === method);
@@ -58,7 +63,7 @@ describe('TeamTable', () => {
         const member = rowOf('Anna');
         expect(within(member).getByText('anna@example.com')).toBeInTheDocument();
         expect(within(member).getByText('Athens')).toBeInTheDocument();
-        expect(within(member).getByText('scopeKind.city')).toBeInTheDocument();
+        expect(within(member).getByText('cityKind.municipality')).toBeInTheDocument();
         expect(within(member).getByText('role.admin')).toHaveAttribute('title', 'roleHint.admin');
         expect(within(member).getByRole('button', { name: 'revoke.action' })).toBeInTheDocument();
 
@@ -213,8 +218,21 @@ describe('TeamTable', () => {
         expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
         expect(within(rowOf('nobody@example.com')).getByText('scopeKind.body')).toBeInTheDocument();
         expect(screen.queryByText('scopeKind.body · Athens')).not.toBeInTheDocument();
+        expect(screen.getByText('leadCity.municipality')).toBeInTheDocument();
 
         await userEvent.click(screen.getByRole('switch'));
         expect(fetchMock).toHaveBeenCalledWith('/api/admin/grants?cityId=athens&includeRevoked=1');
+    });
+
+    // A region is a city row. The table must not call it a municipality.
+    it('names a region as a region, in the row and in the lead of its Team tab', () => {
+        const { unmount } = render(<TeamTable grants={[cityGrant, regionGrant]} scopes={scopes} superadmin={false} viewerId="viewer" />);
+        expect(within(rowOf('Rhea')).getByText('cityKind.region')).toBeInTheDocument();
+        expect(within(rowOf('Anna')).getByText('cityKind.municipality')).toBeInTheDocument();
+        unmount();
+
+        render(<TeamTable grants={[regionGrant]} scopes={scopes} superadmin={false} city={attica} viewerId="viewer" />);
+        expect(screen.getByText('leadCity.region')).toBeInTheDocument();
+        expect(screen.queryByText('leadCity.municipality')).not.toBeInTheDocument();
     });
 });

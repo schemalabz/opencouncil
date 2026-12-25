@@ -6,8 +6,8 @@ jest.mock('@/lib/ai', () => ({ aiChat: jest.fn() }));
 jest.mock('@/lib/db/cities', () => ({
     getCities: jest.fn().mockResolvedValue([]),
     getCity: jest.fn(),
-    filterCityIdsByRealm: jest.fn(),
 }));
+jest.mock('@/lib/db/cityAuthority', () => ({ getCityAuthoritiesInRealm: jest.fn() }));
 jest.mock('@/lib/google/geo', () => ({
     placeAutocomplete: jest.fn(),
     placeDetails: jest.fn(),
@@ -15,7 +15,7 @@ jest.mock('@/lib/google/geo', () => ({
 // A pass-through cache that records its keys: what a key holds decides which
 // requests share one paid answer, and a thrown failure must reach the caller uncached.
 const mockCacheKeys: string[][] = [];
-const mockCacheOptions: { expected?: (error: unknown) => boolean; logKey?: string }[] = [];
+const mockCacheOptions: { expected?: (error: unknown) => boolean; logKey?: string; tags?: string[] }[] = [];
 // What the cache would keep: the value that the cached function returns, or nothing when it throws.
 const mockKept: unknown[] = [];
 // What the cached function threw: the real cache logs it unless `expected` accepts it.
@@ -40,7 +40,8 @@ const mockBudget = jest.fn();
 jest.mock('@/lib/rate-limit/publicWork', () => ({ claimSharedBudget: (...args: unknown[]) => mockBudget(...args) }));
 
 import { aiChat } from '@/lib/ai';
-import { getCity, filterCityIdsByRealm } from '@/lib/db/cities';
+import { getCities, getCity } from '@/lib/db/cities';
+import { getCityAuthoritiesInRealm } from '@/lib/db/cityAuthority';
 import { placeAutocomplete, placeDetails } from '@/lib/google/geo';
 import { extractFilters, processFilters, NO_EXTRACTED_FILTERS, SearchBudgetSpentError } from '../filters';
 
@@ -53,6 +54,10 @@ const modelReturns = (result: unknown) => {
 };
 
 const spent = { ok: false, cap: { name: 'all', key: 'k', max: 1, windowMs: 1 }, retryAfterMs: 1000 };
+
+/** The ids of the cases that are regions; every other id is a municipality. */
+const REGIONS = ['attica', 'crete'];
+const cities = (...ids: string[]) => ids.map(id => ({ id, authorityType: REGIONS.includes(id) ? 'region' as const : 'municipality' as const }));
 
 beforeEach(() => {
     mockCacheKeys.length = 0;
@@ -88,6 +93,16 @@ describe('extractFilters', () => {
         await extractFilters('σχολεία Άργους', 'greece');
 
         expect(mockCacheOptions[0].logKey).toBe('search:extractedFilters:greece');
+    });
+
+    // The prompt depends on the city list: a region that becomes public adds
+    // the region rule. A reading from before that change must not stay for a day.
+    it('drops the kept readings when the city list of the realm changes', async () => {
+        modelReturns(NO_EXTRACTED_FILTERS);
+
+        await extractFilters('σχολεία Άργους', 'greece');
+
+        expect(mockCacheOptions[0].tags).toEqual(['cities:all', 'realm:greece:cities:all']);
     });
 
     it('counts each model call against the shared budget', async () => {
@@ -290,15 +305,86 @@ describe('extractFilters', () => {
     });
 });
 
+describe('the prompt of the filter extraction', () => {
+    const getCitiesMock = getCities as jest.MockedFunction<typeof getCities>;
+    const ATHENS = { id: 'athens', name: 'Αθήνα', name_en: 'Athens', name_municipality: 'Δήμος Αθηναίων', authorityType: 'municipality' };
+    const ATTICA = { id: 'attica', name: 'Αττική', name_en: 'Attica', name_municipality: 'Περιφέρεια Αττικής', authorityType: 'region' };
+    const promptSent = () => aiChatMock.mock.calls[0][0];
+
+    beforeEach(() => {
+        aiChatMock.mockReset();
+        modelReturns(NO_EXTRACTED_FILTERS);
+        jest.useFakeTimers().setSystemTime(new Date('2026-11-19T10:00:00Z'));
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+        getCitiesMock.mockResolvedValue([]);
+    });
+
+    // A realm with no public region reads its queries exactly as before
+    // regions: the text below is the prompt of that time, to the byte.
+    it('is the prompt from before regions while the realm has no public region', async () => {
+        getCitiesMock.mockResolvedValue([ATHENS] as never);
+
+        await extractFilters('πάρκα', 'greece');
+
+        expect(promptSent()).toBe(`Εξαγωγή Φίλτρων Αναζήτησης
+
+Είστε ένας βοηθός εξαγωγής φίλτρων. Η δουλειά σας είναι να αναλύετε ερωτήσεις αναζήτησης και να εξάγετε σχετικά φίλτρα.
+Επιστρέψτε ΜΟΝΟ ένα αντικείμενο JSON με την ακόλουθη δομή:
+{
+    "cityIds": string[] | null,
+    "dateRange": { start: string, end: string } | null,
+    "locationName": string | null
+}
+
+Κανόνες:
+1. Συμπεριλάβετε μόνο φίλτρα που αναφέρονται ρητά ή σιωπηρά στην ερώτηση
+2. Για ημερομηνίες, χρησιμοποιήστε μορφή ISO 8601
+3. Για τα IDs των πόλεων, χρησιμοποιήστε τα ακριβή IDs από τη λίστα πόλεων
+4. Για τοποθεσίες, εξάγετε μόνο το όνομα της τοποθεσίας (π.χ., "Πλατεία Συντάγματος", "Εθνικός Κήπος")
+5. Επιστρέψτε null (όχι undefined) για οποιοδήποτε φίλτρο δεν βρέθηκε
+6. Σημερινή ημερομηνία: 2026-11-19
+
+Διαθέσιμες πόλεις:
+- Αθήνα (Athens): athens`);
+    });
+
+    it('names the kind and the official name of each authority when the list holds a region', async () => {
+        getCitiesMock.mockResolvedValue([ATHENS, ATTICA] as never);
+
+        await extractFilters('πάρκα', 'greece');
+
+        expect(promptSent()).toContain('- Αθήνα (Athens) [δήμος, επίσημο όνομα: Δήμος Αθηναίων]: athens');
+        expect(promptSent()).toContain('- Αττική (Attica) [περιφέρεια, επίσημο όνομα: Περιφέρεια Αττικής]: attica');
+    });
+
+    // The rule that keeps "στην Αττική" from selecting the region, and
+    // "Περιφέρεια Αττικής" from selecting Athens. The model applies it; this
+    // case only holds the rule in the prompt.
+    it('carries the rule about regions when the list holds a region', async () => {
+        getCitiesMock.mockResolvedValue([ATHENS, ATTICA] as never);
+
+        await extractFilters('πάρκα', 'greece');
+
+        expect(promptSent()).toContain('7. Η λίστα έχει δήμους και περιφέρειες.');
+        expect(promptSent()).toContain('Επιλέξτε περιφέρεια ΜΟΝΟ όταν η ερώτηση ονομάζει την ίδια την περιφέρεια');
+        expect(promptSent()).toContain('δεν επιλέγει κανέναν φορέα και δεν είναι τοποθεσία');
+        // A street or a square with the name of a region in it stays a place.
+        expect(promptSent()).toContain('μένουν τοποθεσίες όπως στον κανόνα 4');
+        expect(promptSent()).not.toContain('{{');
+    });
+});
+
 describe('processFilters', () => {
     const getCityMock = getCity as jest.MockedFunction<typeof getCity>;
     const suggestionsMock = placeAutocomplete as jest.MockedFunction<typeof placeAutocomplete>;
     const detailsMock = placeDetails as jest.MockedFunction<typeof placeDetails>;
-    const filterByRealmMock = filterCityIdsByRealm as jest.MockedFunction<typeof filterCityIdsByRealm>;
+    const authoritiesInRealmMock = getCityAuthoritiesInRealm as jest.MockedFunction<typeof getCityAuthoritiesInRealm>;
 
     beforeEach(() => {
         jest.clearAllMocks();
-        filterByRealmMock.mockImplementation(async (ids: string[]) => ids);
+        authoritiesInRealmMock.mockImplementation(async (ids: string[]) => ids.map(id => ({ id, authorityType: REGIONS.includes(id) ? 'region' : 'municipality' })));
         getCityMock.mockImplementation(async (id: string) => ({
             id,
             name: id,
@@ -320,27 +406,64 @@ describe('processFilters', () => {
     // Each candidate costs a geometry read and two Google Places requests, so
     // the fan-out has to follow the search's own scope rather than the realm's.
     it('geocodes only against the cities the search covers', async () => {
-        await processFilters(withLocation(null), 'greece', ['athens']);
+        await processFilters(withLocation(null), 'greece', cities('athens'));
 
         expect(getCityMock).toHaveBeenCalledTimes(1);
         expect(getCityMock).toHaveBeenCalledWith('athens', expect.anything());
     });
 
     it('geocodes against every candidate when the search covers the realm', async () => {
-        await processFilters(withLocation(null), 'greece', ['athens', 'chania', 'argos']);
+        await processFilters(withLocation(null), 'greece', cities('athens', 'chania', 'argos'));
 
         expect(getCityMock).toHaveBeenCalledTimes(3);
     });
 
+    // A lookup is biased to the centre of the authority. The centre of a
+    // region says nothing about a square, and the municipalities cover the
+    // same ground, so a region adds no paid lookup to a search.
+    it('geocodes against no region among the candidates', async () => {
+        await processFilters(withLocation(null), 'greece', cities('athens', 'attica', 'chania', 'crete'));
+
+        expect(getCityMock.mock.calls.map(([id]) => id)).toEqual(['athens', 'chania']);
+        expect(mockBudget.mock.calls).toEqual([['search-geocode'], ['search-geocode']]);
+    });
+
+    it('asks Google nothing when every candidate is a region', async () => {
+        const result = await processFilters(withLocation(null), 'greece', cities('attica', 'crete'));
+
+        expect(suggestionsMock).not.toHaveBeenCalled();
+        expect(mockBudget).not.toHaveBeenCalled();
+        expect(result.locations).toBeUndefined();
+    });
+
+    // The query named the region, so the search covers the region. A lookup
+    // for each municipality of the realm would pay for a boost that most of
+    // them cannot use.
+    it('asks Google nothing when the query names a region and no municipality', async () => {
+        const result = await processFilters(withLocation(['attica']), 'greece', cities('athens', 'chania', 'attica'));
+
+        expect(getCityMock).not.toHaveBeenCalled();
+        expect(suggestionsMock).not.toHaveBeenCalled();
+        expect(mockBudget).not.toHaveBeenCalled();
+        expect(result).toEqual({ cityIds: ['attica'], dateRange: undefined, locations: undefined });
+    });
+
+    it('geocodes against the municipality when the query names a region and a municipality', async () => {
+        await processFilters(withLocation(['attica', 'chania']), 'greece', cities('athens', 'attica'));
+
+        expect(getCityMock).toHaveBeenCalledTimes(1);
+        expect(getCityMock).toHaveBeenCalledWith('chania', expect.anything());
+    });
+
     it('prefers a city the query named over the candidates', async () => {
-        await processFilters(withLocation(['chania']), 'greece', ['athens', 'argos']);
+        await processFilters(withLocation(['chania']), 'greece', cities('athens', 'argos'));
 
         expect(getCityMock).toHaveBeenCalledTimes(1);
         expect(getCityMock).toHaveBeenCalledWith('chania', expect.anything());
     });
 
     it('caches the point of a place per municipality, country, language and name', async () => {
-        const result = await processFilters(withLocation(null), 'greece', ['athens', 'chania']);
+        const result = await processFilters(withLocation(null), 'greece', cities('athens', 'chania'));
 
         expect(mockCacheKeys).toEqual([
             ['search', 'placeNearCity', 'athens', 'GR', 'el', 'πλατεία συντάγματος'],
@@ -355,20 +478,20 @@ describe('processFilters', () => {
     // The lookups used the defaults of the browser fields, Greece and Greek,
     // whatever the realm: a French query found nothing.
     it('names the place cache in the log without the place that the reader named', async () => {
-        await processFilters(withLocation(null), 'greece', ['athens']);
+        await processFilters(withLocation(null), 'greece', cities('athens'));
 
         expect(mockCacheOptions[0].logKey).toBe('search:placeNearCity:athens');
     });
 
     it('asks Google in the country and the language of the realm', async () => {
-        await processFilters(withLocation(null), 'france', ['paris']);
+        await processFilters(withLocation(null), 'france', cities('paris'));
 
         expect(suggestionsMock).toHaveBeenCalledWith(expect.objectContaining({ country: 'FR', language: 'fr' }));
         expect(detailsMock).toHaveBeenCalledWith({ placeId: 'p1', language: 'fr' });
     });
 
     it('counts one lookup per municipality against the budget of search', async () => {
-        await processFilters(withLocation(null), 'greece', ['athens', 'chania', 'argos']);
+        await processFilters(withLocation(null), 'greece', cities('athens', 'chania', 'argos'));
 
         expect(mockBudget.mock.calls).toEqual([['search-geocode'], ['search-geocode'], ['search-geocode']]);
     });
@@ -377,7 +500,7 @@ describe('processFilters', () => {
         mockBudget.mockResolvedValue(spent);
         const errors = jest.spyOn(console, 'error').mockImplementation(() => { });
 
-        const result = await processFilters(withLocation(null), 'greece', ['athens', 'chania']);
+        const result = await processFilters(withLocation(null), 'greece', cities('athens', 'chania'));
 
         expect(result.locations).toBeUndefined();
         expect(suggestionsMock).not.toHaveBeenCalled();
@@ -395,7 +518,7 @@ describe('processFilters', () => {
         spendIt();
         const errors = jest.spyOn(console, 'error').mockImplementation(() => { });
 
-        const result = await processFilters(withLocation(null), 'greece', ['athens', 'chania']);
+        const result = await processFilters(withLocation(null), 'greece', cities('athens', 'chania'));
 
         expect(result.locations).toBeUndefined();
         expect(errors).not.toHaveBeenCalled();
@@ -407,7 +530,7 @@ describe('processFilters', () => {
         suggestionsMock.mockResolvedValueOnce({ status: 'ZERO_RESULTS' }).mockResolvedValueOnce({ status: 'REQUEST_DENIED' });
         jest.spyOn(console, 'error').mockImplementation(() => { });
 
-        await processFilters(withLocation(null), 'greece', ['athens', 'chania']);
+        await processFilters(withLocation(null), 'greece', cities('athens', 'chania'));
 
         expect(mockKept).toEqual([null]);
         jest.restoreAllMocks();
@@ -416,7 +539,7 @@ describe('processFilters', () => {
     it('gives no boost when Google knows no such place near the municipality', async () => {
         suggestionsMock.mockResolvedValue({ status: 'ZERO_RESULTS' });
 
-        const result = await processFilters(withLocation(null), 'greece', ['athens']);
+        const result = await processFilters(withLocation(null), 'greece', cities('athens'));
 
         expect(result.locations).toBeUndefined();
         expect(detailsMock).not.toHaveBeenCalled();
@@ -429,14 +552,14 @@ describe('processFilters', () => {
         fail();
         jest.spyOn(console, 'error').mockImplementation(() => { });
 
-        const result = await processFilters(withLocation(null), 'greece', ['athens']);
+        const result = await processFilters(withLocation(null), 'greece', cities('athens'));
 
         expect(result.locations).toBeUndefined();
         jest.restoreAllMocks();
     });
 
     it('geocodes nothing when the query names no place', async () => {
-        const result = await processFilters(NO_EXTRACTED_FILTERS, 'greece', ['athens']);
+        const result = await processFilters(NO_EXTRACTED_FILTERS, 'greece', cities('athens'));
 
         expect(getCityMock).not.toHaveBeenCalled();
         expect(result.locations).toBeUndefined();
@@ -448,7 +571,7 @@ describe('processFilters', () => {
         detailsMock.mockResolvedValue({ status: 'INVALID_REQUEST' });
         const errors = jest.spyOn(console, 'error').mockImplementation(() => { });
 
-        await processFilters(withLocation(null), 'greece', ['athens']);
+        await processFilters(withLocation(null), 'greece', cities('athens'));
 
         expect(mockKept).toEqual([]);
         errors.mockRestore();
@@ -457,14 +580,14 @@ describe('processFilters', () => {
     it('counts nothing against the budget of search for a municipality without a boundary', async () => {
         getCityMock.mockResolvedValue({ id: 'athens', name: 'athens', geometry: null } as never);
 
-        await processFilters(withLocation(null), 'greece', ['athens']);
+        await processFilters(withLocation(null), 'greece', cities('athens'));
 
         expect(mockBudget).not.toHaveBeenCalled();
         expect(suggestionsMock).not.toHaveBeenCalled();
     });
 
     it('looks up no place name of one character', async () => {
-        await processFilters({ ...NO_EXTRACTED_FILTERS, locationName: ' α ' }, 'greece', ['athens']);
+        await processFilters({ ...NO_EXTRACTED_FILTERS, locationName: ' α ' }, 'greece', cities('athens'));
 
         expect(mockBudget).not.toHaveBeenCalled();
         expect(suggestionsMock).not.toHaveBeenCalled();
@@ -474,7 +597,7 @@ describe('processFilters', () => {
         aiChatMock.mockResolvedValue({ result: NO_EXTRACTED_FILTERS, usage: {} } as never);
 
         await extractFilters('σχολεία Άργους', 'greece');
-        await processFilters(withLocation(null), 'greece', ['athens']);
+        await processFilters(withLocation(null), 'greece', cities('athens'));
 
         expect(mockCacheOptions[0]).toMatchObject({ revalidate: 24 * 60 * 60 });
         expect(mockCacheOptions[1]).toMatchObject({ revalidate: 30 * 24 * 60 * 60, tags: ['city:athens:geometry'] });

@@ -936,7 +936,7 @@ export async function mcpListContracts(identity: McpIdentity) {
     const cities = await getContractCities(contracts.flatMap(contract => contract.cityId ?? []));
     return {
         contracts: contracts.map(contract => describeContract(contract, cities.get(contract.cityId ?? ''))),
-        next: 'Amounts are in EUR without VAT. `ceiling` is the value of the contract when the municipality uses every hour. '
+        next: 'Amounts are in EUR without VAT. `ceiling` is the value of the contract when the authority uses every hour. '
             + 'The prices per month are fixed; the hours are charged on real use: read get_contract_usage for the use '
             + 'and the amount of a period.',
     };

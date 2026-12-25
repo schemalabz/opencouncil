@@ -1,9 +1,12 @@
 import * as z from 'zod';
-import { Realm } from '@prisma/client';
+import { Realm, type AuthorityType, type City } from '@prisma/client';
 import { ExtractedFilters } from './types';
 import { aiChat } from '@/lib/ai';
-import { getCities, filterCityIdsByRealm } from '@/lib/db/cities';
-import { getCity } from '@/lib/db/cities';
+import { getCities, getCity } from '@/lib/db/cities';
+import { cityListTags } from '@/lib/db/cityListing';
+import { getCityAuthoritiesInRealm } from '@/lib/db/cityAuthority';
+import type { CityAuthority } from '@/lib/db/types';
+import { AUTHORITY_FORMS_EL, isRegion } from '@/lib/utils/authority';
 import { placeAutocomplete, placeDetails } from '@/lib/google/geo';
 import { isRefusedLookup, placeFrom, suggestionsFrom } from '@/lib/google/placesShape';
 import { calculateGeometryBounds } from '@/lib/geo';
@@ -118,10 +121,28 @@ const FILTER_EXTRACTION_PROMPT = `Εξαγωγή Φίλτρων Αναζήτησ
 3. Για τα IDs των πόλεων, χρησιμοποιήστε τα ακριβή IDs από τη λίστα πόλεων
 4. Για τοποθεσίες, εξάγετε μόνο το όνομα της τοποθεσίας (π.χ., "Πλατεία Συντάγματος", "Εθνικός Κήπος")
 5. Επιστρέψτε null (όχι undefined) για οποιοδήποτε φίλτρο δεν βρέθηκε
-6. Σημερινή ημερομηνία: {{TODAY_DATE}}
+6. Σημερινή ημερομηνία: {{TODAY_DATE}}{{REGION_RULE}}
 
 Διαθέσιμες πόλεις:
 {{CITIES_LIST}}`;
+
+/**
+ * The rule for a list that holds a region. A region has the name of an area
+ * ("Αττική"), and a reader who writes the area means the place, not the
+ * authority: "πάρκα στην Αττική" asks about the municipalities there. So the
+ * region is a filter only when the query names the authority. The area is no
+ * place for the proximity boost either: it has no point.
+ *
+ * The prompt of a realm with no public region does not carry this rule, and
+ * its city lines keep the short form: see filterExtractionPrompt.
+ */
+const REGION_RULE = `
+7. Η λίστα έχει δήμους και περιφέρειες. Κάθε γραμμή γράφει το είδος και το επίσημο όνομα του φορέα.
+   - Επιλέξτε περιφέρεια ΜΟΝΟ όταν η ερώτηση ονομάζει την ίδια την περιφέρεια ως φορέα ή ένα όργανό της (π.χ. "Περιφέρεια Αττικής", "περιφερειακό συμβούλιο Αττικής", "περιφερειάρχης Αττικής").
+   - Όταν η ερώτηση ονομάζει την περιφέρεια, μην επιλέγετε δήμους που βρίσκονται στην περιοχή της (π.χ. η "Περιφέρεια Αττικής" δεν επιλέγει τον Δήμο Αθηναίων).
+   - Το σκέτο γεωγραφικό όνομα μιας περιφέρειας (π.χ. "στην Αττική", "Κρήτη") δεν επιλέγει κανέναν φορέα και δεν είναι τοποθεσία: επιστρέψτε null στο cityIds και null στο locationName για αυτό.
+   - Ο κανόνας αυτός αφορά μόνο το όνομα ολόκληρης της περιφέρειας. Συνοικίες, οδοί, πλατείες και άλλα σημεία μένουν τοποθεσίες όπως στον κανόνα 4, ακόμη και όταν το όνομά τους έχει το όνομα ή τη λέξη μιας περιφέρειας (π.χ. "Κυψέλη", "Αττική Οδός", "πλατεία Αττικής", "περιφερειακή οδός Υμηττού").
+   - Όταν η ερώτηση ονομάζει δήμο (π.χ. "Δήμος Αθηναίων", "στην Αθήνα"), μην επιλέγετε την περιφέρεια στην οποία ανήκει.`;
 
 /** Every filter absent. The neutral result of the extraction step. */
 export const NO_EXTRACTED_FILTERS: ExtractedFilters = {
@@ -178,13 +199,38 @@ const extractedFiltersSchema = z.object({
 // Get cities for the prompt. Realm-scoped: a city the search cannot return is a
 // city the model must not be able to name, or it answers "Παρίσι" on
 // opencouncil.gr with a filter that empties the results.
-async function getCitiesForPrompt(realm: Realm): Promise<{ id: string; name: string; name_en: string }[]> {
+type CityForPrompt = Pick<City, 'id' | 'name' | 'name_en' | 'name_municipality' | 'authorityType'>;
+
+async function getCitiesForPrompt(realm: Realm): Promise<CityForPrompt[]> {
     const cities = await getCities({}, realm);
     return cities.map(city => ({
         id: city.id,
         name: city.name,
-        name_en: city.name_en
+        name_en: city.name_en,
+        name_municipality: city.name_municipality,
+        authorityType: city.authorityType,
     }));
+}
+
+/**
+ * The system prompt for a list of cities. While the realm has no public
+ * region, the prompt is the one from before regions, to the byte: a line
+ * holds the two short names and the id, and there is no rule about regions.
+ * With a region in the list, each line also names the kind of the authority
+ * and its official name ("Περιφέρεια Αττικής"), which is what the query must
+ * name to select a region.
+ */
+export function filterExtractionPrompt(cities: CityForPrompt[], today: string): string {
+    const hasRegion = cities.some(isRegion);
+    const citiesList = cities.map(city => hasRegion
+        ? `- ${city.name} (${city.name_en}) [${AUTHORITY_FORMS_EL[city.authorityType].noun.nominative}, επίσημο όνομα: ${city.name_municipality}]: ${city.id}`
+        : `- ${city.name} (${city.name_en}): ${city.id}`
+    ).join('\n');
+
+    return FILTER_EXTRACTION_PROMPT
+        .replace('{{CITIES_LIST}}', citiesList)
+        .replace('{{REGION_RULE}}', hasRegion ? REGION_RULE : '')
+        .replace('{{TODAY_DATE}}', today);
 }
 
 /**
@@ -210,8 +256,12 @@ export async function extractFilters(
             // The key holds the text that the reader wrote, so the log names the cache without it.
             // A bad answer is expected too: the line below logs it, without
             // the filters, which hold the place that the reader named.
+            // The reading depends on the city list: a region that becomes
+            // public adds the region rule to the prompt. So the tags of the
+            // list clear the readings from before the change.
             {
                 revalidate: EXTRACTION_CACHE_SECONDS,
+                tags: cityListTags(realm),
                 expected: (error) => isBudgetRefusal(error) || error instanceof UnstoredReading,
                 logKey: `search:extractedFilters:${realm}`,
             },
@@ -234,17 +284,7 @@ async function readFiltersFromQuery(
     if (claimReading && !(await claimReading())) throw new SearchBudgetSpentError('search-extraction', 'client cap');
     await spend('search-extraction');
 
-    const cities = await getCitiesForPrompt(realm);
-
-    // Format cities list for the prompt
-    const citiesList = cities.map(city =>
-        `- ${city.name} (${city.name_en}): ${city.id}`
-    ).join('\n');
-
-    // Create the prompt with cities list and today's date
-    const prompt = FILTER_EXTRACTION_PROMPT
-        .replace('{{CITIES_LIST}}', citiesList)
-        .replace('{{TODAY_DATE}}', today);
+    const prompt = filterExtractionPrompt(await getCitiesForPrompt(realm), today);
 
     const { result } = await aiChat<unknown>(
         prompt,
@@ -324,17 +364,23 @@ async function lookUpPlaceNearCity(
 
 /**
  * Resolve an extraction into filters the search can use, geocoding a place name
- * against `candidateCityIds` — the cities the search itself will cover.
+ * against `candidates` — the cities the search itself will cover.
  *
  * Scoping the geocode to those cities rather than to the whole realm matters:
  * each candidate costs a geometry read and two Google Places requests, so a
  * search the caller already pinned to one municipality should pay for one
  * lookup, not for every municipality on the platform.
+ *
+ * A region never costs a lookup. A lookup is biased to the centre of the
+ * authority, and the centre of a region says nothing about where a square or
+ * a street is: the municipalities already cover the same ground. So a region
+ * is no candidate, and a query that names only a region gets no proximity
+ * boost, from the region or from the municipalities.
  */
 export async function processFilters(
     extractedFilters: ExtractedFilters,
     realm: Realm,
-    candidateCityIds: string[],
+    candidates: CityAuthority[],
 ): Promise<{
     cityIds: string[] | undefined;
     dateRange: { start: string; end: string; } | undefined;
@@ -350,22 +396,24 @@ export async function processFilters(
         // and getCity() applies no realm filter of its own. Cap the id here too,
         // so the one caller-influenced id that reaches the database on this path
         // cannot bias the geocode with a municipality of another realm.
-        const [extractedCityId] = extractedFilters.cityIds?.length
-            ? await filterCityIdsByRealm(extractedFilters.cityIds, realm)
+        const extractedCities = extractedFilters.cityIds?.length
+            ? await getCityAuthoritiesInRealm(extractedFilters.cityIds, realm)
             : [];
-        if (extractedCityId) {
+        const extractedMunicipality = extractedCities.find(city => !isRegion(city));
+        if (extractedMunicipality) {
             // If we have a specific city, try that first
             const location = await resolveLocationCoordinates(
                 locationName,
-                extractedCityId,
+                extractedMunicipality.id,
                 geocoding
             );
             if (location) {
                 locations.push(location);
             }
-        } else {
-            // No city named in the query, so try the ones the search covers
-            const locationPromises = candidateCityIds.map(async (cityId) => {
+        } else if (extractedCities.length === 0) {
+            // No city named in the query, so try the municipalities the search covers
+            const municipalityIds = candidates.filter(city => !isRegion(city)).map(city => city.id);
+            const locationPromises = municipalityIds.map(async (cityId) => {
                 const location = await resolveLocationCoordinates(
                     locationName,
                     cityId,

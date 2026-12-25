@@ -13,6 +13,10 @@ import type { AdministrativeBodyType, AuthorityType, DocumentKind } from '@prism
  * src/lib/utils/roles.ts (CITY_HEAD_TITLE, INDEPENDENT_MEMBER_LABEL,
  * DEPUTY_HEAD_TITLES).
  *
+ * Some Greek texts are not in the message catalogs: the offer letter, the
+ * usage report, the consultation pages. They take the noun of the authority
+ * from {@link AUTHORITY_FORMS_EL}.
+ *
  * Type-only Prisma imports, so this is safe in client components too.
  */
 
@@ -104,6 +108,14 @@ const OFFICIAL_NAME: Record<AuthorityType, { own: string; en: string }> = {
     region: { own: 'Περιφέρεια', en: 'Region of' },
 };
 
+/** The kinds of authority, in the order that a list shows them. */
+export const AUTHORITY_TYPES = Object.keys(OFFICIAL_NAME) as AuthorityType[];
+
+/** Narrow an unvalidated value — a URL parameter — to a kind of authority. */
+export function toAuthorityType(value: string | undefined): AuthorityType | undefined {
+    return AUTHORITY_TYPES.find(type => type === value);
+}
+
 /**
  * The official names that the city form proposes from the short name: "Δήμος
  * Χανιά", "Region of Thessalia". A proposal only: Greek puts the place in the
@@ -115,4 +127,110 @@ export function proposedOfficialName(authorityType: AuthorityType, name: string)
 
 export function proposedOfficialNameEn(authorityType: AuthorityType, latinName: string): string {
     return `${OFFICIAL_NAME[authorityType].en} ${latinName}`;
+}
+
+export type GreekCase = 'nominative' | 'genitive' | 'accusative';
+
+type AuthorityFormsEl = {
+    /** The definite article of the noun: "ο", "του", "τον". */
+    article: Record<GreekCase, string>;
+    /** The noun in lower case: "δήμος", "δήμου", "δήμο". */
+    noun: Record<GreekCase, string>;
+    /** "this", for the accusative: "αυτόν τον δήμο", "αυτή την περιφέρεια". */
+    thisAccusative: string;
+    /** The people that the authority serves. A region has "πολίτες": Greek has no word for the residents of a region. */
+    residents: string;
+    /** The adjective of the council, in the genitive: "του δημοτικού συμβουλίου". */
+    councilAdjectiveGenitive: string;
+};
+
+/**
+ * The Greek forms of the noun of each kind of authority. Greek inflects the
+ * noun and its article, and the two kinds differ in gender, so a text cannot
+ * put one word in place of the other.
+ */
+export const AUTHORITY_FORMS_EL: Record<AuthorityType, AuthorityFormsEl> = {
+    municipality: {
+        article: { nominative: 'ο', genitive: 'του', accusative: 'τον' },
+        noun: { nominative: 'δήμος', genitive: 'δήμου', accusative: 'δήμο' },
+        thisAccusative: 'αυτόν',
+        residents: 'δημότες',
+        councilAdjectiveGenitive: 'δημοτικού',
+    },
+    region: {
+        article: { nominative: 'η', genitive: 'της', accusative: 'την' },
+        noun: { nominative: 'περιφέρεια', genitive: 'περιφέρειας', accusative: 'περιφέρεια' },
+        thisAccusative: 'αυτή',
+        residents: 'πολίτες',
+        councilAdjectiveGenitive: 'περιφερειακού',
+    },
+};
+
+/** The text with a capital first letter, for a form that opens a sentence: "Η Περιφέρεια Αττικής απάντησε". */
+export function withCapital(text: string): string {
+    return text.charAt(0).toLocaleUpperCase('el') + text.slice(1);
+}
+
+/**
+ * The Greek noun of a kind of authority with its article: "τον δήμο",
+ * "της Περιφέρειας". `capital` gives the noun a capital letter, for a text
+ * that means one authority ("στάλθηκε στον Δήμο"). `article: false` gives the
+ * noun alone, for a label.
+ */
+export function authorityNounEl(
+    authorityType: AuthorityType,
+    grammaticalCase: GreekCase,
+    { capital = false, article = true }: { capital?: boolean; article?: boolean } = {}
+): string {
+    const forms = AUTHORITY_FORMS_EL[authorityType];
+    const noun = capital ? withCapital(forms.noun[grammaticalCase]) : forms.noun[grammaticalCase];
+    return article ? `${forms.article[grammaticalCase]} ${noun}` : noun;
+}
+
+/**
+ * "To the authority", as one word with its article: "στον Δήμο", "στην
+ * Περιφέρεια". Greek joins the preposition to the article, so the text cannot
+ * write the preposition by itself.
+ */
+export function toAuthorityEl(authorityType: AuthorityType, options: { capital?: boolean } = {}): string {
+    return `σ${authorityNounEl(authorityType, 'accusative', options)}`;
+}
+
+/**
+ * The official name of a Greek authority with its article, in a case: "ο
+ * Δήμος Χανίων", "του Δήμου Χανίων", "την Περιφέρεια Αττικής".
+ *
+ * The official name opens with the noun in the nominative ("Δήμος Χανίων").
+ * A text that writes it after "για το Δήμο" gives "για το Δήμο Δήμος Χανίων",
+ * so this function inflects the first word. A name that does not open with
+ * the noun gets the noun before it ("τον Δήμο Χανιά"): the sentence stays a
+ * sentence, and the name stays as the record has it.
+ */
+export function officialNameEl(
+    city: { authorityType: AuthorityType; name_municipality: string },
+    grammaticalCase: GreekCase,
+    { article = true }: { article?: boolean } = {}
+): string {
+    const opening = `${OFFICIAL_NAME[city.authorityType].own} `;
+    const place = city.name_municipality.startsWith(opening)
+        ? city.name_municipality.slice(opening.length)
+        : city.name_municipality;
+    return `${authorityNounEl(city.authorityType, grammaticalCase, { capital: true, article })} ${place}`;
+}
+
+/**
+ * The name of an authority in a Greek text that wrote "Δήμος {short name}"
+ * before regions: "τον Δήμο Χανιά". A municipality keeps that text. The short
+ * name of a region is the name of an area ("Αττική"), so a region reads by
+ * its official name: "την Περιφέρεια Αττικής".
+ */
+export function authorityWithShortNameEl(
+    city: { authorityType: AuthorityType; name_municipality: string },
+    shortName: string,
+    grammaticalCase: GreekCase,
+    { article = true }: { article?: boolean } = {}
+): string {
+    return isRegion(city)
+        ? officialNameEl(city, grammaticalCase, { article })
+        : `${authorityNounEl(city.authorityType, grammaticalCase, { capital: true, article })} ${shortName}`;
 }

@@ -18,6 +18,7 @@ import { getLinkedProviders } from "@/lib/db/accounts";
 import { ConnectedAccounts } from "@/components/profile/ConnectedAccounts";
 import { Metadata } from "next";
 import { env } from "@/env.mjs";
+import { authorityKey } from "@/lib/utils/authority";
 
 // Personalized page behind sign-in — nothing to index.
 export const metadata: Metadata = {
@@ -107,7 +108,9 @@ export default async function ProfilePage() {
                                 user={user}
                                 t={t}
                                 roleLabel={(role) => tTeam(`role.${role}`)}
-                                kindLabel={(kind) => tTeam(`scopeKind.${kind}`)}
+                                kindLabel={(scope) => scope.authorityType
+                                    ? tTeam(authorityKey('cityKind', { authorityType: scope.authorityType }))
+                                    : tTeam(`scopeKind.${scope.kind}`)}
                             />
                         )}
                         {showDevTools && <DevelopmentSection isPreview={isPreview} />}

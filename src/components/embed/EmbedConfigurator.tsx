@@ -19,6 +19,7 @@ import { Check, Copy, Code, Sun, Moon } from 'lucide-react';
 import { type EmbedRadius } from '@/lib/utils/embedTheme';
 import { EMBED_SUMMARY_LIMITS } from '@/lib/utils/embedParams';
 import { formatDate } from '@/lib/formatters/time';
+import { authorityKey } from '@/lib/utils/authority';
 
 /** An admin-body type and its individual bodies that have public meetings. */
 export interface EmbedBodyGroup {
@@ -173,7 +174,7 @@ export function EmbedConfigurator({ cityId, cityName, cityTimezone, cityAuthorit
                 <div>
                     <h2 className="text-xl font-semibold mb-1">{t('title')}</h2>
                     <p className="text-sm text-muted-foreground">
-                        {lockedBody ? t('descriptionBody', { body: getLocalizedName(lockedBody, locale) }) : t('description')}
+                        {lockedBody ? t('descriptionBody', { body: getLocalizedName(lockedBody, locale) }) : t(authorityKey('description', { authorityType: cityAuthorityType }))}
                     </p>
                 </div>
 
@@ -204,7 +205,7 @@ export function EmbedConfigurator({ cityId, cityName, cityTimezone, cityAuthorit
                 {/* Accent color */}
                 <div className="space-y-3">
                     <Label>{t('accentColor')}</Label>
-                    <p className="text-xs text-muted-foreground">{t('accentColorHint')}</p>
+                    <p className="text-xs text-muted-foreground">{t(authorityKey('accentColorHint', { authorityType: cityAuthorityType }))}</p>
                     <div className="flex gap-4 items-start">
                         <HexColorPicker color={accent} onChange={setAccent} style={{ width: 160, height: 120 }} />
                         <div className="space-y-2">

@@ -3,6 +3,7 @@ import { ConsultationCommentEntityType, type ConsultationComment, type Realm } f
 import prisma from "./prisma";
 import { env } from "@/env.mjs";
 import { sendConsultationCommentEmail } from "@/lib/email/consultation";
+import type { PendingCommentForEmail } from "@/lib/email/templates/AuthEmail";
 import { realmBaseUrl } from "@/lib/utils/realmBaseUrl";
 import { commentHtmlToPlainText } from "@/lib/utils/commentText";
 import { describeEntity, entityLabel, extractGeoSets } from "@/components/consultations/entityDisplay";
@@ -149,18 +150,23 @@ export function pendingCommentIdFromMagicLink(magicLinkUrl: string): string | nu
 }
 
 /**
- * The text of the comment a confirmation link publishes, for the email that carries the link, so
- * the reader sees what they confirm. Only a comment of the account the email goes to is quoted.
+ * The comment a confirmation link publishes, for the email that carries the link: its text, so the
+ * reader sees what they confirm, and the kind of the authority that gets it. Only a comment of the
+ * account the email goes to is quoted.
  */
-export async function pendingCommentQuote(magicLinkUrl: string, email: string): Promise<string | null> {
+export async function pendingCommentForEmail(magicLinkUrl: string, email: string): Promise<PendingCommentForEmail | null> {
     const pendingId = pendingCommentIdFromMagicLink(magicLinkUrl);
     if (!pendingId) return null;
     const row = await prisma.pendingConsultationComment.findUnique({
         where: { id: pendingId },
-        select: { body: true, user: { select: { email: true } } }
+        select: {
+            body: true,
+            user: { select: { email: true } },
+            consultation: { select: { city: { select: { authorityType: true } } } },
+        }
     });
     if (!row || row.user.email?.toLowerCase() !== email.toLowerCase()) return null;
-    return commentHtmlToPlainText(row.body);
+    return { quote: commentHtmlToPlainText(row.body), authorityType: row.consultation.city.authorityType };
 }
 
 /**

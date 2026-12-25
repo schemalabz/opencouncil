@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import CommentList from './CommentList';
+import { ConsultationAuthorityProvider } from '../authorityContext';
 import type { ConsultationCommentWithUpvotes } from '@/lib/db/consultations';
 
 const push = jest.fn();
@@ -27,9 +28,42 @@ const comment: ConsultationCommentWithUpvotes = {
     response: null,
 };
 
-function renderList(props: Partial<React.ComponentProps<typeof CommentList>> = {}) {
-    return render(<CommentList comments={[comment]} onUpvoted={jest.fn()} onDeleted={jest.fn()} {...props} />);
+function renderList(props: Partial<React.ComponentProps<typeof CommentList>> = {}, authorityType: 'municipality' | 'region' = 'municipality') {
+    return render(
+        <ConsultationAuthorityProvider authorityType={authorityType}>
+            <CommentList comments={[comment]} onUpvoted={jest.fn()} onDeleted={jest.fn()} {...props} />
+        </ConsultationAuthorityProvider>
+    );
 }
+
+describe('CommentList names the authority that answers', () => {
+    it.each([
+        ['municipality', 'Απάντηση ως Δήμος'],
+        ['region', 'Απάντηση ως Περιφέρεια'],
+    ] as const)('words the answer button of a %s', (authorityType, label) => {
+        renderList({ canRespond: true }, authorityType);
+        expect(screen.getByRole('button', { name: label })).toBeTruthy();
+    });
+
+    it.each([
+        ['municipality', 'Να διαγραφεί η απάντηση του Δήμου;'],
+        ['region', 'Να διαγραφεί η απάντηση της Περιφέρειας;'],
+    ] as const)('asks before it deletes the answer of a %s', (authorityType, question) => {
+        const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+        const response = { body: 'Θα φυτευτούν δέντρα.', createdAt: new Date('2026-10-02T10:00:00Z'), updatedAt: new Date('2026-10-02T10:00:00Z') };
+        renderList({ canRespond: true, comments: [{ ...comment, response }] }, authorityType);
+        fireEvent.click(screen.getByRole('button', { name: 'Διαγραφή' }));
+        expect(confirmSpy).toHaveBeenCalledWith(question);
+        confirmSpy.mockRestore();
+    });
+
+    it('fails outside the provider, so a region page cannot get the municipal words in silence', () => {
+        const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        expect(() => render(<CommentList comments={[comment]} onUpvoted={jest.fn()} onDeleted={jest.fn()} />))
+            .toThrow('useConsultationAuthority needs a ConsultationAuthorityProvider above it');
+        errorSpy.mockRestore();
+    });
+});
 
 describe('CommentList agree button', () => {
     const fetchMock = jest.fn();

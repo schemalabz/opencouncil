@@ -1,4 +1,4 @@
-import type { Realm } from '@prisma/client';
+import type { AuthorityType, Realm } from '@prisma/client';
 import type { AdminEntityType } from '@/lib/db/adminEntities';
 import type { InviteGrantRequest } from '@/lib/zod-schemas/user';
 import { getRealmDomain } from '@/lib/realm';
@@ -11,7 +11,7 @@ import { getRealmDomain } from '@/lib/realm';
 
 export type GrantScopeRow = {
     realm: Realm | null;
-    city: { id: string; name: string } | null;
+    city: { id: string; name: string; authorityType?: AuthorityType } | null;
     administrativeBody: { id: string; name: string; cityId: string; city?: { name: string } } | null;
     party: { id: string; name: string; cityId: string; city?: { name: string } } | null;
     person: { id: string; name: string; cityId: string; city?: { name: string } } | null;
@@ -23,19 +23,24 @@ export type NamedScope = {
     name: string;
     /** The city the scope sits in; null for a city or a realm, or when the row does not carry it. */
     cityName: string | null;
+    /**
+     * The kind of the city of a city scope: a region is a city row, and it is not
+     * a municipality. Null for any other scope, or when the row does not carry it.
+     */
+    authorityType: AuthorityType | null;
     /** The page of the scope, relative to the site root. */
     path: string;
 };
 
 export function namedScope(row: GrantScopeRow): NamedScope {
-    if (row.realm) return { kind: 'realm', name: getRealmDomain(row.realm), cityName: null, path: '/admin' };
-    if (row.city) return { kind: 'city', name: row.city.name, cityName: null, path: `/${row.city.id}` };
+    if (row.realm) return { kind: 'realm', name: getRealmDomain(row.realm), cityName: null, authorityType: null, path: '/admin' };
+    if (row.city) return { kind: 'city', name: row.city.name, cityName: null, authorityType: row.city.authorityType ?? null, path: `/${row.city.id}` };
     if (row.administrativeBody) {
         const body = row.administrativeBody;
-        return { kind: 'body', name: body.name, cityName: body.city?.name ?? null, path: `/${body.cityId}/bodies/${body.id}` };
+        return { kind: 'body', name: body.name, cityName: body.city?.name ?? null, authorityType: null, path: `/${body.cityId}/bodies/${body.id}` };
     }
-    if (row.party) return { kind: 'party', name: row.party.name, cityName: row.party.city?.name ?? null, path: `/${row.party.cityId}/parties/${row.party.id}` };
-    if (row.person) return { kind: 'person', name: row.person.name, cityName: row.person.city?.name ?? null, path: `/${row.person.cityId}/people/${row.person.id}` };
+    if (row.party) return { kind: 'party', name: row.party.name, cityName: row.party.city?.name ?? null, authorityType: null, path: `/${row.party.cityId}/parties/${row.party.id}` };
+    if (row.person) return { kind: 'person', name: row.person.name, cityName: row.person.city?.name ?? null, authorityType: null, path: `/${row.person.cityId}/people/${row.person.id}` };
     throw new Error('A grant row names no scope');
 }
 

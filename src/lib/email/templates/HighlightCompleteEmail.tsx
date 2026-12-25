@@ -3,6 +3,7 @@ import { Section, Heading, Text, Button, Hr } from '@react-email/components';
 import { BaseTemplate } from '../components/BaseTemplate';
 import { emailLocaleForRealm, type EmailLocale } from '../emailLocale';
 import { emailCopy } from '../copy';
+import type { AuthorityType } from '@prisma/client';
 
 interface HighlightCompleteCopy {
     subjectSuccess: string;
@@ -15,7 +16,8 @@ interface HighlightCompleteCopy {
     detailsHeading: string;
     labelTitle: string;
     labelMeeting: string;
-    labelCity: string;
+    /** The label of the row that names the authority. A region is not a municipality. */
+    labelCity: Record<AuthorityType, string>;
     labelDuration: string;
     ctaSuccess: string;
     ctaFailure: string;
@@ -48,7 +50,7 @@ const COPY: Record<EmailLocale, HighlightCompleteCopy> = {
         detailsHeading: 'Λεπτομέρειες Στιγμιότυπου',
         labelTitle: 'Τίτλος',
         labelMeeting: 'Συνεδρίαση',
-        labelCity: 'Δήμος',
+        labelCity: { municipality: 'Δήμος', region: 'Περιφέρεια' },
         labelDuration: 'Διάρκεια',
         ctaSuccess: 'Δείτε το Στιγμιότυπο',
         ctaFailure: 'Δοκιμάστε Ξανά',
@@ -68,7 +70,7 @@ const COPY: Record<EmailLocale, HighlightCompleteCopy> = {
         detailsHeading: 'Highlight details',
         labelTitle: 'Title',
         labelMeeting: 'Meeting',
-        labelCity: 'Municipality',
+        labelCity: { municipality: 'Municipality', region: 'Region' },
         labelDuration: 'Duration',
         ctaSuccess: 'View the highlight',
         ctaFailure: 'Try again',
@@ -88,7 +90,7 @@ const COPY: Record<EmailLocale, HighlightCompleteCopy> = {
         detailsHeading: "Détails de l'extrait",
         labelTitle: 'Titre',
         labelMeeting: 'Séance',
-        labelCity: 'Commune',
+        labelCity: { municipality: 'Commune', region: 'Région' },
         labelDuration: 'Durée',
         ctaSuccess: "Voir l'extrait",
         ctaFailure: 'Réessayer',
@@ -108,7 +110,7 @@ const COPY: Record<EmailLocale, HighlightCompleteCopy> = {
         detailsHeading: 'Детаљи истакнутог исечка',
         labelTitle: 'Наслов',
         labelMeeting: 'Седница',
-        labelCity: 'Град',
+        labelCity: { municipality: 'Град', region: 'Регион' },
         labelDuration: 'Трајање',
         ctaSuccess: 'Погледајте исечак',
         ctaFailure: 'Покушајте поново',
@@ -129,6 +131,7 @@ interface HighlightCompleteEmailProps {
     highlightTitle: string;
     meetingName: string;
     cityName: string;
+    authorityType: AuthorityType;
     duration: string;
     highlightUrl: string;
     status: 'success' | 'failure';
@@ -141,6 +144,7 @@ export const HighlightCompleteEmail = ({
     highlightTitle,
     meetingName,
     cityName,
+    authorityType,
     duration,
     highlightUrl,
     status,
@@ -210,7 +214,7 @@ export const HighlightCompleteEmail = ({
                 {[
                     [copy.labelTitle, highlightTitle],
                     [copy.labelMeeting, meetingName],
-                    [copy.labelCity, cityName],
+                    [copy.labelCity[authorityType], cityName],
                     [copy.labelDuration, duration],
                 ].map(([label, value]) => (
                     <Text

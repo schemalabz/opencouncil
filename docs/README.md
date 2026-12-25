@@ -24,6 +24,7 @@ How to get the app running on your machine.
 Deep dives into specific features — architecture, data flow, and implementation details.
 
 - **[guides/meeting-lifecycle.md](./guides/meeting-lifecycle.md)** — The complete meeting pipeline from agenda PDF to searchable, summarized page. Processing stages, status tracking, and the task orchestration behind it.
+- **[guides/authority-types.md](./guides/authority-types.md)** — Municipalities and regions in one `City` table: where the rules are, the message pairs, the Greek name forms, and how search tells the two kinds apart
 - **[guides/decision-linking.md](./guides/decision-linking.md)** — How a decision gets linked to its agenda item: who can do what, and what the system does after each change
 - **[../elasticsearch/README.md](../elasticsearch/README.md)** — Search: the hybrid query, and how PGSync copies PostgreSQL rows to Elasticsearch. It lists the changes that sync live, the rules for `schema.json` and `views.sql`, and the deployment of a schema change.
 - **[guides/editing-interface.md](./guides/editing-interface.md)** — Transcript editing mode: lifecycle, keyboard shortcuts, speaker management, timestamp adjustment

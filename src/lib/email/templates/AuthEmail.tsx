@@ -1,7 +1,9 @@
 import * as React from 'react';
 import { Section, Heading, Text, Button } from '@react-email/components';
 import { BaseTemplate } from '../components/BaseTemplate';
+import type { AuthorityType } from '@prisma/client';
 import { DEFAULT_LOCALE, type AppLocale } from '@/i18n/config';
+import { toAuthorityEl } from '@/lib/utils/authority';
 import { emailCopy } from '../copy';
 
 /**
@@ -64,47 +66,64 @@ const COPY: Record<AppLocale, {
     },
 };
 
+/** "To the authority" in each locale: the comment goes to a municipality or to a region. */
+const TO_AUTHORITY: Record<AppLocale, Record<AuthorityType, string>> = {
+    el: { municipality: toAuthorityEl('municipality', { capital: true }), region: toAuthorityEl('region', { capital: true }) },
+    en: { municipality: 'to the municipality', region: 'to the region' },
+    fr: { municipality: 'à la municipalité', region: 'à la région' },
+    sr: { municipality: 'општини', region: 'региону' },
+    'sr-Latn': { municipality: 'opštini', region: 'regionu' },
+};
+
 /**
  * The same email when the link publishes a comment the reader wrote while signed out
  * (submitPendingConsultationComment): they asked to comment, not to sign in.
  */
-const CONFIRM_COMMENT_COPY: typeof COPY = {
+const confirmCommentCopy = (authorityType: AuthorityType): typeof COPY => ({
     el: {
         subject: 'Επιβεβαιώστε το σχόλιό σας',
         heading: 'Ένα βήμα ακόμη',
-        body: 'Πατήστε το κουμπί για να δημοσιευτεί το σχόλιό σας στη διαβούλευση και να σταλεί στον Δήμο.',
+        body: `Πατήστε το κουμπί για να δημοσιευτεί το σχόλιό σας στη διαβούλευση και να σταλεί ${TO_AUTHORITY.el[authorityType]}.`,
         cta: 'Δημοσίευση σχολίου',
         disclaimer: 'Αν δεν γράψατε εσείς σχόλιο, αγνοήστε αυτό το email. Τίποτα δεν θα δημοσιευτεί.',
     },
     en: {
         subject: 'Confirm your comment',
         heading: 'One more step',
-        body: 'Click the button to publish your comment on the consultation and send it to the municipality.',
+        body: `Click the button to publish your comment on the consultation and send it ${TO_AUTHORITY.en[authorityType]}.`,
         cta: 'Publish comment',
         disclaimer: "If you didn't write a comment, ignore this email. Nothing will be published.",
     },
     fr: {
         subject: 'Confirmez votre commentaire',
         heading: 'Encore une étape',
-        body: 'Cliquez sur le bouton pour publier votre commentaire dans la consultation et l’envoyer à la municipalité.',
+        body: `Cliquez sur le bouton pour publier votre commentaire dans la consultation et l’envoyer ${TO_AUTHORITY.fr[authorityType]}.`,
         cta: 'Publier le commentaire',
         disclaimer: "Si vous n'avez pas écrit de commentaire, ignorez cet e-mail. Rien ne sera publié.",
     },
     sr: {
         subject: 'Потврдите свој коментар',
         heading: 'Још један корак',
-        body: 'Кликните на дугме да бисте објавили коментар у јавној расправи и послали га општини.',
+        body: `Кликните на дугме да бисте објавили коментар у јавној расправи и послали га ${TO_AUTHORITY.sr[authorityType]}.`,
         cta: 'Објави коментар',
         disclaimer: 'Ако нисте написали коментар, занемарите ову поруку. Ништа неће бити објављено.',
     },
     'sr-Latn': {
         subject: 'Potvrdite svoj komentar',
         heading: 'Još jedan korak',
-        body: 'Kliknite na dugme da biste objavili komentar u javnoj raspravi i poslali ga opštini.',
+        body: `Kliknite na dugme da biste objavili komentar u javnoj raspravi i poslali ga ${TO_AUTHORITY['sr-Latn'][authorityType]}.`,
         cta: 'Objavi komentar',
         disclaimer: 'Ako niste napisali komentar, zanemarite ovu poruku. Ništa neće biti objavljeno.',
     },
-};
+});
+
+/** What the confirmation email needs from the pending comment that its link publishes. */
+export interface PendingCommentForEmail {
+    /** The comment as plain text, so the reader sees what they confirm. */
+    quote: string;
+    /** The kind of the authority that runs the consultation: the email names where the comment goes. */
+    authorityType: AuthorityType;
+}
 
 export type AuthEmailPurpose = 'signIn' | 'confirmComment';
 
@@ -126,9 +145,14 @@ export function authEmailPurpose(magicLinkUrl: string): AuthEmailPurpose {
     }
 }
 
-/** The auth email's copy for a locale, falling back to the app default. */
-export function authEmailCopy(locale: string, purpose: AuthEmailPurpose = 'signIn') {
-    return emailCopy(purpose === 'confirmComment' ? CONFIRM_COMMENT_COPY : COPY, locale, DEFAULT_LOCALE);
+/**
+ * The auth email's copy for a locale, falling back to the app default. Only the
+ * confirmation of a comment names an authority. A caller that does not know
+ * the kind gets the text of a municipality, which is the text from before
+ * regions.
+ */
+export function authEmailCopy(locale: string, purpose: AuthEmailPurpose = 'signIn', authorityType: AuthorityType = 'municipality') {
+    return emailCopy(purpose === 'confirmComment' ? confirmCommentCopy(authorityType) : COPY, locale, DEFAULT_LOCALE);
 }
 
 interface AuthEmailProps {
@@ -138,10 +162,12 @@ interface AuthEmailProps {
     purpose?: AuthEmailPurpose;
     /** The comment a confirmation link publishes, as plain text, so the reader sees what they confirm. */
     quote?: string | null;
+    /** The kind of the authority that a confirmed comment goes to. */
+    authorityType?: AuthorityType;
 }
 
-export const AuthEmail = ({ url, locale, purpose = 'signIn', quote }: AuthEmailProps): React.ReactElement => {
-    const copy = authEmailCopy(locale, purpose);
+export const AuthEmail = ({ url, locale, purpose = 'signIn', quote, authorityType }: AuthEmailProps): React.ReactElement => {
+    const copy = authEmailCopy(locale, purpose, authorityType);
 
     return (
         <BaseTemplate previewText={copy.subject} locale={locale}>

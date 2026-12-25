@@ -14,6 +14,7 @@ import { getRealmContactPhone, getRealmDomain } from "@/lib/realm";
 import { getLocalizedName } from "@/lib/formatters/name";
 import { localizeText } from "@/lib/serbian";
 import { getSafeCommentHtml } from "@/lib/utils/sanitize";
+import { authorityWithShortNameEl, officialNameEl, withCapital } from "@/lib/utils/authority";
 import Header, { PathElement } from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { hasExplainPage } from "@/lib/explain/availability";
@@ -42,7 +43,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
     return {
         title: `Σχόλια - ${title} | ${cityName} | OpenCouncil`,
-        description: `Σύνοψη όλων των σχολίων για τη διαβούλευση "${title}" στον Δήμο ${cityName}.`,
+        description: `Σύνοψη όλων των σχολίων για τη διαβούλευση "${title}" σ${authorityWithShortNameEl(city, cityName, 'accusative')}.`,
         robots: {
             index: false, // Don't index the print page
             follow: false,
@@ -188,11 +189,12 @@ function commentPlace(entityId: string, regulationData: RegulationData, geoSets:
     return display ? entityLabel(display) : 'Στοιχείο που δεν υπάρχει πια στη διαβούλευση';
 }
 
-/** One comment of the printout, with the municipality's response under it when it has one. */
-function PrintedComment({ comment, place, municipalityName, accent, last }: {
+/** One comment of the printout, with the authority's response under it when it has one. */
+function PrintedComment({ comment, place, authorityName, accent, last }: {
     comment: ConsultationCommentWithUpvotes;
     place: string;
-    municipalityName: string;
+    /** The authority with its article, as a sentence opens with it: "Ο Δήμος Χανίων", "Η Περιφέρεια Αττικής". */
+    authorityName: string;
     accent: 'blue' | 'green';
     last: boolean;
 }) {
@@ -210,7 +212,7 @@ function PrintedComment({ comment, place, municipalityName, accent, last }: {
             {comment.response && (
                 <div className="mt-3 border-l-4 border-orange-200 pl-4">
                     <div className="text-sm font-medium text-gray-900 mb-2">
-                        Ο {municipalityName} απάντησε στις {formatDate(new Date(comment.response.createdAt))}:
+                        {authorityName} απάντησε στις {formatDate(new Date(comment.response.createdAt))}:
                     </div>
                     <div
                         className="text-gray-700 prose prose-sm max-w-none"
@@ -261,6 +263,7 @@ export default async function CommentsPage(props: PageProps) {
     const geoSets = extractGeoSets(regulationData);
 
     const currentDate = new Date();
+    const authorityName = withCapital(officialNameEl(city, 'nominative'));
     const consultationUrl = `/${params.cityId}/consultation/${params.id}`;
     const pathElements: PathElement[] = [
         { name: getLocalizedName(city, params.locale), link: `/${params.cityId}`, city },
@@ -324,7 +327,7 @@ export default async function CommentsPage(props: PageProps) {
                                     key={comment.id}
                                     comment={comment}
                                     place={commentPlace(comment.entityId, regulationData, geoSets)}
-                                    municipalityName={city.name_municipality}
+                                    authorityName={authorityName}
                                     accent="blue"
                                     last={index === documentComments.length - 1}
                                 />
@@ -346,7 +349,7 @@ export default async function CommentsPage(props: PageProps) {
                                     key={comment.id}
                                     comment={comment}
                                     place={commentPlace(comment.entityId, regulationData, geoSets)}
-                                    municipalityName={city.name_municipality}
+                                    authorityName={authorityName}
                                     accent="green"
                                     last={index === locationComments.length - 1}
                                 />

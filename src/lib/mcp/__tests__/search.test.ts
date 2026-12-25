@@ -47,6 +47,31 @@ describe('mcpSearch body filters', () => {
         });
     });
 
+    it('passes the kinds of authority to the search', async () => {
+        await mcpSearch({ query: 'πάρκα', authorityTypes: ['region'], page: 1, pageSize: 10 }, ANONYMOUS);
+
+        expect(searchInRealmMock.mock.calls[0][0]).toMatchObject({ authorityTypes: ['region'] });
+    });
+
+    it('says so when the kind filter leaves no subject', async () => {
+        searchInRealmMock.mockResolvedValue({ results: [], total: 0, dropped: 0, derivedFilters: {} });
+
+        const result = await mcpSearch({ query: 'πάρκα', authorityTypes: ['region'], page: 1, pageSize: 10 }, ANONYMOUS);
+
+        expect(result.note).toMatch(/authorityTypes filter is on and no subject matches/);
+    });
+
+    it.each([
+        ['the kind filter has results', { authorityTypes: ['region' as const] }, 3],
+        ['an empty page has no kind filter', {}, 0],
+    ])('adds no note about the kind filter when %s', async (_case, filter, total) => {
+        searchInRealmMock.mockResolvedValue({ results: [], total, dropped: 0, derivedFilters: {} });
+
+        const result = await mcpSearch({ query: 'πάρκα', ...filter, page: 1, pageSize: 10 }, ANONYMOUS);
+
+        expect(result).not.toHaveProperty('note');
+    });
+
     it('checks no body ids when none are given', async () => {
         await mcpSearch({ query: 'πάρκα', page: 1, pageSize: 10 }, ANONYMOUS);
 

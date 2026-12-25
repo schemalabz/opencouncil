@@ -17,7 +17,7 @@ jest.mock('@/lib/utils/realmBaseUrl', () => ({ realmBaseUrl: () => 'https://open
 
 import prisma from '@/lib/db/prisma';
 import { sendConsultationCommentEmail } from '@/lib/email/consultation';
-import { confirmPendingConsultationComment, PENDING_COMMENT_MAX_AGE_MS, pendingCommentQuote } from '../consultationComments';
+import { confirmPendingConsultationComment, PENDING_COMMENT_MAX_AGE_MS, pendingCommentForEmail } from '../consultationComments';
 
 const db = prisma as unknown as {
     pendingConsultationComment: { findUnique: jest.Mock; deleteMany: jest.Mock };
@@ -145,18 +145,23 @@ describe('confirmPendingConsultationComment', () => {
     });
 });
 
-describe('pendingCommentQuote', () => {
+describe('pendingCommentForEmail', () => {
     const link = (callbackUrl: string) => `https://opencouncil.gr/api/auth/callback/resend?callbackUrl=${encodeURIComponent(callbackUrl)}&token=t`;
 
     it('quotes the pending comment the link publishes, as the reader typed it', async () => {
-        db.pendingConsultationComment.findUnique.mockResolvedValue({ body: '<p>Λίγες θέσεις<br>&amp; στενό</p>', user: { email: 'maria@example.org' } });
-        await expect(pendingCommentQuote(link('/papagos/consultation/ses?view=comment&entity=res-1&pending=p1'), 'Maria@Example.org')).resolves.toBe('Λίγες θέσεις\n& στενό');
+        db.pendingConsultationComment.findUnique.mockResolvedValue({
+            body: '<p>Λίγες θέσεις<br>&amp; στενό</p>',
+            user: { email: 'maria@example.org' },
+            consultation: { city: { authorityType: 'region' } },
+        });
+        await expect(pendingCommentForEmail(link('/attica/consultation/ses?view=comment&entity=res-1&pending=p1'), 'Maria@Example.org'))
+            .resolves.toEqual({ quote: 'Λίγες θέσεις\n& στενό', authorityType: 'region' });
         expect(db.pendingConsultationComment.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'p1' } }));
     });
 
     it("never quotes another account's comment, or a link without one", async () => {
-        db.pendingConsultationComment.findUnique.mockResolvedValue({ body: '<p>μυστικό</p>', user: { email: 'someone@example.org' } });
-        await expect(pendingCommentQuote(link('/papagos/consultation/ses?view=comment&entity=res-1&pending=p1'), 'maria@example.org')).resolves.toBeNull();
-        await expect(pendingCommentQuote(link('/profile'), 'maria@example.org')).resolves.toBeNull();
+        db.pendingConsultationComment.findUnique.mockResolvedValue({ body: '<p>μυστικό</p>', user: { email: 'someone@example.org' }, consultation: { city: { authorityType: 'municipality' } } });
+        await expect(pendingCommentForEmail(link('/papagos/consultation/ses?view=comment&entity=res-1&pending=p1'), 'maria@example.org')).resolves.toBeNull();
+        await expect(pendingCommentForEmail(link('/profile'), 'maria@example.org')).resolves.toBeNull();
     });
 });

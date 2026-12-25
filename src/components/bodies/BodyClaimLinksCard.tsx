@@ -1,16 +1,19 @@
 "use client";
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import type { AuthorityType } from '@prisma/client';
 import { Copy, KeyRound, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { surfaceCardClass } from '@/components/ui/surface-card';
 import type { BodyClaimLinks } from '@/lib/db/bodyMembers';
 import { formatDate } from '@/lib/formatters/time';
+import { authorityKey } from '@/lib/utils/authority';
 import { cn } from '@/lib/utils';
 
 interface BodyClaimLinksCardProps {
     cityId: string;
+    authorityType: AuthorityType;
     bodyId: string;
 }
 
@@ -20,7 +23,7 @@ interface BodyClaimLinksCardProps {
  * through it and gets their page. Each request mints new links, so the card
  * makes them on demand and not on every visit.
  */
-export function BodyClaimLinksCard({ cityId, bodyId }: BodyClaimLinksCardProps) {
+export function BodyClaimLinksCard({ cityId, authorityType, bodyId }: BodyClaimLinksCardProps) {
     const t = useTranslations('body');
     const locale = useLocale();
     const { toast } = useToast();
@@ -51,7 +54,7 @@ export function BodyClaimLinksCard({ cityId, bodyId }: BodyClaimLinksCardProps) 
         <section className={cn(surfaceCardClass, 'space-y-5 p-5')}>
             <div>
                 <h2 className="m-0! text-left! text-lg">{t('claimLinksTitle')}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{t('claimLinksIntro')}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{t(authorityKey('claimLinksIntro', { authorityType }))}</p>
             </div>
             {links === null ? (
                 <Button type="button" variant="outline" onClick={load} disabled={busy}>

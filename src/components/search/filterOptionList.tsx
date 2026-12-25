@@ -3,7 +3,8 @@
 import { Check } from "lucide-react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import type { AdminBodyGroup } from "./hooks/useSearchFilterData";
+import type { AuthorityType } from "@prisma/client";
+import type { AdminBodyGroup, CityGroup } from "./hooks/useSearchFilterData";
 import type { FilterPatch, SearchFilterParams } from "./searchFilterTypes";
 
 /**
@@ -38,6 +39,66 @@ export function FilterListItem({
             <Check className={cn("mr-2 h-4 w-4 shrink-0", selected ? "opacity-100" : "opacity-0")} />
             <span className={cn("truncate", muted && "text-muted-foreground")}>{label}</span>
         </CommandItem>
+    );
+}
+
+/**
+ * The city list. A realm with municipalities and regions gets one group for
+ * each kind, under its heading and led by an "all of this kind" row. A realm
+ * with one kind gets the plain list.
+ */
+export function CityOptions({
+    cityGroups,
+    selectedCityId,
+    selectedAuthorityType,
+    itemClassName,
+    onCityChange,
+    onAuthorityTypeChange,
+    onSelected,
+}: {
+    cityGroups: CityGroup[];
+    selectedCityId: string | undefined;
+    selectedAuthorityType: AuthorityType | undefined;
+    itemClassName?: string;
+    onCityChange: (cityId: string) => void;
+    onAuthorityTypeChange: (authorityType: AuthorityType) => void;
+    /** Closes the popover / collapses the section after a pick. */
+    onSelected: () => void;
+}) {
+    return (
+        <>
+            {cityGroups.map(group => (
+                <CommandGroup key={group.authorityType} heading={group.heading}>
+                    {group.allLabel && (
+                        <FilterListItem
+                            searchValue={`${group.heading} ${group.allLabel}`}
+                            label={group.allLabel}
+                            muted
+                            className={itemClassName}
+                            selected={selectedAuthorityType === group.authorityType}
+                            onSelect={() => {
+                                onAuthorityTypeChange(group.authorityType);
+                                onSelected();
+                            }}
+                        />
+                    )}
+                    {group.cities.map(city => (
+                        <FilterListItem
+                            key={city.id}
+                            // The heading tells a region from a municipality of the same name.
+                            searchValue={group.heading ? `${group.heading} ${city.label}` : city.label}
+                            label={city.label}
+                            className={itemClassName}
+                            selected={selectedCityId === city.id}
+                            onSelect={() => {
+                                onCityChange(city.id);
+                                onSelected();
+                            }}
+                        />
+                    ))}
+                </CommandGroup>
+            ))}
+        </>
     );
 }
 

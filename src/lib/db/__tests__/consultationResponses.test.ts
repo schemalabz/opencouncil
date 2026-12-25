@@ -43,7 +43,7 @@ function comment(overrides: Record<string, unknown> = {}) {
         cityId: 'papagos-cholargos',
         consultationId: 'ses',
         user: { name: 'Μαρία', email: 'maria@example.org' },
-        consultation: { id: 'ses', name: 'Σύστημα Ελεγχόμενης Στάθμευσης', jsonUrl: 'https://example.org/ses.json', city: { realm: 'greece', name_municipality: 'Δήμος Παπάγου - Χολαργού' } },
+        consultation: { id: 'ses', name: 'Σύστημα Ελεγχόμενης Στάθμευσης', jsonUrl: 'https://example.org/ses.json', city: { realm: 'greece', name_municipality: 'Δήμος Παπάγου - Χολαργού', authorityType: 'municipality' } },
         response: null,
         ...overrides,
     };
@@ -78,6 +78,7 @@ describe('respondToConsultationComment', () => {
             contactEmail: 'info@dpapxol.gov.gr',
             ccEmails: ['mayor@dpapxol.gov.gr'],
             municipalityName: 'Δήμος Παπάγου - Χολαργού',
+            authorityType: 'municipality',
             consultationTitle: 'ΣΕΣ',
             entityLabel: 'Θέσεις κατοίκων · Βουτσινά, δεξιά πλευρά',
             commentText: 'Λίγες θέσεις.\n\nΔεύτερη γραμμή.',

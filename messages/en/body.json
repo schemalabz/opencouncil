@@ -77,7 +77,10 @@
   "endDateHint": "From this day, the membership does not count at the meetings of the body.",
   "cancel": "Cancel",
   "claimLinksTitle": "Sign-up links of the members",
-  "claimLinksIntro": "Each member gets an account and their page through a personal link. Send the link to the member and to nobody else. A member who also holds a seat elsewhere in the municipality, such as a councillor, gets their link from the city admin.",
+  "claimLinksIntro": {
+    "municipality": "Each member gets an account and their page through a personal link. Send the link to the member and to nobody else. A member who also holds a seat elsewhere in the municipality, such as a councillor, gets their link from the city admin.",
+    "region": "Each member gets an account and their page through a personal link. Send the link to the member and to nobody else. A member who also holds a seat elsewhere in the region, such as a councillor, gets their link from the region admin."
+  },
   "claimLinksMake": "Make the links",
   "claimLinksNone": "Every member has an account already.",
   "claimLinksValidUntil": "The links work until {date}.",

@@ -17,11 +17,11 @@
   "aboutTitle": "À propos",
   "aboutPrimary": {
     "municipality": "{type} de la commune. Ses séances apparaissent sur les pages de la commune avec les autres organes.",
-    "region": "{type} de la commune. Ses séances apparaissent sur les pages de la commune avec les autres organes."
+    "region": "{type} de la région. Ses séances apparaissent sur les pages de la région avec les autres organes."
   },
   "aboutSecondary": {
     "municipality": "{type}. L'organe publie lui-même ses séances ici. Elles restent séparées du conseil municipal sur les pages de la commune.",
-    "region": "{type}. L'organe publie lui-même ses séances ici. Elles restent séparées du conseil municipal sur les pages de la commune."
+    "region": "{type}. L'organe publie lui-même ses séances ici. Elles restent séparées du conseil régional sur les pages de la région."
   },
   "contactsTitle": "Coordonnées",
   "contactsIntro": "La chaîne qui diffuse les séances et les documents que la plateforme envoie par e-mail.",
@@ -47,7 +47,7 @@
   "removeFailed": "Retrait impossible",
   "lastAdmin": {
     "municipality": "Seul un administrateur de la commune peut retirer le dernier administrateur.",
-    "region": "Seul un administrateur de la commune peut retirer le dernier administrateur."
+    "region": "Seul un administrateur de la région peut retirer le dernier administrateur."
   },
   "importMembers": "Importer une liste",
   "importIntro": "Collez la liste des membres telle que la décision l’écrit. Une personne par ligne, avec son titre s’il y en a un.",
@@ -77,7 +77,10 @@
   "endDateHint": "À partir de ce jour, le mandat ne compte plus pour les séances de l’organe.",
   "cancel": "Annuler",
   "claimLinksTitle": "Liens d’inscription des membres",
-  "claimLinksIntro": "Chaque membre obtient un compte et sa page par un lien personnel. Envoyez le lien au membre et à personne d’autre. Un membre qui siège aussi ailleurs dans la commune, par exemple un conseiller municipal, obtient son lien auprès de l’administrateur de la commune.",
+  "claimLinksIntro": {
+    "municipality": "Chaque membre obtient un compte et sa page par un lien personnel. Envoyez le lien au membre et à personne d’autre. Un membre qui siège aussi ailleurs dans la commune, par exemple un conseiller municipal, obtient son lien auprès de l’administrateur de la commune.",
+    "region": "Chaque membre obtient un compte et sa page par un lien personnel. Envoyez le lien au membre et à personne d’autre. Un membre qui siège aussi ailleurs dans la région, par exemple un conseiller régional, obtient son lien auprès de l’administrateur de la région."
+  },
   "claimLinksMake": "Créer les liens",
   "claimLinksNone": "Tous les membres ont déjà un compte.",
   "claimLinksValidUntil": "Les liens fonctionnent jusqu’au {date}.",

@@ -1,5 +1,5 @@
 import type { estypes } from '@elastic/elasticsearch';
-import { AdministrativeBodyType, City, CouncilMeeting } from "@prisma/client";
+import { AdministrativeBodyType, AuthorityType, City, CouncilMeeting } from "@prisma/client";
 import type { PublicAdministrativeBody } from "@/lib/db/types";
 import type { TierScope } from "@/lib/utils/bodyTier";
 import { MATCH_FIELDS } from "./constants";
@@ -65,6 +65,11 @@ export type SearchRequest = {
      *  match the filters below and are sorted by meeting date (newest first). */
     query?: string;
     cityIds?: string[];
+    /** Keep the cities of these kinds of authority (municipality, region). It
+     *  narrows the realm's list, the caller's `cityIds` and a city read out of
+     *  the query text. The index holds no such field: the search turns the
+     *  kinds into a list of city ids, as it does for the realm. */
+    authorityTypes?: AuthorityType[];
     personIds?: string[];
     partyIds?: string[];
     /** Which tiers of body (see BodyScope). Absent, the primary tier. */

@@ -1,7 +1,10 @@
 {
     "title": "Team",
     "lead": "The people who hold a role on your realms, cities and administrative bodies.",
-    "leadCity": "The people who hold a role in {city}.",
+    "leadCity": {
+        "municipality": "The people who hold a role in {city}.",
+        "region": "The people who hold a role in {city}."
+    },
     "invite": "Invite",
     "empty": "Nobody holds a role here yet.",
     "emptyHint": "Invite a colleague by email. They get the role at their first sign-in.",
@@ -49,6 +52,11 @@
         "party": "Party",
         "person": "Person"
     },
+    "cityKind": {
+        "municipality": "City",
+        "region": "Region"
+    },
+    "cityKindAny": "City or region",
     "revoke": {
         "action": "Revoke",
         "title": "Revoke role",
@@ -83,7 +91,10 @@
         "city": "City",
         "body": "Administrative body",
         "party": "Party",
-        "wholeCity": "The whole of {city}.",
+        "wholeCity": {
+            "municipality": "The whole of {city}.",
+            "region": "The whole of {city}."
+        },
         "pick": "Select…",
         "submit": "Send invite",
         "sending": "Sending…",

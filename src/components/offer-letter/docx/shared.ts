@@ -29,6 +29,7 @@ import {
 import type { Offer } from "@prisma/client";
 import { offerGrammar, type ProcurementLine } from "@/lib/offers/display";
 import { formatDate, formatWeekday } from "@/lib/formatters/time";
+import { AUTHORITY_FORMS_EL, withCapital } from "@/lib/utils/authority";
 
 // ─── Typography ─────────────────────────────────────────────────────────────
 
@@ -211,11 +212,18 @@ export type ProcurementDocParams = {
     cpv: string;
 };
 
-/** "Δήμο Χανίων" → "Δήμου Χανίων", "Περιφέρεια Αττικής" → "Περιφέρειας Αττικής" */
+/**
+ * "Δήμο Χανίων" → "Δήμου Χανίων", "Περιφέρεια Αττικής" → "Περιφέρειας Αττικής".
+ * The name of the recipient opens with the noun in the accusative. A name of
+ * another shape stays as it is.
+ */
 export function recipientGenitive(recipientName: string): string {
-    if (recipientName.startsWith("Δήμο ")) return recipientName.replace(/^Δήμο /, "Δήμου ");
-    if (recipientName.startsWith("Περιφέρεια "))
-        return recipientName.replace(/^Περιφέρεια /, "Περιφέρειας ");
+    for (const { noun } of Object.values(AUTHORITY_FORMS_EL)) {
+        const opening = `${withCapital(noun.accusative)} `;
+        if (recipientName.startsWith(opening)) {
+            return `${withCapital(noun.genitive)} ${recipientName.slice(opening.length)}`;
+        }
+    }
     return recipientName;
 }
 

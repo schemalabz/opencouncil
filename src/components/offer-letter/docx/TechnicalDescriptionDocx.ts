@@ -1,8 +1,8 @@
 /**
  * Πρότυπο τεχνικής περιγραφής — .docx generator.
  *
- * Produces the technical-description document municipalities need for their
- * procurement file, filled from an Offer. Conditional sections toggle on
+ * Produces the technical-description document that a municipality or a region
+ * needs for its procurement file, filled from an Offer. Conditional sections toggle on
  * offer flags and the budget table shows VAT-inclusive totals.
  *
  * The descriptive sections (buildTechnicalSectionChildren) are shared with
@@ -18,12 +18,13 @@
  * final total match the contracted amount.
  */
 import { Document, PageBreak, Packer, Paragraph, TextRun } from "docx";
-import type { Offer } from "@prisma/client";
+import type { AuthorityType, Offer } from "@prisma/client";
 import { downloadBlob } from "@/lib/utils/download";
 import { calculateOfferTotals, getPaymentSchedule } from "@/lib/pricing";
 import {
     deriveOfferCpv,
     getOfferProcurementLines,
+    offerGrammar,
     offerHasEquipment,
     offerHasPhysicalPresence,
     offerHasPresenceMinimumCharge,
@@ -31,6 +32,7 @@ import {
     type ProcurementLine,
 } from "@/lib/offers/display";
 import { formatDate } from "@/lib/utils";
+import { authorityNounEl } from "@/lib/utils/authority";
 import {
     body,
     buildBudgetTable,
@@ -43,10 +45,33 @@ import {
     STYLE,
 } from "./shared";
 
-// A contract once named one body only, and the meetings of the other bodies
-// stayed unpaid. The hours are a pool for every body of the municipality.
-const ANY_BODY_TERM =
-    "Οι ώρες μπορούν να χρησιμοποιηθούν για συνεδριάσεις οποιουδήποτε συλλογικού οργάνου του δήμου.";
+/**
+ * The phrases of the description that the kind of the recipient changes and
+ * that the shared Greek forms (AUTHORITY_FORMS_EL) do not hold: the bodies,
+ * the adjectives, and two more forms of the word for the residents.
+ */
+const KIND_PHRASES: Record<AuthorityType, {
+    bodies: string;
+    staffGenitive: string;
+    agendaGenitive: string;
+    residentsGenitive: string;
+    eachResident: string;
+}> = {
+    municipality: {
+        bodies: "Δημοτικό Συμβούλιο, Δημοτική Επιτροπή, Συμβούλια Δημοτικών Κοινοτήτων και κάθε άλλο συλλογικό όργανο",
+        staffGenitive: "δημοτικών υπαλλήλων",
+        agendaGenitive: "της δημοτικής ατζέντας",
+        residentsGenitive: "δημοτών",
+        eachResident: "τον κάθε δημότη",
+    },
+    region: {
+        bodies: "Περιφερειακό Συμβούλιο, Περιφερειακή Επιτροπή και κάθε άλλο συλλογικό όργανο",
+        staffGenitive: "υπαλλήλων της περιφέρειας",
+        agendaGenitive: "της περιφερειακής ατζέντας",
+        residentsGenitive: "πολιτών",
+        eachResident: "τον κάθε πολίτη",
+    },
+};
 
 const BUDGET_LABELS: Record<ProcurementLine["key"], string> = {
     presence: "Μαγνητοσκόπηση και ζωντανή μετάδοση",
@@ -65,11 +90,19 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
     const includesCorrectness = offer.correctnessGuarantee && totals.hoursToGuarantee > 0;
     const startInFuture = offer.startDate > new Date();
 
+    const G = offerGrammar(offer);
+    const P = KIND_PHRASES[G.authorityType];
+    // The description writes "στο δήμο" and "με το δήμο", the older spelling of the article.
+    const accusative = `${G.accusative} ${authorityNounEl(G.authorityType, "accusative", { article: false })}`;
+    // A contract once named one body only, and the meetings of the other bodies
+    // stayed unpaid. The hours are a pool for every body of the authority.
+    const anyBodyTerm = `Οι ώρες μπορούν να χρησιμοποιηθούν για συνεδριάσεις οποιουδήποτε συλλογικού οργάνου ${G.possessive}.`;
+
     return [
         // ── Intro ──
         h1("Τεχνική Περιγραφή"),
         body(
-            "Αυτή η τεχνική περιγραφή αφορά την χρήση καινοτόμου διαδικτυακού πληροφοριακού συστήματος Ψηφιοποίησης Συνεδριάσεων Συλλογικών Οργάνων του δήμου (Δημοτικό Συμβούλιο, Δημοτική Επιτροπή, Συμβούλια Δημοτικών Κοινοτήτων και κάθε άλλο συλλογικό όργανο), με σκοπό την καλύτερη και ευκολότερη ενημέρωση των δημοτών για τις συζητήσεις των συλλογικών οργάνων, καθώς και τη διευκόλυνση των αιρετών και δημοτικών υπαλλήλων στο έργο τους."
+            `Αυτή η τεχνική περιγραφή αφορά την χρήση καινοτόμου διαδικτυακού πληροφοριακού συστήματος Ψηφιοποίησης Συνεδριάσεων Συλλογικών Οργάνων ${G.possessive} (${P.bodies}), με σκοπό την καλύτερη και ευκολότερη ενημέρωση των ${P.residentsGenitive} για τις συζητήσεις των συλλογικών οργάνων, καθώς και τη διευκόλυνση των αιρετών και ${P.staffGenitive} στο έργο τους.`
         ),
         body("Το πληροφοριακό σύστημα περιλαμβάνει:"),
         ...(includesLivestreaming
@@ -80,7 +113,7 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
             : []),
         bullet("Την ψηφιοποίηση συνεδριάσεων."),
         bullet("Την παροχή διαδικτυακής πλατφόρμας."),
-        bullet("Τις προσωποποιημένες ενημερώσεις δημοτών για θέματα της δημοτικής ατζέντας."),
+        bullet(`Τις προσωποποιημένες ενημερώσεις ${P.residentsGenitive} για θέματα ${P.agendaGenitive}.`),
         ...(includesCorrectness
             ? [bullet("Τον έλεγχο των απομαγνητοφωνήσεων από άνθρωπο.")]
             : []),
@@ -92,13 +125,13 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
             ? [
                   h2("Μαγνητοσκόπηση και ζωντανή μετάδοση"),
                   body(
-                      `Η μαγνητοσκόπηση και ζωντανή μετάδοση θα καλύπτει έως ${offer.physicalPresenceHours} ώρες συνεδριάσεων κατά τη διάρκεια της σύμβασης. ${ANY_BODY_TERM}`
+                      `Η μαγνητοσκόπηση και ζωντανή μετάδοση θα καλύπτει έως ${offer.physicalPresenceHours} ώρες συνεδριάσεων κατά τη διάρκεια της σύμβασης. ${anyBodyTerm}`
                   ),
                   ...(offerHasPresenceMinimumCharge(offer) ? [body(PRESENCE_MINIMUM_CHARGE_TERM)] : []),
                   bullet("Ήχος + βίντεο, καλύπτοντας όλη τη διάρκεια της συνεδρίασης."),
-                  bullet("Αρχείο mp4 διαθέσιμο στο δήμο μέσω της πλατφόρμας ή κατόπιν αιτήματος μέσω email."),
+                  bullet(`Αρχείο mp4 διαθέσιμο σ${accusative} μέσω της πλατφόρμας ή κατόπιν αιτήματος μέσω email.`),
                   bullet(
-                      "Ζωντανή μετάδοση σε διαδικτυακή πλατφόρμα (π.χ. YouTube, Facebook), σε κανάλι του δήμου, με ελεύθερη πρόσβαση."
+                      `Ζωντανή μετάδοση σε διαδικτυακή πλατφόρμα (π.χ. YouTube, Facebook), σε κανάλι ${G.possessive}, με ελεύθερη πρόσβαση.`
                   ),
                   bullet("Ποιότητα τουλάχιστον 720p και 30 FPS (εφόσον το επιτρέπει η σύνδεση)."),
                   bullet("Κάλυψη όλων των θέσεων ομιλίας με κοντινά πλάνα στους ομιλούντες."),
@@ -108,12 +141,12 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
                                 "Ευθύνη του αναδόχου για την επιλογή, εγκατάσταση, λειτουργία, συντήρηση και τεχνική υποστήριξη του εξοπλισμού (κάμερες, καλώδια, σύνδεση με το σύστημα μικροφώνων), καθώς και ευθύνη για τυχόν βλάβες ή κλοπές."
                             ),
                             bullet(
-                                "Συντήρηση μικροφώνων από τον δήμο: ο δήμος οφείλει να συντηρεί το σύστημα μικροφώνων που υπάρχει στην αίθουσα και την ασύρματη σύνδεση στο διαδίκτυο."
+                                `Συντήρηση μικροφώνων από ${G.def}: ${G.nominative} οφείλει να συντηρεί το σύστημα μικροφώνων που υπάρχει στην αίθουσα και την ασύρματη σύνδεση στο διαδίκτυο.`
                             ),
                         ]
                       : [
                             bullet(
-                                "Σύνδεση στο διαδίκτυο: ο δήμος οφείλει να παρέχει σταθερή σύνδεση στο διαδίκτυο (Wi-Fi) στην αίθουσα συνεδριάσεων."
+                                `Σύνδεση στο διαδίκτυο: ${G.nominative} οφείλει να παρέχει σταθερή σύνδεση στο διαδίκτυο (Wi-Fi) στην αίθουσα συνεδριάσεων.`
                             ),
                         ]),
                   bullet(
@@ -125,7 +158,7 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
                   ),
                   bullet("Κρυπτογραφημένη μετάδοση, ασφαλής αποθήκευση, backups."),
                   bullet(
-                      "GDPR: ο ανάδοχος λειτουργεί ως Εκτελών την Επεξεργασία (Data Processor) και ο δήμος ως Υπεύθυνος Επεξεργασίας (Data Controller). Λεπτομέρειες στην ενότητα GDPR."
+                      `GDPR: ο ανάδοχος λειτουργεί ως Εκτελών την Επεξεργασία (Data Processor) και ${G.nominative} ως Υπεύθυνος Επεξεργασίας (Data Controller). Λεπτομέρειες στην ενότητα GDPR.`
                   ),
               ]
             : []),
@@ -150,7 +183,7 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
         // ── Digitization ──
         h2("Ψηφιοποίηση συνεδριάσεων"),
         body(
-            `Η ψηφιοποίηση καλύπτει έως ${offer.hoursToIngest} ώρες συνεδριάσεων κατά τη διάρκεια της σύμβασης. ${ANY_BODY_TERM}`
+            `Η ψηφιοποίηση καλύπτει έως ${offer.hoursToIngest} ώρες συνεδριάσεων κατά τη διάρκεια της σύμβασης. ${anyBodyTerm}`
         ),
         bullet("Αυτόματη απομαγνητοφώνηση και αναγνώριση ομιλητών από το βίντεο και τον ήχο."),
         bullet("Παραγωγή συνόψεων από τις τοποθετήσεις των συμμετεχόντων."),
@@ -177,37 +210,37 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
         bullet("Hosting σε cloud servers στην ΕΕ."),
 
         // ── Notifications ──
-        h2("Προσωποποιημένες ενημερώσεις δημοτών"),
+        h2(`Προσωποποιημένες ενημερώσεις ${P.residentsGenitive}`),
         body(
-            "Η πλατφόρμα παρέχει σύστημα προσωποποιημένων ενημερώσεων προς τους δημότες, για τα θέματα της δημοτικής ατζέντας που τους αφορούν."
+            `Η πλατφόρμα παρέχει σύστημα προσωποποιημένων ενημερώσεων προς τους ${G.demonym}, για τα θέματα ${P.agendaGenitive} που τους αφορούν.`
         ),
         bullet(
-            "Δυνατότητα εγγραφής δημοτών δίνοντας στοιχεία επικοινωνίας (τηλέφωνο ή email) και λίστα περιοχών/θεματικών που τους αφορούν."
+            `Δυνατότητα εγγραφής ${P.residentsGenitive} δίνοντας στοιχεία επικοινωνίας (τηλέφωνο ή email) και λίστα περιοχών/θεματικών που τους αφορούν.`
         ),
         bullet(
-            "Εξαγωγή θεμάτων που αφορούν τον κάθε δημότη ξεχωριστά, από την ημερήσια διάταξη και την απομαγνητοφώνηση."
+            `Εξαγωγή θεμάτων που αφορούν ${P.eachResident} ξεχωριστά, από την ημερήσια διάταξη και την απομαγνητοφώνηση.`
         ),
         bullet(
             "Αποστολή προσωποποιημένων μηνυμάτων μέσω email, SMS ή WhatsApp, πριν και μετά από κάθε συνεδρίαση."
         ),
-        bullet("Σελίδα διαχείρισης ενημερώσεων για τους δημότες (επεξεργασία προτιμήσεων, απεγγραφή)."),
+        bullet(`Σελίδα διαχείρισης ενημερώσεων για τους ${G.demonym} (επεξεργασία προτιμήσεων, απεγγραφή).`),
 
         // ── Consultations ──
         h2("Διαβουλεύσεις κανονιστικών πράξεων"),
-        body("Η πλατφόρμα παρέχει λειτουργία δημόσιας διαβούλευσης για τις κανονιστικές πράξεις του δήμου."),
+        body(`Η πλατφόρμα παρέχει λειτουργία δημόσιας διαβούλευσης για τις κανονιστικές πράξεις ${G.possessive}.`),
         bullet(
-            "Λειτουργία διαβούλευσης για κανονιστικές πράξεις του δήμου, με δημόσια σχόλια ανά άρθρο και κεφάλαιο."
+            `Λειτουργία διαβούλευσης για κανονιστικές πράξεις ${G.possessive}, με δημόσια σχόλια ανά άρθρο και κεφάλαιο.`
         ),
         bullet("Αυτόματες συνόψεις ανά κεφάλαιο και άρθρο."),
         bullet("Διαδραστικός χάρτης για τοποθεσίες της κανονιστικής, με δυνατότητα σχολίων ανά τοποθεσία."),
-        bullet("Δημοσίευση σχολίων στην πλατφόρμα και αποστολή σε email του δήμου."),
+        bullet(`Δημοσίευση σχολίων στην πλατφόρμα και αποστολή σε email ${G.possessive}.`),
 
         // ── Correctness ──
         ...(includesCorrectness
             ? [
                   h2("Έλεγχος απομαγνητοφωνήσεων από άνθρωπο"),
                   body(
-                      "Η αυτόματη απομαγνητοφώνηση που πραγματοποιείται κατά τη ψηφιοποίηση συνεδριάσεων ελέγχεται και διορθώνεται από εξειδικευμένο προσωπικό του αναδόχου, με σκοπό το να είναι κατάλληλη για τα πρακτικά του δήμου."
+                      `Η αυτόματη απομαγνητοφώνηση που πραγματοποιείται κατά τη ψηφιοποίηση συνεδριάσεων ελέγχεται και διορθώνεται από εξειδικευμένο προσωπικό του αναδόχου, με σκοπό το να είναι κατάλληλη για τα πρακτικά ${G.possessive}.`
                   ),
                   bullet("Διόρθωση εντός 48 ωρών μετά τη διαθεσιμότητα του υλικού."),
                   bullet("Όλες οι διορθώσεις ορατές στη διαδικτυακή πλατφόρμα."),
@@ -223,12 +256,12 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
         bullet("Ανοιχτά δεδομένα για όλα τα δημόσια δεδομένα της πλατφόρμας, σε κοινά αποδεκτή μορφή."),
         includesCorrectness
             ? bullet(
-                  "Αποστολή της τελικής διορθωμένης απομαγνητοφώνησης σε email που υποδείξει ο δήμος, μετά από κάθε συνεδρίαση, σε μορφή .docx."
+                  `Αποστολή της τελικής διορθωμένης απομαγνητοφώνησης σε email που υποδείξει ${G.nominative}, μετά από κάθε συνεδρίαση, σε μορφή .docx.`
               )
             : bullet(
-                  "Αποστολή της απομαγνητοφώνησης κάθε συνεδρίασης σε email που υποδείξει ο δήμος, σε μορφή .docx."
+                  `Αποστολή της απομαγνητοφώνησης κάθε συνεδρίασης σε email που υποδείξει ${G.nominative}, σε μορφή .docx.`
               ),
-        bullet("Τεχνική υποστήριξη για αιρετούς, υπαλλήλους και δημότες, μέσω τηλεφώνου ή email."),
+        bullet(`Τεχνική υποστήριξη για αιρετούς, υπαλλήλους και ${G.demonym}, μέσω τηλεφώνου ή email.`),
         bullet("Απομαγνητοφωνήσεις σε έντυπη μορφή ή USB/CD, έως 2 φορές το χρόνο, μετά από αίτημα."),
 
         // ── GDPR ──
@@ -243,12 +276,12 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
                   body("Ο ανάδοχος έχει διπλό ρόλο υπό το Γενικό Κανονισμό Προστασίας Δεδομένων (GDPR):"),
                   body("1. Για το τμήμα της μαγνητοσκόπησης και ζωντανής μετάδοσης:", { bold: true }),
                   body(
-                      "Η ανάδοχος εταιρεία λειτουργεί ως Εκτελών την Επεξεργασία (Data Processor), και ο δήμος ως Υπεύθυνος Επεξεργασίας (Data Controller). Ο ανάδοχος θα:"
+                      `Η ανάδοχος εταιρεία λειτουργεί ως Εκτελών την Επεξεργασία (Data Processor), και ${G.nominative} ως Υπεύθυνος Επεξεργασίας (Data Controller). Ο ανάδοχος θα:`
                   ),
-                  bullet("Υπογράψει με το δήμο Σύμβαση Επεξεργασίας Προσωπικών Δεδομένων (άρθρο 28 GDPR)."),
+                  bullet(`Υπογράψει με ${accusative} Σύμβαση Επεξεργασίας Προσωπικών Δεδομένων (άρθρο 28 GDPR).`),
                   bullet("Εφαρμόσει τα απαιτούμενα τεχνικά και οργανωτικά μέτρα ασφαλείας."),
                   bullet(
-                      "Συνεργαστεί με το δήμο για την Εκτίμηση Αντικτύπου Προστασίας Δεδομένων, αν αυτή κριθεί απαραίτητη."
+                      `Συνεργαστεί με ${accusative} για την Εκτίμηση Αντικτύπου Προστασίας Δεδομένων, αν αυτή κριθεί απαραίτητη.`
                   ),
                   body("2. Για το τμήμα της ψηφιοποίησης και της παροχής διαδικτυακής πλατφόρμας:", {
                       bold: true,

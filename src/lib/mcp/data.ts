@@ -1,11 +1,12 @@
 import prisma from '@/lib/db/prisma';
-import { Prisma, DiscussionStatus, type Realm, type AdministrativeBodyType, type CouncilMeeting, type MeetingFormat, type MeetingScheduleStatus } from '@prisma/client';
+import { Prisma, DiscussionStatus, type Realm, type AdministrativeBodyType, type AuthorityType, type CouncilMeeting, type MeetingFormat, type MeetingScheduleStatus } from '@prisma/client';
 import { noRecordingReason, takesPlace } from '@/lib/meetingLifecycleRules';
 import { stageSignalsFromPreview } from '@/lib/meetingStage';
 import { searchInRealm } from '@/lib/search/core';
 import { claimSharedBudget } from '@/lib/rate-limit/publicWork';
 import { openDateRange } from '@/lib/search/dateRange';
 import { getCities, getCity, getListedCityAtPoint } from '@/lib/db/cities';
+import { getCityAuthoritiesInRealm } from '@/lib/db/cityAuthority';
 import { getHotSubjectsNearPoint, withDistances } from '@/lib/hotSubjects';
 import { countCouncilMeetings, getCouncilMeetingsWithSubjectPreview, type MeetingListOptions } from '@/lib/db/meetingsList';
 import { meetingListTier, type TierScope } from '@/lib/utils/bodyTier';
@@ -120,6 +121,8 @@ function subjectSummary(subject: {
     description: string;
     cityId: string;
     cityName: string;
+    /** A region is a city row: the kind says whose council discussed the subject. */
+    authorityType: AuthorityType;
     meetingId: string;
     meetingDate: Date | string | null;
     meetingName: string | null;
@@ -132,6 +135,7 @@ function subjectSummary(subject: {
         snippet: truncate(subject.description, 300),
         cityId: subject.cityId,
         cityName: subject.cityName,
+        authorityType: subject.authorityType,
         meetingId: subject.meetingId,
         meetingDate: subject.meetingDate != null ? isoDate(subject.meetingDate) : null,
         meetingName: subject.meetingName,
@@ -771,7 +775,7 @@ export async function mcpGetTranscript(
             where: { id: options.personId, cityId },
             select: { name: true },
         });
-        if (!person) throw new NotFoundError('Person not found in this municipality');
+        if (!person) throw new NotFoundError('Person not found in this city');
         speakerName = person.name;
     }
     const bySpeaker = options.personId
@@ -868,6 +872,13 @@ async function resolveTopicIds(labels: string[]): Promise<string[]> {
 }
 
 /**
+ * The note of a list that the kind filter left empty. The caller cannot tell
+ * "no city of this kind is public" from "nothing matches" by the empty list
+ * alone.
+ */
+const KIND_FILTER_EMPTY_NOTE = 'The authorityTypes filter is on and no subject matches. No public city may be of that kind, or no city of cityIds may be of that kind: read authorityType in list_cities before you report that nothing exists.';
+
+/**
  * "What was hot in the councils lately" — the one call a journalist or social
  * editor starts from, and the only discovery path that doesn't need
  * Elasticsearch. Ranking and visibility rules come from the landing map.
@@ -875,37 +886,58 @@ async function resolveTopicIds(labels: string[]): Promise<string[]> {
 export async function mcpListHotSubjects(args: {
     daysBack: number;
     cityIds?: string[];
+    authorityTypes?: AuthorityType[];
     topics?: string[];
     tier?: TierScope;
     limit: number;
 }) {
     const topicIds = args.topics?.length ? await resolveTopicIds(args.topics) : undefined;
     await assertCitiesInRealm(args.cityIds ?? []);
+    const realm = currentRealm();
 
-    const rows = await getHotSubjectsCached(
-        currentRealm(),
-        { daysBack: args.daysBack, cityIds: args.cityIds, topicIds, tier: args.tier },
-        args.limit
+    // The kind filter is a list of city ids, as it is for search: the ranking
+    // takes a city filter and knows no kind of authority.
+    const { authorityTypes } = args;
+    const cityIds = authorityTypes
+        ? (args.cityIds?.length ? await getCityAuthoritiesInRealm(args.cityIds, realm) : await getCities({}, realm))
+            .filter(city => authorityTypes.includes(city.authorityType))
+            .map(city => city.id)
+        : args.cityIds;
+    // An empty list means "no city filter" to the ranking, which would then
+    // rank every city.
+    const rows = authorityTypes && cityIds?.length === 0
+        ? []
+        : await getHotSubjectsCached(realm, { daysBack: args.daysBack, cityIds, topicIds, tier: args.tier }, args.limit);
+    const kinds = new Map(
+        (await getCityAuthoritiesInRealm([...new Set(rows.map(row => row.cityId))], realm))
+            .map(city => [city.id, city.authorityType]),
     );
 
     return {
         daysBack: args.daysBack,
-        subjects: rows.map(row => ({
-            ...subjectSummary({
-                id: row.id,
-                name: row.name,
-                description: row.description,
-                cityId: row.cityId,
-                cityName: row.cityName,
-                meetingId: row.councilMeetingId,
-                meetingDate: row.meetingDate ?? null,
-                meetingName: row.meetingName ?? null,
-                administrativeBody: row.bodyName ?? null,
-                topic: row.topicName ?? null,
-            }),
-            discussionSeconds: row.discussionTimeSeconds ?? 0,
-            speakerCount: row.speakerCount ?? 0,
-        })),
+        // The rows come from a cache and the kinds from the database. A row
+        // whose city is gone has no kind and no page, so the list leaves it out.
+        subjects: rows.flatMap(row => {
+            const authorityType = kinds.get(row.cityId);
+            return authorityType ? [{
+                ...subjectSummary({
+                    id: row.id,
+                    name: row.name,
+                    description: row.description,
+                    cityId: row.cityId,
+                    cityName: row.cityName,
+                    authorityType,
+                    meetingId: row.councilMeetingId,
+                    meetingDate: row.meetingDate ?? null,
+                    meetingName: row.meetingName ?? null,
+                    administrativeBody: row.bodyName ?? null,
+                    topic: row.topicName ?? null,
+                }),
+                discussionSeconds: row.discussionTimeSeconds ?? 0,
+                speakerCount: row.speakerCount ?? 0,
+            }] : [];
+        }),
+        ...(authorityTypes && rows.length === 0 && { note: KIND_FILTER_EMPTY_NOTE }),
     };
 }
 
@@ -969,6 +1001,7 @@ export async function mcpListNearbySubjects(args: {
                 description: subject.description,
                 cityId: meeting.cityId,
                 cityName: city.name,
+                authorityType: city.authorityType,
                 meetingId: meeting.id,
                 meetingDate: meeting.dateTime,
                 // getListedCityAtPoint finds cities of the request's realm only.
@@ -988,6 +1021,7 @@ export async function mcpSearch(
     args: {
         query?: string;
         cityIds?: string[];
+        authorityTypes?: AuthorityType[];
         personIds?: string[];
         partyIds?: string[];
         tier?: TierScope;
@@ -1026,6 +1060,7 @@ export async function mcpSearch(
     const response = await searchInRealm({
         query,
         cityIds: args.cityIds,
+        authorityTypes: args.authorityTypes,
         personIds: args.personIds,
         partyIds: args.partyIds,
         tier: args.tier,
@@ -1055,6 +1090,7 @@ export async function mcpSearch(
     const notes = [
         ...(response.dropped === 0 ? [] : ['Some results on this page were unavailable; the total count is unknown.']),
         ...(semantic ? [] : [WORDS_ONLY_NOTE]),
+        ...(args.authorityTypes && response.total === 0 ? [KIND_FILTER_EMPTY_NOTE] : []),
     ];
     return {
         results: response.results.map(result => ({
@@ -1064,6 +1100,7 @@ export async function mcpSearch(
                 description: result.description,
                 cityId: result.cityId,
                 cityName: result.councilMeeting.city.name,
+                authorityType: result.councilMeeting.city.authorityType,
                 meetingId: result.councilMeetingId,
                 meetingDate: result.councilMeeting.dateTime,
                 meetingName: meetingLabelInCity(result.councilMeeting, REALMS[result.councilMeeting.city.realm].defaultLocale),

@@ -321,10 +321,16 @@
         "locationLabel": "Filter by location (optional)",
         "locationHint": "Show subjects discussed within ~500m of an address. Only an approximate area (not the exact address) is saved in the embed code.",
         "addressPlaceholder": "Search for an address…",
-        "description": "Embed council meetings on your municipality website. Customize the appearance, copy the iframe code and paste it into your CMS (WordPress, Joomla, etc.).",
+        "description": {
+            "municipality": "Embed council meetings on your municipality website. Customize the appearance, copy the iframe code and paste it into your CMS (WordPress, Joomla, etc.).",
+            "region": "Embed council meetings on the website of your region. Customize the appearance, copy the iframe code and paste it into your CMS (WordPress, Joomla, etc.)."
+        },
         "descriptionBody": "Embed the meetings of “{body}” on your website. Customize the look, copy the iframe code and paste it into your CMS (WordPress, Joomla, etc.).",
         "accentColor": "Color",
-        "accentColorHint": "The main widget color — used for titles, links and badges. Match it to your site's brand color.",
+        "accentColorHint": {
+            "municipality": "The main widget color — used for titles, links and badges. Match it to your site's brand color.",
+            "region": "The main widget color — used for titles, links and badges. Match it to your site's brand color."
+        },
         "darkMode": "Dark background",
         "numberOfMeetings": "Meetings to show",
         "showSubjects": "Show meeting subjects",
@@ -406,7 +412,7 @@
         "urgentDescription": "The invitation convenes the meeting urgently. A meeting of any kind can be urgent.",
         "councilOnly": {
             "municipality": "council only",
-            "region": "council only"
+            "region": "regional council only"
         },
         "scheduleStatus": "Status",
         "scheduleStatusOptions": {
@@ -458,9 +464,15 @@
         "meetingAgenda": "Meeting Agenda",
         "meetingAgendaPlaceholder": "Agenda URL or file",
         "meetingAgendaDescription": "Provide a URL or upload a file with the meeting agenda.",
-        "meetingMunicipalMinutes": "Municipal minutes",
+        "meetingMunicipalMinutes": {
+            "municipality": "Municipal minutes",
+            "region": "Minutes of the region"
+        },
         "meetingMunicipalMinutesPlaceholder": "Minutes URL or file (PDF or DOCX)",
-        "meetingMunicipalMinutesDescription": "The municipality's own verbatim minutes. The transcript is corrected from them and the meeting skips the human review.",
+        "meetingMunicipalMinutesDescription": {
+            "municipality": "The municipality's own verbatim minutes. The transcript is corrected from them and the meeting skips the human review.",
+            "region": "The region's own verbatim minutes. The transcript is corrected from them and the meeting skips the human review."
+        },
         "meetingMunicipalMinutesUrlPlaceholder": "Minutes URL (PDF or DOCX)",
         "meetingMunicipalMinutesUploadAfterSave": "To upload a file, save the meeting first, then edit it.",
         "processAgenda": "Run pipeline",
@@ -1138,7 +1150,7 @@
         "title": "Elected Order",
         "description": {
             "municipality": "Drag and drop members to set the council election order. This order is used in official meeting minutes.",
-            "region": "Drag and drop members to set the council election order. This order is used in official meeting minutes."
+            "region": "Drag and drop members to set the regional council election order. This order is used in official meeting minutes."
         },
         "currentOrder": "Current order: {order}",
         "save": "Save Order",

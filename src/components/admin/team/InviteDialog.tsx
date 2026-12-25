@@ -3,7 +3,7 @@
 import { FormEvent, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
-import type { GrantRole, Realm } from "@prisma/client";
+import type { AuthorityType, GrantRole, Realm } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { GRANT_ROLES } from "@/lib/auth/rights";
 import { getRealmDomain } from "@/lib/realm";
+import { authorityKey, isRegion } from "@/lib/utils/authority";
 import { toast } from "@/hooks/use-toast";
 import { grantErrorCodeOf, type InviteGrantRequest } from "@/lib/zod-schemas/user";
 import type { GrantScopes, InvitedGrant } from "@/lib/db/grants";
@@ -30,7 +31,7 @@ type InviteDialogProps = {
     scopes: GrantScopes;
     superadmin: boolean;
     /** The city of a Team tab: every scope offered sits in it, so none picks a city. */
-    city?: { id: string; name: string };
+    city?: { id: string; name: string; authorityType: AuthorityType };
     onInvited: (invited: InvitedGrant) => void;
 };
 
@@ -54,6 +55,12 @@ export function InviteDialog({ open, onOpenChange, scopes, superadmin, city, onI
         return list;
     }, [superadmin, city, scopes]);
     const firstKind = kinds[0] ?? 'city';
+
+    // A region is a city row, and it is not a municipality. The Team tab knows
+    // the kind of its city. The admin page names the two kinds when its list
+    // holds a region.
+    const bothKinds = !city && scopes.cities.some(isRegion);
+    const cityKindLabel = city ? t(authorityKey('cityKind', city)) : bothKinds ? t("cityKindAny") : t("scopeKind.city");
 
     const [email, setEmail] = useState("");
     const [name, setName] = useState("");
@@ -213,7 +220,7 @@ export function InviteDialog({ open, onOpenChange, scopes, superadmin, city, onI
                                             onChange={() => pickKind(option)}
                                             className="sr-only"
                                         />
-                                        {t(`scopeKind.${option}`)}
+                                        {option === 'city' ? cityKindLabel : t(`scopeKind.${option}`)}
                                     </label>
                                 ))}
                             </div>
@@ -221,9 +228,9 @@ export function InviteDialog({ open, onOpenChange, scopes, superadmin, city, onI
                     )}
 
                     {kind === 'realm' && picker('realm', t("dialog.realm"), realm, (next) => setRealm(next as Realm), scopes.realms.map((option) => ({ value: option, label: getRealmDomain(option) })))}
-                    {kind !== 'realm' && !city && picker('city', t("dialog.city"), cityId, pickCity, scopes.cities.map((option) => ({ value: option.id, label: option.name })))}
+                    {kind !== 'realm' && !city && picker('city', bothKinds ? t("cityKindAny") : t("dialog.city"), cityId, pickCity, scopes.cities.map((option) => ({ value: option.id, label: option.name })))}
                     {kind === 'city' && city && (
-                        <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">{t("dialog.wholeCity", { city: city.name })}</p>
+                        <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">{t(authorityKey('dialog.wholeCity', city), { city: city.name })}</p>
                     )}
                     {kind === 'body' && (city || cityId) && picker('body', t("dialog.body"), entity, setEntityId, bodies.map((option) => ({ value: option.id, label: option.name })))}
                     {kind === 'party' && (city || cityId) && picker('party', t("dialog.party"), entity, setEntityId, parties.map((option) => ({ value: option.id, label: option.name })))}

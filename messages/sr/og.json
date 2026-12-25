@@ -21,7 +21,7 @@
   "person": {
     "council": {
       "municipality": "Скупштина града",
-      "region": "Скупштина града"
+      "region": "Регионална скупштина"
     },
     "recent": "Недавна излагања"
   },
@@ -32,7 +32,7 @@
   "people": {
     "title": {
       "municipality": "Одборници",
-      "region": "Одборници"
+      "region": "Регионални одборници"
     }
   },
   "subject": {

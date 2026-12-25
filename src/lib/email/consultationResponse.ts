@@ -10,7 +10,7 @@ export interface ResponseRecipients {
 }
 
 /**
- * Who gets the email that carries a municipality's response: the comment's author, with the
+ * Who gets the email that carries an authority's response: the comment's author, with the
  * administrator who answered and the consultation's contact addresses in CC. Each address once,
  * and the author never in CC. Everyone is in Reply-To, so a plain reply from either side reaches
  * the other; Reply-To names the same addresses for every recipient.
@@ -42,7 +42,7 @@ export type ConsultationResponseEmailData = ConsultationResponseEmailProps & {
 
 /** Sends the response email. True when Resend accepted it. */
 export async function sendConsultationResponseEmail(data: ConsultationResponseEmailData): Promise<boolean> {
-    const copy = consultationResponseCopy(data.locale);
+    const copy = consultationResponseCopy(data.locale, data.authorityType);
     const html = await renderReactEmailToHtml(ConsultationResponseEmail(data));
     const { to, cc, replyTo } = responseRecipients(data);
     const result = await sendEmail({

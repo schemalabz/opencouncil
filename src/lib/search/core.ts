@@ -13,7 +13,10 @@ import { extractFilters, processFilters, NO_EXTRACTED_FILTERS, SearchBudgetSpent
 import { sendErrorAdminAlert } from '@/lib/discord-core';
 import { executeElasticsearchWithRetry } from './retry';
 import { partitionHits, reportOrphanedHits, type EsHit } from './hits';
-import { getCities, getListedCitiesCached, filterCityIdsByRealm } from '@/lib/db/cities';
+import { getCities, getListedCitiesCached } from '@/lib/db/cities';
+import { getCityAuthoritiesInRealm } from '@/lib/db/cityAuthority';
+import type { CityAuthority } from '@/lib/db/types';
+import { isRegion } from '@/lib/utils/authority';
 import { getSecondaryBodyIdsCached } from '@/lib/db/administrativeBodies';
 import { logSearchQuery } from '@/lib/db/searchQueries';
 import { createCache } from '@/lib/cache/index';
@@ -100,6 +103,7 @@ function searchFailureContext(request: SearchRequest, searchId: string | undefin
         searchId,
         query: request.query,
         cityIds: request.cityIds?.join(', '),
+        authorityTypes: request.authorityTypes?.join(', '),
         personIds: request.personIds?.join(', '),
         partyIds: request.partyIds?.join(', '),
         administrativeBodyIds: request.administrativeBodyIds?.join(', '),
@@ -238,15 +242,23 @@ export async function searchSubjectsInRealm(
         // index's `city_realm` field so it holds for documents indexed before
         // that field existed.
         const hasExplicitCityFilter = Boolean(request.cityIds?.length);
-        const cityIds = request.cityIds?.length
-            ? await filterCityIdsByRealm(request.cityIds, realm)
-            : (await getCities({}, realm)).map(city => city.id);
+        // Each city keeps its kind of authority: a region is no candidate
+        // for the place lookups of processFilters.
+        const realmCities: CityAuthority[] = request.cityIds?.length
+            ? await getCityAuthoritiesInRealm(request.cityIds, realm)
+            : (await getCities({}, realm)).map(({ id, authorityType }) => ({ id, authorityType }));
+        // The authority filter is a list of city ids too, like the realm cap:
+        // the index has no field for the kind of authority.
+        const ofRequestedKind = (city: CityAuthority) =>
+            !request.authorityTypes?.length || request.authorityTypes.includes(city.authorityType);
+        const cities = realmCities.filter(ofRequestedKind);
+        const cityIds = cities.map(city => city.id);
 
         // Every candidate city was filtered out (or the realm has none), so
         // nothing can match. Returning early matters: an empty list means "no
         // city filter" to buildFilters, which would search every realm.
         if (cityIds.length === 0) {
-            logEssential('Search Session Skipped — no city in realm', { searchId, realm });
+            logEssential('Search Session Skipped — no city in realm', { searchId, realm, authorityTypes: request.authorityTypes });
             return { hits: [], total: 0, dropped: 0, derivedFilters: {}, searchId };
         }
 
@@ -259,6 +271,7 @@ export async function searchSubjectsInRealm(
             origin: options?.origin,
             filters: {
                 cityIds,
+                authorityTypes: request.authorityTypes,
                 personIds: request.personIds,
                 partyIds: request.partyIds,
                 administrativeBodyIds: request.administrativeBodyIds,
@@ -300,7 +313,7 @@ export async function searchSubjectsInRealm(
         };
         if (derivingFilters) {
             try {
-                processedFilters = await processFilters(extractedFilters, realm, cityIds);
+                processedFilters = await processFilters(extractedFilters, realm, cities);
             } catch (error) {
                 console.error('[Search] Filter processing failed, continuing without processed filters:', error);
             }
@@ -315,9 +328,11 @@ export async function searchSubjectsInRealm(
         // A caller's point names the place as well: a city read from the text
         // ("πάρκα στο Χαλάνδρι" with a point in Athens) would lie outside it and
         // leave nothing, so it is ignored. A period read from the text still
-        // applies.
+        // applies. An extracted city of a kind that the caller's authority
+        // filter excludes is dropped as well: "Χαλάνδρι" in the text does not
+        // bring a municipality into a search of the regions.
         const extractedCityIds = !hasExplicitCityFilter && !request.location && processedFilters.cityIds?.length
-            ? await filterCityIdsByRealm(processedFilters.cityIds, realm)
+            ? (await getCityAuthoritiesInRealm(processedFilters.cityIds, realm)).filter(ofRequestedKind).map(city => city.id)
             : [];
 
         // Merge with explicit filters. A calendar day of the range is a day
@@ -623,8 +638,11 @@ function relatedCacheKey(seed: RelatedSubjectSeed, scope: RelatedScope, realm: R
 
 /**
  * The subjects most similar to one subject, hydrated into the search's row
- * shape. `city` stays inside the subject's municipality, `other` looks at
- * every other municipality of the realm.
+ * shape. `city` stays inside the subject's authority, `other` looks at the
+ * other authorities of the realm. For a municipal subject those are the other
+ * municipalities: the page reads "Άλλοι δήμοι" over them, and a regional
+ * council is not one. For a regional subject they are every other authority,
+ * under "Αλλού".
  *
  * Reuses the search's tenant cap, retry, visibility re-check and hydration,
  * and none of its query text handling: there is no typed query to log, and
@@ -638,10 +656,14 @@ export async function searchRelatedSubjectsInRealm(
 ): Promise<SearchResultLight[]> {
     try {
         const realm = typeof realmSource === 'function' ? await realmSource() : realmSource;
-        const realmCityIds = (await getListedCitiesCached(realm)).map(city => city.id);
-        if (!realmCityIds.includes(seed.cityId)) return [];
+        const realmCities = await getListedCitiesCached(realm);
+        const seedCity = realmCities.find(city => city.id === seed.cityId);
+        if (!seedCity) return [];
+        const realmCityIds = realmCities
+            .filter(city => isRegion(seedCity) || !isRegion(city))
+            .map(city => city.id);
 
-        // The `other` scope of a realm with one municipality. The empty city
+        // The `other` scope of a realm with no other authority to look at. The empty city
         // filter would match nothing anyway, but only after the index has
         // embedded the title, which is the cost this function exists to spend
         // carefully.

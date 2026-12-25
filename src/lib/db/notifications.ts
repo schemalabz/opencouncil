@@ -661,6 +661,7 @@ export async function savePetition(
             sendPetitionReceivedAdminAlert({
                 cityId,
                 cityName: result.city.name_en,
+                authorityType: result.city.authorityType,
                 isResident: isResident,
                 isCitizen: isCitizen,
             });

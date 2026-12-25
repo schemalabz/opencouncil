@@ -10,7 +10,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { TopicIcon } from "@/components/TopicIcon";
 import FilterPill from "./FilterPill";
-import { AdminBodyOptions, FilterListItem } from "./filterOptionList";
+import { AdminBodyOptions, CityOptions, FilterListItem } from "./filterOptionList";
 import { DATE_PRESET_MONTHS, type SearchFilterData } from "./hooks/useSearchFilterData";
 import { type FilterPatch, type SearchFilterParams, type DerivedFilterKey } from "./searchFilterTypes";
 
@@ -42,14 +42,17 @@ export default function SearchFilters({
     const tCommon = useTranslations("Common");
     const {
         locale,
-        cities,
         parties,
         topics,
         topicsLoading,
         topicsError,
         selectedTopicIds,
         selectedTopics,
-        selectedCity,
+        cityGroups,
+        selectedAuthorityType,
+        cityLabel,
+        cityFieldLabel,
+        cityFieldPlaceholder,
         selectedParty,
         availablePeople,
         personLabel,
@@ -59,6 +62,8 @@ export default function SearchFilters({
         activePresetMonths,
         dateLabel,
         onCityChange,
+        onCityClear,
+        onAuthorityTypeChange,
         applyDateRange,
     } = data;
 
@@ -74,36 +79,30 @@ export default function SearchFilters({
         // one line.
         <div className={cn("flex flex-wrap items-center gap-2", className)}>
             <FilterPill
-                label={t("city")}
-                value={selectedCity ? getLocalizedName(selectedCity, locale) : null}
+                label={cityFieldLabel}
+                value={cityLabel}
                 icon={MapPin}
                 disabled={disabled}
                 clear={{
-                    label: t("clearField", { field: t("city") }),
-                    onClear: () => onCityChange(undefined),
+                    label: t("clearField", { field: cityFieldLabel }),
+                    onClear: onCityClear,
                 }}
                 derived={derivedKeys.includes("city") ? { hint: t("derivedFromQuery") } : undefined}
                 widthClassName="w-44"
             >
                 {close => (
                     <Command>
-                        <CommandInput placeholder={t("cityPlaceholder")} />
+                        <CommandInput placeholder={cityFieldPlaceholder} />
                         <CommandList>
                             <CommandEmpty>{t("noOptions")}</CommandEmpty>
-                            <CommandGroup>
-                                {cities.map(city => (
-                                    <FilterListItem
-                                        key={city.id}
-                                        searchValue={getLocalizedName(city, locale)}
-                                        label={getLocalizedName(city, locale)}
-                                        selected={filters.cityId === city.id}
-                                        onSelect={() => {
-                                            onCityChange(city.id);
-                                            close();
-                                        }}
-                                    />
-                                ))}
-                            </CommandGroup>
+                            <CityOptions
+                                cityGroups={cityGroups}
+                                selectedCityId={filters.cityId}
+                                selectedAuthorityType={selectedAuthorityType}
+                                onCityChange={onCityChange}
+                                onAuthorityTypeChange={onAuthorityTypeChange}
+                                onSelected={close}
+                            />
                         </CommandList>
                     </Command>
                 )}

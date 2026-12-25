@@ -34,6 +34,7 @@ import { useToast } from "@/hooks/use-toast";
 import { SubjectListContainer } from "@/components/subject/SubjectListContainer";
 import { cn, getPartyFromRoles } from "@/lib/utils";
 import { toAdministrativeBodyType } from "@/lib/utils/administrativeBodies";
+import { toAuthorityType } from "@/lib/utils/authority";
 import { readTier } from "@/lib/utils/bodyTier";
 import { readPageParam, totalPagesOf } from "@/lib/zod-schemas/listQuery";
 import { randomUuid } from "@/lib/utils/randomUuid";
@@ -76,6 +77,7 @@ export default function SearchPage() {
     // Get all search parameters from URL
     const query = searchParams.get('query') || "";
     const cityId = searchParams.get('cityId') || undefined;
+    const authorityType = searchParams.get('authorityType') || undefined;
     const personId = searchParams.get('personId') || undefined;
     const partyId = searchParams.get('partyId') || undefined;
     const adminBodyType = searchParams.get('adminBodyType') || undefined;
@@ -95,8 +97,8 @@ export default function SearchPage() {
     const literalQuery = searchParams.has(LITERAL_QUERY_PARAM);
 
     const filters = useMemo<SearchFilterParams>(
-        () => ({ cityId, personId, partyId, adminBodyType, adminBodyId, tier, topicIds, dateFrom, dateTo }),
-        [cityId, personId, partyId, adminBodyType, adminBodyId, tier, topicIds, dateFrom, dateTo]
+        () => ({ cityId, authorityType, personId, partyId, adminBodyType, adminBodyId, tier, topicIds, dateFrom, dateTo }),
+        [cityId, authorityType, personId, partyId, adminBodyType, adminBodyId, tier, topicIds, dateFrom, dateTo]
     );
 
     // Local state for search input
@@ -276,9 +278,16 @@ export default function SearchPage() {
         const adminBodyTypeFilter = toAdministrativeBodyType(adminBodyType);
         const tierFilter = readTier(tier) ?? undefined;
         const requestedCityIds = cityId ? [cityId] : undefined;
+        // A city is a narrower answer than a kind of authority, so the kind
+        // applies only while no city is set. The key below follows the same
+        // rule: a city that the query text gave replaces the kind, and the
+        // search that then runs from the URL is the one already on screen.
+        const authorityTypeFilter = toAuthorityType(authorityType);
+        const authorityTypesFor = (cityIds?: string[]) =>
+            authorityTypeFilter && !cityIds?.length ? [authorityTypeFilter] : undefined;
         const requestedDateRange = filterDateRange(dateFrom, dateTo);
         const searchedWith = (cityIds?: string[], dateRange?: { start: string; end: string }) =>
-            JSON.stringify([query, cityIds, personId, partyId, adminBodyId, adminBodyTypeFilter, tierFilter, topicIds, dateRange, page]);
+            JSON.stringify([query, cityIds, authorityTypesFor(cityIds), personId, partyId, adminBodyId, adminBodyTypeFilter, tierFilter, topicIds, dateRange, page]);
 
         // Already ran this exact search — see executedSearchRef. Checked before
         // the run id below is claimed, because skipping a search is not the same
@@ -338,6 +347,7 @@ export default function SearchPage() {
             const response = await searchFn({
                 query,
                 cityIds: requestedCityIds,
+                authorityTypes: authorityTypesFor(requestedCityIds),
                 personIds: personId ? [personId] : undefined,
                 partyIds: partyId ? [partyId] : undefined,
                 administrativeBodyIds: adminBodyId ? [adminBodyId] : undefined,
@@ -434,6 +444,7 @@ export default function SearchPage() {
                 query_length: query.length,
                 page,
                 has_city_filter: !!cityId,
+                has_authority_type_filter: !!authorityTypesFor(requestedCityIds),
                 has_person_filter: !!personId,
                 has_party_filter: !!partyId,
                 has_admin_body_filter: !!(adminBodyType || adminBodyId),
@@ -466,7 +477,7 @@ export default function SearchPage() {
             });
             console.error('Search error:', err);
         }
-    }, [query, cityId, personId, partyId, adminBodyType, adminBodyId, tier, topicIds, dateFrom, dateTo, page, derivedKeys, literalQuery, applyDerivedFilters, toast]);
+    }, [query, cityId, authorityType, personId, partyId, adminBodyType, adminBodyId, tier, topicIds, dateFrom, dateTo, page, derivedKeys, literalQuery, applyDerivedFilters, toast]);
 
     // Search when URL parameters change
     useEffect(() => {

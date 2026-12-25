@@ -3,17 +3,19 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { Loader2, MapPin, Search, X } from "lucide-react";
 import { useLocationSearch, type LocationSearchError } from "@/components/onboarding/selectors/useLocationSearch";
+import type { AuthorityType } from "@prisma/client";
 import type { CityWithGeometry } from "@/lib/db/cities";
 import type { PlaceSuggestion } from "@/lib/google-maps";
 import type { Location } from "@/lib/types/onboarding";
 import { cn } from "@/lib/utils";
+import { toAuthorityEl } from "@/lib/utils/authority";
 
 const LABEL = 'Βρείτε τον δρόμο σας';
 
-function errorText(error: LocationSearchError): string {
+function errorText(error: LocationSearchError, authorityType: AuthorityType): string {
     switch (error.kind) {
         case 'noResults':
-            return `Δεν βρέθηκε διεύθυνση για «${error.query}» στον δήμο.`;
+            return `Δεν βρέθηκε διεύθυνση για «${error.query}» ${toAuthorityEl(authorityType)}.`;
         case 'detailsUnavailable':
         case 'detailsError':
             return 'Δεν βρέθηκε το σημείο αυτής της διεύθυνσης. Διαλέξτε άλλη πρόταση.';
@@ -102,7 +104,7 @@ export default function AddressSearchBar({ city, address, onAddress, variant = '
                 ) : null}
             </div>
             {error && (
-                <p role="alert" className={cn("mt-2 text-[15px] text-red-700", !field && "rounded-2xl bg-white px-4 py-2.5 shadow-md")}>{errorText(error)}</p>
+                <p role="alert" className={cn("mt-2 text-[15px] text-red-700", !field && "rounded-2xl bg-white px-4 py-2.5 shadow-md")}>{errorText(error, city.authorityType)}</p>
             )}
             {suggestions.length > 0 && (
                 <ul id={listId} role="listbox" aria-label="Διευθύνσεις" className={cn("absolute inset-x-0 top-14 z-30 max-h-72 overflow-auto rounded-2xl bg-white py-1 shadow-lg", field && "border border-stone-200")}>

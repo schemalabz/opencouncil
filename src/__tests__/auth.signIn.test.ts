@@ -3,7 +3,7 @@ jest.mock('next-auth', () => ({ __esModule: true, default: () => ({ handlers: {}
 jest.mock('@auth/prisma-adapter', () => ({ PrismaAdapter: () => ({}) }));
 jest.mock('@/lib/db/prisma', () => ({ __esModule: true, default: {} }));
 jest.mock('@/auth.config', () => ({ __esModule: true, default: {}, authProviders: () => [] }));
-jest.mock('@/lib/db/consultationComments', () => ({ pendingCommentQuote: jest.fn() }));
+jest.mock('@/lib/db/consultationComments', () => ({ pendingCommentForEmail: jest.fn() }));
 jest.mock('@/lib/auth/sessionMirror', () => ({ usesSecureCookies: () => false }));
 const mockClaim = jest.fn();
 jest.mock('@/lib/auth/magicLinkLimit', () => ({ claimMagicLinkSend: (...args: unknown[]) => mockClaim(...args) }));

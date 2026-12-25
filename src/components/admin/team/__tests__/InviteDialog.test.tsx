@@ -15,11 +15,12 @@ beforeAll(() => {
 
 const scopes: GrantScopes = {
     realms: ['greece', 'france'],
-    cities: [{ id: 'athens', name: 'Athens', realm: 'greece' }, { id: 'paris', name: 'Paris', realm: 'france' }],
+    cities: [{ id: 'athens', name: 'Athens', realm: 'greece', authorityType: 'municipality' }, { id: 'paris', name: 'Paris', realm: 'france', authorityType: 'municipality' }],
     bodies: [{ id: 'b1', name: 'Council', cityId: 'athens' }, { id: 'b2', name: 'Conseil', cityId: 'paris' }],
     parties: [{ id: 'p1', name: 'Greens', cityId: 'athens' }],
 };
-const athens = { id: 'athens', name: 'Athens' };
+const athens = { id: 'athens', name: 'Athens', authorityType: 'municipality' as const };
+const attica = { id: 'attica', name: 'Attica', realm: 'greece' as const, authorityType: 'region' as const };
 
 let fetchMock: jest.Mock;
 beforeEach(() => {
@@ -168,14 +169,24 @@ describe('InviteDialog', () => {
         expect(onInvited).not.toHaveBeenCalled();
     });
 
+    // A region is a city row. One list of the two kinds needs a label of the two kinds.
+    it('names the two kinds when the list of the admin page holds a region', () => {
+        render(<InviteDialog open onOpenChange={() => {}} scopes={{ ...scopes, cities: [...scopes.cities, attica] }} superadmin={false} onInvited={() => {}} />);
+
+        expect(screen.getByRole('radio', { name: 'cityKindAny' })).toBeInTheDocument();
+        expect(screen.queryByRole('radio', { name: 'scopeKind.city' })).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('dialog.city')).not.toBeInTheDocument();
+    });
+
     describe('on the Team tab of a city', () => {
-        const cityScopes: GrantScopes = { realms: [], cities: [{ id: 'athens', name: 'Athens', realm: 'greece' }], bodies: scopes.bodies.slice(0, 1), parties: scopes.parties };
+        const cityScopes: GrantScopes = { realms: [], cities: [{ id: 'athens', name: 'Athens', realm: 'greece', authorityType: 'municipality' }], bodies: scopes.bodies.slice(0, 1), parties: scopes.parties };
 
         it('names the city instead of a picker, and invites on the whole of it', async () => {
             render(<InviteDialog open onOpenChange={() => {}} scopes={cityScopes} superadmin={false} city={athens} onInvited={() => {}} />);
 
             expect(screen.queryByLabelText('dialog.city')).not.toBeInTheDocument();
-            expect(screen.getByText('dialog.wholeCity')).toBeInTheDocument();
+            expect(screen.getByText('dialog.wholeCity.municipality')).toBeInTheDocument();
+            expect(screen.getByRole('radio', { name: 'cityKind.municipality' })).toBeInTheDocument();
             await userEvent.type(screen.getByLabelText('dialog.email'), 'one@example.com');
             await pickRole('highlights');
             await submit();
@@ -197,14 +208,24 @@ describe('InviteDialog', () => {
             expect(postedBody().scope).toEqual({ administrativeBodyId: 'b1' });
         });
 
+        // A region is a city row. The dialog must not call it a municipality.
+        it('names a region as a region', () => {
+            const regionScopes: GrantScopes = { realms: [], cities: [attica], bodies: [{ id: 'b9', name: 'Regional Council', cityId: 'attica' }], parties: [] };
+            render(<InviteDialog open onOpenChange={() => {}} scopes={regionScopes} superadmin={false} city={attica} onInvited={() => {}} />);
+
+            expect(screen.getByRole('radio', { name: 'cityKind.region' })).toBeInTheDocument();
+            expect(screen.getByText('dialog.wholeCity.region')).toBeInTheDocument();
+            expect(screen.queryByText(/municipality/)).not.toBeInTheDocument();
+        });
+
         // A body admin holds no city: one kind, so no kind to choose.
         it('goes straight to the body picker for a body admin', () => {
             const bodyScopes: GrantScopes = { realms: [], cities: [], bodies: scopes.bodies.slice(0, 1), parties: [] };
             render(<InviteDialog open onOpenChange={() => {}} scopes={bodyScopes} superadmin={false} city={athens} onInvited={() => {}} />);
 
-            expect(screen.queryByRole('radio', { name: /^scopeKind\./ })).not.toBeInTheDocument();
+            expect(screen.queryByRole('radio', { name: /^(scopeKind|cityKind)\./ })).not.toBeInTheDocument();
             expect(screen.getByLabelText('dialog.body')).toBeInTheDocument();
-            expect(screen.queryByText('dialog.wholeCity')).not.toBeInTheDocument();
+            expect(screen.queryByText(/^dialog\.wholeCity/)).not.toBeInTheDocument();
         });
 
         it('picks the only body, so a body admin chooses a role and sends', async () => {

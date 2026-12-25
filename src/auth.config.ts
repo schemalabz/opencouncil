@@ -1,7 +1,7 @@
 import Resend from "next-auth/providers/resend"
 import Google, { type GoogleProfile } from "next-auth/providers/google"
 import type { NextAuthConfig } from "next-auth"
-import { AuthEmail, authEmailCopy, authEmailPurpose } from "./lib/email/templates/AuthEmail"
+import { AuthEmail, authEmailCopy, authEmailPurpose, type PendingCommentForEmail } from "./lib/email/templates/AuthEmail"
 import { renderReactEmailToHtml } from "./lib/email/render"
 import { env } from "./env.mjs"
 import { isTestUserEmail } from "./lib/dev/test-users"
@@ -19,12 +19,15 @@ const isDev = process.env.NODE_ENV === 'development'
 // APP_PORT is set by flake.nix when running multiple instances
 const port = process.env.APP_PORT || '3000'
 
+/** Finds the pending comment that a confirmation link publishes, for the account that the email goes to. */
+type PendingCommentLookup = (magicLinkUrl: string, email: string) => Promise<PendingCommentForEmail | null>
+
 /**
- * The magic-link provider. `quoteFor` adds the comment a confirmation link publishes to its email,
- * so the reader sees what they confirm; it reads the database, so only src/auth.ts (Node) passes it,
- * never the proxy.
+ * The magic-link provider. `pendingCommentFor` adds the comment a confirmation link publishes to its
+ * email, so the reader sees what they confirm, and tells the email which kind of authority gets the
+ * comment; it reads the database, so only src/auth.ts (Node) passes it, never the proxy.
  */
-export function resendProvider(quoteFor?: (magicLinkUrl: string, email: string) => Promise<string | null>) {
+export function resendProvider(pendingCommentFor?: PendingCommentLookup) {
     return Resend({
         from: emailFrom('auth'),
         apiKey: env.RESEND_API_KEY,
@@ -39,17 +42,20 @@ export function resendProvider(quoteFor?: (magicLinkUrl: string, email: string) 
             const locale = localeForRequest(request)
             // A link that publishes a comment the reader wrote while signed out asks for a confirmation.
             const purpose = authEmailPurpose(url)
-            const copy = authEmailCopy(locale, purpose)
-            let quote: string | null = null
-            if (purpose === 'confirmComment' && quoteFor) {
+            let pendingComment: PendingCommentForEmail | null = null
+            if (purpose === 'confirmComment' && pendingCommentFor) {
                 try {
-                    quote = await quoteFor(url, to)
+                    pendingComment = await pendingCommentFor(url, to)
                 } catch (error) {
                     // The link still works without the quote.
                     console.error('[Auth] Could not quote the pending comment:', error)
                 }
             }
-            const html = await renderReactEmailToHtml(AuthEmail({ url: signInUrl, locale, purpose, quote }))
+            const quote = pendingComment?.quote ?? null
+            // With no pending comment, the email keeps the text of a municipality.
+            const authorityType = pendingComment?.authorityType
+            const copy = authEmailCopy(locale, purpose, authorityType)
+            const html = await renderReactEmailToHtml(AuthEmail({ url: signInUrl, locale, purpose, quote, authorityType }))
 
             // Redirect test user emails to DEV_EMAIL_OVERRIDE if set
             // This allows testing different admin roles with a single real inbox
@@ -82,10 +88,10 @@ export function resendProvider(quoteFor?: (magicLinkUrl: string, email: string) 
     })
 }
 
-/** Every sign-in provider; `quoteFor` goes to the magic-link provider (resendProvider). */
-export function authProviders(quoteFor?: (magicLinkUrl: string, email: string) => Promise<string | null>) {
+/** Every sign-in provider; `pendingCommentFor` goes to the magic-link provider (resendProvider). */
+export function authProviders(pendingCommentFor?: PendingCommentLookup) {
     return [
-        resendProvider(quoteFor),
+        resendProvider(pendingCommentFor),
         // Without a client the provider is absent, so the sign-in page hides the
         // button (googleSignInAvailable) and Auth.js never advertises it.
         ...(googleSignInConfigured() ? [Google({

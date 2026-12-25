@@ -16,7 +16,7 @@
     "addCity": "Ajouter une commune",
     "editCity": {
       "municipality": "Modifier la commune",
-      "region": "Modifier la commune"
+      "region": "Modifier la région"
     },
     "searchPlaceholder": "Rechercher des communes...",
     "noCities": "Aucune commune trouvée",
@@ -293,7 +293,7 @@
       "factsDeclared": "La décision indique la séance du {date}.",
       "warnOtherSession": "La décision indique la séance du {date}, pas celle-ci. Vérifiez le document avant de le lier.",
       "warnUnread": "Nous n'avons pas pu lire dans le document quelle séance l'a émis.",
-      "warnOtherOrganization": "La décision appartient à l'organisme « {label} », pas à la commune.",
+      "warnOtherOrganization": "La décision appartient à un autre organisme : « {label} ».",
       "proposalReasoning": "Pourquoi elle a été proposée ({confidence} %) :"
     },
     "table": {
@@ -477,7 +477,7 @@
       "malformed": "avec une unité mal configurée : {error}",
       "noOrg": {
         "municipality": "Cette municipalité n'a pas d'ID d'organisation Diavgeia — l'interrogation est impossible",
-        "region": "Cette municipalité n'a pas d'ID d'organisation Diavgeia — l'interrogation est impossible"
+        "region": "Cette région n'a pas d'ID d'organisation Diavgeia — l'interrogation est impossible"
       },
       "org": "dans l'organisation {org}",
       "orgWide": "sans unité configurée",
@@ -556,22 +556,22 @@
     "presencePresentList": "Présents ({n})",
     "presenceMayor": {
       "municipality": "Maire :",
-      "region": "Maire :"
+      "region": "Gouverneur régional :"
     },
     "presencePresident": "Président :",
     "presenceAbsentMark": "{gender, select, female {absente} other {absent}}",
     "presenceMayorSuffix": {
       "municipality": "(maire)",
-      "region": "(maire)"
+      "region": "(gouverneur régional)"
     },
     "presenceSubstituteMark": "membre suppléant",
     "presenceChairInAbsence": {
       "municipality": "en l'absence {gender, select, female {de la présidente} other {du président}}{mayor, select, yes {, maire} other {}}, {name}",
-      "region": "en l'absence {gender, select, female {de la présidente} other {du président}}{mayor, select, yes {, maire} other {}}, {name}"
+      "region": "en l'absence {gender, select, female {de la présidente} other {du président}}{mayor, select, yes {, {gender, select, female {gouverneure régionale} other {gouverneur régional}}} other {}}, {name}"
     },
     "presenceChairMark": {
       "municipality": "{gender, select, female {présidente} other {président}}{mayor, select, yes {, maire} other {}}",
-      "region": "{gender, select, female {présidente} other {président}}{mayor, select, yes {, maire} other {}}"
+      "region": "{gender, select, female {présidente} other {président}}{mayor, select, yes {, {gender, select, female {gouverneure régionale} other {gouverneur régional}}} other {}}"
     },
     "presenceMembersHeadline": "{present} membres présents",
     "presenceMembersAbsentInline": "Membres absents ({n}) :",
@@ -614,7 +614,7 @@
         "NO_ROLL_CALL": "{reason, select, noMajority {Les décisions qui indiquent des présences au début ne concordent pas, et aucune version ne figure dans plus de la moitié d’entre elles. Sans présences au début, le calcul ne peut pas établir qui était présent à chaque sujet. Rien n’est enregistré et les lignes enregistrées restent telles quelles.} other {Aucune décision et aucune autre source ne donne les présences au début. Sans elles, le calcul ne peut pas établir qui était présent à chaque sujet. Rien n’est enregistré et les lignes enregistrées restent telles quelles.}}",
         "PRESENCE_UNKNOWN": "{reason, select, assumedOpening {Les règles de l’organe ne disent pas ce que signifient les ΠΑΡΟΝΤΕΣ en tête de la décision : les membres présents au début, ou les membres présents jusqu’à la fin. Le calcul les traite comme les présences au début. La différence ne compte que pour les membres arrivés plus tard, et cette séance indique au moins une arrivée. Confirmez les règles de lecture de l’organe.} other {Le calcul n’a pas pu établir qui était présent à ce sujet.}}",
         "CONVENTIONS_UNCONFIRMED": "Un programme a établi les règles de lecture de l’organe à partir d’un échantillon de décisions. Aucune personne ne les a confirmées.",
-        "UNMATCHED_NAME": "Le nom « {name} » ne correspond à aucune des personnes de la commune.",
+        "UNMATCHED_NAME": "Le nom « {name} » ne correspond à aucune personne enregistrée.",
         "UNPLACEABLE_ANCHOR": "{reason, select, rangeNotInMeeting {L’absence aux votes des décisions {detail} n’est placée à aucun sujet, ni comme départ ni comme arrivée : aucun sujet de cette séance n’a une décision dont le numéro est dans cet intervalle. Les décisions ne sont peut-être pas encore liées aux sujets.} rangeNoDecisionNumbers {L’absence aux votes des décisions {detail} n’est placée à aucun sujet, ni comme départ ni comme arrivée : aucun sujet de cette séance n’a de numéro de décision.} rangeNumberNoDigits {L’absence aux votes des décisions « {detail} » n’est placée à aucun sujet, ni comme départ ni comme arrivée : un numéro de décision de l’intervalle ne contient aucun chiffre.} other {Le calcul n’a pas pu établir à quel sujet a eu lieu {kind, select, ARRIVAL {l’arrivée} other {le départ}} : {reason, select, noAgendaItem {la décision ne donne pas de numéro de point} noSuchAgendaItem {aucun sujet n’a le numéro {detail}} noSuchSubject {le sujet « {detail} » ne fait plus partie de l’ordre de la séance} decisionNumberNoDigits {le numéro de décision « {detail} » ne contient aucun chiffre} noDecisionNumbers {aucun sujet de cette séance n’a de numéro de décision} decisionNumberBeyond {aucun numéro de décision d’un sujet n’atteint {detail}} other {la décision ne dit pas à quel sujet}}.}}",
         "IMPLIED_CHANGE": "Le membre {status, select, PRESENT {signe la décision} other {ne signe pas la décision}}, mais {status, select, PRESENT {aucune arrivée n’est indiquée} other {aucun départ n’est indiqué}} à ce sujet. Les membres signataires fixent qui est présent, donc le membre compte comme {status, select, PRESENT {présent} other {absent}} à partir de ce sujet.",
         "TALLY_MISMATCH": "Le décompte de la décision diffère des votes calculés ({diffs}).",
@@ -1144,7 +1144,7 @@
     "send": "Envoyer",
     "sendAgain": "Envoyer à nouveau",
     "sending": "Envoi…",
-    "sent": "{name} : envoyé à la municipalité",
+    "sent": "{name} : envoyé aux destinataires de l'organe",
     "title": "Envoyer : {name}",
     "description": "Le document (DOCX) part par e-mail aux destinataires des paramètres d'envoi des documents de l'organe.",
     "loadFailed": "Le chargement de l'envoi a échoué",

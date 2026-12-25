@@ -5,13 +5,14 @@
  * city's realm; the runtime-agnostic primitives live in `discord-core.ts`.
  */
 
-import type { DocumentKind, DocumentSendTrigger, GrantRole, Realm } from '@prisma/client';
+import type { AuthorityType, DocumentKind, DocumentSendTrigger, GrantRole, Realm } from '@prisma/client';
 import { env } from '@/env.mjs';
 import { formatDate, formatDateTime, formatWeekday } from '@/lib/formatters/time';
 import { formatDurationMs } from '@/lib/formatters/time';
 import { getCityRealm } from '@/lib/db/cityRealm';
 import { hasGoogleAccount } from '@/lib/db/accounts';
 import { realmBaseUrl } from '@/lib/utils/realmBaseUrl';
+import { isRegion } from '@/lib/utils/authority';
 import { linesToFieldValues, sendAdminAlert, truncateField } from '@/lib/discord-core';
 import type { ReviewerInfo } from '@/lib/db/reviews';
 import type { PollDecisionsMeetingResult } from '@/lib/tasks/pollDecisions';
@@ -280,16 +281,17 @@ export async function sendAccountDeletedAdminAlert(data: {
 export async function sendPetitionReceivedAdminAlert(data: {
     cityId: string;
     cityName: string;
+    authorityType: AuthorityType;
     isResident: boolean;
     isCitizen: boolean;
 }): Promise<void> {
     await sendAdminAlert({
         title: `📝 New Petition Received - ${data.cityId}`,
-        description: `A petition has been submitted for a municipality.`,
+        description: `A petition has been submitted for a ${data.authorityType}.`,
         color: 0xf39c12, // Orange
         fields: [
             {
-                name: 'Municipality',
+                name: isRegion(data) ? 'Region' : 'Municipality',
                 value: data.cityName,
                 inline: true,
             },

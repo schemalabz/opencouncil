@@ -396,7 +396,7 @@ describe('update_city realm guard', () => {
         { cityId: 'missing', geojson: '{}' },
     ])('refuses an unknown city before either write (%j)', async args => {
         asSuperadmin();
-        (requireRealmCity as jest.Mock).mockRejectedValueOnce(new NotFoundError('Unknown municipality'));
+        (requireRealmCity as jest.Mock).mockRejectedValueOnce(new NotFoundError('Unknown city'));
         await expect(mcpUpdateCity(SUPERADMIN_TOKEN, args)).rejects.toThrow(NotFoundError);
         expect(applyCityUpdateDirect).not.toHaveBeenCalled();
         expect(revalidateAfterResponse).not.toHaveBeenCalled();
@@ -812,7 +812,7 @@ describe('administrative body tools', () => {
 
     it('refuses an unknown city before it writes', async () => {
         asSuperadmin();
-        (requireRealmCity as jest.Mock).mockRejectedValueOnce(new NotFoundError('Unknown municipality: nowhere. See list_cities.'));
+        (requireRealmCity as jest.Mock).mockRejectedValueOnce(new NotFoundError('Unknown city: nowhere. See list_cities.'));
         await expect(mcpCreateAdministrativeBody(SUPERADMIN_TOKEN, { cityId: 'nowhere', name: 'Επιτροπή', name_en: 'Committee', type: 'committee' }))
             .rejects.toThrow(NotFoundError);
         expect(createAdministrativeBodyDirect).not.toHaveBeenCalled();

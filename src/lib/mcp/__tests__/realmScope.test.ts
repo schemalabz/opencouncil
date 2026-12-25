@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 
 it('refuses a city of another realm to its own city admin on this connection', async () => {
-    await expect(onGr(false, () => requireRealmCity('krakow'))).rejects.toThrow('Unknown municipality: krakow.');
+    await expect(onGr(false, () => requireRealmCity('krakow'))).rejects.toThrow('Unknown city: krakow.');
 });
 
 it('lets a superadmin reach it, with links on its own realm\'s domain', async () => {
