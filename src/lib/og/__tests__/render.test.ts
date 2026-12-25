@@ -11,12 +11,23 @@ jest.mock('next/og', () => ({
         arrayBuffer() { return mockRead(); }
     },
 }));
+jest.mock('@/lib/og/serverAssets', () => ({ OG_FONTS: [] }));
+jest.mock('@/lib/og/subjectImage', () => ({
+    SUBJECT_OG_SIZE: { width: 1200, height: 630 },
+    subjectOgElement: jest.fn(async () => ({ element: null, settled: true })),
+}));
 
+import SubjectOgImage from '@/app/[locale]/(city)/[cityId]/(meetings)/[meetingId]/subjects/[subjectId]/opengraph-image';
 import { getOgConcurrencyStats, tryAcquireOgSlot } from '../concurrency';
 import { ogCacheControl, renderImage } from '../render';
 
+const subjectImage = () => SubjectOgImage({
+    params: Promise.resolve({ locale: 'el', cityId: 'chania', meetingId: 'm1', subjectId: 's1' }),
+});
+
 describe.each([
     ['renderImage', () => renderImage(createElement('div'), { headers: { 'Cache-Control': ogCacheControl(true) } })],
+    ['the subject image', subjectImage],
 ])('%s', (_name, render) => {
     let logged: jest.SpyInstance;
 
