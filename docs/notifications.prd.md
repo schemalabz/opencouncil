@@ -299,6 +299,19 @@ A subject page also links to step 2, with `&subject={subjectId}` ([issue #280](h
 
 The completion screen shows the real first message (`notis_intro`) and says when it arrives. The Notis poller sends it on its next tick; the main app sends a welcome email only.
 
+##### The region of a municipality (#994)
+
+A region is a `City` row with `authorityType = region`. It has its own signup page and its own `NotificationPreference` rows, and a meeting of a region matches its readers with the rules of a municipality. No rule is special for a region.
+
+`City.regionId` links a municipality to its region. Only a municipality has one, and the target is a region of the same realm (`src/lib/db/cityRegion.ts` checks both on each write; a `CHECK` constraint holds the first rule in the database). The city form and the `update_city` MCP tool set the link.
+
+A preference for a municipality gives nothing from its region. The reader asks for the region:
+
+- **At signup**: the last step of the signup of a municipality shows one checkbox, not ticked, when the municipality has a region that supports notifications and the reader does not follow it. The draft carries the answer as `alsoRegion`. `saveNotificationPreferences()` does not trust the client for the region: it finds the region of the municipality and checks `supportsNotifications` again. In the same transaction it makes a second preference for the region, with copies of the places and the same topics, and with no bodies. A preference that the reader has for the region does not change. One welcome email names the municipality and the region.
+- **In the profile**: the row of a municipality shows a button for its region under the same conditions. `POST /api/user/notification-preferences/{id}/region` makes the preference with the places and the topics of the row.
+
+A reader who subscribed before this change has no preference for a region, so they get nothing from one.
+
 `/notifications` lists the municipalities that support notifications, with a search. A tap lands on step 2 of that municipality's signup. A search hit that Notis does not serve yet is offered the petition. A signed-in reader sees which municipalities they are already in, and the row offers to change their preferences instead of joining.
 
 #### The card on a subject page
@@ -324,7 +337,7 @@ There is no card when the meeting sends no updates (`bodyOffersUpdates`), when t
 
 `src/components/profile/NotificationPreferencesSection.tsx`:
 - **Νότης switch**: one switch for the WhatsApp channel of the whole account (`NotisSwitch.tsx`). It shows the subscription status from the Notis API and falls back to `User.notifyByPhone` only while enrollment is pending. Both flips ask Notis first; the request follows a confirmed answer. A flip Notis does not confirm changes nothing and offers a retry, so a refused number never leaves the request on, and an outage never leaves the request off against a subscription Notis still serves. Notis unreachable freezes the switch on its last known state.
-- **Per-city rows**: topics and locations, an email checkbox (`notifyByEmail`), edit (step 2 of the signup), delete.
+- **Per-city rows**: topics and locations, an email checkbox (`notifyByEmail`), edit (step 2 of the signup), delete. The row of a municipality also offers its region, see [The region of a municipality](#the-region-of-a-municipality-994).
 - **History**: past notifications with their delivery statuses.
 
 #### Phone verification
@@ -381,6 +394,8 @@ export function NotificationEmailTemplate({notification, subjects, unsubscribeUr
 
 #### WhatsApp Templates:
 The Notis service owns every WhatsApp template. [`services/notis/README.md`](../services/notis/README.md) lists the shells, their variables and the `BIRD_WHATSAPP_TEMPLATE_*` variables that hold their Bird project ids.
+
+Two shells name «τον δήμο σου», which is wrong for a reader who follows a region: `notis_intro` and `demos_update_news`. Each has a successor that names no kind of authority (`notis_intro_v2`, `notis_update_news`). Notis sends a successor from the moment its Bird project id is set, and the old shell until then. A region gets `supportsNotifications` only after both ids are set.
 
 ### 10. Error Handling & Monitoring
 

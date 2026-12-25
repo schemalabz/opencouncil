@@ -94,6 +94,9 @@ const citySettingFields = {
     diavgeiaUid: diavgeiaUidValue.meta({ description: 'Greece: the uid of the municipality or the region on Diavgeia, digits only, '
         + 'e.g. "6314" for ΔΗΜΟΣ ΧΑΛΑΝΔΡΙΟΥ. Decision polling needs it. Take the organization of category MUNICIPALITY '
         + 'or REGION, not an old entry of category LOCAL_AUTHORITY with the same name' }),
+    regionId: cityIdSchema.meta({ description: 'For a municipality only: the id of the region that it is part of, '
+        + 'e.g. "attica". The id must be a city of kind region in the same realm. A reader who signs up for the '
+        + 'notifications of the municipality is offered the notifications of this region too' }),
 } satisfies Record<CitySettingsKey, z.ZodType>;
 
 export const updateCityToolInput = z.object({
@@ -104,6 +107,7 @@ export const updateCityToolInput = z.object({
         + 'polygonal features are combined and non-polygonal features ignored. Replaces the existing boundary. Send separately from status.' }),
     ...z.object(citySettingFields).partial().shape,
     diavgeiaUid: clearable(citySettingFields.diavgeiaUid).optional(),
+    regionId: clearable(citySettingFields.regionId).optional(),
 } satisfies Record<'cityId' | 'status' | 'geojson' | CitySettingsKey, z.ZodType>).strict().superRefine(({ cityId, ...changes }, ctx) => {
     if (Object.values(changes).every(value => value === undefined)) {
         ctx.addIssue({ code: 'custom', message: 'Supply geojson, status: "demo" or a setting to change.' });

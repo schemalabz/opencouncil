@@ -266,6 +266,21 @@ describe("enrollment", () => {
     expect(intro).toMatchObject({ status: "sent", template: "notis_intro", proactive: true });
   });
 
+  it("opens the thread with notis_intro_v2 from the moment its project id is set (#994)", async () => {
+    const db = makeFakeDb({ settings: [{ key: PROACTIVE_PAUSED_KEY, value: false }] });
+    const bird = new FakeBird();
+    bird.unaddressable.clear();
+    const main = makeFakeMain({ targets: [target("user9", "athens", { phone: "306999999999" })] });
+
+    const result = await runPollerTick({ db, main, bird, alert: async () => {}, now });
+
+    expect(result.introsSent).toBe(1);
+    expect(bird.created[0].template).toBe("notis_intro_v2");
+    expect(bird.created[0].text).toContain("για τις συνεδριάσεις που παρακολουθείς");
+    // The row names the shell that went out, so a retry sends the same one.
+    expect(db.store.messages[0]).toMatchObject({ template: "notis_intro_v2" });
+  });
+
   it("enrolls every waiting reader in one tick, each with the signup intro", async () => {
     const db = makeFakeDb({ settings: [{ key: PROACTIVE_PAUSED_KEY, value: false }] });
     const bird = new FakeBird();
@@ -1019,7 +1034,7 @@ describe("meeting events", () => {
     });
 
     expect(editorialOk).toHaveBeenCalledTimes(1);
-    expect(editorialOk).toHaveBeenCalledWith("athens", "m1", "summary");
+    expect(editorialOk).toHaveBeenCalledWith("athens", "m1", "summary", "municipality");
     expect(result.eventsProcessed).toBe(1);
     expect(result.wakesEnqueued).toBe(1);
     expect(result.editorialCostUsd).toBeCloseTo(0.07);

@@ -5,6 +5,7 @@ const mockGetCity = jest.fn();
 const mockGetBodies = jest.fn();
 const mockGetSignupPreference = jest.fn();
 const mockGetRequestedSubject = jest.fn();
+const mockGetNotificationRegionOf = jest.fn();
 
 jest.mock('next/navigation', () => ({ redirect: (path: string) => mockRedirect(path), notFound: () => mockNotFound() }));
 jest.mock('next/headers', () => ({ headers: jest.fn().mockResolvedValue(new Headers()) }));
@@ -15,6 +16,7 @@ jest.mock('@/lib/auth/googleSignIn', () => ({ googleSignInAvailable: () => false
 jest.mock('@/lib/cache', () => ({ getCityCached: (...a: unknown[]) => mockGetCity(...a), getAdministrativeBodiesWithPublicMeetingsCached: (...a: unknown[]) => mockGetBodies(...a) }));
 jest.mock('@/lib/db/cities', () => ({ getCity: (...a: unknown[]) => mockGetCity(...a) }));
 jest.mock('@/lib/db/signup', () => ({ getSignupPreference: (...a: unknown[]) => mockGetSignupPreference(...a) }));
+jest.mock('@/lib/db/cityRegion', () => ({ getNotificationRegionOf: (...a: unknown[]) => mockGetNotificationRegionOf(...a) }));
 jest.mock('@/lib/db/subjectInterest', () => ({ getRequestedSubject: (...a: unknown[]) => mockGetRequestedSubject(...a) }));
 jest.mock('@/lib/db/topics', () => ({ getTopics: jest.fn().mockResolvedValue([]) }));
 jest.mock('@/lib/realm.server', () => ({ getRealm: jest.fn().mockResolvedValue('greece') }));
@@ -26,7 +28,7 @@ import NotificationSignupPage from '../page';
 
 const body = (id: string, type: 'youthCouncil' | 'council', notificationBehavior: 'NOTIFICATIONS_AUTO' | 'NOTIFICATIONS_DISABLED') =>
     ({ id, name: id, name_en: id, type, tier: type === 'youthCouncil' ? 'secondary' as const : 'primary' as const, cityId: 'chania', sendsUpdates: notificationBehavior !== 'NOTIFICATIONS_DISABLED' });
-type SignupProps = { scope: string; secondaryBodies: { id: string }[]; requestedSubject: { id: string } | null };
+type SignupProps = { scope: string; secondaryBodies: { id: string }[]; requestedSubject: { id: string } | null; region: { id: string } | null };
 /** The page returns the signup element; its props are what the page decided. */
 const render = async (searchParams: { subject?: string } = {}) =>
     (await NotificationSignupPage({ params: Promise.resolve({ cityId: 'chania' }), searchParams: Promise.resolve(searchParams) })).props as SignupProps;
@@ -34,6 +36,7 @@ const render = async (searchParams: { subject?: string } = {}) =>
 beforeEach(() => {
     jest.clearAllMocks();
     mockGetSignupPreference.mockResolvedValue(null);
+    mockGetNotificationRegionOf.mockResolvedValue(null);
 });
 
 /**
@@ -122,5 +125,49 @@ describe('the signup page and the subject that linked to it (#280)', () => {
 
         expect((await render({ subject: 's1' })).requestedSubject).toBeNull();
         expect(mockGetRequestedSubject).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * The offer of the region (#994). The page gives the region to the signup
+ * only when a reader can add it: the municipality supports notifications, it
+ * has a region that readers can follow, and this reader does not follow it yet.
+ */
+describe('the signup page and the region it offers', () => {
+    const region = { id: 'crete', name: 'Κρήτη', name_en: 'Crete', name_municipality: 'Περιφέρεια Κρήτης', name_municipality_en: 'Region of Crete' };
+
+    it('offers the region of a municipality that supports notifications', async () => {
+        mockGetCity.mockResolvedValue({ id: 'chania', supportsNotifications: true });
+        mockGetBodies.mockResolvedValue([]);
+        mockGetNotificationRegionOf.mockResolvedValue(region);
+
+        expect((await render()).region).toEqual(region);
+        expect(mockGetNotificationRegionOf).toHaveBeenCalledWith('chania');
+    });
+
+    it('offers no region when the municipality has none that readers can follow', async () => {
+        mockGetCity.mockResolvedValue({ id: 'chania', supportsNotifications: true });
+        mockGetBodies.mockResolvedValue([]);
+
+        expect((await render()).region).toBeNull();
+    });
+
+    it('offers no region to a reader who follows it already', async () => {
+        mockGetCity.mockResolvedValue({ id: 'chania', supportsNotifications: true });
+        mockGetBodies.mockResolvedValue([]);
+        mockGetNotificationRegionOf.mockResolvedValue(region);
+        mockGetSignupPreference.mockImplementation(async (_userId: string, cityId: string) =>
+            cityId === 'crete' ? { locations: [], topics: [], bodies: [], notifyByEmail: false } : null);
+
+        expect((await render()).region).toBeNull();
+    });
+
+    it('offers no region in a signup for bodies alone, which has no places and no topics to copy', async () => {
+        mockGetCity.mockResolvedValue({ id: 'chania', supportsNotifications: false });
+        mockGetBodies.mockResolvedValue([body('youth2', 'youthCouncil', 'NOTIFICATIONS_AUTO')]);
+        mockGetNotificationRegionOf.mockResolvedValue(region);
+
+        expect((await render()).region).toBeNull();
+        expect(mockGetNotificationRegionOf).not.toHaveBeenCalled();
     });
 });

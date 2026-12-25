@@ -39,6 +39,13 @@ model City {
   language CityLanguage @default(el)
   realm  Realm      @default(greece)
   population Int?     // Used to determine platform pricing tier
+  /// The region (a City with `authorityType = region`) that a municipality is
+  /// part of. Only a municipality has one. The check constraint
+  /// `City_regionId_municipality_only` holds that rule; the write path
+  /// (src/lib/db/cityRegion.ts) checks that the target is a region.
+  regionId String?
+  region   City?  @relation("CityRegion", fields: [regionId], references: [id], onDelete: SetNull)
+  municipalities City[] @relation("CityRegion")
 
   parties        Party[]
   persons        Person[]
@@ -62,6 +69,7 @@ model City {
 
   @@index([status])
   @@index([realm])
+  @@index([regionId])
 }
 
 enum AuthorityType {

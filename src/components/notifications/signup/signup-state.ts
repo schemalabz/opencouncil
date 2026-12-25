@@ -42,6 +42,11 @@ export interface SignupState {
     bodies: PublicAdministrativeBody[];
     /** The subject whose topic and place are already among the choices (withSubject). A kept draft carries it. */
     subjectId?: string;
+    /**
+     * The reader ticked the offer of the region of the municipality (#994).
+     * Off by default: the region is a second subscription, with its own messages.
+     */
+    alsoRegion: boolean;
     phoneChannel: boolean;
     emailChannel: boolean;
     phone: string;
@@ -169,6 +174,7 @@ export function initialSignupState(input: {
             existing?.bodies.length ? existing.bodies : input.preselectedBodies ?? existing?.bodies ?? [],
             input.requestedBody,
         ),
+        alsoRegion: false,
         // Notis has not been asked yet; the answer replaces this before the
         // card shows. Email starts off, as the design proposes it.
         phoneChannel: phoneChannelDefault(null, account),
@@ -243,6 +249,8 @@ export interface SignupSubmission {
     topicIds: string[];
     /** The secondary bodies the reader follows, always sent: an unticked body leaves. */
     bodyIds: string[];
+    /** Sent only when ticked. It names no region: the server finds the region of the municipality. */
+    alsoRegion?: true;
     notifyByPhone?: boolean;
     notifyByEmail: boolean;
     phone?: string;
@@ -255,13 +263,15 @@ export interface SignupSubmission {
  * the account keeps whatever number it has; a signed-in reader's name and
  * email are the account's, never the form's. A locked card sends no consent
  * either: the save leaves `User.notifyByPhone` alone rather than write a
- * value the signup could not read.
+ * value the signup could not read. The tick of the region goes only when the
+ * page offers a region (`regionOffered`), so a kept draft from a page that
+ * offered one never asks for a region the reader cannot see.
  */
 export function buildSubmission(
     state: SignupState,
     cityId: string,
     signedIn: boolean,
-    opts: { phoneChannelLocked?: boolean; returnTo?: string } = {},
+    opts: { phoneChannelLocked?: boolean; returnTo?: string; regionOffered?: boolean } = {},
 ): SignupSubmission {
     return {
         cityId,
@@ -269,6 +279,7 @@ export function buildSubmission(
         locations: state.locations.map(({ text, coordinates }) => ({ text, coordinates })),
         topicIds: state.topics.map((topic) => topic.id),
         bodyIds: state.bodies.map((body) => body.id),
+        ...(opts.regionOffered && state.alsoRegion ? { alsoRegion: true as const } : {}),
         ...(opts.phoneChannelLocked ? {} : { notifyByPhone: state.phoneChannel }),
         notifyByEmail: state.emailChannel,
         ...(state.phoneChannel && state.phone ? { phone: state.phone } : {}),

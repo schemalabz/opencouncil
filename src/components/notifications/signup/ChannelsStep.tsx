@@ -1,8 +1,8 @@
 'use client';
 
 import Image from 'next/image';
-import { Loader2, Mail } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { Landmark, Loader2, Mail } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { CheckboxCard } from '@/components/ui/checkbox-card';
 import { Label } from '@/components/ui/label';
@@ -11,6 +11,8 @@ import { AccountFields } from '@/components/signup/AccountFields';
 import { IssuesAlert, signInHrefFor } from '@/components/signup/IssuesAlert';
 import { StepHeading } from '@/components/signup/SignupChrome';
 import type { CityWithGeometry } from '@/lib/db/cities';
+import type { NotificationRegion } from '@/lib/db/cityRegion';
+import { getLocalizedMunicipalityName } from '@/lib/formatters/name';
 import { SignupCityCard } from './SignupCityCard';
 import type { SignupIssue } from '@/components/signup/signup-shared';
 import type { SignupState } from './signup-state';
@@ -23,9 +25,14 @@ import type { SignupState } from './signup-state';
  *
  * The card names the municipality here too: this is the step that saves, and
  * the picker can land a reader on step 2 without them ever passing step 1.
+ *
+ * A municipality with a region that readers can follow also offers that
+ * region here, behind a tick that starts off (#994): the region is a second
+ * subscription, with the same places and topics.
  */
 export function ChannelsStep({
     city,
+    region,
     pickerQuery,
     dirty,
     submitting,
@@ -42,6 +49,8 @@ export function ChannelsStep({
     onPhoneValidity,
 }: {
     city: CityWithGeometry;
+    /** The region on offer, or null when the page offers none. */
+    region: NotificationRegion | null;
     /** The search the picker row carried here, so «Αλλαγή» returns to that list. */
     pickerQuery: string;
     /** The reader has answered something that leaving would discard. */
@@ -69,6 +78,7 @@ export function ChannelsStep({
 }) {
     const t = useTranslations('notificationSignup');
     const ts = useTranslations('signup');
+    const locale = useLocale();
 
     return (
         <div>
@@ -135,6 +145,18 @@ export function ChannelsStep({
                     icon={<Mail className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />}
                 />
             </div>
+
+            {region && (
+                <div className="mt-5">
+                    <CheckboxCard
+                        checked={state.alsoRegion}
+                        onCheckedChange={(alsoRegion) => onChange({ alsoRegion })}
+                        label={t('regionOffer.label', { region: getLocalizedMunicipalityName(region, locale) })}
+                        description={t('regionOffer.description')}
+                        icon={<Landmark className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />}
+                    />
+                </div>
+            )}
 
             {!signedIn && (
                 <AccountFields

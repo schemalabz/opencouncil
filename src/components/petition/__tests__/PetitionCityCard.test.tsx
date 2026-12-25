@@ -76,7 +76,7 @@ describe('PetitionCityCard', () => {
 
         const prevented = !fireEvent.click(changeLink());
 
-        expect(confirmSpy).toHaveBeenCalledWith('leaveWarning');
+        expect(confirmSpy).toHaveBeenCalledWith('leaveWarning.municipality');
         expect(prevented).toBe(true);
         confirmSpy.mockRestore();
     });

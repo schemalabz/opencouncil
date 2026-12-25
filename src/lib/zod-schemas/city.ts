@@ -69,6 +69,7 @@ export function newCityData(city: NewCity): NewCityRow {
     wikipediaId: null,
     diavgeiaUid: null,
     population: null,
+    regionId: null,
     ...definedFields(city, NEW_CITY_KEYS),
   };
 }
@@ -126,6 +127,8 @@ const diavgeiaUidOrBlank = z.string().trim().regex(/^\d*$/, {
 export const baseCityFormSchema = z.object({
   ...baseCityFields,
   diavgeiaUid: diavgeiaUidOrBlank.optional(),
+  // The id of the region of a municipality. An empty value means no region.
+  regionId: z.string().optional(),
 });
 
 // Base schema for FormData (backend API routes) — transforms strings to booleans
@@ -135,6 +138,9 @@ export const baseCityFormDataSchema = z.object({
   supportsNotifications: stringBoolean,
   consultationsEnabled: stringBoolean,
   diavgeiaUid: blankToNull(diavgeiaUidOrBlank),
+  // The region of a municipality. The writer checks the target
+  // (assertRegionLinkAllowed), so the schema checks the shape only.
+  regionId: blankToNull(z.string().trim()),
   // Pasted boundary GeoJSON, still as text: routes parse it with
   // parseBoundaryInput (shared with the form) and write via PostGIS.
   // Absent/empty = leave the stored geometry unchanged.

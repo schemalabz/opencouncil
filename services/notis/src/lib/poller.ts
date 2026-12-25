@@ -17,10 +17,11 @@ import { seedProfileFromPreferences } from "@/agent/profileSeed";
 import {
   type EnrollmentOrigin,
   type TemplateName,
+  currentTemplate,
   introTemplateFor,
   renderTemplate,
 } from "@/agent/templates";
-import { EditorialBrief, WakeEvent } from "@/agent/types";
+import { AuthorityType, EditorialBrief, WakeEvent } from "@/agent/types";
 import { env } from "@/env.mjs";
 import { clampToActiveHours, isQuietHour } from "./active-hours";
 import { alert as sendAlert } from "./alert";
@@ -28,7 +29,7 @@ import { BirdLike, realBird } from "./bird";
 import { hasNotisDb, notisDb } from "./db";
 import { buildDeps } from "./deps";
 import { isHeldForMarketing } from "./enrollment";
-import { toCityPreferences, followedBodyIds } from "./fanout";
+import { authorityTypeOf, toCityPreferences, followedBodyIds } from "./fanout";
 import { hasMainDb, mainDb } from "./main-db";
 import { normalizePhone } from "./phone";
 import { deliverPendingMessage } from "./queue";
@@ -79,6 +80,7 @@ export interface PollerDeps {
     cityId: string,
     meetingId: string,
     phase: "agenda" | "summary",
+    authorityType: AuthorityType,
   ) => Promise<{ brief: EditorialBrief; costUsd: number }>;
 }
 
@@ -297,8 +299,19 @@ async function tick(
   const rng = overrides.rng ?? Math.random;
   const editorial =
     overrides.editorial ??
-    (async (cityId: string, meetingId: string, phase: "agenda" | "summary") => {
-      const { brief, costUsd } = await editorialPass(cityId, meetingId, buildDeps(), phase);
+    (async (
+      cityId: string,
+      meetingId: string,
+      phase: "agenda" | "summary",
+      authorityType: AuthorityType,
+    ) => {
+      const { brief, costUsd } = await editorialPass(
+        cityId,
+        meetingId,
+        buildDeps(),
+        phase,
+        authorityType,
+      );
       return { brief, costUsd };
     });
 
@@ -374,8 +387,9 @@ async function enrollNewTargets(
   if (byUser.size === 0) return;
 
   const origin: EnrollmentOrigin = "signup";
-  const template = introTemplateFor(origin);
-  if (!bird.canSendTemplate(template)) {
+  const canSend = (name: TemplateName) => bird.canSendTemplate(name);
+  const template = currentTemplate(introTemplateFor(origin), canSend);
+  if (!canSend(template)) {
     result.enrollmentDeferred += byUser.size;
     // Checked with readers in hand, not every tick, and once per process:
     // alerting on an idle misconfiguration would page on every tick
@@ -828,7 +842,12 @@ async function processMeetingEvents(
     let brief: EditorialBrief;
     let costUsd: number;
     try {
-      ({ brief, costUsd } = await editorial(row.cityId, row.meetingId, phase));
+      ({ brief, costUsd } = await editorial(
+        row.cityId,
+        row.meetingId,
+        phase,
+        authorityTypeOf(row.authorityType),
+      ));
     } catch (error) {
       // No processed row: a later tick retries. The loop continues, and an
       // event that keeps failing backs off, so poison meetings cannot starve
@@ -888,6 +907,7 @@ async function processMeetingEvents(
       sessionNumber: row.sessionNumber,
       meetingDate: row.meetingDate.toISOString(),
       adminBody: row.adminBodyName,
+      authorityType: authorityTypeOf(row.authorityType),
       brief,
     };
     // Let sibling events settle before the wake runs: two sessions of one

@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { getCurrentUser, hasRight, withRight } from "@/lib/auth";
 import { classifyDeliveries, deliveriesWhereForStatus } from '@/lib/notifications/deliveryStatus';
 import { attachGeometryToCities } from "./cities";
+import { getNotificationRegionOf, getNotificationRegionsOf, type NotificationRegion } from "./cityRegion";
 import { getDiscussionSecondsForSubjects } from "./subject";
 import prisma from "@/lib/db/prisma";
 import { Result, createSuccess, createError } from "@/lib/result";
@@ -279,6 +280,98 @@ async function deleteUnusedLocations(tx: Prisma.TransactionClient, ids: string[]
 }
 
 /**
+ * A preference for the region of the municipality `cityId`, with copies of
+ * the places `locationIds` and with the topics `topicIds`, but with no body:
+ * the bodies that a reader follows belong to the municipality (#994).
+ *
+ * The caller names no region. This reads the region of the municipality and
+ * checks again that readers can follow it. It returns the region when it
+ * created the preference. It returns null, and writes nothing, when the
+ * municipality has no such region and when the reader has a preference for
+ * the region already: that preference stays as the reader set it.
+ */
+async function addRegionPreference(
+    tx: Prisma.TransactionClient,
+    input: { userId: string; cityId: string; locationIds: string[]; topicIds: string[]; notifyByEmail?: boolean },
+): Promise<NotificationRegion | null> {
+    const region = await getNotificationRegionOf(input.cityId, tx);
+    if (!region) return null;
+    const existing = await tx.notificationPreference.findUnique({
+        where: { userId_cityId: { userId: input.userId, cityId: region.id } },
+        select: { id: true },
+    });
+    if (existing) return null;
+
+    // Each preference owns its places (deleteUnusedLocations), so the region
+    // gets copies, not the rows of the municipality.
+    const copies = input.locationIds.length > 0
+        ? await tx.$queryRaw<{ id: string }[]>`
+            INSERT INTO "Location" ("id", "text", "type", "coordinates")
+            SELECT gen_random_uuid(), "text", "type", "coordinates"
+            FROM "Location" WHERE "id" IN (${Prisma.join(input.locationIds)})
+            RETURNING id
+        `
+        : [];
+    await tx.notificationPreference.create({
+        data: {
+            userId: input.userId,
+            cityId: region.id,
+            ...(input.notifyByEmail !== undefined ? { notifyByEmail: input.notifyByEmail } : {}),
+            ...(copies.length > 0 ? { locations: { connect: copies.map(({ id }) => ({ id })) } } : {}),
+            ...(input.topicIds.length > 0 ? { interests: { connect: input.topicIds.map(id => ({ id })) } } : {}),
+        },
+    });
+    return region;
+}
+
+/** The alert and the welcome email of a preference that a reader added for a region alone. */
+function announceRegionPreference(userId: string, region: NotificationRegion, counts: { locationCount: number; topicCount: number }) {
+    sendNotificationSignupAdminAlert({ cityId: region.id, cityName: region.name_en, ...counts });
+    sendWelcomeEmail(userId, region).catch(err =>
+        console.error('Error sending welcome email:', err)
+    );
+}
+
+/**
+ * Subscribe the reader of the preference `preferenceId` to the region of its
+ * municipality too, with the same places and topics (#994). The profile
+ * offers it to a reader who subscribed before the signup asked. It returns
+ * the region, or null when there is nothing to add (addRegionPreference).
+ */
+export async function followRegionOfPreference(preferenceId: string, userId: string): Promise<NotificationRegion | null> {
+    await requireSelfOrSuperadmin(userId);
+    const added = await prisma.$transaction(async (tx) => {
+        // Locked, as a save and a delete lock it: two requests for one
+        // preference run one after the other, so the second finds the region
+        // preference of the first.
+        const [locked] = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM "NotificationPreference" WHERE id = ${preferenceId} AND "userId" = ${userId} FOR UPDATE
+        `;
+        if (!locked) throw new NotFoundError('Notification preference not found');
+        const source = await tx.notificationPreference.findUniqueOrThrow({
+            where: { id: locked.id },
+            select: {
+                cityId: true,
+                notifyByEmail: true,
+                locations: { select: { id: true } },
+                interests: { select: { id: true } },
+            },
+        });
+        const region = await addRegionPreference(tx, {
+            userId,
+            cityId: source.cityId,
+            locationIds: source.locations.map(({ id }) => id),
+            topicIds: source.interests.map(({ id }) => id),
+            notifyByEmail: source.notifyByEmail,
+        });
+        return region && { region, locationCount: source.locations.length, topicCount: source.interests.length };
+    });
+    if (!added) return null;
+    announceRegionPreference(userId, added.region, added);
+    return added.region;
+}
+
+/**
  * Create or update notification preferences
  */
 export async function saveNotificationPreferences(
@@ -295,7 +388,7 @@ export async function saveNotificationPreferences(
     // person's (User.notifyByPhone), the email summary is this municipality's.
     const {
         cityId, locations, topicIds, phone: rawPhone, email, name,
-        notifyByPhone, notifyByEmail, bodyIds, returnTo,
+        notifyByPhone, notifyByEmail, bodyIds, returnTo, alsoRegion,
     } = validation.data;
     // A phone is stored as a mobile number in E.164 or not at all (@/lib/phone):
     // the old input let national numbers through, and they reached nobody.
@@ -417,7 +510,7 @@ export async function saveNotificationPreferences(
         // by a separate client action, and they commit only together with the
         // preference — so an abandoned or failing submit (e.g. the email_exists
         // return above) never leaves orphaned Location rows behind.
-        const { preference, wasNew } = await prisma.$transaction(async (tx) => {
+        const { preference, wasNew, region } = await prisma.$transaction(async (tx) => {
             const locationIds: string[] = [];
             for (const loc of locations) {
                 const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -451,6 +544,13 @@ export async function saveNotificationPreferences(
                 await tx.user.update({ where: { id: userId }, data: { notifyByPhone } });
             }
 
+            // The reader ticked the offer of the region (#994): a second
+            // preference, in the same transaction, from the places and the
+            // topics of this save.
+            const regionPreference = () => alsoRegion
+                ? addRegionPreference(tx, { userId, cityId, locationIds, topicIds: validTopicIds, notifyByEmail })
+                : null;
+
             // Locked, as deleteNotificationPreference locks it: a save and a delete of
             // the same preference run one after the other, so neither leaves the
             // other's places behind.
@@ -477,7 +577,7 @@ export async function saveNotificationPreferences(
                 });
                 // The places this save replaced, removed ones included.
                 await deleteUnusedLocations(tx, existing.locations.map((location) => location.id));
-                return { preference: updated, wasNew: false };
+                return { preference: updated, wasNew: false, region: await regionPreference() };
             }
 
             const created = await tx.notificationPreference.create({
@@ -487,7 +587,7 @@ export async function saveNotificationPreferences(
                 },
                 include: { city: true, locations: true, interests: true },
             });
-            return { preference: created, wasNew: true };
+            return { preference: created, wasNew: true, region: await regionPreference() };
         });
 
         // Alerts and welcome messages fire only for a brand-new preference, and
@@ -502,9 +602,17 @@ export async function saveNotificationPreferences(
 
             // The welcome email, non-blocking. The WhatsApp welcome is Notis's:
             // its poller enrolls the reader and opens the thread with the intro.
-            sendWelcomeEmail(userId, preference.city).catch(err =>
+            // One email names the municipality and the region.
+            sendWelcomeEmail(userId, preference.city, region).catch(err =>
                 console.error('Error sending welcome email:', err)
             );
+        }
+        const counts = { locationCount: preference.locations.length, topicCount: preference.interests.length };
+        if (region && wasNew) {
+            sendNotificationSignupAdminAlert({ cityId: region.id, cityName: region.name_en, ...counts });
+        } else if (region) {
+            // A reader who edits a saved preference and ticks the offer.
+            announceRegionPreference(userId, region, counts);
         }
 
         // A user this save created, or a signed-in user it onboarded.
@@ -1463,7 +1571,14 @@ export async function getUserNotificationPreferences(userId: string) {
                 createdAt: 'desc'
             }
         });
-        return preferences;
+        // The region of a municipality that the reader does not follow yet
+        // (#994): the profile offers it beside the municipality.
+        const followed = new Set(preferences.map(preference => preference.cityId));
+        const regions = await getNotificationRegionsOf([...followed]);
+        return preferences.map(preference => {
+            const region = regions.get(preference.cityId);
+            return { ...preference, regionOffer: region && !followed.has(region.id) ? region : null };
+        });
     } catch (error) {
         console.error('Error fetching user notification preferences:', error);
         throw new Error('Failed to fetch notification preferences');

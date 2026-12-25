@@ -36,6 +36,14 @@ describe("seedProfileFromPreferences", () => {
     expect(profile).toContain("Χωρίς συγκεκριμένες περιοχές.");
   });
 
+  test("a region is not called a municipality (#994)", () => {
+    const profile = seedProfileFromPreferences([
+      { cityId: "attica", cityName: "Περιφέρεια Αττικής", authorityType: "region", topics: [], locations: [] },
+    ]);
+    expect(profile).toContain("όλα τα θέματα της περιφέρειας τον αφορούν.");
+    expect(profile).not.toContain("δήμου");
+  });
+
   test("multiple cities produce one line each", () => {
     const profile = seedProfileFromPreferences([
       { cityId: "a", cityName: "Αθήνα", topics: ["Πολεοδομία"], locations: [] },

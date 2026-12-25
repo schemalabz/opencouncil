@@ -1,5 +1,5 @@
 import type { FanoutTargetRow } from "../../generated/main-client";
-import { CityPreference } from "@/agent/types";
+import { AuthorityType, CityPreference } from "@/agent/types";
 import { mainDb } from "@/lib/main-db";
 import { normalizePhone } from "@/lib/phone";
 
@@ -56,10 +56,20 @@ export function followedBodyNames(value: unknown): string[] {
   return stringsOf(value, "name");
 }
 
+/**
+ * The kind of the authority, from the text column of a view. A value that
+ * this build does not know reads as a municipality, the kind of every city
+ * before #994.
+ */
+export function authorityTypeOf(value: string): AuthorityType {
+  return value === "region" ? "region" : "municipality";
+}
+
 export function toCityPreferences(rows: FanoutTargetRow[]): CityPreference[] {
   return rows.map((row) => ({
     cityId: row.cityId,
     cityName: row.cityName,
+    authorityType: authorityTypeOf(row.authorityType),
     topics: topicNames(row.topics),
     locations: locationPoints(row.locations).map(({ text, lng, lat }) => ({
       text,

@@ -7,10 +7,12 @@ import { getCurrentUser } from "@/lib/auth";
 import { googleSignInAvailable } from "@/lib/auth/googleSignIn";
 import { getAdministrativeBodiesWithPublicMeetingsCached, getCityCached } from "@/lib/cache";
 import { getCity } from "@/lib/db/cities";
+import { getNotificationRegionOf } from "@/lib/db/cityRegion";
 import { getSignupPreference } from "@/lib/db/signup";
 import { getRequestedSubject } from "@/lib/db/subjectInterest";
 import { getTopics } from "@/lib/db/topics";
 import { getRealm } from "@/lib/realm.server";
+import { authorityKey } from "@/lib/utils/authority";
 import { withCanonicalUrl } from "@/lib/utils/hreflang";
 import { bodyOffersFollow } from "@/lib/utils/bodyTier";
 import { firstSearchParam } from "@/lib/utils/searchParams";
@@ -26,7 +28,7 @@ export async function generateMetadata(props: { params: Promise<{ cityId: string
     }
 
     const title = t("metaTitle");
-    const description = t("metaDescription");
+    const description = t(authorityKey("metaDescription", city));
     return withCanonicalUrl(`/${cityId}/notifications`, {
         title,
         description,
@@ -77,12 +79,18 @@ export default async function NotificationSignupPage(props: PageProps) {
     const offered = publicBodies.filter(body => bodyOffersFollow(body, { hasReleasedMeeting: true }));
 
     const requestedSubjectId = firstSearchParam(subjectParam);
-    const [topics, existing, requestedSubject] = await Promise.all([
+    const [topics, existing, requestedSubject, region] = await Promise.all([
         getTopics(realm),
         user ? getSignupPreference(user.id, city.id) : null,
         // A signup for bodies alone picks no topics and no places.
         scope === 'city' && requestedSubjectId ? getRequestedSubject(city.id, requestedSubjectId) : null,
+        // The region of the municipality, when readers can follow it (#994).
+        // A signup for bodies alone has no places and no topics to give it.
+        scope === 'city' ? getNotificationRegionOf(city.id) : null,
     ]);
+    // A reader who follows the region already gets no offer: the save would
+    // leave that preference as it is.
+    const followsRegion = user && region ? (await getSignupPreference(user.id, region.id)) !== null : false;
     // A body the reader follows stays on offer while it has no public
     // meeting, or after its updates went off, so the reader can still untick
     // it; the page stays open for them for the same reason.
@@ -101,6 +109,7 @@ export default async function NotificationSignupPage(props: PageProps) {
             scope={scope}
             topics={topics}
             secondaryBodies={[...bodies.values()]}
+            region={followsRegion ? null : region}
             requestedBody={requestedBody}
             requestedSubject={requestedSubject}
             initialStep={step === "2" ? 2 : 1}

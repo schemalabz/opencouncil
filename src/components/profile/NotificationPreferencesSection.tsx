@@ -10,10 +10,11 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import Combobox from '@/components/Combobox';
 import { CityMinimalWithCounts } from '@/lib/db/cities';
+import type { NotificationRegion } from '@/lib/db/cityRegion';
 import { CityComboboxItem } from '@/components/cities/CityComboboxItem';
 import { Link } from '@/i18n/routing';
 import { formatNumericDate, formatNumericDateTime } from '@/lib/formatters/time';
-import { getLocalizedName } from '@/lib/formatters/name';
+import { getLocalizedMunicipalityName, getLocalizedName } from '@/lib/formatters/name';
 import { cn } from '@/lib/utils';
 import { NotisSwitch } from '@/components/profile/NotisSwitch';
 import { ErrorLine } from '@/components/ui/error-line';
@@ -116,6 +117,8 @@ interface NotificationPreference {
         name: string;
         name_en: string;
     }>;
+    /** The region of the municipality, when the reader can follow it and does not yet (#994). */
+    regionOffer: Pick<NotificationRegion, 'id' | 'name_municipality' | 'name_municipality_en'> | null;
 }
 
 interface PastNotification {
@@ -189,6 +192,9 @@ export function NotificationPreferencesSection() {
     const [cities, setCities] = useState<CityMinimalWithCounts[]>([]);
     const [loadingCities, setLoadingCities] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
+    // The preference whose region the reader is subscribing to, and the one whose request failed.
+    const [followingRegionOf, setFollowingRegionOf] = useState<string | null>(null);
+    const [followRegionFailedFor, setFollowRegionFailedFor] = useState<string | null>(null);
 
     useEffect(() => {
         fetchPreferences();
@@ -257,6 +263,21 @@ export function NotificationPreferencesSection() {
             setDeleting(false);
             setPendingDelete(null);
         }
+    };
+
+    // One press subscribes the reader to the region of the municipality, with
+    // the places and the topics of this preference. The list then shows the
+    // region as a row of its own.
+    const followRegion = async (preferenceId: string) => {
+        setFollowingRegionOf(preferenceId);
+        setFollowRegionFailedFor(null);
+        const res = await fetch(`/api/user/notification-preferences/${preferenceId}/region`, { method: 'POST' }).catch(() => null);
+        if (res?.ok) {
+            await fetchPreferences();
+        } else {
+            setFollowRegionFailedFor(preferenceId);
+        }
+        setFollowingRegionOf(null);
     };
 
     const fetchCitiesIfNeeded = async () => {
@@ -410,6 +431,24 @@ export function NotificationPreferencesSection() {
                                                 {loc.text}
                                             </span>
                                         ))}
+                                    </div>
+                                )}
+                                {pref.regionOffer && (
+                                    <div className="mt-2">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-auto min-h-8 gap-1.5 whitespace-normal py-1.5 text-left text-[12.5px]"
+                                            disabled={followingRegionOf !== null}
+                                            onClick={() => followRegion(pref.id)}
+                                        >
+                                            {followingRegionOf === pref.id
+                                                ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
+                                                : <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                                            {t('alsoFollow', { region: getLocalizedMunicipalityName(pref.regionOffer, locale) })}
+                                        </Button>
+                                        <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{t('alsoFollowHint')}</p>
+                                        {followRegionFailedFor === pref.id && <ErrorLine>{t('alsoFollowError')}</ErrorLine>}
                                     </div>
                                 )}
                             </div>

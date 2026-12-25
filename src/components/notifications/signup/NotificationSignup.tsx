@@ -11,6 +11,7 @@ import { saveNotificationPreferences } from '@/lib/actions/notifications';
 import { getNotisChannelState, setNotisEnabled } from '@/lib/actions/notis';
 import { captureEvent } from '@/lib/analytics/capture';
 import type { CityWithGeometry } from '@/lib/db/cities';
+import type { NotificationRegion } from '@/lib/db/cityRegion';
 import type { RequestedSubject } from '@/lib/db/subjectInterest';
 import type { PublicAdministrativeBody } from '@/lib/db/types';
 import { notisStatusFromChannelState } from '@/lib/notis/phone-channel';
@@ -51,6 +52,8 @@ const TOTAL_STEPS = 3;
  * restored — a stale tick over his could resubscribe a reader who said ΣΤΟΠ.
  * The body the reader came to follow stays ticked over the draft, and the
  * subject they came from is added to it, unless the draft had it already.
+ * The tick of the region comes back too: it must survive the sign-in link
+ * and the trip to Google, as the places do.
  */
 function applyNotificationsDraft(
     state: SignupState,
@@ -71,6 +74,7 @@ function applyNotificationsDraft(
         ...state,
         ...choices,
         bodies: withBody(stored.bodies ?? state.bodies, requestedBody),
+        alsoRegion: stored.alsoRegion ?? state.alsoRegion,
         emailChannel: stored.emailChannel ?? state.emailChannel,
     };
 }
@@ -92,6 +96,7 @@ export function NotificationSignup({
     scope,
     topics,
     secondaryBodies,
+    region = null,
     requestedBody,
     requestedSubject = null,
     initialStep,
@@ -106,6 +111,11 @@ export function NotificationSignup({
     topics: Topic[];
     /** The secondary bodies of the municipality a reader may follow (#829). */
     secondaryBodies: PublicAdministrativeBody[];
+    /**
+     * The region of the municipality, when the reader can follow it and does
+     * not yet (#994). Step 3 offers it behind a tick that starts off.
+     */
+    region?: NotificationRegion | null;
     /** The body of `secondaryBodies` whose page the reader came from (`?body=`). It starts ticked. */
     requestedBody?: PublicAdministrativeBody;
     /** The subject whose page the reader came from (`?subject=`). Its topic and its place start picked. */
@@ -238,6 +248,7 @@ export function NotificationSignup({
             const result = await saveNotificationPreferences(
                 buildSubmission(state, city.id, signedIn, {
                     phoneChannelLocked: channelLocked,
+                    regionOffered: region !== null,
                     // Where the sign-in link lands if this email already has
                     // an account: right back here, with the draft in place.
                     returnTo: window.location.pathname + window.location.search,
@@ -274,6 +285,7 @@ export function NotificationSignup({
                 location_count: state.locations.length,
                 topic_count: state.topics.length,
                 body_count: state.bodies.length,
+                also_region: region !== null && state.alsoRegion,
                 has_phone: Boolean(state.phone),
                 notify_by_phone: state.phoneChannel,
                 notify_by_email: state.emailChannel,
@@ -289,6 +301,7 @@ export function NotificationSignup({
             <SignupLayout aside={<CompleteAside city={city} signedIn={signedIn} subject={requestedSubject} />}>
                 <CompleteScreen
                     city={city}
+                    region={state.alsoRegion ? region : null}
                     subject={requestedSubject}
                     locations={state.locations}
                     phone={state.phone}
@@ -316,7 +329,7 @@ export function NotificationSignup({
         ) : state.step === 2 ? (
             bodiesScope ? null : <PreferencesAside city={city} locations={state.locations} nearby={nearby} />
         ) : (
-            <SignupSummary city={city} scope={scope} state={state} onEdit={() => goTo(2)} />
+            <SignupSummary city={city} scope={scope} region={state.alsoRegion ? region : null} state={state} onEdit={() => goTo(2)} />
         );
 
     return (
@@ -355,6 +368,7 @@ export function NotificationSignup({
             {state.step === 3 && (
                 <ChannelsStep
                     city={city}
+                    region={region}
                     pickerQuery={pickerQuery}
                     dirty={edited}
                     submitting={submitting}

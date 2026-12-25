@@ -496,7 +496,7 @@ async function runOneWake(
   // send has no SMS fallback (that covers template rows only).
   const delivery =
     outcome.messages.length > 0
-      ? decideDelivery(primary, windowOpenedAt, new Date())
+      ? decideDelivery(primary, windowOpenedAt, new Date(), (template) => bird.canSendTemplate(template))
       : undefined;
 
   const unparseableSchedules: string[] = [];

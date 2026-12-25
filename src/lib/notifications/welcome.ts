@@ -15,8 +15,11 @@ interface City {
  * Send the welcome email when a reader signs up for notifications. The
  * WhatsApp side of the welcome is Notis's: its poller enrolls the reader on
  * the next tick and opens the thread with the intro shell.
+ *
+ * `region` is the region that the reader followed together with the
+ * municipality `city` (#994): the one email names both.
  */
-export async function sendWelcomeEmail(userId: string, city: City) {
+export async function sendWelcomeEmail(userId: string, city: City, region: City | null = null) {
     try {
         const user = await prisma.user.findUnique({
             where: { id: userId }
@@ -30,13 +33,13 @@ export async function sendWelcomeEmail(userId: string, city: City) {
         const userName = user.name ? klitiki(user.name) : 'φίλε μας';
 
         const welcomeEmailHtml = await renderReactEmailToHtml(
-            WelcomeEmail({ userName, cityName: city.name_municipality })
+            WelcomeEmail({ userName, cityName: city.name_municipality, regionName: region?.name_municipality })
         );
 
         await sendEmail({
             from: 'notifications',
             to: user.email,
-            subject: `Καλώς ήρθατε στο OpenCouncil - ${city.name}`,
+            subject: `Καλώς ήρθατε στο OpenCouncil - ${region ? `${city.name} και ${region.name}` : city.name}`,
             html: welcomeEmailHtml
         });
     } catch (error) {
