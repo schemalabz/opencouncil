@@ -60,9 +60,13 @@ import {
     getAdministrativeBodiesWithPublicMeetings,
     getMeetingBodySettings,
     getBodyDirectory,
+    getBodySecretaryName,
     getPublicAdministrativeBodiesForCity,
 } from '@/lib/db/administrativeBodies';
-import { ADMINISTRATIVE_BODY_CONTACT_KEYS, ADMINISTRATIVE_BODY_EDIT_KEYS, publicAdministrativeBodySelect, type StoredAdministrativeBody } from '@/lib/db/types';
+import {
+    ADMINISTRATIVE_BODY_CONTACT_KEYS, ADMINISTRATIVE_BODY_EDIT_KEYS, ADMINISTRATIVE_BODY_WRITE_KEYS, administrativeBodyEditSelect,
+    editableAdministrativeBodySelect, publicAdministrativeBodySelect, storedAdministrativeBodySelect, type StoredAdministrativeBody,
+} from '@/lib/db/types';
 import { PUBLIC_CITY_WHERE } from '@/lib/cityStatus';
 import { getActiveRoleCondition } from '@/lib/utils/roles';
 import type { DecisionConventions } from '@/lib/decisionConventions';
@@ -188,7 +192,7 @@ describe('editAdministrativeBodyDirect writes every editable key and nothing els
     });
 
     it('writes each key of the list that the edit sends, and no cityId, conventions or settings', async () => {
-        const editable = Object.fromEntries(ADMINISTRATIVE_BODY_EDIT_KEYS.map(key => [key, VALUES[key] ?? `edited ${key}`]));
+        const editable = Object.fromEntries(ADMINISTRATIVE_BODY_WRITE_KEYS.map(key => [key, VALUES[key] ?? `edited ${key}`]));
         const sent = {
             ...editable,
             cityId: 'other-city',
@@ -209,6 +213,44 @@ describe('editAdministrativeBodyDirect writes every editable key and nothing els
     it('leaves out each key that the edit leaves out, so the stored value stays', async () => {
         await editAdministrativeBodyDirect('b1', { place: 'Αίθουσα' }, undefined, STORED);
         expect(mockUpdate.mock.calls[0][0].data).toEqual({ place: 'Αίθουσα' });
+    });
+
+    // #1050, G2: the name of the secretary who signs the minutes.
+    it('writes the name of the secretary, and clears it with null', async () => {
+        await editAdministrativeBodyDirect('b1', { secretaryName: 'Μαρία Υπαλλήλου' }, undefined, STORED);
+        expect(mockUpdate.mock.calls[0][0].data).toEqual({ secretaryName: 'Μαρία Υπαλλήλου' });
+
+        await editAdministrativeBodyDirect('b1', { secretaryName: null }, undefined, STORED);
+        expect(mockUpdate.mock.calls[1][0].data).toEqual({ secretaryName: null });
+    });
+});
+
+/**
+ * #1050, G5: the stored name of the secretary is personal data of a person
+ * outside the public record. The edit accepts it, and no shared select names
+ * it: not the public one, not the list that the MCP server reads the settings
+ * of a body with. Only the minutes read it, through a select of its own.
+ */
+describe('the stored name of the secretary of a body', () => {
+    it('is a field that the edit writes and that no shared select reads', () => {
+        expect(ADMINISTRATIVE_BODY_WRITE_KEYS).toContain('secretaryName');
+        expect([...ADMINISTRATIVE_BODY_WRITE_KEYS].filter(key => key !== 'secretaryName')).toEqual([...ADMINISTRATIVE_BODY_EDIT_KEYS]);
+        for (const select of [publicAdministrativeBodySelect, administrativeBodyEditSelect, editableAdministrativeBodySelect, storedAdministrativeBodySelect]) {
+            expect(Object.keys(select)).not.toContain('secretaryName');
+        }
+        expect(ADMINISTRATIVE_BODY_CONTACT_KEYS).not.toContain('secretaryName');
+    });
+
+    // G2: the path from the row to the minutes.
+    it('reaches the minutes through a read of that one column', async () => {
+        mockFindUniqueOrThrow.mockResolvedValueOnce({ secretaryName: 'Μαρία Υπαλλήλου' });
+        expect(await getBodySecretaryName('b1')).toBe('Μαρία Υπαλλήλου');
+        expect(mockFindUniqueOrThrow).toHaveBeenCalledWith({ where: { id: 'b1' }, select: { secretaryName: true } });
+
+        mockFindUniqueOrThrow.mockResolvedValueOnce({ secretaryName: null });
+        expect(await getBodySecretaryName('b1')).toBeNull();
+        mockFindUniqueOrThrow.mockResolvedValueOnce(null);
+        expect(await getBodySecretaryName('no-such-body')).toBeNull();
     });
 });
 

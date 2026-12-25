@@ -2,7 +2,7 @@ import { readDerivationRows } from '@/lib/db/derivationFacts';
 import { outForOwnVote, pageStatementsOf } from './anchors';
 import { CONVENTION_FIELDS, parseDecisionConventions, type RollCallLayout } from '@/lib/decisionConventions';
 import { discussionOrderKeys, orderedMinutesSubjects } from '@/lib/minutes/builders';
-import { isMayorRole, isRoleActiveAt, mayorIsMemberOf } from '@/lib/utils/roles';
+import { isMayorRole, isRoleActiveAt, mayorIsMemberOf, secretaryAt } from '@/lib/utils/roles';
 import type { VoteType } from '@prisma/client';
 import type { DerivationInput, DocumentFacts, NameMatch, VoteTally } from './types';
 
@@ -152,8 +152,7 @@ export async function loadDerivationInput(cityId: string, meetingId: string): Pr
     const mayor = people.find(p => p.roles.some(r => isMayorRole(r) && isRoleActiveAt(r, meeting.dateTime)));
     const president = people.find(p => p.roles.some(r => r.isHead && !!r.administrativeBodyId && r.administrativeBodyId === meeting.administrativeBodyId && isRoleActiveAt(r, meeting.dateTime)));
     const conventions = parseDecisionConventions(meeting.administrativeBody?.decisionConventions);
-    // The office has no flag of its own in the roster; it is the role's title on the body.
-    const secretary = people.find(p => p.roles.some(r => r.name === 'Γραμματέας' && !!r.administrativeBodyId && r.administrativeBodyId === meeting.administrativeBodyId && isRoleActiveAt(r, meeting.dateTime)));
+    const secretary = secretaryAt(people, meeting.administrativeBodyId, meeting.dateTime);
     const rosterPersonIds = new Set(people.map(p => p.id));
     return {
         cityId, meetingId,

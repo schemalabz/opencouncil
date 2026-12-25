@@ -311,14 +311,16 @@ export interface MinutesProceduralVote {
 }
 
 /**
- * A value that a fixed sentence of the minutes names, and that the app does not
- * hold for a meeting, or holds in a form that the sentence cannot print.
- * `buildFixedSentences` says when each one is missing.
+ * A value that a fixed sentence or the signature block of the minutes names,
+ * and that the app does not hold for a meeting, or holds in a form that the
+ * document cannot print. `buildFixedSentences` and `buildSigners` say when each
+ * one is missing.
  */
 export type MissingValue =
     | 'invitationProtocol'
     | 'presidentName'
     | 'presidingPerson'
+    | 'secretary'
     | 'bodyName'
     | 'municipalityName'
     | 'meetingKind'
@@ -341,6 +343,23 @@ export interface MinutesFixedSentences {
     invitation: FixedSentence;
     /** The quorum and start sentence: «Αφού διαπιστώθηκε η απαρτία, … κήρυξε την έναρξη …». */
     quorumStart: FixedSentence;
+}
+
+/** One person who signs the minutes: the title as the block prints it («Ο Πρόεδρος», «Γραμματέας»), and the name. */
+export interface MinutesSigner {
+    title: string;
+    name: string;
+}
+
+/**
+ * Who signs the minutes (#1050): the secretary and the person who presided.
+ * A signer that the app cannot name is null, and `missing` names the value.
+ */
+export interface MinutesSigners {
+    secretary: MinutesSigner | null;
+    /** The person who presided: the president, or the stand-in that the documents name. */
+    presiding: MinutesSigner | null;
+    missing: MissingValue[];
 }
 
 /**
@@ -393,4 +412,9 @@ export interface MinutesData {
      * one prints nothing.
      */
     fixedSentences?: MinutesFixedSentences;
+    /**
+     * `getMinutesData` always sets it. Optional as `fixedSentences` is: the
+     * signature block prints nothing for data with no signers.
+     */
+    signers?: MinutesSigners;
 }

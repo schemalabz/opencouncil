@@ -60,10 +60,11 @@ export type AdministrativeBodySettings = Omit<
 };
 
 /**
- * The fields of a body that an editor may change, in one list: the edit type,
- * the stored select and the update row read it, so a new field reaches all
- * three. The city and the decision conventions are not in it: a body never
- * moves to another city, and the conventions have their own writer.
+ * The fields of a body that an editor may change and that every editor
+ * surface returns, in one list: the stored select, the select of the MCP
+ * server and {@link ADMINISTRATIVE_BODY_WRITE_KEYS} read it, so a new field
+ * reaches all three. The city and the decision conventions are not in it: a
+ * body never moves to another city, and the conventions have their own writer.
  */
 export const ADMINISTRATIVE_BODY_EDIT_KEYS = [
     'name', 'name_en', 'type', 'tier', 'notificationBehavior', 'showUnreviewedTranscript', 'youtubeChannelUrl', 'diavgeiaUnitIds', 'place',
@@ -71,8 +72,20 @@ export const ADMINISTRATIVE_BODY_EDIT_KEYS = [
 
 export type AdministrativeBodyEditKey = (typeof ADMINISTRATIVE_BODY_EDIT_KEYS)[number];
 
+/**
+ * The fields that a write of a body takes: the fields of
+ * {@link ADMINISTRATIVE_BODY_EDIT_KEYS} and the stored name of the secretary
+ * (#1050). The name is personal data of a municipal employee, so it is in no
+ * select of this file: only the body form of an admin of the city sends it,
+ * and only the whole row of {@link AdministrativeBodyWithSettings} and the
+ * minutes read it.
+ */
+export const ADMINISTRATIVE_BODY_WRITE_KEYS = [
+    ...ADMINISTRATIVE_BODY_EDIT_KEYS, 'secretaryName',
+] as const satisfies ReadonlyArray<keyof AdministrativeBody>;
+
 /** The fields of a body that an editor may change. */
-export type AdministrativeBodyEdit = Partial<Pick<AdministrativeBody, AdministrativeBodyEditKey>>;
+export type AdministrativeBodyEdit = Partial<Pick<AdministrativeBody, (typeof ADMINISTRATIVE_BODY_WRITE_KEYS)[number]>>;
 
 /**
  * The fields of a body that an admin of the body may change (#828, #829), in

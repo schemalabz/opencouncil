@@ -23,11 +23,11 @@ export async function GET(
         const { searchParams } = new URL(request.url);
         if (searchParams.get('format') === 'json') {
             // The minutes card names the values that the document of this body
-            // prints without. Only the template says which sentences print.
+            // prints without. Only the template says which blocks print.
             const json: MinutesJson = {
                 ...data,
                 missingFixedValues: hasDocument
-                    ? missingFixedValues(await getMeetingDocumentTemplate(params.cityId, params.meetingId, 'minutes'), data.fixedSentences)
+                    ? missingFixedValues(await getMeetingDocumentTemplate(params.cityId, params.meetingId, 'minutes'), data)
                     : [],
             };
             return NextResponse.json(json);

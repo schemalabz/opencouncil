@@ -69,7 +69,8 @@ export const AdministrativeBodySchema = z.object({
 }).meta({ id: 'AdministrativeBody' });
 
 // The whole AdministrativeBody row with the settings of the municipality. Only
-// the admin writes return it, to an admin of the city or of the body.
+// the admin writes return it: to an admin of the city, and the contacts and
+// conventions writes also to an admin of the body and to a records keeper.
 export const AdministrativeBodyWithSettingsSchema = AdministrativeBodySchema.extend({
     notificationBehavior: notificationBehaviorSchema,
     showUnreviewedTranscript: z.boolean(),
@@ -79,6 +80,11 @@ export const AdministrativeBodyWithSettingsSchema = AdministrativeBodySchema.ext
     decisionConventions: decisionConventionsRecordSchema.nullable().meta({
         description: 'What the decision documents of the body state, and how. Null until set. '
             + 'A record stored before 2026-09-14 with older names in attendanceChangeAnchors is answered with the current names.',
+    }),
+    secretaryName: z.string().nullable().meta({
+        description: 'The secretary who signs the minutes of a body with no member in the role «Γραμματέας». '
+            + 'Null: no stored name. Only an admin of the city sets it. No public answer and no MCP tool returns it. '
+            + 'The contacts and the conventions writes return it to an admin of the body and to a records keeper.',
     }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),

@@ -39,6 +39,7 @@ const FULL_BODY = {
     showUnreviewedTranscript: true,
     diavgeiaUnitIds: ['81689'],
     decisionConventions: null,
+    secretaryName: 'Μαρία Υπαλλήλου',
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     documentSendSettings: [
@@ -84,6 +85,7 @@ describe('GET /api/cities/[cityId]/administrative-bodies', () => {
 
         expect(mockGetPublic).not.toHaveBeenCalled();
         expect(body[0].documentSendSettings[0].recipientEmails).toEqual(['secretary@example.org']);
+        expect(body[0].secretaryName).toBe(FULL_BODY.secretaryName);
     });
 });
 

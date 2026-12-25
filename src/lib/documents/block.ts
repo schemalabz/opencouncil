@@ -3,7 +3,7 @@
 import type { MeetingDataForExport } from '@/lib/export/meetings';
 import { meetingLabel } from '@/lib/meetingName';
 import type { DocxElement } from '@/lib/minutes/markdownToDocx';
-import type { MinutesData, MinutesFixedSentences } from '@/lib/minutes/types';
+import type { MinutesData, MissingValue } from '@/lib/minutes/types';
 import type { RoleTitles } from '@/lib/utils/roles';
 
 export type { DocxElement };
@@ -71,11 +71,11 @@ export interface Block<C extends Choices = Choices> {
      */
     needs?: readonly string[];
     /**
-     * The fixed sentence of the minutes that the block prints. The minutes
-     * card names the missing values of the sentences that the template of a
-     * body prints (`missingFixedValues`).
+     * The values that the block prints without, for the minutes of a meeting.
+     * The minutes card names the missing values of the blocks that the
+     * template of a body prints (`missingFixedValues`).
      */
-    fixedSentence?: keyof MinutesFixedSentences;
+    missingValues?(minutes: MinutesData): MissingValue[];
     /** The paragraphs and the tables of the block, for the meeting of the context. Nothing to print is an empty list. */
     render(context: DocumentContext, settings: ChoiceValues<C>): Promise<DocxElement[]>;
 }

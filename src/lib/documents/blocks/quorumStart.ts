@@ -14,7 +14,7 @@ export const quorumStart = block({
         en: 'One sentence with fixed words: the quorum check and who started the meeting.',
     },
     settings: {},
-    fixedSentence: 'quorumStart',
+    missingValues: minutes => minutes.fixedSentences?.quorumStart.missing ?? [],
     async render(context) {
         return sentenceParagraphs((await context.minutes()).fixedSentences?.quorumStart);
     },

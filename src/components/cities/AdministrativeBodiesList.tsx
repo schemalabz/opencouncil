@@ -31,7 +31,7 @@ import {
 import { Loader2, Pencil, Plus, Trash2, XCircle, Send, CheckCircle } from "lucide-react"
 import type { AdministrativeBodyWithSendSettings, AdministrativeBodyWithSettings } from '@/lib/db/types'
 import { ADMIN_BODY_TYPE_ORDER, getRegionBodyTypeLabel } from '@/lib/utils/administrativeBodies'
-import { authorityAllowsBodyType, authorityKey } from '@/lib/utils/authority'
+import { authorityAllowsBodyType, authorityHasDocument, authorityKey } from '@/lib/utils/authority'
 import { defaultNotificationBehavior, defaultTierOf } from '@/lib/utils/bodyTier'
 import { Switch } from "@/components/ui/switch"
 import { TripleToggle } from "@/components/ui/triple-toggle"
@@ -83,6 +83,7 @@ function getFormDefaults(body?: AdministrativeBodyWithSendSettings | null): Admi
         type: body?.type || "council",
         youtubeChannelUrl: body?.youtubeChannelUrl || "",
         place: body?.place || "",
+        secretaryName: body?.secretaryName || "",
         tier: body?.tier ?? defaultTierOf("council"),
         notificationBehavior: body?.notificationBehavior ?? defaultNotificationBehavior(body?.tier ?? defaultTierOf("council")),
         showUnreviewedTranscript: body?.showUnreviewedTranscript ?? true,
@@ -164,6 +165,7 @@ export default function AdministrativeBodiesList({ cityId, authorityType, bodies
                     tier: isSuperAdmin ? values.tier : undefined,
                     youtubeChannelUrl: values.youtubeChannelUrl,
                     place: values.place,
+                    secretaryName: values.secretaryName,
                     notificationBehavior: values.notificationBehavior,
                     showUnreviewedTranscript: values.showUnreviewedTranscript,
                     diavgeiaUnitIds: values.diavgeiaUnitIds,
@@ -361,6 +363,24 @@ export default function AdministrativeBodiesList({ cityId, authorityType, bodies
                                     </FormItem>
                                 )}
                             />
+                            {authorityHasDocument({ authorityType }, 'minutes') && (
+                                <FormField
+                                    control={form.control}
+                                    name="secretaryName"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>{t('secretaryName')}</FormLabel>
+                                            <FormControl>
+                                                <Input {...field} placeholder={t('secretaryNamePlaceholder')} autoComplete="off" />
+                                            </FormControl>
+                                            <FormDescription>
+                                                {t('secretaryNameDescription')}
+                                            </FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            )}
                             <DocumentSendFields form={form} authorityType={authorityType} superadmin={isSuperAdmin} />
                             <FormField
                                 control={form.control}

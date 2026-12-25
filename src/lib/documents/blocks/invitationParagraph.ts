@@ -14,7 +14,7 @@ export const invitationParagraph = block({
         en: 'One sentence with fixed words: who called the meeting, which body met, when, how and where.',
     },
     settings: {},
-    fixedSentence: 'invitation',
+    missingValues: minutes => minutes.fixedSentences?.invitation.missing ?? [],
     async render(context) {
         return sentenceParagraphs((await context.minutes()).fixedSentences?.invitation);
     },

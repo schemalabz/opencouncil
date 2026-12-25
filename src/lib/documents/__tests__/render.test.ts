@@ -64,7 +64,7 @@ describe('renderDocument', () => {
     });
 
     it('refuses a block that does not exist', async () => {
-        await expect(render(templateOf({ type: 'signatures' }))).rejects.toThrow('names the block "signatures", which does not exist');
+        await expect(render(templateOf({ type: 'stamp' }))).rejects.toThrow('names the block "stamp", which does not exist');
     });
 
     it('writes the meeting and the name of the template in the properties of the file', async () => {

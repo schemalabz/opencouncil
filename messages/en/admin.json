@@ -1290,7 +1290,7 @@
     }
   },
   "MinutesFixedSentences": {
-    "title": "The fixed sentences of the minutes print without:",
+    "title": "The minutes print without:",
     "values": {
       "invitationProtocol": "the protocol number and the date of the invitation",
       "presidentName": "the name of the president of the body",
@@ -1300,7 +1300,8 @@
       "meetingKind": "the kind of the meeting",
       "sessionNumber": "the number of the meeting",
       "meetingFormat": "the format of the meeting",
-      "place": "the place of the meeting"
+      "place": "the place of the meeting",
+      "secretary": "the secretary who signs (an admin of the municipality sets the name in the form of the body)"
     }
   }
 }

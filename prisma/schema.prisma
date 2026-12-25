@@ -263,6 +263,11 @@ model AdministrativeBody {
   /// fixtures/body-conventions.json or by a person in admin; read by extraction and by the minutes.
   decisionConventions Json?
   place     String?  // the hall the body sits in as a rule; a meeting's own place overrides it
+  /// The secretary who signs the minutes of a body with no member in the role «Γραμματέας»
+  /// (#1050): a municipal employee, so the roster does not hold the person. Personal data
+  /// of a person outside the public record: only the admin form of the body and the minutes
+  /// read it. No public select, and no select of the MCP server, names it.
+  secretaryName String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -171,6 +171,15 @@ describe('the MCP body tools, the REST body routes and populate_city', () => {
         expect(updateAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', bodyId: 'b1', decisionConventions: {} }).success).toBe(false);
     });
 
+    // G5 of #1050: the MCP server does not take, and so does not hold, the name of the secretary who signs the minutes.
+    it('refuses the stored name of the secretary, which only the body form of the site writes', () => {
+        expect(createAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', ...body, secretaryName: 'Μαρία Υπαλλήλου' }).success).toBe(false);
+        expect(updateAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', bodyId: 'b1', secretaryName: 'Μαρία Υπαλλήλου' }).success).toBe(false);
+        // populate_city reads the fields that it knows and drops the rest, so the name does not reach the write.
+        const populated = cityPopulationSchema.parse({ cityId: 'glyfada', parties: [], people: [], administrativeBodies: [{ ...body, secretaryName: 'Μαρία Υπαλλήλου' }] });
+        expect(populated.administrativeBodies[0]).not.toHaveProperty('secretaryName');
+    });
+
     it('refuses an update with nothing to change', () => {
         expect(updateAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', bodyId: 'b1' }).success).toBe(false);
     });
