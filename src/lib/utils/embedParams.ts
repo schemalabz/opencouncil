@@ -43,6 +43,37 @@ export function embedLocalePrefix(locale: string): string {
     return localePathPrefix(locale);
 }
 
+/** The surface that shows a link to OpenCouncil: one of the iframe widgets, or the embed API. */
+export type EmbedSurface = 'meetings' | 'subjects' | 'summary' | 'subject' | 'api';
+
+interface EmbedLinkAttribution {
+    surface: EmbedSurface;
+    /** Omitted when the link belongs to no city. */
+    cityId?: string;
+    /** Name of the API consumer, see `parseEmbedRef`. */
+    ref?: string | null;
+}
+
+/**
+ * Tags a link that is shown on a third-party site. The iframe widgets open
+ * their links with `noreferrer`, so without the tag the visit counts as direct
+ * traffic.
+ */
+export function embedLink(url: string, { surface, cityId, ref }: EmbedLinkAttribution): string {
+    const link = new URL(url);
+    link.searchParams.set('utm_source', ref ?? (surface === 'api' ? 'embed_api' : 'widget'));
+    link.searchParams.set('utm_medium', 'embed');
+    link.searchParams.set('utm_campaign', surface);
+    if (cityId) link.searchParams.set('utm_content', cityId);
+    return link.href;
+}
+
+/** The `ref` param of the embed API: a short name such as `osektutu`. Anything else is ignored. */
+export function parseEmbedRef(raw: string | undefined): string | null {
+    const ref = raw?.toLowerCase();
+    return ref && /^[a-z0-9_-]{1,40}$/.test(ref) ? ref : null;
+}
+
 /** Raw query params shared by every embed widget variant. */
 export interface EmbedSearchParams {
     accent?: string;

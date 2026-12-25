@@ -63,7 +63,7 @@ describe('EmbedMeetingSummary', () => {
             expect.stringContaining('Ποινικός Κώδικας'),
             expect.stringContaining('Διαχείριση αποβλήτων'),
         ]);
-        expect(cards[0]).toHaveAttribute('href', 'https://opencouncil.cy/vouli/apr6_2026/subjects/penal');
+        expect(cards[0]).toHaveAttribute('href', 'https://opencouncil.cy/vouli/apr6_2026/subjects/penal?utm_source=widget&utm_medium=embed&utm_campaign=summary&utm_content=vouli');
         expect(cards[0]).toHaveTextContent('00:14:32');
         expect(cards[1]).not.toHaveTextContent(/\d\d:\d\d:\d\d/);
 
@@ -72,7 +72,7 @@ describe('EmbedMeetingSummary', () => {
         expect(screen.getByText('28 ομιλητές')).toBeInTheDocument();
 
         const fullMeeting = screen.getByRole('link', { name: /Ολόκληρη η συνεδρίαση/ });
-        expect(fullMeeting).toHaveAttribute('href', 'https://opencouncil.cy/vouli/apr6_2026');
+        expect(fullMeeting).toHaveAttribute('href', 'https://opencouncil.cy/vouli/apr6_2026?utm_source=widget&utm_medium=embed&utm_campaign=summary&utm_content=vouli');
         expect(fullMeeting).toHaveAttribute('target', '_blank');
     });
 
@@ -81,7 +81,7 @@ describe('EmbedMeetingSummary', () => {
 
         expect(screen.getByText('Plenary')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: /Ολόκληρη η συνεδρίαση/ }))
-            .toHaveAttribute('href', 'https://opencouncil.cy/en/vouli/apr6_2026');
+            .toHaveAttribute('href', 'https://opencouncil.cy/en/vouli/apr6_2026?utm_source=widget&utm_medium=embed&utm_campaign=summary&utm_content=vouli');
     });
 
     it('hides the stats that do not exist before transcription', () => {

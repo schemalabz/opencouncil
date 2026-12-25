@@ -25,6 +25,6 @@ export default async function EmbedSubjectPage({ params, searchParams }: { param
     const baseUrl = realmBaseUrl(cityRealm);
     return <div className={`embed-widget embed-single-widget ${mode === 'dark' ? 'dark' : ''}`} style={{ ...themeVars, ...appThemeShim.vars } as React.CSSProperties}>
         {subject ? <EmbedSingleSubject subject={subject} locale={locale} baseUrl={baseUrl} summaryLabel={t('summary')} readLabel={t('readDiscussion')} /> : <div className="embed-empty">{t('embedUnavailable')}</div>}
-        <EmbedFooter baseUrl={baseUrl} />
+        <EmbedFooter surface="subject" baseUrl={baseUrl} linkTo="home" cityId={query.cityId} />
     </div>;
 }
