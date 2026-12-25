@@ -8,6 +8,7 @@ import { epilogue } from './epilogue';
 import { invitationParagraph } from './invitationParagraph';
 import { minutesTitlePage } from './minutesTitlePage';
 import { preamble } from './preamble';
+import { presentAbsentTable } from './presentAbsentTable';
 import { quorumStart } from './quorumStart';
 import { rollCall } from './rollCall';
 import { subjectList } from './subjectList';
@@ -20,6 +21,7 @@ export const BLOCKS: readonly Block[] = [
     invitationParagraph,
     committeeComposition,
     rollCall,
+    presentAbsentTable,
     quorumStart,
     attendanceChanges,
     discussionOrder,

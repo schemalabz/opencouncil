@@ -6,6 +6,7 @@ import {
     buildCouncilComposition,
     buildMayorNote,
     buildRollCall,
+    rollCallPool,
     compositionHeading,
     buildSubjectRollCall,
     formatRollCallMemberNote,
@@ -489,6 +490,25 @@ describe('buildAttendanceChanges', () => {
 });
 
 // --- buildCouncilComposition ---
+
+describe('rollCallPool', () => {
+    const member = (personId: string, party: string | null): MinutesMember => ({ personId, name: personId, party, partyLabel: party });
+
+    it('names each member one time: a substitute after the last member of their party, marked as a substitute, with no office', () => {
+        const pool = rollCallPool({
+            members: [member('a1', 'Α'), member('a2', 'Α'), member('b1', 'Β')],
+            substituteMembers: [member('a3', 'Α')],
+        });
+        expect(pool.map(entry => [entry.member.personId, entry.isSubstitute, entry.office])).toEqual([
+            ['a1', false, null], ['a2', false, null], ['a3', true, null], ['b1', false, null],
+        ]);
+    });
+
+    it('is the list of the members when the body has no substitute', () => {
+        const members = [member('a1', 'Α'), member('b1', null)];
+        expect(rollCallPool({ members, substituteMembers: [] })).toEqual(members.map(m => ({ member: m, isSubstitute: false, office: null })));
+    });
+});
 
 describe('buildRollCall', () => {
     const rollCallOf = (data: ReturnType<typeof committeeWithSubstitute>) => buildRollCall(

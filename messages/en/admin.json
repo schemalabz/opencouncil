@@ -1208,11 +1208,13 @@
     },
     "layouts": {
       "plain": "No page header",
-      "book": "Book page header"
+      "book": "Book page header",
+      "pageNumber": "Page number at the bottom right"
     },
     "layoutDescriptions": {
-      "plain": "The pages have no header.",
-      "book": "Each page after the first has a header, as in a printed book: a right page shows the meeting, a left page shows the municipality, and each one shows the page number."
+      "plain": "The pages have no header and no page number.",
+      "book": "Each page after the first has a header, as in a printed book: a right page shows the meeting, a left page shows the municipality, and each one shows the page number.",
+      "pageNumber": "The pages have no header. Each page after the first shows its number at the bottom right."
     },
     "editor": {
       "newTitle": "New template",
