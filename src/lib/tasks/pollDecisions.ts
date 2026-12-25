@@ -120,6 +120,7 @@ export async function pollDecisionsForMeeting(
             city: {
                 select: {
                     diavgeiaUid: true,
+                    authorityType: true,
                     timezone: true,
                 },
             },
@@ -249,6 +250,7 @@ export async function pollDecisionsForMeeting(
         // stored at local midnight.
         meetingDate: localCalendarDate(councilMeeting.dateTime, cityTz),
         diavgeiaUid: councilMeeting.city.diavgeiaUid,
+        authorityType: councilMeeting.city.authorityType,
         diavgeiaUnitIds: councilMeeting.administrativeBody?.diavgeiaUnitIds.length
             ? councilMeeting.administrativeBody.diavgeiaUnitIds
             : undefined,

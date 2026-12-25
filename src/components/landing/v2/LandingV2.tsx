@@ -35,7 +35,8 @@ import {
     EMPTY_FILTERS,
     MUNICIPALITY_COUNT_MAX_ZOOM,
     MUNICIPALITY_FOCUS_FALLBACK_ZOOM,
-    desktopView,
+    layoutView,
+    viewAuthorityKinds,
     flyToMunicipality,
     parseInitialUrlState,
     type DateRangeKey,
@@ -46,13 +47,17 @@ import {
     type MapFilters,
 } from '@/lib/landing/landingCore';
 import { markInfoHintSeen, readInfoHintSeen, readSavedView, writeSavedView } from '@/lib/landing/savedView';
+import { barAuthority, isAuthorityOfKinds } from '@/lib/landing/viewportMunicipality';
 import { calculateGeometryBounds, isInSupportedMunicipality } from '@/lib/geo';
 import { useRouter } from '@/i18n/routing';
 import { hasExplainPage } from '@/lib/explain/availability';
+import { isRegion } from '@/lib/utils/authority';
 import type { Realm } from '@prisma/client';
 import { NotifyPrompt } from './NotifyPrompt';
 import { DesktopLayout } from './DesktopLayout';
 import { MobileLayout } from './MobileLayout';
+
+const NO_PETITIONED_CITIES: LandingPetitionedCity[] = [];
 
 /**
  * The consolidated landing redesign (issue #208). Desktop (≥ lg): split-screen map + tabbed
@@ -165,7 +170,7 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
         setCoLocated,
         generalBox,
         setGeneralBox,
-        viewMunicipality,
+        viewAuthorities,
         suppressViewCaptureRef,
         pendingCoLocatedRef,
         pendingGeneralRef,
@@ -325,14 +330,28 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
     // Zoomed out, the map shows the per-δήμος count numbers instead of individual subject pins; past
     // MUNICIPALITY_COUNT_MAX_ZOOM the subjects (pins/dots) take over.
     const showMunicipalityCounts = mapZoom <= MUNICIPALITY_COUNT_MAX_ZOOM;
+    // The view that the layout shows. It differs from `view` when the layout has no such tab.
+    const hasRegions = useMemo(() => cities.some(isRegion), [cities]);
+    const shownView = layoutView(view, { isMobile, hasRegions });
     // The Δήμοι view swaps the map to plain municipality bubbles (+ the petition layer) at every
     // zoom — the subject layers below all yield to it.
-    const municipalitiesView = view === 'municipalities';
+    const municipalitiesView = shownView === 'municipalities';
+    // The Περιφέρειες view does the same with the regions only, and without the petition layer.
+    const regionsView = shownView === 'regions';
     // …unless a city filter is active: picking a δήμος (card or logo bubble) means "show me this
     // δήμος", and the answer is its subjects — so the map hands back to the subject layers (the
     // count donuts included, if zoomed far out) instead of drawing one bubble in an empty
     // boundary. Clearing the filter returns the bubble map. The tab itself stays on Δήμοι.
     const municipalitiesMapMode = municipalitiesView && filters.cityIds.length === 0;
+    const regionsMapMode = regionsView && filters.cityIds.length === 0;
+    const authoritiesMapMode = municipalitiesMapMode || regionsMapMode;
+    // The authorities of the view: their bubbles and their outlines.
+    const viewKinds = viewAuthorityKinds(view, { isMobile, hasRegions });
+    const viewCities = useMemo(
+        () => (viewKinds === 'all' ? mapCities : mapCities.filter((city) => isAuthorityOfKinds(viewKinds, city))),
+        [mapCities, viewKinds],
+    );
+    const viewMarkerPetitioned = regionsView ? NO_PETITIONED_CITIES : petitionedCities;
 
     const { selectSubject, clearSelection, onToggleCat, clearCats } = useSubjectSelection({
         mapInstance,
@@ -387,8 +406,10 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
     const filterCityId = filters.cityIds[filters.cityIds.length - 1] ?? null;
     // The δήμος shown in the page bar. An active city filter has priority: the visitor chose it,
     // and the map shows its subjects wherever the camera is. Next comes a δήμος the visitor clicked
-    // on the map, at any zoom. Otherwise it is the covered δήμος the view is looking at, which the
-    // map resolves on every move (see pickViewportMunicipality).
+    // on the map, at any zoom. Otherwise it is the covered δήμος the view is looking at, or the
+    // covered region when the view is on no covered δήμος, which the map resolves on every move.
+    // A view of one kind names that kind only (see barAuthority), so the Περιφέρειες view names
+    // the region also after a click on a δήμος.
     const displayedMunicipality = useMemo<DisplayedMunicipality | null>(() => {
         if (filterCityId) {
             const mapCity = mapCities.find((c) => c.id === filterCityId);
@@ -396,12 +417,18 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
             // A listed δήμος without a boundary is not on the map's city list — still a page to open.
             const listed = cities.find((c) => c.id === filterCityId);
             return listed
-                ? { id: listed.id, name: listed.name, nameMunicipality: listed.name_municipality, logoImage: listed.logoImage }
+                ? {
+                      id: listed.id,
+                      name: listed.name,
+                      nameMunicipality: listed.name_municipality,
+                      logoImage: listed.logoImage,
+                      authorityType: listed.authorityType,
+                  }
                 : null;
         }
-        if (clickedCoveredCity) return clickedCoveredCity;
-        return viewMunicipality;
-    }, [filterCityId, mapCities, cities, clickedCoveredCity, viewMunicipality]);
+        if (clickedCoveredCity && viewKinds !== 'regions') return clickedCoveredCity;
+        return barAuthority(viewAuthorities, viewKinds);
+    }, [filterCityId, mapCities, cities, clickedCoveredCity, viewAuthorities, viewKinds]);
     // Lazily fetch its boundary geometry the first time it's selected, then cache it.
     useEffect(() => {
         if (!filterCityId || cityGeometries[filterCityId]) return;
@@ -427,7 +454,10 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
         if (!geom) return;
         // floor the zoom past the count threshold so a large δήμος shows its subjects, not a count
         // bubble — the same floor the donut-click path uses (out-of-network clicks pass no floor).
-        if (mapInstance) flyToMunicipality(mapInstance, geom, isMobile, MUNICIPALITY_COUNT_MAX_ZOOM + 1);
+        // A region gets no floor: the floor shows a part of a region only, and the reader asked to
+        // see the region. The fit shows its whole outline, also when that zoom shows count bubbles.
+        const minZoom = isRegion(mapCities.find((c) => c.id === filterCityId)) ? undefined : MUNICIPALITY_COUNT_MAX_ZOOM + 1;
+        if (mapInstance) flyToMunicipality(mapInstance, geom, isMobile, minZoom);
         else setFlyTo(geom);
         // fit when the filter or its geometry changes — not on map remount (basemap toggle)
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -445,7 +475,8 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
         filterCityId,
         cityGeometries,
         clickedMunicipality,
-        mapCities,
+        outlineCities: viewCities,
+        strongRegionOutlines: regionsView,
         petitionedCities,
         showPetitioned: municipalitiesMapMode,
     });
@@ -544,7 +575,7 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
     // to the per-δήμος count bubbles while zoomed out.
     useSubjectMarkers({
         mapInstance,
-        active: !showMunicipalityCounts && !municipalitiesMapMode,
+        active: !showMunicipalityCounts && !authoritiesMapMode,
         visibleSubjects,
         selectedId,
         previewId,
@@ -559,7 +590,7 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
     // count bubbles while zoomed out (their totals already include these non-located subjects).
     useGeneralCityMarkers({
         mapInstance,
-        active: !showMunicipalityCounts && !municipalitiesMapMode,
+        active: !showMunicipalityCounts && !authoritiesMapMode,
         visibleGeneralCities,
         isMobile,
         onClearSelection: clearSelection,
@@ -576,7 +607,7 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
     // the pin/donut view). Falls back to a centroid ease when the δήμος has no boundary in the payload.
     useMunicipalityCountMarkers({
         mapInstance,
-        active: showMunicipalityCounts && !municipalitiesMapMode,
+        active: showMunicipalityCounts && !authoritiesMapMode,
         municipalityCounts,
         onZoomToCity: (muni) => {
             if (!mapInstance) return;
@@ -641,9 +672,9 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
     // layer. A logo click filters the map to that δήμος (exactly like picking it in the list).
     useMunicipalitiesViewMarkers({
         mapInstance,
-        active: municipalitiesMapMode,
-        mapCities,
-        petitionedCities,
+        active: authoritiesMapMode,
+        mapCities: viewCities,
+        petitionedCities: viewMarkerPetitioned,
         subjectCountByCity,
         onOpenCity: (city) => {
             captureLandingAction('municipality_marker_opened', { city_id: city.id });
@@ -671,9 +702,9 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
             captureLandingAction('municipality_clicked', { city_id: city.id, source: 'map_boundary' });
         },
         // Hide the office badge in the zoomed-out count view (it would pile onto Athens' number) and
-        // while the Δήμοι tab is open, where the map is about the δήμοι themselves. Its popup's only
+        // while the Δήμοι or the Περιφέρειες tab is open, where the map is about the authorities themselves. Its popup's only
         // action is a link to /explain, so it is pointless where that page doesn't exist.
-        showExplainMarker: explainAvailable && !showMunicipalityCounts && view !== 'municipalities',
+        showExplainMarker: explainAvailable && !showMunicipalityCounts && !municipalitiesView && !regionsView,
         navigate: (path) => router.push(path),
         onClearSelection: clearSelection,
         onShowExplainLocation: showExplainLocation,
@@ -728,6 +759,14 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
             // A view switch drops whatever the map was focused on — a petition preview or subject
             // card from the old view means nothing over the new one's layers.
             clearMapFocus();
+            // A tab that lists one kind of authority has no card for a chosen authority of the
+            // other kind, and no control that clears the choice. The choice ends with the tab.
+            const kinds = viewAuthorityKinds(v, { isMobile, hasRegions });
+            const cityIds = filters.cityIds.filter((id) => {
+                const chosen = cities.find((city) => city.id === id);
+                return !chosen || isAuthorityOfKinds(kinds, chosen);
+            });
+            if (cityIds.length !== filters.cityIds.length) setFilters({ ...filters, cityIds });
         }
         setInfoOpen(false); // switching to a real tab closes the info drawer
         setView(v);
@@ -790,8 +829,7 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
     };
 
     const layoutProps: LayoutProps = {
-        // desktop has no 'home' tab → render 'home' as its 'subjects' split; mobile keeps all three
-        view: isMobile ? view : desktopView(view),
+        view: shownView,
         setView: trackedSetView,
         infoOpen,
         onToggleInfo: toggleInfo,

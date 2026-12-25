@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Shapes, Landmark, HelpCircle, MoreHorizontal, LogIn, LogOut, User, Phone, Mail, ArrowRight, Search, Plug, Bell } from 'lucide-react';
+import { Shapes, Landmark, Map as MapIcon, HelpCircle, MoreHorizontal, LogIn, LogOut, User, Phone, Mail, ArrowRight, Search, Plug, Bell } from 'lucide-react';
 import { useSession, signOut } from 'next-auth/react';
 import { Link, getPathname } from '@/i18n/routing';
 import { useAccountLinks } from '@/components/layout/account-links';
@@ -25,12 +25,13 @@ import { useInstallApp } from '@/hooks/useInstallApp';
 import InstallAppMenuItem from '@/components/pwa/InstallAppMenuItem';
 import InstallStepsDialog from '@/components/pwa/InstallStepsDialog';
 
-/* The desktop landing's left nav rail: brand at the top, the three view items centered,
+/* The desktop landing's left nav rail: brand at the top, the view items centered,
    and a Policy popover + Account control at the bottom. Selecting an item opens the
    adjacent list panel (owned by DesktopLayout). */
 export function LandingAside({
     view,
     onSelect,
+    showRegions,
     infoOpen,
     onToggleInfo,
     infoHint,
@@ -38,6 +39,8 @@ export function LandingAside({
 }: {
     view: LandingView;
     onSelect: (v: LandingView) => void;
+    /** a region is public — the rail shows the Περιφέρειες item */
+    showRegions: boolean;
     /** the "?" info drawer is open — highlights the "?" item and de-highlights the view tabs */
     infoOpen: boolean;
     onToggleInfo: (surface?: InfoSurface) => void;
@@ -83,6 +86,15 @@ export function LandingAside({
                     icon={<Landmark className="h-5 w-5" />}
                     label={t('nav.municipalities')}
                 />
+                {showRegions && (
+                    <RailItem
+                        active={!infoOpen && view === 'regions'}
+                        onClick={() => onSelect('regions')}
+                        icon={<MapIcon className="h-5 w-5" />}
+                        label={t('nav.regions')}
+                        compact
+                    />
+                )}
                 {/* the "?" guide — icon only, with a circular black selected state (distinct from
                     the rounded-square tabs above). Carries the orange accent at rest rather than
                     sitting greyed out: it read as decoration before and went unclicked. While the
@@ -338,11 +350,15 @@ function RailItem({
     onClick,
     icon,
     label,
+    compact,
 }: {
     active: boolean;
     onClick: () => void;
     icon: ReactNode;
     label: string;
+    /** A label a little wider than the item ("Περιφέρειες"): smaller text on one line in a wider
+     *  item, because a break in the middle of the word reads badly. */
+    compact?: boolean;
 }) {
     return (
         <button
@@ -350,12 +366,13 @@ function RailItem({
             onClick={onClick}
             aria-pressed={active}
             className={cn(
-                'flex h-16 w-16 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium transition-colors',
+                'flex h-16 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium transition-colors',
+                compact ? 'w-[72px]' : 'w-16',
                 active ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
         >
             {icon}
-            <span className="break-all text-[14px] leading-none">{label}</span>
+            <span className={cn('leading-none', compact ? 'whitespace-nowrap text-[12px]' : 'break-all text-[14px]')}>{label}</span>
         </button>
     );
 }
