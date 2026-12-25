@@ -57,6 +57,11 @@ export function safeFileId(id: string): string {
   return id.replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
+/** Where the server gives a meeting's minutes DOCX. The export saves this file and the preview of the decisions page shows it. */
+export function minutesDocxUrl(cityId: string, meetingId: string): string {
+  return `/api/cities/${cityId}/meetings/${meetingId}/minutes`;
+}
+
 /** Name of a meeting's minutes DOCX: the decisions page export and the minutes email attach it under this name. */
 export function generateMinutesFileName(cityId: string, meetingId: string): string {
   return `minutes-${safeFileId(cityId)}-${safeFileId(meetingId)}.docx`;

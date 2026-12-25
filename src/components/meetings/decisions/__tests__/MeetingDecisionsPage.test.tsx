@@ -205,12 +205,15 @@ beforeEach(() => {
 
 afterAll(() => { global.fetch = originalFetch; });
 
-/** A records keeper's page, or a superadmin's with `cityAdmin`: the superadmin may also send the documents. */
-const renderPage = async (cityAdmin = false) => {
+/**
+ * A records keeper's page, or a superadmin's with `cityAdmin`: the superadmin may also send the documents.
+ * A city admin has `cityAdmin` and not `canSendDocuments`.
+ */
+const renderPage = async (cityAdmin = false, canSendDocuments = cityAdmin) => {
     render(
         <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
             <TranscriptOptionsProvider rights={['records.read', 'records.edit', 'minutes.export']} canCreateHighlights={false}>
-                <MeetingDecisionsPage cityAdmin={cityAdmin} canSendDocuments={cityAdmin} bodySettings={null} minutesSend={null} />
+                <MeetingDecisionsPage cityAdmin={cityAdmin} canSendDocuments={canSendDocuments} bodySettings={null} minutesSend={null} />
             </TranscriptOptionsProvider>
         </NextIntlClientProvider>,
     );
@@ -218,6 +221,56 @@ const renderPage = async (cityAdmin = false) => {
 };
 
 const postsOf = (action: string) => store.posts.filter(p => p.action === action);
+
+// G3 of #1132: the classification of the transcript is a tool of a superadmin.
+describe('MeetingDecisionsPage — the classification in the preview of the minutes (#1132)', () => {
+    const openPreview = async (canSendDocuments: boolean) => {
+        // The card offers the preview only for minutes with a subject
+        store.minutes = withSubject(committeeWithSubstitute(), { subjectId: 's1', attendance: [], votes: [] });
+        await renderPage(true, canSendDocuments);
+        const preview = screen.getByRole('button', { name: admin.decisionsPage.previewMinutes });
+        await waitFor(() => expect(preview).toBeEnabled());
+        await userEvent.click(preview);
+        await screen.findByRole('dialog', { name: admin.adminActions.minutes.title });
+    };
+
+    it('gives a superadmin the control, and asks for the marked document', async () => {
+        await openPreview(true);
+
+        expect(screen.getByLabelText(admin.decisionsPage.debugClassification)).toBeInTheDocument();
+        expect(fetchMock).toHaveBeenCalledWith(`/api/cities/${CITY_ID}/meetings/${MEETING_ID}/minutes?marks=classification`);
+    });
+
+    // G1, G2: one address gives the file of the export and the file of the preview.
+    it('shows in the preview the file of the address that the export saves', async () => {
+        store.minutes = withSubject(committeeWithSubstitute(), { subjectId: 's1', attendance: [], votes: [] });
+        await renderPage(true, false);
+        const asked = () => fetchMock.mock.calls.filter(([url]) => url === `/api/cities/${CITY_ID}/meetings/${MEETING_ID}/minutes`).length;
+        const preview = screen.getByRole('button', { name: admin.decisionsPage.previewMinutes });
+        // The export of the minutes is beside the preview. The card of the decisions table has a button with the same name.
+        const exportMinutes = within(preview.parentElement!).getByRole('button', { name: admin.decisionsPage.exportDocx });
+
+        await userEvent.click(exportMinutes);
+        await waitFor(() => expect(asked()).toBe(1));
+        await waitFor(() => expect(preview).toBeEnabled());
+        await userEvent.click(preview);
+        await waitFor(() => expect(asked()).toBe(2));
+    });
+
+    it('reads the values of the minutes as JSON for its own tables, and no file', async () => {
+        await renderPage(true, false);
+
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/cities/${CITY_ID}/meetings/${MEETING_ID}/minutes?format=json`));
+        expect(fetchMock).not.toHaveBeenCalledWith(`/api/cities/${CITY_ID}/meetings/${MEETING_ID}/minutes`);
+    });
+
+    it('gives a city admin no control, and asks for the document of the export', async () => {
+        await openPreview(false);
+
+        expect(screen.queryByLabelText(admin.decisionsPage.debugClassification)).not.toBeInTheDocument();
+        expect(fetchMock).toHaveBeenCalledWith(`/api/cities/${CITY_ID}/meetings/${MEETING_ID}/minutes`);
+    });
+});
 
 describe('MeetingDecisionsPage — the minutes of a region (#993)', () => {
     afterEach(() => { mockMeetingData.city.authorityType = 'municipality'; });

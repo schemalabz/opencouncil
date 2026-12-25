@@ -5,12 +5,14 @@
  * (#993). The JSON feeds the tables, so it stays. The DOCX is the document.
  */
 const mockWithRight = jest.fn();
+const mockWithUserAuthorizedToEdit = jest.fn();
 const mockGetMinutesData = jest.fn();
 const mockGenerateMinutesDocxBuffer = jest.fn();
 const mockGetMeetingDocumentTemplate = jest.fn();
 
 jest.mock('@/lib/auth', () => ({
     withRight: (...args: unknown[]) => mockWithRight(...args),
+    withUserAuthorizedToEdit: (...args: unknown[]) => mockWithUserAuthorizedToEdit(...args),
 }));
 jest.mock('@/lib/minutes/getMinutesData', () => ({
     getMinutesData: (...args: unknown[]) => mockGetMinutesData(...args),
@@ -24,6 +26,7 @@ jest.mock('@/lib/db/documentTemplates', () => ({
 }));
 
 import { GET } from '../route';
+import { ForbiddenError } from '@/lib/api/errors';
 import { MINUTES_TEMPLATE } from '@/lib/documents/templates';
 
 const props = { params: Promise.resolve({ cityId: 'thessalia', meetingId: 'mar4_2026' }) };
@@ -34,6 +37,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     mockWithRight.mockResolvedValue(true);
+    mockWithUserAuthorizedToEdit.mockResolvedValue(true);
     mockGenerateMinutesDocxBuffer.mockResolvedValue(Buffer.from('docx'));
     mockGetMeetingDocumentTemplate.mockResolvedValue(MINUTES_TEMPLATE);
 });
@@ -52,6 +56,51 @@ describe('GET /api/cities/[cityId]/meetings/[meetingId]/minutes', () => {
         expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('docx');
         expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledTimes(1);
         expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledWith(dataOf('municipality'));
+        expect(mockWithUserAuthorizedToEdit).not.toHaveBeenCalled();
+    });
+
+    // #1132, G3: the preview of a superadmin shows the class of each speech.
+    describe('the classification marks', () => {
+        const speech = { type: 'speaker', speakerName: 'Α', party: null, partyLabel: null, role: null, text: 'Λόγος', timestamp: 0, debugStatus: 'VOTE' };
+        const minutes = { ...dataOf('municipality'), preambleEntries: [speech], epilogueEntries: [] };
+        const marked = () => GET(new Request(`${URL_BASE}?marks=classification`), props);
+
+        beforeEach(() => { mockGetMinutesData.mockResolvedValue(minutes); });
+
+        it('gives a superadmin the same document with a mark on each speech', async () => {
+            const response = await marked();
+
+            expect(response.status).toBe(200);
+            // No target: the right on everything, which only a superadmin holds
+            expect(mockWithUserAuthorizedToEdit).toHaveBeenCalledWith({});
+            expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledWith({ ...minutes, preambleEntries: [{ ...speech, bookmark: 'cls_VOTE_0' }] });
+        });
+
+        it('gives a request with no marks the document as the export saves it, with no check for a superadmin', async () => {
+            const response = await GET(new Request(URL_BASE), props);
+
+            expect(response.status).toBe(200);
+            expect(mockWithUserAuthorizedToEdit).not.toHaveBeenCalled();
+            expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledWith(minutes);
+        });
+
+        it('reads only «classification» as a request for the marks', async () => {
+            const response = await GET(new Request(`${URL_BASE}?marks=other`), props);
+
+            expect(response.status).toBe(200);
+            expect(mockWithUserAuthorizedToEdit).not.toHaveBeenCalled();
+            expect(mockGenerateMinutesDocxBuffer).toHaveBeenCalledWith(minutes);
+        });
+
+        it('refuses any other person with 403, before it reads the minutes', async () => {
+            mockWithUserAuthorizedToEdit.mockRejectedValue(new ForbiddenError());
+
+            const response = await marked();
+
+            expect(response.status).toBe(403);
+            expect(mockGetMinutesData).not.toHaveBeenCalled();
+            expect(mockGenerateMinutesDocxBuffer).not.toHaveBeenCalled();
+        });
     });
 
     it('refuses the DOCX of a region with 409 and renders nothing', async () => {
