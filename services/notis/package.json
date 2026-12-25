@@ -16,13 +16,13 @@
     "eval:prompt": "tsx scripts/eval-prompt.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.21.0",
+    "@anthropic-ai/sdk": "^1.24.0",
     "@opencouncil/ui": "*",
     "@prisma/client": "^5.22.0",
     "@t3-oss/env-nextjs": "^0.13.11",
     "facehash": "^0.1.0",
-    "mapbox-gl": "^3.37.0",
-    "next": "^16.5.1",
+    "mapbox-gl": "^3.37.1",
+    "next": "^16.5.3",
     "prisma": "^5.22.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
