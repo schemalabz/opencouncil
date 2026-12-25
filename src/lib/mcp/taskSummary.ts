@@ -1,5 +1,6 @@
 import type { MeetingTaskRow } from '@/lib/db/tasksInternal';
 import { parseMediaFailure, sanitizeMediaErrorText } from '@/lib/tasks/mediaMetadata';
+import { isTaskFinished } from '@/lib/tasks/types';
 
 /**
  * A task row as the tools report it. Terminal tasks carry `finishedAt`; a
@@ -7,7 +8,7 @@ import { parseMediaFailure, sanitizeMediaErrorText } from '@/lib/tasks/mediaMeta
  * the payload.
  */
 export function mcpTaskSummary(task: MeetingTaskRow) {
-    const finished = task.status === 'succeeded' || task.status === 'failed';
+    const finished = isTaskFinished(task.status);
     const mediaFailure = task.type === 'transcribe' && task.status === 'failed' ? parseMediaFailure(task.mediaFailure) : undefined;
     const error = task.type === 'transcribe' && task.error ? sanitizeMediaErrorText(task.error) : task.error;
     return {

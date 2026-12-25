@@ -8,7 +8,7 @@ import { TaskUpdate } from '../apiTypes';
 import { parseMediaFailure, parseMediaSource, sanitizeMediaErrorText, encodeMediaFailureResponse, hasReplayableTaskResponse, MEDIA_FAILURE_RESPONSE_PREFIX } from './mediaMetadata';
 import prisma from '@/lib/db/prisma';
 import { lockKey } from '@/lib/db/advisoryLock';
-import { MeetingTaskType, TASK_CONFIG, TaskAlreadyExistsError, TaskBlockedReason, getDiscordAlertMode, taskRight, taskScope, type TaskConfig } from '@/lib/tasks/types';
+import { FINISHED_TASK_STATUSES, MeetingTaskType, TASK_CONFIG, TaskAlreadyExistsError, TaskBlockedReason, getDiscordAlertMode, isTaskFinished, taskRight, taskScope, type TaskConfig } from '@/lib/tasks/types';
 import { PipelineBusyError } from '@/lib/tasks/types';
 import { findConflictingTask } from './pipelineRules';
 import { withRight } from '../auth';
@@ -23,7 +23,7 @@ import { meetingNameSelect } from '@/lib/db/types';
 import { meetingLabelInCity } from '@/lib/meetingName';
 import { notifySubscribersOfTask } from '@/lib/notifications/meetingNotifications';
 import { isNewsPhase } from '@/lib/notifications/freshness';
-import { CLAIM_REPLAY_AFTER_MS, RESULT_PERSISTING_STAGE } from './resultStage';
+import { CANCELLING_STAGE, CLAIM_REPLAY_AFTER_MS, RESULT_PERSISTING_STAGE } from './resultStage';
 
 export interface TaskIdempotencyResult {
     proceed: boolean;
@@ -53,7 +53,7 @@ export async function checkTaskIdempotency(
             councilMeetingId,
             cityId,
             type: taskType,
-            status: { notIn: ['failed', 'succeeded'] },
+            status: { notIn: FINISHED_TASK_STATUSES },
         },
     });
 
@@ -281,7 +281,8 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
 
     const successClaimWhere: Prisma.TaskStatusWhereInput = {
         id: taskId,
-        status: { not: 'succeeded' },
+        // A person ended a cancelled task, and another run may have started since.
+        status: { notIn: ['succeeded', 'cancelled'] },
         ...(task.type === 'transcribe' ? {
             OR: [
                 { responseBody: null },
@@ -396,7 +397,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
         // A task whose result already arrived (a success payload in responseBody) is being
         // written by its handler; a late error callback does not fail it.
         const claimed = await prisma.taskStatus.updateMany({
-            where: { id: taskId, status: { notIn: ['succeeded', 'failed'] }, responseBody: null },
+            where: { id: taskId, status: { notIn: FINISHED_TASK_STATUSES }, responseBody: null },
             data: { status: 'failed', failureReason: mediaError, version: update.version, ...(mediaFailure && { responseBody: encodeMediaFailureResponse(mediaFailure) }) }
         });
         if (claimed.count === 0) {
@@ -412,14 +413,23 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
         if (sendGenericAlerts) {
             sendTaskAdminAlert({ status: 'failed', ...taskAlertTarget(task), error: mediaError });
         }
+    } else if (update.status === 'cancelled') {
+        // No alert: a person stopped the task. As with an error, a result that
+        // already arrived wins.
+        await prisma.taskStatus.updateMany({
+            where: { id: taskId, status: { notIn: FINISHED_TASK_STATUSES }, responseBody: null },
+            data: { status: 'cancelled', version: update.version },
+        });
     } else if (update.status === 'processing') {
         // Use updateMany with WHERE clause to atomically prevent overwriting
         // terminal states, or the claim of a result that already arrived.
         await prisma.taskStatus.updateMany({
             where: {
                 id: taskId,
-                status: { notIn: ['succeeded', 'failed'] },
+                status: { notIn: FINISHED_TASK_STATUSES },
                 responseBody: null,
+                // A report sent before the cancel must not hide it. SQL: null <> 'x' is not true.
+                OR: [{ stage: null }, { stage: { not: CANCELLING_STAGE } }],
             },
             data: { status: 'pending', stage: update.stage, percentComplete: update.progressPercent, version: update.version }
         });
@@ -427,7 +437,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
 
     // After the task reaches a terminal state, call registered hooks.
     // Runs after all DB status updates are settled, so hooks always see correct state.
-    if (update.status === 'success' || update.status === 'error') {
+    if (update.status !== 'processing') {
         const terminalHook = taskTerminalHooks[task.type];
         if (terminalHook) {
             try {
@@ -485,7 +495,7 @@ export const processTaskResponse = async (taskType: string, taskId: string, opti
     if (!hasReplayableTaskResponse(task.responseBody)) {
         throw new Error(`Task ${taskId} has no result to replay (status ${task.status})`);
     }
-    if (task.status !== 'succeeded' && task.status !== 'failed') {
+    if (!isTaskFinished(task.status)) {
         const ageMs = Date.now() - task.updatedAt.getTime();
         if (ageMs < CLAIM_REPLAY_AFTER_MS) {
             throw new Error(

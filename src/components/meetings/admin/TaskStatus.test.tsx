@@ -1,11 +1,14 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { TaskStatus } from '@prisma/client';
 import { TaskStatusComponent } from './TaskStatus';
 import { encodeMediaFailureResponse } from '@/lib/tasks/taskResponse';
 
-jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
-jest.mock('@/lib/actions/tasks', () => ({ processTaskResponse: jest.fn() }));
+jest.mock('next-intl', () => ({
+    useTranslations: () => Object.assign((key: string) => key, { rich: (key: string) => key }),
+}));
+const mockCancelTask = jest.fn();
+jest.mock('@/lib/actions/tasks', () => ({ processTaskResponse: jest.fn(), cancelTask: (...args: unknown[]) => mockCancelTask(...args) }));
 jest.mock('@/components/RelativeTime', () => ({ RelativeTime: () => <span>now</span> }));
 jest.mock('@/components/ui/json-metadata-dialog', () => ({ JsonMetadataDialog: () => null }));
 jest.mock('framer-motion', () => ({
@@ -45,4 +48,72 @@ it('does not add transcript parsing for task replay controls', () => {
     } finally {
         parse.mockRestore();
     }
+});
+
+describe('cancel and delete', () => {
+    const running: TaskStatus = { id: 'task', type: 'transcribe', status: 'pending', stage: 'transcribing', percentComplete: 40,
+        version: 6, createdAt: new Date(0), updatedAt: new Date(0), cityId: 'city', councilMeetingId: 'meeting',
+        requestBody: '{}', responseBody: null, failureReason: null };
+    const deleteButton = () => screen.queryByRole('button', { name: 'deleteDialog.confirm' });
+    const cancelButton = () => screen.queryByRole('button', { name: 'cancelTask' });
+    const open = (task: TaskStatus, onDelete: jest.Mock | undefined = jest.fn()) => {
+        const view = render(<TaskStatusComponent task={task} onDelete={onDelete} />);
+        fireEvent.click(screen.getByText('transcribe'));
+        return view;
+    };
+
+    beforeEach(() => mockCancelTask.mockReset());
+
+    it('offers a cancel in place of the delete for a running task, without opening the card', () => {
+        render(<TaskStatusComponent task={running} onDelete={jest.fn()} />);
+        expect(deleteButton()).toBeNull();
+        fireEvent.click(cancelButton()!);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'details', hidden: true })).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('offers a delete and no cancel for an ended task', () => {
+        open({ ...running, status: 'cancelled' });
+        expect(deleteButton()).toBeInTheDocument();
+        expect(cancelButton()).toBeNull();
+    });
+
+    it('offers neither while a result is being written, or to a reader without the right', () => {
+        const { unmount } = open({ ...running, responseBody: '{}', updatedAt: new Date() });
+        expect(deleteButton()).toBeNull();
+        expect(cancelButton()).toBeNull();
+        unmount();
+        render(<TaskStatusComponent task={running} />);
+        fireEvent.click(screen.getByText('transcribe'));
+        expect(cancelButton()).toBeNull();
+    });
+
+    it('cancels only after the task type is typed, then reads as cancelling', async () => {
+        mockCancelTask.mockResolvedValue('cancelling');
+        open(running);
+        fireEvent.click(cancelButton()!);
+        const confirm = screen.getByRole('button', { name: 'confirm' });
+        const input = screen.getByRole('textbox');
+        fireEvent.change(input, { target: { value: 'summarize' } });
+        expect(confirm).toBeDisabled();
+        fireEvent.submit(input.closest('form')!);
+        expect(mockCancelTask).not.toHaveBeenCalled();
+        fireEvent.change(input, { target: { value: 'transcribe' } });
+        fireEvent.click(confirm);
+        await waitFor(() => expect(screen.getByText('cancelling')).toBeInTheDocument());
+        expect(mockCancelTask).toHaveBeenCalledWith('task');
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(cancelButton()).toBeNull();
+        expect(screen.getByText('checkCancel')).toBeInTheDocument();
+    });
+
+    it('keeps the dialog open with the reason when the request did not go through', async () => {
+        mockCancelTask.mockResolvedValue('unavailable');
+        open(running);
+        fireEvent.click(cancelButton()!);
+        fireEvent.change(screen.getByRole('textbox'), { target: { value: 'transcribe' } });
+        fireEvent.click(screen.getByRole('button', { name: 'confirm' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('cancelErrors.unavailable');
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
 });

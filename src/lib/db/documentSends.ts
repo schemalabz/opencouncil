@@ -22,6 +22,7 @@ import {
     documentSendSummarySelect,
     type MeetingSentDocuments,
 } from './types/documentSend';
+import { FINISHED_TASK_STATUSES } from '@/lib/tasks/types';
 
 /** The setting of one document of a body, or null when the body has none. */
 export async function getDocumentSendSetting(
@@ -148,7 +149,7 @@ export async function isMeetingBeingWritten(cityId: string, meetingId: string, n
         where: {
             cityId,
             councilMeetingId: meetingId,
-            status: { notIn: ['succeeded', 'failed'] },
+            status: { notIn: FINISHED_TASK_STATUSES },
             OR: [
                 { type: 'pollDecisions', stage: RESULT_PERSISTING_STAGE, updatedAt: { gte: new Date(now.getTime() - CLAIM_REPLAY_AFTER_MS) } },
                 { type: 'summarize', updatedAt: { gte: staleBefore(now) } },

@@ -125,6 +125,25 @@ describe('checkBatchCompletionAndAlert', () => {
     expect(mockSendBatchCompleted).not.toHaveBeenCalled();
   });
 
+  it('does not wait for a cancelled task, and leaves it out of the counts', async () => {
+    const cancelled = { id: 'task-2', status: 'cancelled', cityId: 'city-2', councilMeetingId: 'meeting-2', responseBody: null };
+    mockTaskStatusFindMany.mockResolvedValue([
+      { id: 'task-1', status: 'succeeded', cityId: CITY_ID, councilMeetingId: MEETING_ID, responseBody: '{}' },
+      cancelled,
+    ]);
+    await checkBatchCompletionAndAlert('task-1', TASK_CREATED_AT);
+    expect(mockSendBatchCompleted).toHaveBeenCalledWith(expect.objectContaining({
+      succeededCount: 1,
+      failedCount: 0,
+      meetingBreakdown: [expect.objectContaining({ meetingId: MEETING_ID })],
+    }));
+
+    mockSendBatchCompleted.mockClear();
+    mockTaskStatusFindMany.mockResolvedValue([cancelled]);
+    await checkBatchCompletionAndAlert('task-2', TASK_CREATED_AT);
+    expect(mockSendBatchCompleted).not.toHaveBeenCalled();
+  });
+
   it('sends alert immediately for single task (manual trigger)', async () => {
     mockTaskStatusFindMany.mockResolvedValue([
       {

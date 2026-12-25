@@ -21,7 +21,7 @@ describe('findConflictingTask', () => {
         // writing, and may itself be the one starting the next step.
         expect(mockFindFirst.mock.calls[0][0].where).toMatchObject({
             cityId: 'athens', councilMeetingId: 'm1',
-            type: { in: ['fixTranscript', 'fixFromMinutes', 'summarize'] }, status: { notIn: ['succeeded', 'failed'] },
+            type: { in: ['fixTranscript', 'fixFromMinutes', 'summarize'] }, status: { notIn: ['succeeded', 'failed', 'cancelled'] },
             responseBody: null,
         });
 

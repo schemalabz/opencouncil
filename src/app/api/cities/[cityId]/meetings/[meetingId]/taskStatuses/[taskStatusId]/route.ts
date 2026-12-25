@@ -7,6 +7,7 @@ import { deleteTaskStatusDirect, getTaskStatusDirect, type TaskStatusScope } fro
 import { verifyCallbackToken } from '@/lib/tasks/callbackToken';
 import { hasRight, isUserAuthorizedToEdit } from '@/lib/auth';
 import { taskScope } from '@/lib/tasks/types';
+import { isTaskDeletable } from '@/lib/tasks/resultStage';
 import { redactTaskBody } from '@/lib/tasks/redactTaskBody';
 
 type RouteParams = { cityId: string; meetingId: string; taskStatusId: string };
@@ -63,13 +64,12 @@ export async function DELETE(request: NextRequest, props: { params: Promise<Rout
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-    if (taskStatus.updatedAt > tenMinutesAgo) {
-        return NextResponse.json({ error: 'Cannot delete task that has been updated within the last 10 minutes' }, { status: 403 });
+    if (!isTaskDeletable(taskStatus)) {
+        return NextResponse.json({ error: 'The task is still running. Cancel it first.' }, { status: 409 });
     }
 
     // A callback can update the task after the check above, so the delete repeats it.
-    if (await deleteTaskStatusDirect(params.taskStatusId, scope, tenMinutesAgo) === 0) {
+    if (await deleteTaskStatusDirect(params.taskStatusId, scope) === 0) {
         return NextResponse.json({ error: 'Task status changed during the delete. Reload and try again.' }, { status: 409 });
     }
 

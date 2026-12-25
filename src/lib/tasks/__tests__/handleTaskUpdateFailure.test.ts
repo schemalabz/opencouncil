@@ -75,7 +75,7 @@ describe('handleTaskUpdate — failures', () => {
     // The claim stores the payload before the handler runs, and leaves the
     // status pending: a task reads as succeeded only once its results are written.
     expect(mockUpdateMany).toHaveBeenCalledWith({
-      where: { id: TASK_ID, status: { not: 'succeeded' }, responseBody: null },
+      where: { id: TASK_ID, status: { notIn: ['succeeded', 'cancelled'] }, responseBody: null },
       data: { status: 'pending', responseBody: JSON.stringify(result), stage: 'persisting results', failureReason: null, version: 7 },
     });
     // The failure write leaves responseBody alone, so a replay can use it, and
@@ -174,7 +174,7 @@ describe('handleTaskUpdate — failures', () => {
     await handleTaskUpdate(TASK_ID, update, processResult);
 
     expect(mockUpdateMany).toHaveBeenCalledWith({
-      where: { id: TASK_ID, status: { not: 'succeeded' }, responseBody: null },
+      where: { id: TASK_ID, status: { notIn: ['succeeded', 'cancelled'] }, responseBody: null },
       data: { status: 'succeeded', failureReason: null, version: 2 },
     });
     expect(processResult).not.toHaveBeenCalled();
@@ -202,7 +202,7 @@ describe('handleTaskUpdate — failures', () => {
 
     // A late error callback never fails a task whose result already arrived.
     expect(mockUpdateMany).toHaveBeenCalledWith({
-      where: { id: TASK_ID, status: { notIn: ['succeeded', 'failed'] }, responseBody: null },
+      where: { id: TASK_ID, status: { notIn: ['succeeded', 'failed', 'cancelled'] }, responseBody: null },
       data: { status: 'failed', failureReason: 'backend failed', version: 11 },
     });
     expect(processResult).not.toHaveBeenCalled();
@@ -220,9 +220,18 @@ describe('media callback metadata', () => {
     const mediaFailure = { reason: 'login_required' as const, retryable: false, hint: 'Use a public recording.' };
     await handleTaskUpdate(TASK_ID, { status: 'error', stage: '', progressPercent: 0, version: 6, error: 'Sign in required', mediaFailure }, jest.fn());
     expect(mockUpdateMany).toHaveBeenCalledWith({
-      where: { id: TASK_ID, status: { notIn: ['succeeded', 'failed'] }, responseBody: null },
+      where: { id: TASK_ID, status: { notIn: ['succeeded', 'failed', 'cancelled'] }, responseBody: null },
       data: { status: 'failed', failureReason: 'Sign in required', version: 6, responseBody: encodeMediaFailureResponse(mediaFailure) },
     });
+  });
+  it('ends a cancelled task without an alert, unless its result already arrived', async () => {
+    await handleTaskUpdate(TASK_ID, { status: 'cancelled', stage: 'cancelled', progressPercent: 100, version: 7 }, jest.fn());
+    expect(mockUpdateMany).toHaveBeenCalledTimes(1);
+    expect(mockUpdateMany).toHaveBeenCalledWith({
+      where: { id: TASK_ID, status: { notIn: ['succeeded', 'failed', 'cancelled'] }, responseBody: null },
+      data: { status: 'cancelled', version: 7 },
+    });
+    expect(sendTaskAdminAlert).not.toHaveBeenCalled();
   });
   it('claims source metadata with the replayable success payload', async () => {
     const result = { source: { kind: 'yt-dlp', title: 'Council' } };
@@ -249,7 +258,7 @@ it('admits a late transcribe success atomically even when its initial read prece
     mockFindUnique.mockResolvedValue({ ...baseTask, type: 'transcribe', responseBody: null });
     mockUpdateMany.mockResolvedValue({ count: 1 });
     await handleTaskUpdate(TASK_ID, { status: 'success', stage: '', progressPercent: 100, version: 6, result: { source: { kind: 'file' } } }, jest.fn());
-    expect(mockUpdateMany.mock.calls.at(-2)[0].where).toEqual({ id: TASK_ID, status: { not: 'succeeded' }, OR: [
+    expect(mockUpdateMany.mock.calls.at(-2)[0].where).toEqual({ id: TASK_ID, status: { notIn: ['succeeded', 'cancelled'] }, OR: [
         { responseBody: null }, { status: 'failed', responseBody: { startsWith: MEDIA_FAILURE_RESPONSE_PREFIX } },
     ] });
 });

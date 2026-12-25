@@ -61,6 +61,7 @@ import { originalScheduledDate, originalScheduledDates } from '@/lib/db/meetingL
 import { publicRecordFields } from '@/lib/meetingPublic';
 import { topicLabelKey } from '@/lib/zod-schemas/topic';
 import { SUBJECT_AGENDA_ORDER } from '@/lib/db/subjectOrder';
+import { isTaskFinished } from '@/lib/tasks/types';
 
 /** Built per request: the hint must point at the host the caller is using. */
 function authHint(): string {
@@ -1446,7 +1447,7 @@ async function highlightVideoStatus(highlight: {
     // Check for a running render first: during a re-render the highlight still
     // holds the previous clip, and reporting that as "ready" would hand callers
     // the old format while the one they asked for is still rendering.
-    const inFlight = tasks.find(task => task.status !== 'failed' && task.status !== 'succeeded');
+    const inFlight = tasks.find(task => !isTaskFinished(task.status));
     if (inFlight) {
         const format = renderOptionsFromRequestBody(inFlight.requestBody);
         return {
@@ -1472,7 +1473,7 @@ async function highlightVideoStatus(highlight: {
     }
 
     const task = tasks[0];
-    if (!task) return { status: 'not_generated' };
+    if (!task || task.status === 'cancelled') return { status: 'not_generated' };
     if (task.status === 'failed') return { status: 'failed' };
     // Succeeded, but no videoUrl yet: the task is marked succeeded before the
     // callback writes the url, so this is the gap between the two. Calling it
@@ -1510,7 +1511,7 @@ export async function mcpGenerateHighlightVideo(
 
     // A second concurrent render would race the first to write videoUrl on the
     // same highlight, so let the one in flight finish.
-    const inFlight = tasks.find(task => task.status !== 'failed' && task.status !== 'succeeded');
+    const inFlight = tasks.find(task => !isTaskFinished(task.status));
     if (inFlight) {
         return mcpGetHighlight(identity, highlightId);
     }

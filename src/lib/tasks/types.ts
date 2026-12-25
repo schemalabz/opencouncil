@@ -14,6 +14,13 @@ import type { Right } from '@/lib/auth/rights';
  */
 export type DiscordAlertMode = 'all' | 'none' | 'handlerReportsSuccess';
 
+/** The statuses of a task that has ended. A person stopped a `cancelled` one, and a new run can start. */
+export const FINISHED_TASK_STATUSES: string[] = ['succeeded', 'failed', 'cancelled'];
+
+export function isTaskFinished(status: string): boolean {
+  return FINISHED_TASK_STATUSES.includes(status);
+}
+
 /** Why the idempotency guard blocks a new run of a pipeline task. */
 export type TaskBlockedReason = 'already_succeeded' | 'already_running';
 

@@ -307,6 +307,7 @@ const COMPUTED_GROUPS: { group: string; members?: MemberSource; why?: string }[]
         members: { file: 'src/lib/db/adminEntities.ts', type: 'AdminEntityType' },
     },
     { group: 'admin.machineAccounts.grantRole.', members: { prismaEnum: 'GrantRole' } },
+    { group: 'admin.taskStatus.cancelErrors.', members: { file: 'src/lib/tasks/cancelTask.ts', type: 'CancelTaskRefusal' } },
     { group: 'team.role.', members: { prismaEnum: 'GrantRole' } },
     { group: 'team.roleHint.', members: { prismaEnum: 'GrantRole' } },
     { group: 'team.scopeKind.', members: { file: 'src/lib/db/adminEntities.ts', type: 'AdminEntityType' } },

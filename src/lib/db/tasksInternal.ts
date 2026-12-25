@@ -1,6 +1,6 @@
 // Server-only (NOT a "use server" action). getTaskStatusDirect and
-// deleteTaskStatusDirect skip the user gate on purpose. Their only caller is the
-// taskStatuses route, which settles access itself: POST/PUT come from the task
+// deleteTaskStatusDirect skip the user gate on purpose. Their callers settle
+// access: deleteTaskStatus (db/tasks.ts), and the taskStatuses route: POST/PUT come from the task
 // server with no session and carry an HMAC token, DELETE checks
 // isUserAuthorizedToEdit before it deletes, and GET is public but redacts task
 // bodies for non-editors. Keeping them off the Server Action surface is what
@@ -8,7 +8,8 @@
 import "server-only";
 import type { Prisma, TaskStatus } from '@prisma/client';
 import prisma from "./prisma";
-import { SUPERADMIN_TASK_TYPES, TASK_CONFIG } from '@/lib/tasks/types';
+import { FINISHED_TASK_STATUSES, SUPERADMIN_TASK_TYPES, TASK_CONFIG } from '@/lib/tasks/types';
+import { CLAIM_REPLAY_AFTER_MS } from '@/lib/tasks/resultStage';
 import { MEDIA_FAILURE_RESPONSE_PREFIX } from '@/lib/tasks/taskResponse';
 import { readMediaFailureResponse } from '@/lib/tasks/mediaMetadata';
 import type { FixFromMinutesReport, FixFromMinutesResult, MediaFailure, ProcessAgendaResult, Subject } from '@/lib/apiTypes';
@@ -30,17 +31,20 @@ export async function getTaskStatusDirect(taskStatusId: string, scope: TaskStatu
 }
 
 /**
- * Delete a task inside its tenant, unless it was updated after `notUpdatedAfter`.
- * Returns the number of rows removed: 0 means a concurrent delete removed the task,
- * or a callback updated it after the caller's own check.
+ * Delete a task inside its tenant, if isTaskDeletable allows it. Returns the
+ * number of rows removed: 0 means a concurrent delete removed the task, or the
+ * task is running, or its result is being written.
  */
-export async function deleteTaskStatusDirect(
-    taskStatusId: string,
-    scope: TaskStatusScope,
-    notUpdatedAfter: Date
-): Promise<number> {
+export async function deleteTaskStatusDirect(taskStatusId: string, scope: TaskStatusScope): Promise<number> {
     const { count } = await prisma.taskStatus.deleteMany({
-        where: { ...scopedTaskStatus(taskStatusId, scope), updatedAt: { lte: notUpdatedAfter } },
+        where: {
+            ...scopedTaskStatus(taskStatusId, scope),
+            // isTaskDeletable, as a query.
+            OR: [
+                { status: { in: FINISHED_TASK_STATUSES } },
+                { responseBody: { not: null }, updatedAt: { lte: new Date(Date.now() - CLAIM_REPLAY_AFTER_MS) } },
+            ],
+        },
     });
     return count;
 }

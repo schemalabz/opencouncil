@@ -91,7 +91,7 @@ graph TD;
 -   **Key Table:** `TaskStatus`
     -   `id`: Unique identifier for the task.
     -   `type`: The type of the task (e.g., "transcribe", "summarize").
-    -   `status`: The current status of the task ("pending", "processing", "succeeded", "failed").
+    -   `status`: The current status of the task ("pending", "processing", "succeeded", "failed", "cancelled").
     -   `requestBody`: The JSON payload sent to the task server.
     -   `responseBody`: The JSON result received from the task server. It holds only a task-server payload, or null.
     -   `failureReason`: The failure text of a failed task. It is set for every failure: the task server reports an error, the result handler throws (the stack of the error), or the task does not start (`Failed to start task: …`). A success callback sets it to null.
@@ -281,6 +281,7 @@ To add a new cron-triggered task:
     -   Upon completion, the worker sends a final update to the `callbackUrl`:
         -   If successful, the status is `"success"`, and the `result` field contains the task's output.
         -   If an error occurred, the status is `"error"`, and the `error` field contains the error message.
+        -   If a person cancelled the task on the task server, the status is `"cancelled"`.
 
 4.  **Update Handling:**
     -   The Next.js application's callback endpoint receives the update.
@@ -290,6 +291,13 @@ To add a new cron-triggered task:
     -   A `processing` callback that arrives after the claim is ignored.
     -   A success callback without a result has nothing to write. The status flip is the whole claim for it.
     -   A late error callback does not fail a task whose result has arrived.
+    -   On `"cancelled"`, the task becomes `cancelled`, and no Discord alert goes out. A result that has arrived wins, as with an error. A person can start a new run. The livestream poll and the unattended pass do not start a cancelled transcription again.
+
+**Cancel and delete:**
+-   A running task has no delete: the admin lists show a cancel in its place, and the reader types the task type to confirm. The delete would only remove the row: the task server would work on, its callback would find no task, and a second run could start next to it. `isTaskDeletable` in `src/lib/tasks/resultStage.ts` is the rule, for the admin lists and for the server.
+-   `cancelTask` (`src/lib/tasks/cancelTask.ts`) asks the task server to stop the task (`POST /tasks/{id}/cancel`). It asks for the same right as the delete. The task stays `pending` with the stage `cancelling` until the `"cancelled"` callback arrives. The task server stops a task only between steps, so this can take minutes.
+-   When the task server does not know the task (for example after a restart), no callback comes, and the app ends the task itself. A task younger than a minute is left alone, because the row exists before the task server knows it.
+-   A cancelled task stays cancelled: a result that arrives later is not written.
 
 ## 5. Task Handler Registry Pattern
 

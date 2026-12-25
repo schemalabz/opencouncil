@@ -395,6 +395,19 @@ describe('pollLivestreamsForRecentMeetings', () => {
         expect(mockAiChat).not.toHaveBeenCalled();
     });
 
+    it('does not start a cancelled transcription again', async () => {
+        mockMeetingFindMany.mockResolvedValue([meeting()]);
+        mockTaskFindMany.mockResolvedValue([
+            ...processAgendaDone(),
+            { councilMeetingId: 'm1', cityId: 'athens', type: 'transcribe', status: 'cancelled' },
+        ]);
+
+        const summary = await pollLivestreamsForRecentMeetings();
+
+        expect(summary.candidates).toBe(0);
+        expect(mockRequestTranscribeInternal).not.toHaveBeenCalled();
+    });
+
     it('dry run records a match without triggering transcription or alerts', async () => {
         mockMeetingFindMany.mockResolvedValue([meeting()]);
         mockTaskFindMany.mockResolvedValue(processAgendaDone());

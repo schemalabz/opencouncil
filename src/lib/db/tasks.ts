@@ -2,9 +2,10 @@
 import { getAdminRealms, hasRight, isUserAuthorizedToEdit, withRight, withUserAuthorizedToEdit } from "../auth";
 import prisma from "./prisma";
 import { Prisma, Realm, TaskStatus } from '@prisma/client';
-import { CORE_PROCESSING_TASKS, MeetingTaskType, SUPERADMIN_TASK_TYPES, TASK_CONFIG, taskScope, taskTypesSatisfying } from "@/lib/tasks/types";
+import { CORE_PROCESSING_TASKS, FINISHED_TASK_STATUSES, MeetingTaskType, SUPERADMIN_TASK_TYPES, TASK_CONFIG, taskScope, taskTypesSatisfying } from "@/lib/tasks/types";
 import { getHighlightPermissions } from "./highlights";
 import { findVoiceprintTasks } from "./voiceprintTasks";
+import { deleteTaskStatusDirect } from "./tasksInternal";
 import { redactTaskBody } from "@/lib/tasks/redactTaskBody";
 
 // Derived type for meeting task completion status
@@ -36,7 +37,7 @@ export async function getActiveTasks(): Promise<TaskStatus[]> {
     const realms = await getAdminRealms();
     return prisma.taskStatus.findMany({
         where: {
-            status: { notIn: ['succeeded', 'failed'] },
+            status: { notIn: FINISHED_TASK_STATUSES },
             ...tasksInRealms(realms),
         },
         orderBy: { updatedAt: 'desc' },
@@ -49,7 +50,7 @@ export async function getRecentTasks(offset: number = 0): Promise<{ tasks: TaskS
     const realms = await getAdminRealms();
     const tasks = await prisma.taskStatus.findMany({
         where: {
-            status: { in: ['succeeded', 'failed'] },
+            status: { in: FINISHED_TASK_STATUSES },
             ...tasksInRealms(realms),
         },
         orderBy: { updatedAt: 'desc' },
@@ -105,13 +106,8 @@ export async function deleteTaskStatus(taskStatusId: string): Promise<void> {
         select: { type: true, cityId: true, councilMeetingId: true },
     });
     await withUserAuthorizedToEdit(task ? taskScope(task) : {});
-    try {
-        await prisma.taskStatus.delete({
-            where: { id: taskStatusId },
-        });
-    } catch (error) {
-        console.error('Error deleting task status:', error);
-        throw new Error('Failed to delete task status');
+    if (!task || await deleteTaskStatusDirect(taskStatusId, task) === 0) {
+        throw new Error('The task is gone, or it is still running: cancel it first');
     }
 }
 

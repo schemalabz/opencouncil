@@ -34,7 +34,25 @@
     "pending": "En attente",
     "succeeded": "Terminée",
     "failed": "Échouée",
+    "cancelled": "Annulée",
+    "cancelling": "Annulation…",
     "unknownError": "Erreur inconnue",
+    "details": "Détails de la tâche",
+    "cancelTask": "Annuler la tâche…",
+    "cancellingInfo": "La tâche s'arrête à la fin de l'étape en cours. Cela peut prendre plusieurs minutes.",
+    "checkCancel": "Vérifier à nouveau",
+    "cancelDialog": {
+      "title": "Annuler cette tâche en cours ?",
+      "description": "Le travail déjà effectué est perdu. Une nouvelle exécution repart du début et est facturée à nouveau. Rien ne la relance automatiquement.",
+      "started": "Démarrée",
+      "typeToConfirm": "Saisissez <strong>{taskType}</strong> pour confirmer.",
+      "keepRunning": "Laisser continuer",
+      "confirm": "Annuler la tâche"
+    },
+    "cancelErrors": {
+      "starting": "La tâche est encore en cours de démarrage. Réessayez dans une minute.",
+      "unavailable": "Le serveur de tâches n'a pas confirmé la demande. Rien n'a changé. Réessayez."
+    },
     "deleteDialog": {
       "title": "Supprimer la tâche ?",
       "description": "Cette action supprimera définitivement l'état de la tâche ainsi que toute information de progression associée.",

@@ -79,6 +79,26 @@ it('keeps an accepted success payload during persistence and after completion', 
     expect(taskHandlers.transcribe).toHaveBeenCalledWith(task.id, success.result, undefined);
 });
 
+it('ends a cancelled task, ignores its late progress, and lets a new run start', async () => {
+    const task = await makeTask();
+    await handleTaskUpdate(task.id, progress, jest.fn());
+    expect(await checkTaskIdempotency('transcribe', 'media-city', 'media-meeting')).toMatchObject({ proceed: false, blockedReason: 'already_running' });
+    await handleTaskUpdate(task.id, { status: 'cancelled', stage: 'cancelled', progressPercent: 100, version: 7 }, jest.fn());
+    await handleTaskUpdate(task.id, progress, jest.fn());
+    expect(await storedTask(task.id)).toMatchObject({ status: 'cancelled', failureReason: null, responseBody: null });
+    expect((await summaries())[0]).toHaveProperty('finishedAt');
+    expect(await checkTaskIdempotency('transcribe', 'media-city', 'media-meeting')).toMatchObject({ proceed: true });
+});
+
+it('keeps a cancelled task cancelled when a result arrives after it', async () => {
+    const task = await makeTask();
+    await handleTaskUpdate(task.id, { status: 'cancelled', stage: 'cancelled', progressPercent: 100, version: 7 }, jest.fn());
+    const handler = jest.fn();
+    await handleTaskUpdate(task.id, success, handler);
+    expect(handler).not.toHaveBeenCalled();
+    expect(await storedTask(task.id)).toMatchObject({ status: 'cancelled', responseBody: null });
+});
+
 it('replaces a failure envelope with a later successful result', async () => {
     const task = await makeTask();
     await handleTaskUpdate(task.id, failure, jest.fn());

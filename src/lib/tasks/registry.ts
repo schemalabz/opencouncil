@@ -21,7 +21,7 @@ export const taskHandlers: Record<string, TaskResultHandler> = {
     pollDecisions: handlePollDecisionsResult,
 };
 
-// Hooks called after a task reaches a terminal state (succeeded or failed).
+// Hooks called after a task reaches a terminal state (succeeded, failed or cancelled).
 // Runs after handleTaskUpdate has settled the DB status, so the hook always
 // sees the correct final state. Used by task types that need post-terminal
 // coordination (e.g., batch completion detection for pollDecisions).

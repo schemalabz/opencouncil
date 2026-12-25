@@ -46,7 +46,6 @@ const mockRevalidateTag = revalidateTag as jest.MockedFunction<typeof revalidate
 
 const CITY = 'chania';
 const MEETING = 'aug24_2026';
-const TEN_MINUTES_MS = 10 * 60 * 1000;
 
 const TASK = {
     id: 'task1',
@@ -108,7 +107,7 @@ describe('tenant scoping', () => {
         ['PUT', () => PUT(tokenized(), props), 200],
         ['PUT, other city', () => PUT(tokenized(), propsFor({ cityId: 'other-city' })), 404],
         ['PUT, other meeting', () => PUT(tokenized(), propsFor({ meetingId: 'other-meeting' })), 404],
-        ['DELETE', () => DELETE({} as never, props), 200],
+        ['DELETE, running task', () => DELETE({} as never, props), 409],
         ['DELETE, other city', () => DELETE({} as never, propsFor({ cityId: 'other-city' })), 404],
         ['DELETE, other meeting', () => DELETE({} as never, propsFor({ meetingId: 'other-meeting' })), 404],
     ])('%s answers %s', async (_label, call, status) => {
@@ -172,16 +171,15 @@ describe('task-server callback (POST and PUT)', () => {
 
 describe('DELETE', () => {
     beforeEach(() => {
+        tableWith({ ...TASK, status: 'failed' });
         mockIsUserAuthorizedToEdit.mockResolvedValue(true as never);
     });
 
-    it('deletes only a task that is still idle, and revalidates the meeting', async () => {
+    it('deletes an ended task inside its meeting, and revalidates the meeting', async () => {
         const res = await DELETE({} as never, props);
 
         expect(res.status).toBe(200);
-        const { where } = mockDeleteMany.mock.calls[0][0] as { where: { updatedAt: { lte: Date } } };
-        expect(where).toEqual({ id: 'task1', cityId: CITY, councilMeetingId: MEETING, updatedAt: { lte: expect.any(Date) } });
-        expect(Math.abs(Date.now() - TEN_MINUTES_MS - where.updatedAt.lte.getTime())).toBeLessThan(1000);
+        expect(mockDeleteMany.mock.calls[0][0]).toMatchObject({ where: { id: 'task1', cityId: CITY, councilMeetingId: MEETING } });
         expect(mockRevalidateTag).toHaveBeenCalledWith(`city:${CITY}:meeting:${MEETING}:derived`, 'max');
     });
 
@@ -215,12 +213,12 @@ describe('DELETE', () => {
         expect(mockIsUserAuthorizedToEdit).toHaveBeenCalledWith({ cityId: CITY });
     });
 
-    it('returns 403 and deletes nothing for a task updated within the last 10 minutes', async () => {
-        tableWith({ ...TASK, updatedAt: new Date(Date.now() - 9 * 60 * 1000) });
+    it('returns 409 and deletes nothing for a running task, however long it is silent', async () => {
+        tableWith(TASK);
 
         const res = await DELETE({} as never, props);
 
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(409);
         expect(mockDeleteMany).not.toHaveBeenCalled();
     });
 });
