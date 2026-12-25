@@ -10,6 +10,10 @@ type ImageOptions = NonNullable<ConstructorParameters<typeof ImageResponse>[1]>;
  * ImageResponse renders when its body is read, so the bytes are read here,
  * inside the slot: the cap then bounds the satori work, not the handler
  * count. At capacity the answer is 429, and the crawler tries again.
+ *
+ * A render that fails answers 500 with no-store. A fallback image could stay in
+ * a platform's cache after the fault is gone. The error does not reach
+ * onRequestError, so the log is its only trace.
  */
 export async function renderImage(element: ReactElement, options: ImageOptions): Promise<Response> {
     const slot = tryAcquireOgSlot();
@@ -24,6 +28,12 @@ export async function renderImage(element: ReactElement, options: ImageOptions):
     try {
         const image = new ImageResponse(element, options);
         return new Response(await image.arrayBuffer(), { status: 200, headers: image.headers });
+    } catch (error) {
+        console.error('[og] render failed:', error);
+        return new Response('Failed to generate image', {
+            status: 500,
+            headers: { 'Cache-Control': 'private, no-store' },
+        });
     } finally {
         slot.release();
     }

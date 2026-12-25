@@ -15,7 +15,7 @@ The pages build their image URL with `buildOgImageUrl` from `src/lib/og/locale.t
 
 ## Load and caching
 
-Every route renders inside one concurrency slot per process (`src/lib/og/concurrency.ts`). At capacity the route answers 429, and the crawler tries again. `ogCacheControl` in `src/lib/og/render.ts` sets the cache policy of a public image: a week for an image with every picture in place, an hour for an image drawn while an illustration was still being generated. `shareCacheControl` caches a sharing image for ten minutes; an answer that is not an image is never cached.
+Every route renders inside one concurrency slot per process (`src/lib/og/concurrency.ts`). At capacity the route answers 429, and the crawler tries again. When a render fails, the route logs the error and answers 500. `ogCacheControl` in `src/lib/og/render.ts` sets the cache policy of a public image: a week for an image with every picture in place, an hour for an image drawn while an illustration was still being generated. `shareCacheControl` caches a sharing image for ten minutes; an answer that is not an image is never cached.
 
 ## One frame
 
