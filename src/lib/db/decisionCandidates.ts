@@ -2,7 +2,9 @@ import prisma from "./prisma";
 import { localCalendarDate } from "@/lib/formatters/time";
 import { shapeCandidates, type AdaHolder, type MeetingCandidate } from "./decisionCandidateShape";
 import { DecisionWriteError, SUBJECT_HAS_DECISION_MESSAGE } from "@/lib/utils/decisionWriteCause";
-import { clearDecisionDerivedFacts, removeDecisionInTx } from "./decisions";
+import { removeDecisionInTx } from "./decisions";
+import { withDocument } from "@/lib/decisions/document";
+import { decisionEntrySelect, documentNumberOf, documentNumberSelect, isEntryWithoutDocument } from "@/lib/decisions/entry";
 import { rederiveMeetingsOfSubjects } from "@/lib/derivation/rederive";
 
 export { shapeCandidates, type MeetingCandidate, type AdaHolder } from "./decisionCandidateShape";
@@ -15,6 +17,10 @@ export { shapeCandidates, type MeetingCandidate, type AdaHolder } from "./decisi
  * the Decision and links it via decisionId; deleting the Decision reverts the
  * assignment through onDelete: SetNull — no code needed here for revert.
  */
+
+/** The number that an entered decision takes with a document: the document's, unless the office typed one. */
+const numberForEntry = (entry: { decisionNumberSetByOffice: boolean }, documentNumber: string | null) =>
+    entry.decisionNumberSetByOffice ? {} : { decisionNumber: documentNumber };
 
 /** The decision ids among `decisionIds` that a candidate row backs (unlink is reversible for these). */
 export async function getBackedDecisionIds(decisionIds: string[]): Promise<Set<string>> {
@@ -97,13 +103,17 @@ export async function assignCandidate(
             throw new DecisionWriteError({ code: 'candidateResolved' }, 'Candidate is already resolved');
         }
 
-        const subjectTaken = await tx.decision.findUnique({ where: { subjectId }, select: { id: true } });
-        if (subjectTaken && !options.replace) {
+        const subjectTaken = await tx.decision.findUnique({ where: { subjectId }, select: { id: true, decisionNumberSetByOffice: true, ...decisionEntrySelect } });
+        // A decision the office entered with no document yet holds nothing to
+        // replace: it takes the document (issue 1029).
+        const holdsDocument = subjectTaken !== null && !isEntryWithoutDocument(subjectTaken);
+        if (holdsDocument && !options.replace) {
             throw new DecisionWriteError({ code: 'subjectHasDecision' }, SUBJECT_HAS_DECISION_MESSAGE);
         }
         // A replace drops the old decision in the transaction that links the
         // new one, so the subject is never seen without a decision. A
-        // candidate that backed the old one returns to its meeting.
+        // candidate that backed the old one returns to its meeting. An entry of
+        // the office stays, without its document.
         if (subjectTaken) await removeDecisionInTx(tx, subjectId);
 
         const adaHolder = await tx.decision.findUnique({ where: { ada: candidate.ada }, select: { subjectId: true } });
@@ -116,19 +126,18 @@ export async function assignCandidate(
             );
         }
 
-        const decision = await tx.decision.create({
-            data: {
-                subjectId,
-                ada: candidate.ada,
-                title: candidate.title,
-                pdfUrl: candidate.pdfUrl,
-                protocolNumber: candidate.protocolNumber,
-                publishDate: candidate.publishDate,
-                decisionNumber: candidate.decisionNumber,
-                meetingDate: candidate.meetingDate,
-                createdById: userId ?? null,
-            },
-        });
+        const documentFields = {
+            ada: candidate.ada,
+            title: candidate.title,
+            pdfUrl: candidate.pdfUrl,
+            protocolNumber: candidate.protocolNumber,
+            publishDate: candidate.publishDate,
+            meetingDate: candidate.meetingDate,
+            createdById: userId ?? null,
+        };
+        const decision = subjectTaken?.enteredByOffice
+            ? await tx.decision.update({ where: { id: subjectTaken.id }, data: { ...documentFields, ...numberForEntry(subjectTaken, candidate.decisionNumber) } })
+            : await tx.decision.create({ data: { subjectId, ...documentFields, decisionNumber: candidate.decisionNumber } });
 
         // Conditional terminal write: a dismissal that committed after the
         // read above must win — count 0 rolls the created Decision back.
@@ -194,7 +203,7 @@ export interface CandidateConflict {
     claimingSubject: { id: string; name: string; cityId: string; councilMeetingId: string; sessionDate: string };
     existingDecision: {
         title: string | null;
-        pdfUrl: string;
+        pdfUrl: string | null;
         currentSubject: { id: string; name: string; cityId: string; councilMeetingId: string };
     } | null;
 }
@@ -239,7 +248,7 @@ export async function getConflictingCandidates(filter?: { cityId?: string; counc
             where: { id: { in: candidates.map(c => c.subjectId!).filter(Boolean) } },
             select: {
                 id: true, name: true, cityId: true, councilMeetingId: true,
-                decision: { select: { id: true } },
+                decision: { select: { pdfUrl: true } },
                 councilMeeting: { select: { dateTime: true, city: { select: { timezone: true } } } },
             },
         }),
@@ -252,9 +261,11 @@ export async function getConflictingCandidates(filter?: { cityId?: string; counc
         const holder = holderByAda.get(c.ada);
         const claiming = c.subjectId ? subjectById.get(c.subjectId) : undefined;
         if (!holder || !claiming || holder.subject.id === claiming.id) continue;
-        // A claimant that got its own decision since is a stale claim, not an
-        // actionable conflict (parity with the old claimedAda clearing).
-        if (claiming.decision) continue;
+        // A claimant that got its own document since is a stale claim, not an
+        // actionable conflict (parity with the old claimedAda clearing). An
+        // entry of the office without a document still takes the claimed one, as
+        // in applyCandidateConflictResolution (issue 1029).
+        if (withDocument(claiming.decision)) continue;
         conflicts.push({
             candidateId: c.id,
             ada: c.ada,
@@ -274,7 +285,7 @@ export async function getConflictingCandidates(filter?: { cityId?: string; counc
 }
 
 /** What a conflict resolution actually did — a 'reassign' downgrades to a
- * rejection when the claiming subject already has a decision, and resolves to
+ * rejection when the claiming subject already has a document, and resolves to
  * 'noop' when the row was resolved concurrently. */
 export type ConflictResolutionOutcome = 'reassigned' | 'dismissed' | 'noop';
 
@@ -331,15 +342,18 @@ export async function applyCandidateConflictResolution(
             return rejectClaim();
         }
 
-        // Only move the decision if the claiming subject doesn't already have one
-        const existingOnClaiming = await tx.decision.findUnique({ where: { subjectId: candidate.subjectId } });
-        if (existingOnClaiming) {
+        // Only move the decision if the claiming subject doesn't already have a
+        // document. A decision the office entered with no document yet takes it,
+        // as in assignCandidate (issue 1029).
+        const existingOnClaiming = await tx.decision.findUnique({ where: { subjectId: candidate.subjectId }, select: { id: true, decisionNumberSetByOffice: true, ...decisionEntrySelect } });
+        const claimingEntry = isEntryWithoutDocument(existingOnClaiming) ? existingOnClaiming : null;
+        if (existingOnClaiming && !claimingEntry) {
             return rejectClaim();
         }
 
         const holding = await tx.decision.findUnique({
             where: { ada: candidate.ada },
-            include: { subject: { select: { cityId: true } } },
+            include: { subject: { select: { cityId: true } }, candidate: documentNumberSelect.candidate },
         });
         if (holding) {
             // Defensive: polls are per-city so cross-city conflicts shouldn't occur,
@@ -347,46 +361,42 @@ export async function applyCandidateConflictResolution(
             if (holding.subject.cityId !== candidate.cityId) {
                 throw new Error('Cannot reassign a decision that belongs to a different city');
             }
-            // Delete to free the ADA unique constraint (this also releases the
-            // holder's own candidate via onDelete: SetNull), then recreate on
-            // the claiming subject with the candidate's reading fields.
-            // The extracted rows cascade from Subject, not Decision, so drop
-            // them explicitly or the old subject keeps votes and attendance
-            // from a document that no longer belongs to it.
-            await Promise.all(clearDecisionDerivedFacts(tx, holding.subjectId));
-            await tx.decision.delete({ where: { id: holding.id } });
-            const movedDecision = await tx.decision.create({
-                data: {
-                    subjectId: candidate.subjectId,
-                    ada: holding.ada,
-                    pdfUrl: holding.pdfUrl,
-                    protocolNumber: holding.protocolNumber,
-                    title: holding.title,
-                    publishDate: holding.publishDate,
-                    decisionNumber: candidate.decisionNumber ?? holding.decisionNumber,
-                    meetingDate: candidate.meetingDate ?? holding.meetingDate,
-                    taskId: holding.taskId,
-                    createdById: holding.createdById,
-                },
-            });
+            // Remove the document from its holder first, to free the ADA unique
+            // constraint, then write it on the claiming subject with the
+            // candidate's reading fields. A holder that the office entered
+            // keeps its entry.
+            await removeDecisionInTx(tx, holding.subjectId);
+            const movedDocument = {
+                ada: holding.ada,
+                pdfUrl: holding.pdfUrl,
+                protocolNumber: holding.protocolNumber,
+                title: holding.title,
+                publishDate: holding.publishDate,
+                meetingDate: candidate.meetingDate ?? holding.meetingDate,
+                taskId: holding.taskId,
+                createdById: holding.createdById,
+            };
+            const documentNumber = candidate.decisionNumber ?? documentNumberOf(holding);
+            const movedDecision = claimingEntry
+                ? await tx.decision.update({ where: { id: claimingEntry.id }, data: { ...movedDocument, ...numberForEntry(claimingEntry, documentNumber) } })
+                : await tx.decision.create({ data: { subjectId: candidate.subjectId, ...movedDocument, decisionNumber: documentNumber } });
             const linkedMoved = await tx.decisionCandidate.updateMany({ where: unresolved, data: { decisionId: movedDecision.id } });
             if (linkedMoved.count === 0) throw new Error('Candidate was resolved concurrently');
             moved.push(holding.subjectId, candidate.subjectId);
             return 'reassigned';
         } else {
             // Holder vanished concurrently — plain assignment
-            const created = await tx.decision.create({
-                data: {
-                    subjectId: candidate.subjectId,
-                    ada: candidate.ada,
-                    title: candidate.title,
-                    pdfUrl: candidate.pdfUrl,
-                    protocolNumber: candidate.protocolNumber,
-                    publishDate: candidate.publishDate,
-                    decisionNumber: candidate.decisionNumber,
-                    meetingDate: candidate.meetingDate,
-                },
-            });
+            const document = {
+                ada: candidate.ada,
+                title: candidate.title,
+                pdfUrl: candidate.pdfUrl,
+                protocolNumber: candidate.protocolNumber,
+                publishDate: candidate.publishDate,
+                meetingDate: candidate.meetingDate,
+            };
+            const created = claimingEntry
+                ? await tx.decision.update({ where: { id: claimingEntry.id }, data: { ...document, ...numberForEntry(claimingEntry, candidate.decisionNumber) } })
+                : await tx.decision.create({ data: { subjectId: candidate.subjectId, ...document, decisionNumber: candidate.decisionNumber } });
             const linkedCreated = await tx.decisionCandidate.updateMany({ where: unresolved, data: { decisionId: created.id } });
             if (linkedCreated.count === 0) throw new Error('Candidate was resolved concurrently');
             moved.push(candidate.subjectId);

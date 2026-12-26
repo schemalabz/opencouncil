@@ -55,7 +55,7 @@ async function main() {
         select: {
             dateTime: true,
             subjects: {
-                where: { decision: { isNot: null } },
+                where: { decision: { pdfUrl: { not: null } } },
                 select: { decision: { select: { ada: true, pdfUrl: true } } },
             },
         },

@@ -3,6 +3,8 @@ import type {
     AttendanceTiming, DataSource, NonAgendaReason, VoteType,
 } from '@prisma/client';
 import type { DecisionConventions, NamedVoters, RollCallLayout } from '@/lib/decisionConventions';
+import type { PickMember } from '@/lib/decisions/entryPicks';
+import type { EntryPick } from '@/lib/zod-schemas/meetingEntry';
 
 /** A subject in the transcript-derived order, withdrawn ones excluded. */
 export interface OrderedSubject {
@@ -90,6 +92,8 @@ export interface DocumentFacts {
     presidedByName: string | null;
     /** The person the document says kept the minutes in the secretary's place; the list leaves them out where it leaves the secretary out. */
     actingSecretaryId: string | null;
+    /** The number the page itself carries, as read; compared with the office's entry. Absent where nothing compares it. */
+    statedDecisionNumber?: string | null;
     /** The page's reading states facts: `readingStatesFacts` accepts its version (v4 or later). */
     hasExtraction: boolean;
     /** The page's decision text says ΑΠΟΦΑΣΙΖΕΙ: the body decided by a vote. A mayor's decision says ΑΠΟΦΑΣΙΖΟΥΜΕ. */
@@ -100,6 +104,24 @@ export interface DocumentFacts {
     closingReadFailed: boolean;
 }
 
+/**
+ * What the office entered for one subject from its Draft Minutes: the result
+ * phrase it chose («Ομόφωνα», «Κατά πλειοψηφία»), the decision number, and the
+ * parties and members it named with a vote other than FOR. The derivation expands
+ * them against the presence at the item. The entry outranks a document of the same subject: its votes are the
+ * rows, and the document is only compared with it (ENTRY_DISAGREES).
+ */
+export interface EntryFacts {
+    subjectId: string;
+    decisionId: string;
+    voteResultPhrase: string | null;
+    /** The number that the office typed; null where the number on the row came from the document, or is empty. */
+    decisionNumber: string | null;
+    /** The body took no decision on the item: the entry has no votes, and a document that states a vote disagrees with it. */
+    noDecision: boolean;
+    picks: EntryPick[];
+}
+
 export interface DerivationInput {
     cityId: string;
     meetingId: string;
@@ -108,7 +130,12 @@ export interface DerivationInput {
     rollCall: RollCallRow[];
     /** Stated events from sources other than the pages; the pages' own are resolved. */
     events: EventRow[];
+    /** The documents linked to the subjects, read or not. A decision the office entered with no document yet is not one. */
     documents: DocumentFacts[];
+    /** The office's entry per subject (`Decision.enteredByOffice`). */
+    entries: EntryFacts[];
+    /** The city's people by id, as the picks of an entry name them. */
+    members: ReadonlyMap<string, PickMember>;
     /** Subjects holding decision-sourced vote rows now: what a write replaces and, for an unread document, cannot rebuild. */
     subjectIdsWithStoredVotes: string[];
     conventions: DecisionConventions | null;
@@ -137,6 +164,7 @@ export const ISSUE_CODES = [
     'PERSON_IN_BOTH_LISTS', 'CHANGE_NOT_CORROBORATED', 'LATE_ARRIVAL_IN_OPENING_LIST', 'NAMED_VOTERS_UNEXPECTED',
     'NAMES_SHARE_ID', 'NAME_MATCHED_TWICE', 'OUT_OF_AGENDA_PLACED_FIRST',
     'VOTE_BY_ABSENT_MEMBER', 'NO_VOTE_RESULT', 'LIST_CUT', 'CLOSING_BLOCK_CUT', 'CLOSING_READ_FAILED',
+    'ENTRY_DISAGREES',
 ] as const;
 export type IssueCode = typeof ISSUE_CODES[number];
 
@@ -214,7 +242,24 @@ export interface IssueParams {
     VOTE_BY_ABSENT_MEMBER: { vote: VoteType };
     /** A page that states ΑΠΟΦΑΣΙΖΕΙ, read whole, with no vote phrase, no named voter and no count. */
     NO_VOTE_RESULT: Record<string, never>;
+    /** The office's entry and a document state different facts. The entry counts; this shows the difference. */
+    ENTRY_DISAGREES: EntryDisagreesParams;
 }
+
+/**
+ * Which fact the entry and the document state differently; the message selects
+ * on `kind`. `none` stands for "states no vote" or "states no outcome".
+ */
+export type EntryDisagreesParams =
+    | { kind: 'decisionNumber'; entered: string; document: string }
+    | { kind: 'result'; entered: 'unanimous' | 'majority' | 'none'; document: 'unanimous' | 'majority' | 'none' }
+    | { kind: 'vote'; entered: VoteType | 'none'; document: VoteType | 'none' }
+    /** The entry says that the body took no decision, and the document states a vote. */
+    | { kind: 'noDecision' }
+    /** At the start of the meeting. */
+    | { kind: 'rollCall'; entered: AttendanceStatus; document: AttendanceStatus }
+    /** At one item (`subjectId`). */
+    | { kind: 'attendance'; entered: AttendanceStatus; document: AttendanceStatus };
 
 interface IssueFields {
     subjectId?: string;
@@ -255,11 +300,11 @@ export interface DerivationOutput {
 /**
  * Source precedence when two sources state different values for one fact.
  *
- * A placeholder until the other sources land: nothing writes a `manual` row yet,
- * and the readers (`getExtractedDataForMeeting`, `getMeetingAttendance`) select
- * every source, so the first manual row written would render beside the decision
- * row rather than instead of it. The filter belongs there before any manual-entry
- * UI ships.
+ * The office's entry gives `manual` rows: it writes the roll call, the arrivals
+ * and the departures, and the derivation writes the votes that its picks name. The
+ * derivation writes no `decision` vote row for a member the entry names
+ * (`applyDerivation`), so a subject keeps one vote row per member. The roll call can hold a manual and a decision row of one
+ * person; its reader keeps one with `preferBySource`.
  */
 export const SOURCE_PRECEDENCE: DataSource[] = ['manual', 'decision', 'transcript'];
 
@@ -267,4 +312,31 @@ export const SOURCE_PRECEDENCE: DataSource[] = ['manual', 'decision', 'transcrip
 export function sourceRank(source: DataSource): number {
     const i = SOURCE_PRECEDENCE.indexOf(source);
     return i < 0 ? SOURCE_PRECEDENCE.length : i;
+}
+
+/** The people whom the office's roll call names: their attendance is the office's entry at every item, not only at the start. */
+export function peopleInOfficeRollCall(rollCall: readonly { personId: string; source: DataSource }[]): Set<string> {
+    return new Set(rollCall.filter(r => r.source === 'manual').map(r => r.personId));
+}
+
+/** An arrival or a departure that the pages state for one of those people. It is compared with the entry, and is not a change of the meeting. */
+export function isPageChangeOfOffice(event: { personId: string; source: DataSource }, inOfficeRollCall: ReadonlySet<string>): boolean {
+    return event.source === 'decision' && inOfficeRollCall.has(event.personId);
+}
+
+/**
+ * One row per key, the one whose source ranks first. A reader of rows of more
+ * than one source (one per person, or one per subject and person) calls this, so
+ * a manual row replaces the derived row of the same person. The first row of a
+ * key keeps its position.
+ */
+export function preferBySource<T extends { source: DataSource }>(rows: readonly T[], key: (row: T) => string): T[] {
+    const kept = new Map<string, { row: T; index: number }>();
+    rows.forEach((row, index) => {
+        const k = key(row);
+        const prev = kept.get(k);
+        if (!prev) kept.set(k, { row, index });
+        else if (sourceRank(row.source) < sourceRank(prev.row.source)) kept.set(k, { row, index: prev.index });
+    });
+    return [...kept.values()].sort((a, b) => a.index - b.index).map(v => v.row);
 }

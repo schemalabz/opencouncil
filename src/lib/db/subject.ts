@@ -21,6 +21,8 @@ import { previewDescription } from '@/lib/formatters/markdown';
 import { getContributionCount } from '@/lib/utils';
 import { roleWithRelationsInclude } from './types/roles';
 import { subjectDecisionSelect, type SubjectDecision } from './types/decision';
+import { withoutEditorIds, type SubjectColumns } from './types/subjectEditors';
+import type { SubjectRecord } from '@/lib/votesForViewer';
 import { subjectHighlightsInclude, type SubjectHighlight } from './types/highlight';
 // Import from the leaf (not the `../cache` barrel, which re-exports cache/queries → auth → env
 // and would drag that heavy server-only chain into this widely-imported module).
@@ -111,7 +113,10 @@ export type LocationWithCoordinates = Location & {
     };
 };
 
-export type SubjectWithRelations = Subject & {
+type VotePerson = { id: string; name: string; roles: { electedOrder: number | null; administrativeBodyId: string | null }[] };
+
+/** A subject as a page gets it: a vote names its person only for a viewer who may see it (`recordForViewer`). */
+export type SubjectWithRelations = SubjectColumns & SubjectRecord<VotePerson> & {
     contributions: (SpeakerContribution & {
         speaker: PersonWithRelations | null;
     })[];
@@ -119,10 +124,14 @@ export type SubjectWithRelations = Subject & {
     location: LocationWithCoordinates | null;
     topic: Topic | null;
     introducedBy: PersonWithRelations | null;
-    discussedIn: (Subject & { topic: Topic | null }) | null;
+    discussedIn: (SubjectColumns & { topic: Topic | null }) | null;
     decision: SubjectDecision | null;
-    votes: { voteType: VoteType; person: { id: string; name: string; roles: { electedOrder: number | null; administrativeBodyId: string | null }[] } }[];
-    attendance: { status: 'PRESENT' | 'ABSENT'; person: { id: string; name: string; roles: { electedOrder: number | null; administrativeBodyId: string | null }[] } }[];
+};
+
+/** A subject with the person of each vote and each attendance row: for the server, and for a viewer who may see the names. */
+export type SubjectWithVoters = Omit<SubjectWithRelations, 'votes' | 'attendance'> & {
+    votes: { voteType: VoteType; person: VotePerson }[];
+    attendance: { status: 'PRESENT' | 'ABSENT'; person: VotePerson }[];
 };
 
 /** What a subject card needs beyond the ranked subject itself. */
@@ -575,9 +584,9 @@ export async function getGeneralSubjectsCached(realm: Realm, filters: MapSubject
     )();
 }
 
-export async function getAllSubjects(): Promise<SubjectWithRelations[]> {
+export async function getAllSubjects(): Promise<SubjectWithVoters[]> {
     try {
-        const subjects = await prisma.subject.findMany({
+        const rows = await prisma.subject.findMany({
             include: {
                 contributions: contributionsInclude,
                 highlights: subjectHighlightsInclude,
@@ -594,17 +603,17 @@ export async function getAllSubjects(): Promise<SubjectWithRelations[]> {
                 attendance: attendanceInclude,
             },
         });
-        return subjects;
+        return rows.map(withoutEditorIds);
     } catch (error) {
         console.error('Error fetching all subjects:', error);
         throw new Error('Failed to fetch all subjects');
     }
 }
 
-export async function getSubjectsForMeeting(cityId: string, councilMeetingId: string): Promise<SubjectWithRelations[]> {
+export async function getSubjectsForMeeting(cityId: string, councilMeetingId: string): Promise<SubjectWithVoters[]> {
     try {
         // First get the subjects with all relations using Prisma
-        const subjects = await prisma.subject.findMany({
+        const rows = await prisma.subject.findMany({
             where: {
                 cityId,
                 councilMeetingId,
@@ -625,6 +634,8 @@ export async function getSubjectsForMeeting(cityId: string, councilMeetingId: st
                 attendance: attendanceInclude,
             },
         });
+
+        const subjects = rows.map(withoutEditorIds);
 
         // Then get the coordinates for locations that exist
         const locationIds = subjects.flatMap(s => s.location ? [s.location.id] : []);
@@ -660,9 +671,9 @@ export async function getSubjectsForMeeting(cityId: string, councilMeetingId: st
 /**
  * Get a single subject with all its relations
  */
-export async function getSubject(subjectId: string): Promise<SubjectWithRelations | null> {
+export async function getSubject(subjectId: string): Promise<SubjectWithVoters | null> {
     try {
-        const subject = await prisma.subject.findUnique({
+        const row = await prisma.subject.findUnique({
             where: {
                 id: subjectId,
             },
@@ -683,6 +694,7 @@ export async function getSubject(subjectId: string): Promise<SubjectWithRelation
             },
         });
 
+        const subject = row && withoutEditorIds(row);
         if (!subject || !subject.location) {
             return subject;
         }

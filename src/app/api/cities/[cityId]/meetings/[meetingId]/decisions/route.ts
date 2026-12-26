@@ -5,6 +5,7 @@ import { clearExtractedDataForMeeting } from '@/lib/db/decisions';
 import { linkCandidate, resetReading, saveDecision, unlinkDecision } from '@/lib/db/decisionLinks';
 import { dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
 import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
+import { issuesFor } from '@/lib/derivation/issueCatalogue';
 import { rederiveMeetingOnRequest } from '@/lib/derivation/rederive';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 import { revalidateTag } from 'next/cache';
@@ -18,7 +19,9 @@ export async function GET(
     const params = await props.params;
     try {
         await withRight('records.read', { cityId: params.cityId, councilMeetingId: params.meetingId });
-        return NextResponse.json(await getMeetingDecisionsView(params.cityId, params.meetingId));
+        const [view, user] = await Promise.all([getMeetingDecisionsView(params.cityId, params.meetingId), getCurrentUser()]);
+        const issues = issuesFor({ isSuperAdmin: user?.isSuperAdmin ?? false }, view.derivation.issues);
+        return NextResponse.json({ ...view, derivation: { ...view.derivation, issues } });
     } catch (error) {
         return handleApiError(error, 'Failed to fetch decisions');
     }

@@ -17,25 +17,28 @@ import { useCouncilMeetingData } from '@/components/meetings/CouncilMeetingDataC
 import { useTranscriptOptions } from '@/components/meetings/options/OptionsContext';
 import { useToast } from '@/hooks/use-toast';
 import { captureEvent } from '@/lib/analytics/capture';
-import { buildDecisionTable, RESULT_MESSAGE_KEY, type DecisionTableRow } from '@/lib/decisionsTable/rows';
+import { buildDecisionTable, type DecisionTableRow } from '@/lib/decisionsTable/rows';
+import { tableVoters } from '@/lib/decisionsTable/namedVotes';
+import { resultCellLines, type ResultCellLine } from '@/lib/decisionsTable/resultCell';
 import { downloadFromUrl } from '@/lib/export/download';
 import { cn } from '@/lib/utils';
 import type { ResultKey } from '@/lib/utils/decisionResult';
 import { getWithdrawnLabel, sectionHeadingAt } from '@/lib/utils/subjects';
-import { voteCountsPhrase } from '@/lib/utils/votes';
+import { tableRecord, VOTER_NAMES_RIGHT } from '@/lib/votesForViewer';
 import { inlinePdfUrl } from '@/components/meetings/decisions/pdfUrl';
 
 /**
- * The grid from `md` up: Α/Α, the subject with its summary under it, the
- * decision number, the result with its counts on the same line. Below `md` a
- * row stacks: the subject and its summary first, then the number and the
- * result on one line, with the counts under the result word.
+ * The grid from `md` up, in the four columns of the Πίνακας the municipality
+ * posts (issue 1029): α/α, the decision number, the subject, and one cell with
+ * the result, the «Περίληψη» and the vote. The DOCX has the same columns in the
+ * same order, so the page and the file are one table. Below `md` a row stacks:
+ * the subject first, then the number, then the cell.
  *
  * The cells align on their first baseline: the title is a size larger than
  * the number and the result, and aligning the tops put its text a few pixels
  * below theirs.
  */
-const ROW_GRID = 'md:grid md:grid-cols-[36px_minmax(0,1fr)_110px_230px] md:items-baseline md:gap-3';
+const ROW_GRID = 'md:grid md:grid-cols-[36px_110px_minmax(0,1fr)_minmax(0,1fr)] md:items-baseline md:gap-3';
 
 /**
  * The Α/Α column exists from `md` up. Its label and its cells leave the a11y
@@ -44,15 +47,7 @@ const ROW_GRID = 'md:grid md:grid-cols-[36px_minmax(0,1fr)_110px_230px] md:items
  */
 const INDEX_COLUMN = 'hidden md:block';
 
-const RESULT_MUTED: ReadonlyArray<ResultKey> = ['withdrawn', 'none', 'noVote'];
-
-/**
- * The counts beside the result word, always on screen: «Ομόφωνα · 9 υπέρ».
- * In the grid they share the word's line, so a row with a vote is no taller
- * than a row without one. In the stacked rows below `md` they sit under the
- * word, where the line has no room for them.
- */
-const VOTE_COUNTS = 'block text-[11px] leading-none text-muted-foreground md:inline md:text-[12px] md:leading-[inherit]';
+const RESULT_MUTED: ReadonlyArray<ResultKey> = ['withdrawn', 'noDecision', 'none', 'noVote'];
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -63,14 +58,24 @@ type Translate = ReturnType<typeof useTranslations>;
  * the route checks again on the server.
  */
 export function DecisionsTablePanel({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-    const { meeting, subjects, city } = useCouncilMeetingData();
+    const { meeting, subjects, city, people } = useCouncilMeetingData();
     const { options } = useTranscriptOptions();
     const t = useTranslations('decisionsTable');
     const tSubject = useTranslations('Subject');
     const { toast } = useToast();
     const [exporting, setExporting] = useState(false);
 
-    const table = useMemo(() => buildDecisionTable(subjects), [subjects]);
+    // The names of the members who did not vote FOR are for the people who edit
+    // the city, as the vote of each member is on the subject page. A reader gets
+    // the result, and the counts of a result that is not unanimous.
+    const namesVoters = options.can(VOTER_NAMES_RIGHT);
+    const table = useMemo(() => {
+        return buildDecisionTable(subjects.map(subject => ({
+            ...subject,
+            decision: subject.decision && { ...subject.decision, entered: subject.decision.enteredByOffice },
+            ...tableRecord(subject),
+        })), namesVoters ? { voters: tableVoters(people, meeting.dateTime), groupByParty: meeting.administrativeBody?.type === 'council' } : undefined);
+    }, [subjects, people, meeting.dateTime, meeting.administrativeBody?.type, namesVoters]);
     const rowSubjects = table.rows.map(row => row.subject);
     const hasBothSections = table.rows.some(r => r.section === 'outOfAgenda') && table.rows.some(r => r.section === 'agenda');
     const hasSummary = table.rows.some(row => row.summary !== null);
@@ -112,10 +117,10 @@ export function DecisionsTablePanel({ open, onOpenChange }: { open: boolean; onO
                     ) : (
                         <div role="table" aria-label={t('title')}>
                             <div role="row" className={cn(ROW_GRID, 'sr-only border-b border-foreground/10 text-[11px] font-medium text-muted-foreground md:not-sr-only md:py-2')}>
-                                <div role="columnheader" className={INDEX_COLUMN}>{t('colIndex')}</div>
-                                <div role="columnheader">{t('colSubject')}</div>
-                                <div role="columnheader">{t('colNumber')}</div>
-                                <div role="columnheader">{t('colResult')}</div>
+                                <div role="columnheader" className={INDEX_COLUMN}>{t('docx.colIndex')}</div>
+                                <div role="columnheader">{t('docx.colNumber')}</div>
+                                <div role="columnheader">{t('docx.colSubject')}</div>
+                                <div role="columnheader">{t('docx.colCell')}</div>
                             </div>
                             {table.rows.map((row, i) => {
                                 const heading = hasBothSections ? sectionHeadingAt(rowSubjects, i) : null;
@@ -145,32 +150,17 @@ export function DecisionsTablePanel({ open, onOpenChange }: { open: boolean; onO
 }
 
 function Row({ row, t, tSubject, cityId, meetingId }: { row: DecisionTableRow; t: Translate; tSubject: Translate; cityId: string; meetingId: string }) {
-    const muted = RESULT_MUTED.includes(row.result);
     const index = row.subject.agendaItemIndex;
     return (
         <div role="row" className={cn(ROW_GRID, 'flex flex-wrap items-start gap-x-3 gap-y-1 border-b border-foreground/5 py-3')}>
             <div role="cell" className={cn(INDEX_COLUMN, 'text-[13px] tabular-nums text-muted-foreground')}>{index ?? ''}</div>
-            <div role="cell" className="w-full min-w-0 text-[14px] md:w-auto">
-                <Link
-                    href={`/${cityId}/${meetingId}/subjects/${row.subject.id}`}
-                    className={cn('hover:text-primary hover:underline', row.subject.withdrawn && 'text-muted-foreground')}
-                >
-                    {index !== null && <span className="mr-1 text-muted-foreground md:hidden">{index}.</span>}
-                    {row.subject.name}
-                </Link>
-                {row.summary && (
-                    <p className="mt-1 text-[12.5px] leading-snug text-muted-foreground">
-                        {row.summary.text}
-                        {row.summary.source === 'discussion' && (
-                            <span className="ml-1.5 whitespace-nowrap text-[11px] uppercase tracking-wide text-muted-foreground/70">· {t('fromDiscussion')}</span>
-                        )}
-                    </p>
-                )}
-            </div>
-            <div role="cell" className="text-[13px]">
-                {row.subject.withdrawn ? (
-                    <span className="text-muted-foreground">{getWithdrawnLabel(tSubject, row.subject)}</span>
-                ) : row.decision ? (
+            <div role="cell" className="order-2 text-[13px] md:order-none">
+                {row.subject.withdrawn || row.subject.noDecision ? (
+                    <span className="text-muted-foreground">—</span>
+                ) : row.decision && !row.decision.pdfUrl ? (
+                    // The office's entry, before its document is published: the number, with nothing to open.
+                    <span className="font-medium tabular-nums">{row.decision.number ?? '—'}</span>
+                ) : row.decision?.pdfUrl ? (
                     <a
                         href={inlinePdfUrl(row.decision.pdfUrl)}
                         target="_blank"
@@ -185,24 +175,53 @@ function Row({ row, t, tSubject, cityId, meetingId }: { row: DecisionTableRow; t
                     <span className="rounded-full border border-dashed border-amber-400 px-2 py-px text-[11px] font-medium text-amber-700">{t('pending')}</span>
                 )}
             </div>
-            <div role="cell" className="ml-auto text-right text-[13px] md:ml-0 md:text-left">
-                {row.result === 'withdrawn' ? (
-                    <span className="text-muted-foreground">—</span>
-                ) : (
-                    <span
-                        className={cn(muted ? 'text-muted-foreground' : 'font-medium text-foreground', row.result === 'noVote' && 'cursor-help border-b border-dotted border-muted-foreground/50')}
-                        title={row.result === 'noVote' ? t('noVoteHint') : undefined}
-                    >
-                        {t(RESULT_MESSAGE_KEY[row.result])}
-                    </span>
-                )}
-                {row.voteCounts && (
-                    <span className={VOTE_COUNTS}>
-                        <span className="hidden md:inline"> · </span>
-                        {voteCountsPhrase(t, row.voteCounts)}
-                    </span>
-                )}
+            <div role="cell" className="order-1 w-full min-w-0 text-[14px] md:order-none md:w-auto">
+                <Link
+                    href={`/${cityId}/${meetingId}/subjects/${row.subject.id}`}
+                    className={cn('hover:text-primary hover:underline', row.subject.withdrawn && 'text-muted-foreground')}
+                >
+                    {index !== null && <span className="mr-1 text-muted-foreground md:hidden">{index}.</span>}
+                    {row.subject.name}
+                </Link>
             </div>
+            <div role="cell" className="order-3 w-full min-w-0 space-y-1 text-[13px] md:order-none md:w-auto">
+                {resultCellLines(row, t, getWithdrawnLabel(tSubject, row.subject)).map((line, i) => (
+                    <CellLine key={i} line={line} result={row.result} t={t} />
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/** One line of the last cell. The text is the text of the DOCX; only the look is the panel's. */
+function CellLine({ line, result, t }: { line: ResultCellLine; result: ResultKey; t: Translate }) {
+    if (line.kind === 'vote') {
+        return (
+            <div className="text-[12.5px] leading-snug">
+                <div className="font-medium">{line.text}</div>
+                <ul className="list-disc pl-4 text-muted-foreground">
+                    {line.members.map((member, i) => <li key={i}>{member}</li>)}
+                </ul>
+            </div>
+        );
+    }
+    if (line.kind === 'summary') {
+        return (
+            <p className="text-[12.5px] leading-snug text-muted-foreground">
+                {line.text}
+                {line.aside && <>{' '}<span className="whitespace-nowrap text-[11px] uppercase tracking-wide text-muted-foreground/70">{line.aside}</span></>}
+            </p>
+        );
+    }
+    return (
+        <div>
+            <span
+                className={cn(RESULT_MUTED.includes(result) ? 'text-muted-foreground' : 'font-medium text-foreground', result === 'noVote' && 'cursor-help border-b border-dotted border-muted-foreground/50')}
+                title={result === 'noVote' ? t('noVoteHint') : undefined}
+            >
+                {line.text}
+            </span>
+            {line.aside && <>{' '}<span className="text-[12px] text-muted-foreground">{line.aside}</span></>}
         </div>
     );
 }

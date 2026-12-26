@@ -14,6 +14,7 @@ import { publicAdministrativeBodyRelation } from "./types/administrativeBody";
 import { matchesEveryTerm, normalizeText, searchTerms } from "@/lib/utils";
 import { meetingLabel } from "@/lib/meetingName";
 import { meetingNameSelect } from "./types/meeting";
+import { omitEditorIds, type SubjectEditorIds } from "./types/subjectEditors";
 
 const meetingWithSubjectsInclude = {
     subjects: {
@@ -27,9 +28,11 @@ const meetingWithSubjectsInclude = {
     continuationOf: DECISION_KIND_SELECT.continuationOf,
 } satisfies Prisma.CouncilMeetingInclude;
 
-export type CouncilMeetingWithAdminBodyAndSubjects = Prisma.CouncilMeetingGetPayload<{
-    include: typeof meetingWithSubjectsInclude
-}>;
+type MeetingWithSubjectsRow = Prisma.CouncilMeetingGetPayload<{ include: typeof meetingWithSubjectsInclude }>;
+
+export type CouncilMeetingWithAdminBodyAndSubjects = Omit<MeetingWithSubjectsRow, 'subjects'> & {
+    subjects: Omit<MeetingWithSubjectsRow['subjects'][number], SubjectEditorIds>[];
+};
 
 // Cache keys over this projection carry MEETING_PREVIEW_CACHE_VERSION, which
 // lives in lib/db/types/meeting.ts so client components can read it too.
@@ -159,10 +162,11 @@ function meetingListQuery(
 
 export async function getCouncilMeetingsForCity(cityId: string, options: MeetingListOptions = {}): Promise<CouncilMeetingWithAdminBodyAndSubjects[]> {
     try {
-        return await prisma.councilMeeting.findMany({
+        const meetings = await prisma.councilMeeting.findMany({
             ...meetingListQuery(cityId, options),
             include: meetingWithSubjectsInclude,
         });
+        return meetings.map(meeting => ({ ...meeting, subjects: meeting.subjects.map(omitEditorIds) }));
     } catch (error) {
         console.error('Error fetching council meetings for city:', error);
         throw new Error('Failed to fetch council meetings for city');

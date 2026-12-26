@@ -1,5 +1,6 @@
 import prisma from './prisma';
 import { DataSource, type AttendanceStatus, type Prisma, type VoteType } from '@prisma/client';
+import { parseDecisionConventions, type DecisionConventions } from '@/lib/decisionConventions';
 import type { EventRow } from '@/lib/derivation/types';
 
 /**
@@ -70,7 +71,24 @@ export async function getPersonNames(cityId: string, personIds: readonly string[
     return new Map(people.map(p => [p.id, p.name]));
 }
 
-/** Replace the meeting's decision-sourced derived rows — per subject and per meeting — in one transaction. */
+/** The votes that the office named, and the subjects it entered. */
+interface EntryVotes { subjectIds: string[]; votes: Array<{ subjectId: string; personId: string; voteType: VoteType }> }
+
+async function replaceEntryVotesInTx(tx: Prisma.TransactionClient, { subjectIds, votes }: EntryVotes): Promise<void> {
+    if (subjectIds.length === 0) return;
+    await tx.subjectVote.deleteMany({ where: { subjectId: { in: subjectIds }, source: DataSource.manual } });
+    if (votes.length) await tx.subjectVote.createMany({ data: votes.map(v => ({ subjectId: v.subjectId, personId: v.personId, voteType: v.voteType, source: DataSource.manual })) });
+}
+
+/** Replace only the votes that the office named, for a meeting whose other rows the derivation must not write. */
+export async function replaceEntryVotes(entryVotes: EntryVotes): Promise<void> {
+    await prisma.$transaction(tx => replaceEntryVotesInTx(tx, entryVotes));
+}
+
+/**
+ * Replace the meeting's decision-sourced derived rows — per subject and per
+ * meeting — and the votes that the office named, in one transaction.
+ */
 export async function replaceDerivedRows(
     meeting: { cityId: string; meetingId: string },
     subjectIds: string[],
@@ -79,6 +97,7 @@ export async function replaceDerivedRows(
     rollCall: Array<{ personId: string; status: AttendanceStatus }>,
     events: EventRow[],
     taskId: string | null,
+    entryVotes: EntryVotes,
 ): Promise<void> {
     const { cityId, meetingId } = meeting;
     await prisma.$transaction(async tx => {
@@ -87,6 +106,7 @@ export async function replaceDerivedRows(
         await tx.meetingAttendance.deleteMany({ where: { cityId, councilMeetingId: meetingId, source: DataSource.decision } });
         await tx.attendanceEvent.deleteMany({ where: { cityId, councilMeetingId: meetingId, source: DataSource.decision } });
         if (attendance.length) await tx.subjectAttendance.createMany({ data: attendance.map(a => ({ ...a, source: DataSource.decision, taskId })) });
+        await replaceEntryVotesInTx(tx, entryVotes);
         if (votes.length) await tx.subjectVote.createMany({ data: votes.map(v => ({ ...v, source: DataSource.decision, taskId })) });
         if (rollCall.length) await tx.meetingAttendance.createMany({ data: rollCall.map(r => ({ cityId, councilMeetingId: meetingId, personId: r.personId, status: r.status, source: DataSource.decision, taskId })) });
         if (events.length) await tx.attendanceEvent.createMany({ data: events.map(e => ({
@@ -96,6 +116,12 @@ export async function replaceDerivedRows(
             reportingDocuments: e.reportingDocuments, totalDocuments: e.totalDocuments, source: DataSource.decision, taskId,
         })) });
     });
+}
+
+/** What the documents of an administrative body state, and how; null when nothing is recorded. Ungated: the caller checks rights. */
+export async function getDecisionConventionsOfBody(administrativeBodyId: string): Promise<DecisionConventions | null> {
+    const body = await prisma.administrativeBody.findUnique({ where: { id: administrativeBodyId }, select: { decisionConventions: true } });
+    return parseDecisionConventions(body?.decisionConventions);
 }
 
 /** Every meeting of an administrative body, newest first. Ungated: the caller checks rights. */

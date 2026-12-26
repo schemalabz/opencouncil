@@ -14,6 +14,7 @@ const mockUtteranceFindMany = jest.fn();
 const mockGetPeopleOfCityForContent = jest.fn(async (): Promise<unknown[]> => []);
 const mockGetMeetingAttendance = jest.fn(async (): Promise<unknown[]> => []);
 const mockAttendanceEventFindMany = jest.fn(async (): Promise<unknown[]> => []);
+const mockBodyFindUnique = jest.fn(async (): Promise<unknown> => null);
 const mockGetDecisionReadings = jest.fn(async (): Promise<Map<string, DecisionReading>> => new Map());
 
 jest.mock('@/lib/db/meetings', () => ({ getCouncilMeetingDirect: (...a: unknown[]) => mockGetCouncilMeetingDirect(...a) }));
@@ -36,9 +37,11 @@ jest.mock('@/lib/db/prisma', () => ({
     default: {
         utterance: { findMany: (...a: unknown[]) => mockUtteranceFindMany(...a) },
         attendanceEvent: { findMany: () => mockAttendanceEventFindMany() },
+        administrativeBody: { findUnique: () => mockBodyFindUnique() },
     },
 }));
 
+import { getExtractedDataForMeeting } from '@/lib/db/decisions';
 import { getMinutesData } from '@/lib/minutes/getMinutesData';
 import { buildRollCall, formatRollCallMemberNote } from '@/lib/minutes/builders';
 import { MinutesCrossSubjectEntry } from '@/lib/minutes/types';
@@ -132,6 +135,18 @@ describe('getMinutesData — subject names carry the agenda title', () => {
         });
         await getMinutesData(CITY_ID, MEETING_ID);
         expect(mockGetTranslations).toHaveBeenCalledWith({ locale: 'fr', namespace: 'Person' });
+    });
+
+    it.each([[true, false], [false, true]])('with every member present κατά, an item with enteredByOffice %s takes its result from the phrase: %s', async (enteredByOffice, fromPhraseOnly) => {
+        mockGetSubjectsForMeeting.mockResolvedValue([{
+            ...subjectRow({ id: 's1', name: 'Ένα', agendaItemTitle: null, agendaItemIndex: 1 }),
+            decision: { voteResultPhrase: 'Κατά πλειοψηφία', enteredByOffice },
+        }]);
+        (getExtractedDataForMeeting as jest.MockedFunction<typeof getExtractedDataForMeeting>).mockResolvedValueOnce([{
+            subjectId: 's1', attendance: [{ personId: 'p1', personName: 'Ένας', status: 'PRESENT' }], votes: [{ personId: 'p1', personName: 'Ένας', voteType: 'AGAINST' }],
+        }]);
+        const data = await getMinutesData(CITY_ID, MEETING_ID);
+        expect(data.subjects[0].voteResult).toMatchObject({ fromPhraseOnly });
     });
 
     it('prints the title in the discussedWith cross-reference', async () => {
@@ -269,6 +284,44 @@ describe('getMinutesData — a mayor who is a member of the committee', () => {
         expect(rollCall.president).toMatchObject({ isMayor: true, printedNote: 'αποχώρησε από το 2ο θέμα' });
         // Still a member: the counts agree with the tallies.
         expect(rollCall.present.map(e => e.member.personId)).toContain('mayor');
+    });
+
+    it('prints no change of a page for a member whose attendance the office entered', async () => {
+        const event = (personId: string, source: string, item: number) => ({
+            personId, kind: 'DEPARTURE', anchorKind: 'AGENDA_ITEM', anchorAgendaItemIndex: item, anchorNonAgendaReason: null,
+            anchorDecisionNumber: null, anchorSubjectId: null, anchorPhase: null, timing: 'DURING', rawText: 'αποχώρησε', source,
+        });
+        mockGetPeopleOfCityForContent.mockResolvedValue(['p1', 'm1'].map(id => person(id, `Μέλος ${id}`, [role({ administrativeBodyId: COMMITTEE.id })])));
+        mockGetMeetingAttendance.mockResolvedValue([
+            { personId: 'p1', status: 'PRESENT', source: 'manual', person: { name: 'Μέλος p1' } },
+            { personId: 'm1', status: 'PRESENT', source: 'decision', person: { name: 'Μέλος m1' } },
+        ]);
+        mockAttendanceEventFindMany.mockResolvedValue([event('p1', 'decision', 1), event('p1', 'manual', 2), event('m1', 'decision', 2)]);
+        mockGetSubjectsForMeeting.mockResolvedValue([1, 2].map(i => subjectRow({ id: `s${i}`, name: `Θέμα ${i}`, agendaItemTitle: null, agendaItemIndex: i })));
+
+        const data = await getMinutesData(CITY_ID, MEETING_ID);
+        expect(data.attendanceChanges!.map(c => [c.personId, c.atSubject.id])).toEqual([['p1', 's2'], ['m1', 's2']]);
+        mockGetMeetingAttendance.mockResolvedValue([]);
+        mockAttendanceEventFindMany.mockResolvedValue([]);
+    });
+
+    it('prints a change of the office at a withdrawn item where the derivation gives it effect', async () => {
+        const event = (kind: string, subjectId: string) => ({
+            personId: 'm1', kind, anchorKind: 'SUBJECT', anchorAgendaItemIndex: null, anchorNonAgendaReason: null,
+            anchorDecisionNumber: null, anchorSubjectId: subjectId, anchorPhase: null, timing: 'DURING', rawText: '', source: 'manual',
+        });
+        mockGetMeetingAttendance.mockResolvedValue([{ personId: 'm1', status: 'PRESENT', source: 'manual', person: { name: 'Αντώνης Λιόλιος' } }]);
+        mockGetSubjectsForMeeting.mockResolvedValue([1, 2, 3, 4, 5, 6].map(i => ({
+            ...subjectRow({ id: `s${i}`, name: `Θέμα ${i}`, agendaItemTitle: null, agendaItemIndex: i }), withdrawn: i === 4 || i === 6,
+        })));
+        // The member was out for item 1 as well: the first item that shows them absent is not where they left again.
+        const status = { s1: 'ABSENT', s2: 'PRESENT', s3: 'PRESENT', s5: 'ABSENT' };
+        (getExtractedDataForMeeting as jest.MockedFunction<typeof getExtractedDataForMeeting>).mockResolvedValueOnce(
+            Object.entries(status).map(([subjectId, s]) => ({ subjectId, votes: [], attendance: [{ personId: 'm1', personName: 'Αντώνης Λιόλιος', status: s as 'ABSENT' | 'PRESENT' }] })));
+        mockAttendanceEventFindMany.mockResolvedValue([event('DEPARTURE', 's1'), event('ARRIVAL', 's2'), event('DEPARTURE', 's4'), event('ARRIVAL', 's6')]);
+
+        const data = await getMinutesData(CITY_ID, MEETING_ID);
+        expect(data.attendanceChanges!.map(c => [c.type, c.atSubject.id])).toEqual([['departure', 's1'], ['arrival', 's2'], ['departure', 's5']]);
     });
 
     it('names who presided when the mayor who presides was absent, and lists the mayor\'s arrival once, in the changes list', async () => {
@@ -777,5 +830,51 @@ describe('getMinutesData — the full composition of a committee (#1152)', () =>
 
         meetingOn('2026-12-16T18:00:00Z', null);
         expect((await getMinutesData(CITY_ID, MEETING_ID)).committeeComposition).toBeNull();
+    });
+});
+
+describe('getMinutesData — the order of the items on a body that numbers its decisions as it takes them up', () => {
+    const CONVENTIONS = {
+        version: 1, rollCallLayout: 'present_and_absent', presentListMeaning: 'opening', attendanceChangeAnchors: ['agenda_item'],
+        statesPerDecisionAttendance: false, statesPerVoteAbsence: false, usesSubstitutes: false, namedVoters: 'dissenters_only',
+        mayorStatedSeparately: true, decisionNumbersFollowDiscussion: true, provenance: { source: 'manual' },
+    };
+    const numbered = (id: string, agendaItemIndex: number, decisionNumber: string) => ({
+        ...subjectRow({ id, name: id, agendaItemTitle: null, agendaItemIndex }),
+        decision: { decisionNumber, voteResultPhrase: null, enteredByOffice: false, excerpt: null, references: null },
+    });
+    const order = async () => (await getMinutesData(CITY_ID, MEETING_ID)).subjects.map(s => s.subjectId);
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockGetPeopleOfCityForContent.mockResolvedValue([]);
+        mockGetCity.mockResolvedValue({
+            name: 'Ζωγράφου', name_municipality: 'Δήμος Ζωγράφου', timezone: 'Europe/Athens', logoImage: null, language: 'el', authorityType: 'municipality',
+        });
+        mockGetCouncilMeetingDirect.mockResolvedValue({
+            id: MEETING_ID, cityId: CITY_ID, name: 'Συνεδρίαση', dateTime: new Date('2026-03-04T18:00:00Z'),
+            administrativeBodyId: 'body-1', administrativeBody: { id: 'body-1', name: 'Δημοτικό Συμβούλιο', type: 'council' },
+        });
+        mockGetSubjectsForMeeting.mockResolvedValue([numbered('s1', 1, '12/2026'), numbered('s2', 2, '10/2026'), numbered('s3', 3, '11/2026')]);
+        mockUtteranceFindMany.mockResolvedValue([]);
+        mockBodyFindUnique.mockResolvedValue({ decisionConventions: CONVENTIONS });
+    });
+
+    it('is the order of the decision numbers while no utterance is linked to a subject', async () => {
+        await expect(order()).resolves.toEqual(['s2', 's3', 's1']);
+    });
+
+    it('is the order of the discussion once utterances are linked', async () => {
+        mockUtteranceFindMany.mockResolvedValue([
+            utterance({ id: 'u1', start: 0, end: 10, subjectId: 's3' }),
+            utterance({ id: 'u2', start: 20, end: 30, subjectId: 's1' }),
+            utterance({ id: 'u3', start: 40, end: 50, subjectId: 's2' }),
+        ]);
+        await expect(order()).resolves.toEqual(['s3', 's1', 's2']);
+    });
+
+    it('is the order of the agenda on a body without the convention', async () => {
+        mockBodyFindUnique.mockResolvedValue({ decisionConventions: null });
+        await expect(order()).resolves.toEqual(['s1', 's2', 's3']);
     });
 });

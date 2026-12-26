@@ -1,8 +1,10 @@
 const mockReadDerivationRows = jest.fn();
 const mockReplaceDerivedRows = jest.fn();
+const mockReplaceEntryVotes = jest.fn();
 jest.mock('@/lib/db/derivationFacts', () => ({
     readDerivationRows: (...a: unknown[]) => mockReadDerivationRows(...a),
     replaceDerivedRows: (...a: unknown[]) => mockReplaceDerivedRows(...a),
+    replaceEntryVotes: (...a: unknown[]) => mockReplaceEntryVotes(...a),
 }));
 
 import { derivationSkipIssue, hasNothingToDeriveFrom, deriveAndPersist } from '../persist';
@@ -26,12 +28,21 @@ const input = (overrides: Partial<DerivationInput> = {}): DerivationInput => ({
     rollCall: [],
     events: [],
     documents: [doc('s1', true), doc('s2', true)],
-    subjectIdsWithStoredVotes: [],
+    subjectIdsWithStoredVotes: [], entries: [], members: new Map(),
     conventions: null,
     ...overrides,
 });
 
 describe('derivationSkipIssue', () => {
+    it('derives a meeting the office entered, with no document and an unread one', () => {
+        const entry = (subjectId: string) => ({ subjectId, decisionId: `d-${subjectId}`, voteResultPhrase: 'Ομόφωνα', decisionNumber: '10', noDecision: false, picks: [] });
+        const entered = input({
+            documents: [doc('s1', false)], entries: [entry('s1'), entry('s2')], subjectIdsWithStoredVotes: ['s1'],
+            rollCall: [{ personId: 'p1', status: 'PRESENT', source: 'manual' }],
+        });
+        expect(derivationSkipIssue(entered)).toBeNull();
+    });
+
     it('derives when every document carries stored facts and a roll call exists', () => {
         expect(derivationSkipIssue(input())).toBeNull();
         expect(hasNothingToDeriveFrom(input())).toBe(false);
@@ -119,6 +130,7 @@ describe('deriveAndPersist', () => {
     beforeEach(() => {
         mockReadDerivationRows.mockReset();
         mockReplaceDerivedRows.mockReset();
+        mockReplaceEntryVotes.mockReset();
     });
 
     it('writes when the unread document has no rows to lose', async () => {
@@ -132,6 +144,7 @@ describe('deriveAndPersist', () => {
         rows({ documents: [doc('s1', false), doc('s2', true)], subjectIdsWithStoredVotes: ['s1'] });
         const out = await deriveAndPersist('c', 'm');
         expect(mockReplaceDerivedRows).not.toHaveBeenCalled();
+        expect(mockReplaceEntryVotes).not.toHaveBeenCalled();
         expect(out.attendance).toEqual([]);
         expect(out.issues.map(i => i.code)).toEqual(['NO_STORED_FACTS']);
     });
@@ -140,6 +153,7 @@ describe('deriveAndPersist', () => {
         rows({ documents: [doc('s1', true, null), doc('s2', true, null)] });
         const out = await deriveAndPersist('c', 'm');
         expect(mockReplaceDerivedRows).not.toHaveBeenCalled();
+        expect(mockReplaceEntryVotes).not.toHaveBeenCalled();
         expect(out.issues.map(i => i.code)).toEqual(['NO_ROLL_CALL']);
     });
 

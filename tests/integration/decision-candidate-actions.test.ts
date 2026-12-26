@@ -2,8 +2,9 @@
 
 import prisma from '@/lib/db/prisma'
 import { DataSource } from '@prisma/client'
-import { assignCandidate, dismissCandidate, applyCandidateConflictResolution } from '@/lib/db/decisionCandidates'
+import { assignCandidate, dismissCandidate, applyCandidateConflictResolution, getConflictingCandidates } from '@/lib/db/decisionCandidates'
 import { deleteDecision, upsertDecision } from '@/lib/db/decisions'
+import { saveItemEntry } from '@/lib/db/meetingEntry'
 import { resetDatabase } from '../helpers/test-db'
 import {
     createAdministrativeBody,
@@ -279,6 +280,55 @@ describe('decision candidate actions — assign, dismiss, conflict resolution', 
 
         const after = await prisma.decisionCandidate.findUnique({ where: { id: candidate.id } })
         expect(after!.decisionId).toBe(moved!.id)
+    })
+
+    test('a claim of an entered item without a document is a conflict, and reassign moves the document to the entry', async () => {
+        const holder = await createSubject(meetingId, cityId, { id: 's1', agendaItemIndex: 1 })
+        const claiming = await createSubject(meetingId, cityId, { id: 's2', agendaItemIndex: 2 })
+        const office = await createUser('office@example.com')
+        await prisma.decision.create({
+            data: { subjectId: holder.id, ada: 'ADA-1', pdfUrl: 'https://diavgeia.gov.gr/doc/ADA-1' },
+        })
+        await saveItemEntry(cityId, meetingId, office.id, {
+            subjectId: claiming.id, title: null, withdrawn: false, decisionNumber: '7/2025',
+            summary: 'what the office wrote', result: 'unanimous', picks: [],
+        })
+        const entry = await prisma.decision.findUniqueOrThrow({ where: { subjectId: claiming.id } })
+        const candidate = await makeCandidate(cityId, 'ADA-1', { councilMeetingId: meetingId, subjectId: claiming.id })
+
+        const conflicts = await getConflictingCandidates({ cityId })
+        expect(conflicts).toHaveLength(1)
+        expect(conflicts[0]).toMatchObject({
+            candidateId: candidate.id,
+            claimingSubject: { id: claiming.id },
+            existingDecision: { currentSubject: { id: holder.id } },
+        })
+
+        expect(await applyCandidateConflictResolution(candidate.id, 'reassign')).toBe('reassigned')
+
+        expect(await prisma.decision.findUnique({ where: { subjectId: holder.id } })).toBeNull()
+        expect(await prisma.decision.findUnique({ where: { subjectId: claiming.id } })).toMatchObject({
+            id: entry.id, ada: 'ADA-1', pdfUrl: 'https://diavgeia.gov.gr/doc/ADA-1',
+            enteredByOffice: true, decisionNumber: '7/2025', summary: 'what the office wrote',
+        })
+        expect(await getConflictingCandidates({ cityId })).toHaveLength(0)
+    })
+
+    test.each([
+        ['that the poll linked', false],
+        ['on an entry of the office', true],
+    ])('a claimant that has a document %s is not a conflict', async (_name, enteredByOffice) => {
+        const holder = await createSubject(meetingId, cityId, { id: 's1', agendaItemIndex: 1 })
+        const claiming = await createSubject(meetingId, cityId, { id: 's2', agendaItemIndex: 2 })
+        await prisma.decision.create({
+            data: { subjectId: holder.id, ada: 'ADA-1', pdfUrl: 'https://diavgeia.gov.gr/doc/ADA-1' },
+        })
+        await prisma.decision.create({
+            data: { subjectId: claiming.id, ada: 'ADA-2', pdfUrl: 'https://diavgeia.gov.gr/doc/ADA-2', enteredByOffice },
+        })
+        await makeCandidate(cityId, 'ADA-1', { councilMeetingId: meetingId, subjectId: claiming.id })
+
+        expect(await getConflictingCandidates({ cityId })).toHaveLength(0)
     })
 
     test('deleting an assigned decision reverts the candidate to the unresolved pool', async () => {

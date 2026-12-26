@@ -3,7 +3,6 @@
   "colIndex": "Α/Α",
   "colSubject": "Θέμα",
   "colNumber": "Αρ. απόφασης",
-  "colSummary": "Περίληψη",
   "colResult": "Αποτέλεσμα",
   "sectionAgenda": "Ημερήσιας διάταξης",
   "sectionOutOfAgenda": "Εκτός ημερήσιας διάταξης",
@@ -15,7 +14,8 @@
     "majority": "Κατά πλειοψηφία",
     "rejected": "Απορρίφθηκε",
     "none": "—",
-    "noVote": "—"
+    "noVote": "—",
+    "noDecision": "Χωρίς απόφαση"
   },
   "noVoteHint": "Το έγγραφο δεν αναφέρει ψηφοφορία",
   "fromDiscussion": "Από τη συζήτηση",
@@ -32,5 +32,29 @@
   "exportHint": {
     "municipality": "Ο πίνακας που αναρτά ο δήμος μετά τη συνεδρίαση: τα θέματα, ο αριθμός κάθε απόφασης, η περίληψή της και το αποτέλεσμα της ψηφοφορίας.",
     "region": "Ο πίνακας που αναρτά η περιφέρεια μετά τη συνεδρίαση: τα θέματα, ο αριθμός κάθε απόφασης, η περίληψή της και το αποτέλεσμα της ψηφοφορίας."
+  },
+  "docx": {
+    "colIndex": "α/α",
+    "colNumber": "Αριθμ. Απόφασης",
+    "colSubject": "Θέμα",
+    "colCell": "Περίληψη - Ψηφοφορία",
+    "protocolNumber": "Αριθ. Πρωτ. {number}",
+    "headingOutOfAgenda": "ΘΕΜΑΤΑ ΕΚΤΟΣ ΗΜΕΡΗΣΙΑΣ ΔΙΑΤΑΞΗΣ",
+    "headingAgenda": "ΘΕΜΑΤΑ ΗΜΕΡΗΣΙΑΣ ΔΙΑΤΑΞΗΣ",
+    "result": {
+      "unanimous": "Εγκρίθηκε ομόφωνα",
+      "majority": "Εγκρίθηκε κατά πλειοψηφία",
+      "rejected": "Δεν εγκρίθηκε",
+      "none": "—",
+      "noVote": "—",
+      "noDecision": "Χωρίς αριθμό απόφασης"
+    },
+    "named": {
+      "AGAINST": "{count, plural, one {ΚΑΤΑ ψήφισε} other {ΚΑΤΑ ψήφισαν}}",
+      "ABSTAIN": "{count, plural, one {ΛΕΥΚΟ ψήφισε} other {ΛΕΥΚΟ ψήφισαν}}",
+      "PRESENT": "{count, plural, one {ΠΑΡΩΝ δήλωσε} other {ΠΑΡΩΝ δήλωσαν}}",
+      "DID_NOT_VOTE": "{count, plural, one {ΑΠΟΧΗ δήλωσε} other {ΑΠΟΧΗ δήλωσαν}}"
+    },
+    "party": "{party} ({count, plural, one {κ.} other {κ.κ.}} {surnames})"
   }
 }

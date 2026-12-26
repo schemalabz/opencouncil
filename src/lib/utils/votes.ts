@@ -61,7 +61,9 @@ export function voteResultSentence(
         : outcome.passed
             ? t('majorityVote', { for: outcome.forCount, against: outcome.againstCount })
             : t('rejected', { against: outcome.againstCount, for: outcome.forCount });
-    const abstain = !outcome.isUnanimous && outcome.abstainCount > 0
+    // A unanimous result can carry λευκό votes (issue 1029), so the count of them
+    // shows on every result, not only on a split one.
+    const abstain = outcome.abstainCount > 0
         ? `, ${outcome.abstainCount} ${t('voteAbstain')}`
         : '';
     return main + abstain;
@@ -97,7 +99,10 @@ export function calculateVoteResult(votes: { voteType: VoteType }[]): VoteResult
     // PRESENT and DID_NOT_VOTE are declarations, not votes — excluded from totalVotes
     const totalVotes = forCount + againstCount + abstainCount;
     const passed = forCount > againstCount;
-    const isUnanimous = totalVotes > 0 && againstCount === 0 && abstainCount === 0;
+    // Nobody voted κατά: unanimous, also when members voted λευκό. A λευκό vote is
+    // not a vote against (issue 1029, for every municipality). With nobody FOR
+    // there is nothing to be unanimous about.
+    const isUnanimous = forCount > 0 && againstCount === 0;
 
     return { forCount, againstCount, abstainCount, presentCount, didNotVoteCount, totalVotes, isUnanimous, passed };
 }

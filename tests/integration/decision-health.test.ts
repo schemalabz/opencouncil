@@ -16,6 +16,7 @@ import { getCityDecisionDetail } from '@/lib/db/decisionHealthDetail'
 import {
     applyCandidateConflictResolution, getConflictingCandidates, getUnresolvedCandidatesForMeeting,
 } from '@/lib/db/decisionCandidates'
+import { getPollingStats } from '@/lib/tasks/pollingStats'
 import { AWAITING_DECISIONS_MEETING_WHERE } from '@/lib/db/decisionEligibility'
 import { meetingPageQueues } from '@/components/meetings/decisions/candidates'
 import { resetDatabase } from '../helpers/test-db'
@@ -88,6 +89,31 @@ describe('getDecisionHealth', () => {
         // An excerpt and a v3 reading are not a reading that states facts: no content link.
         expect(c.contentLinks).toBe(0)
         expect(cityState(c)).toBe('needsTriage')
+    })
+
+    test('an entered item without a document is no duplicate of itself; the twin of a withdrawn item with a document is one', async () => {
+        const city = await createCity({ id: 'c1', diavgeiaUid: 'DIAV-1', status: 'supported' })
+        const body = await createAdministrativeBody(city.id, {
+            notificationBehavior: 'NOTIFICATIONS_DISABLED',
+        })
+        const meeting = await createMeeting(city.id, {
+            id: 'm1', administrativeBodyId: body.id, dateTime: new Date('2025-01-10T10:00:00Z'),
+        })
+        const entered = await createSubject(meeting.id, city.id, { name: 'Entered', agendaItemIndex: 1 })
+        await prisma.decision.create({ data: { subjectId: entered.id, enteredByOffice: true, decisionNumber: '7/2025' } })
+
+        const [before] = await getDecisionHealth(null, 'c1')
+        expect(before.eligibleSubjects).toBe(1)
+        expect(before.unmatchedTaxonomy).toEqual({ notProcessed: 1, candidatesUnmatched: 0, nothingFetched: 0, duplicateSubject: 0 })
+
+        const withdrawn = await createSubject(meeting.id, city.id, { name: 'Twin', agendaItemIndex: 2 })
+        await prisma.subject.update({ where: { id: withdrawn.id }, data: { withdrawn: true } })
+        await prisma.decision.create({ data: { subjectId: withdrawn.id, ada: 'ADA-W', pdfUrl: 'https://example.com/w.pdf' } })
+        await createSubject(meeting.id, city.id, { name: 'Twin', agendaItemIndex: 3 })
+
+        const [after] = await getDecisionHealth(null, 'c1')
+        expect(after.eligibleSubjects).toBe(2)
+        expect(after.unmatchedTaxonomy).toEqual({ notProcessed: 1, candidatesUnmatched: 0, nothingFetched: 0, duplicateSubject: 1 })
     })
 
     test('a city without a diavgeiaUid reports out of scope, and a failed latest poll blocks', async () => {
@@ -357,6 +383,38 @@ describe('conflict detection', () => {
             .map(cf => [cf.document.ada, cf.claim?.claimingSubject.id])
         expect(conflictsOf('m1')).toEqual([['ADA-Y', c.id]])
         expect(conflictsOf('m2')).toEqual([['ADA-X', b.id]])
+    })
+
+    test('the overview, the conflict list and the poll statistics count the claims of entered items alike', async () => {
+        const city = await createCity({ id: 'c1', diavgeiaUid: 'DIAV-1', status: 'supported' })
+        const body = await createAdministrativeBody(city.id, {
+            notificationBehavior: 'NOTIFICATIONS_DISABLED',
+        })
+        const meeting = await createMeeting(city.id, {
+            id: 'm1', administrativeBodyId: body.id, dateTime: new Date('2025-01-10T10:00:00Z'),
+        })
+        // One claim on an unassigned row, one on the backing row of the holder.
+        for (const [i, assigned] of [[0, false], [1, true]] as const) {
+            const holder = await createSubject(meeting.id, city.id, { name: `Holder ${i}`, agendaItemIndex: 2 * i + 1 })
+            const claimant = await createSubject(meeting.id, city.id, { name: `Claimant ${i}`, agendaItemIndex: 2 * i + 2 })
+            const document = { ada: `ADA-${i}`, pdfUrl: `https://example.com/${i}.pdf` }
+            const held = await prisma.decision.create({ data: { subjectId: holder.id, ...document } })
+            await prisma.decision.create({ data: { subjectId: claimant.id, enteredByOffice: true } })
+            await prisma.decisionCandidate.create({
+                data: {
+                    cityId: city.id, ...document, readStatus: 'ok', councilMeetingId: meeting.id,
+                    subjectId: claimant.id, decisionId: assigned ? held.id : null,
+                },
+            })
+        }
+
+        const adas = ['ADA-0', 'ADA-1']
+        expect((await getConflictingCandidates({ cityId: 'c1' })).map(c => c.ada).sort()).toEqual(adas)
+        expect((await getPollingStats()).conflicts.map(c => c.ada).sort()).toEqual(adas)
+        expect((await getDecisionHealth(null, 'c1'))[0].conflicts).toBe(2)
+        // Each conflict of the overview carries the claim that its reassign button takes.
+        const detail = await getCityDecisionDetail('c1')
+        expect(detail.meetings.flatMap(m => m.conflictDocuments).map(c => c.claim?.ada).sort()).toEqual(adas)
     })
 })
 

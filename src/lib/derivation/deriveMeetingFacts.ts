@@ -1,8 +1,13 @@
 import { replayAttendance } from './replayAttendance';
-import { deriveVotes, phraseOutcome, phrasePermitsInference } from './deriveVotes';
+import { deriveVotes, phraseOutcome, phrasePermitsInference, statesVote } from './deriveVotes';
 import { resolveSession } from './resolveSession';
 import { isConfirmedByPerson, type DecisionConventions } from '@/lib/decisionConventions';
-import type { DocumentFacts, DerivationInput, DerivationOutput, Issue, OrderedSubject, PresidingStatement } from './types';
+import { decisionOrdinal } from './placeEvents';
+import { expandPicks } from '@/lib/decisions/entryPicks';
+import type { VoteType } from '@prisma/client';
+import type {
+    DerivedVoteRow, DocumentFacts, DerivationInput, DerivationOutput, EntryFacts, EventRow, Issue, OrderedSubject, PresidingStatement, RollCallRow,
+} from './types';
 
 /**
  * Where one document and what we hold about it part company: the layout it
@@ -78,12 +83,26 @@ export function deriveMeetingFacts(input: DerivationInput): DerivationOutput {
     issues.push(...session.issues);
     // The pages' own roll call and events join what other sources state; the replay
     // ranks the two with SOURCE_PRECEDENCE, so a manual row still wins.
-    const replay = replayAttendance({ ...input, rollCall: [...session.rollCall, ...input.rollCall], events: [...session.events, ...input.events] });
+    const entryBySubject = new Map(input.entries.map(e => [e.subjectId, e]));
+    const replay = replayAttendance({ ...input, rollCall: [...session.rollCall, ...input.rollCall], events: [...session.events, ...input.events],
+        enteredSubjectIds: new Set(entryBySubject.keys()) });
     issues.push(...replay.issues);
 
     const votes: DerivationOutput['votes'] = [];
     const presiding = new Map<string, PresidingStatement>();
     const subjectById = new Map(input.subjects.map(s => [s.id, s]));
+    issues.push(...rollCallDisagreements(input, session.rollCall, session.events));
+    // The office's entry is the record of its subject: its votes are the rows, as a
+    // page's are, with FOR inferred for the other present members. Its picks name the
+    // members present at the item as replayed now, not at the time of the save.
+    for (const entry of input.entries) {
+        if (entry.noDecision) continue;
+        const present = replay.presentBySubject.get(entry.subjectId) ?? null;
+        const absent = replay.absentBySubject.get(entry.subjectId) ?? null;
+        const r = deriveVotes(entryAsDocument(entry, expandPicks(entry.picks, present, input.members)), present, input.mayorPersonId, absent);
+        votes.push(...r.votes);
+        issues.push(...r.issues.map(i => ({ ...i, source: 'manual' as const })));
+    }
     for (const doc of input.documents) {
         // Nothing of an unread document is derived: its phrase alone, with no named
         // dissenter to go with it, would make every contested decision unanimous.
@@ -91,11 +110,18 @@ export function deriveMeetingFacts(input: DerivationInput): DerivationOutput {
             issues.push({ code: 'UNREAD_DOCUMENT', subjectId: doc.subjectId, decisionId: doc.decisionId, source: 'decision', params: {} });
             continue;
         }
-        const present = replay.presentBySubject.get(doc.subjectId) ?? null;
-        const absent = replay.absentBySubject.get(doc.subjectId) ?? null;
-        issues.push(...documentDisagreements(doc, subjectById.get(doc.subjectId), input.conventions, input.cityMayorPersonId, present));
-        const r = deriveVotes(doc, present, input.mayorPersonId, absent);
-        votes.push(...r.votes); issues.push(...r.issues);
+        // An entry is compared with its page on the office's presence. With no entry,
+        // the document is the record of the votes, so they follow whom it has present.
+        const entry = entryBySubject.get(doc.subjectId);
+        const { present, absent } = (entry
+            ? { present: replay.presentBySubject.get(doc.subjectId), absent: replay.absentBySubject.get(doc.subjectId) }
+            : replay.documentPresenceBySubject.get(doc.subjectId)) ?? {};
+        issues.push(...documentDisagreements(doc, subjectById.get(doc.subjectId), input.conventions, input.cityMayorPersonId, present ?? null));
+        const r = deriveVotes(doc, present ?? null, input.mayorPersonId, absent);
+        // A page of an entered subject only checks the entry: its rows and its
+        // count describe rows that are not written.
+        if (entry) issues.push(...entryDisagreements(entry, doc, r.votes, votes.filter(v => v.subjectId === doc.subjectId)));
+        else { votes.push(...r.votes); issues.push(...r.issues); }
         for (const name of doc.unmatchedNames) issues.push({ code: 'UNMATCHED_NAME', subjectId: doc.subjectId, decisionId: doc.decisionId,
             source: 'decision', rawText: name, params: { name } });
         if (doc.incomplete) issues.push({ code: 'INCOMPLETE_READ', subjectId: doc.subjectId, decisionId: doc.decisionId, source: 'decision',
@@ -115,4 +141,80 @@ export function deriveMeetingFacts(input: DerivationInput): DerivationOutput {
     if (presiding.size > 1) issues.push({ code: 'PRESIDING_DISAGREES', source: 'decision', params: { presiding: [...presiding.values()] } });
 
     return { attendance: replay.attendance, votes, issues, rollCall: session.rollCall, events: session.events };
+}
+
+/** The entry in the shape `deriveVotes` reads: a page that states its phrase and names its dissenters, and nothing else. */
+function entryAsDocument(entry: EntryFacts, votes: ReadonlyMap<string, VoteType>): DocumentFacts {
+    return {
+        subjectId: entry.subjectId, decisionId: entry.decisionId, voteResultPhrase: entry.voteResultPhrase,
+        namedVotes: [...votes].map(([personId, vote]) => ({ personId, vote })), tally: null, presentIds: null, absentIds: null, rollCallPresentIds: null, rollCallAbsentIds: null,
+        lists: { rollCallPresent: [], rollCallAbsent: [], decisionPresent: [] }, statedChanges: [], perVoteAbsences: [], nameMatches: null,
+        unmatchedNames: [], incomplete: false, rollCallLayout: null, declaredItemNumber: null, declaredOutOfAgenda: null, mayorPresent: null,
+        presidedById: null, presidedByName: null, actingSecretaryId: null, hasExtraction: true, statesBodyDecision: true,
+        closingBlockCut: false, closingReadFailed: false, statedDecisionNumber: entry.decisionNumber,
+    };
+}
+
+/**
+ * Where a read page of an entered subject states other facts than the entry: the
+ * decision number, the outcome its phrase names, and each member's vote. The
+ * entry counts; each difference is one issue, so the office can check its Draft
+ * Minutes against the published document. Vote rows are compared as
+ * derived on both sides, so a page that names only its dissenters agrees with an
+ * entry that names the same ones. An entry with no decision states no fact to
+ * compare one by one: a page that states a vote is one issue, not one per member.
+ */
+function entryDisagreements(entry: EntryFacts, doc: DocumentFacts, docVotes: DerivedVoteRow[], entryVotes: DerivedVoteRow[]): Issue[] {
+    if (!doc.hasExtraction) return [];
+    const issues: Issue[] = [];
+    const where = { subjectId: entry.subjectId, decisionId: entry.decisionId, source: 'manual' } as const;
+    if (entry.noDecision) return statesVote(doc) ? [{ code: 'ENTRY_DISAGREES', ...where, params: { kind: 'noDecision' } }] : [];
+    const pageNumber = doc.statedDecisionNumber?.trim();
+    const enteredNumber = entry.decisionNumber?.trim();
+    if (pageNumber && enteredNumber && decisionOrdinal(pageNumber) !== decisionOrdinal(enteredNumber)) {
+        issues.push({ code: 'ENTRY_DISAGREES', ...where, params: { kind: 'decisionNumber', entered: enteredNumber, document: pageNumber } });
+    }
+    const enteredOutcome = phraseOutcome(entry.voteResultPhrase) ?? 'none';
+    const pageOutcome = phraseOutcome(doc.voteResultPhrase) ?? 'none';
+    if (pageOutcome !== 'none' && enteredOutcome !== pageOutcome) {
+        issues.push({ code: 'ENTRY_DISAGREES', ...where, params: { kind: 'result', entered: enteredOutcome, document: pageOutcome } });
+    }
+    // A page with no vote rows at all (no phrase to infer from, nobody named) says nothing to compare.
+    if (docVotes.length === 0) return issues;
+    const byPerson = (rows: DerivedVoteRow[]) => new Map(rows.map(v => [v.personId, v.voteType]));
+    const entered = byPerson(entryVotes), page = byPerson(docVotes);
+    for (const personId of [...new Set([...entered.keys(), ...page.keys()])].sort()) {
+        const e: VoteType | 'none' = entered.get(personId) ?? 'none';
+        const d: VoteType | 'none' = page.get(personId) ?? 'none';
+        if (e !== d) issues.push({ code: 'ENTRY_DISAGREES', ...where, personId, params: { kind: 'vote', entered: e, document: d } });
+    }
+    return issues;
+}
+
+/**
+ * Where the office's roll call and the one the pages resolve state another status
+ * for one person. The office's row counts (SOURCE_PRECEDENCE, `rankRollCall`).
+ *
+ * Where each page prints the state at its own decision, the pages' roll call is
+ * the first page's list, and the replay compares that list at its item. Here it
+ * would be the same difference twice, or a departure before that item read as
+ * another attendance at the start. The mayor outside the body has no row at an
+ * item, so the comparison here is the only one.
+ *
+ * A cumulative list names the late arrivals as well, so it agrees with a member
+ * whom the office has absent at the start and either side has arriving later.
+ */
+function rollCallDisagreements(input: DerivationInput, pages: RollCallRow[], pageEvents: EventRow[]): Issue[] {
+    const fromPages = new Map(pages.map(r => [r.personId, r.status]));
+    const comparedAtItem = new Set(input.conventions?.presentListMeaning === 'per_decision'
+        ? input.documents.flatMap(d => [...d.rollCallPresentIds ?? [], ...d.rollCallAbsentIds ?? []]).filter(id => id !== input.mayorPersonId) : []);
+    const arrivals = input.conventions?.presentListMeaning === 'cumulative' ? [...input.events, ...pageEvents].filter(e => e.kind === 'ARRIVAL') : [];
+    const arrivesLater = new Set(arrivals.map(e => e.personId));
+    return input.rollCall.filter(r => r.source === 'manual' && !comparedAtItem.has(r.personId)).flatMap((r): Issue[] => {
+        const page = fromPages.get(r.personId);
+        if (r.status === 'ABSENT' && arrivesLater.has(r.personId)) return [];
+        return page && page !== r.status
+            ? [{ code: 'ENTRY_DISAGREES', personId: r.personId, source: 'manual', params: { kind: 'rollCall', entered: r.status, document: page } }]
+            : [];
+    });
 }

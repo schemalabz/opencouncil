@@ -65,6 +65,8 @@ export interface QuestionsCardProps {
         holder: { id: string; label: string; hasAgendaNumber: boolean };
         claimant: { id: string; label: string; hasAgendaNumber: boolean } | null;
     }[];
+    /** The office's three questions of the first days after a meeting (issue 1029), when the page asks them. */
+    guide?: ReactNode;
     unplaced: { candidateId: string; number: string; title: string | null; publishedOn: string }[];
     /** The unmatched item whose subject picker is open, if any. */
     pickerCandidateId: string | null;
@@ -113,6 +115,7 @@ export function QuestionsCard({
     waiting,
     onJumpToTable,
     conflicts,
+    guide,
     unplaced,
     pickerCandidateId,
     renderPicker,
@@ -186,6 +189,8 @@ export function QuestionsCard({
                     ))}
                 </ul>
             )}
+
+            {guide}
 
             {!noQuestions && (
                 <>

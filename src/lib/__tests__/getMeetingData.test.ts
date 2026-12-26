@@ -25,6 +25,8 @@ import { getCouncilMeeting } from '@/lib/db/meetings';
 import { getTranscript } from '@/lib/db/transcript';
 import { getCity } from '@/lib/db/cities';
 import { getMeetingTaskStatus } from '@/lib/db/tasks';
+import { getSubjectsForMeetingCached } from '@/lib/cache/queries';
+import { hasRight } from '@/lib/auth';
 import { meetingTranscriptIsPublic } from '@/lib/db/sharing/publicContent';
 
 const transcriptPublic = meetingTranscriptIsPublic as jest.Mock;
@@ -57,5 +59,28 @@ describe('getMeetingDataCore transcriptHiddenForReview', () => {
         transcriptPublic.mockResolvedValue(true);
 
         await expect(getMeetingDataCore('athens', 'm2')).resolves.toMatchObject({ transcriptHiddenForReview: false });
+    });
+});
+
+describe('getMeetingDataCore votes', () => {
+    it('gives two viewers of one shared fetch the votes that each may see', async () => {
+        (getCouncilMeeting as jest.Mock).mockResolvedValue({ id: 'm3', administrativeBodyId: 'b1' });
+        (getMeetingTaskStatus as jest.Mock).mockResolvedValue({ humanReview: true });
+        transcriptPublic.mockResolvedValue(true);
+        const person = { id: 'p1', name: 'Άννα Αλεξίου', roles: [] };
+        (getSubjectsForMeetingCached as jest.Mock).mockResolvedValue([{ id: 's1', votes: [{ voteType: 'AGAINST', person }], attendance: [{ status: 'PRESENT', person }] }]);
+        let admin = false;
+        (hasRight as jest.Mock).mockImplementation(async (right: string) => right === 'admin' && admin);
+
+        const reader = getMeetingDataCore('athens', 'm3');
+        admin = true;
+        const editor = getMeetingDataCore('athens', 'm3');
+
+        // `admin` was false when the first call asked.
+        expect((await reader).subjects[0]).toMatchObject({ votes: [{ voteType: 'AGAINST', person: null }], attendance: [{ status: 'PRESENT', person: null }] });
+        expect(JSON.stringify(await reader)).not.toContain('Αλεξίου');
+        expect((await editor).subjects[0].votes[0].person).toEqual(person);
+        expect(getCouncilMeeting).toHaveBeenCalledTimes(1);
+        (hasRight as jest.Mock).mockResolvedValue(false);
     });
 });

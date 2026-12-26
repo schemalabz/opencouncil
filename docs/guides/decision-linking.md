@@ -93,6 +93,14 @@ On both paths, an ΑΔΑ reaches an item only through a candidate.
 | A reset of a reading | The link stays. The reading goes, and the meeting is derived again without it. The next poll reads the document again. The task server keeps the answers of its reader, so the same reader gives the same reading. |
 | A correction of the number | The link and the reading stay. The meeting is derived again at once, so the attendance and the votes follow the new number. |
 
+## An item that the office entered
+
+The council office can enter the decision of an item from its Draft Minutes, before the document exists. [meeting-documents.md](./meeting-documents.md) describes the entry. Such an item has a decision with no document, so the poll still looks for its document.
+
+- **A link** fills the entry with the document. The number, the result and the text of the office stay.
+- **An unlink or a replace** takes away the document only. The entry stays, and a candidate returns to the meeting.
+- **The MCP tools** show no decision for the item until a document is linked.
+
 ## A link to the wrong item
 
 A read document prints its own item number. When that number is not the number of the item that holds the document, the meeting shows the issue `ITEM_NUMBER_DISAGREES`. An item out of the agenda has no number, so there a person compares the titles.

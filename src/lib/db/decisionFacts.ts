@@ -11,14 +11,17 @@ export async function storeDecisionFacts(
     tx: Prisma.TransactionClient,
     decisionId: string,
     d: ExtractedDecisionData,
-    meta: { taskId: string; extractorVersion: string | null },
+    meta: { taskId: string; extractorVersion: string | null; entered?: boolean },
 ): Promise<void> {
     const mayor = d.mayorPresent;
     await tx.decision.update({
         where: { id: decisionId },
         data: {
             extractorVersion: meta.extractorVersion,
-            voteResultPhrase: d.voteResult ?? null,
+            // The phrase of a decision the office entered is the office's; the
+            // document's own stays in `extraction` (voteResult), where the
+            // derivation compares it.
+            ...(meta.entered ? {} : { voteResultPhrase: d.voteResult ?? null }),
             declaredItemNumber: d.subjectInfo?.number ?? null,
             declaredOutOfAgenda: d.subjectInfo ? d.subjectInfo.isOutOfAgenda : null,
             mayorPresent: typeof mayor === 'boolean' ? mayor : mayor?.present ?? null,
