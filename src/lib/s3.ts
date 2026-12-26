@@ -27,6 +27,7 @@ export function isStorageConfigured(): boolean {
 export const s3Client = new S3Client({
     endpoint: env.DO_SPACES_ENDPOINT,
     region: 'fra-1',
+    forcePathStyle: env.DO_SPACES_PATH_STYLE,
     // By default the SDK signs the checksum of an empty body into a presigned
     // PUT. Spaces ignores it; a strict S3 server refuses the file.
     requestChecksumCalculation: 'WHEN_REQUIRED',
@@ -74,6 +75,9 @@ export function objectKeyPrefix(prefix: string, parts: string[]): string {
 }
 
 export function constructPublicUrl(bucket: string, key: string, useCdn: boolean = false): string {
+    if (env.DO_SPACES_PATH_STYLE) {
+        return `${env.DO_SPACES_ENDPOINT}/${bucket}/${key}`
+    }
     if (useCdn) {
         return `${env.CDN_URL}/${key}`
     }
@@ -201,8 +205,10 @@ export function bucketKeyOf(url: string): string | null {
     } catch {
         return null
     }
-    if (parsed.origin !== bucketUrl.origin || parsed.pathname.length <= 1) return null
-    return decodeURIComponent(parsed.pathname.slice(1))
+    const inBucket = parsed.origin === bucketUrl.origin && parsed.pathname.startsWith(bucketUrl.pathname)
+    const key = parsed.pathname.slice(bucketUrl.pathname.length)
+    if (!inBucket || !key) return null
+    return decodeURIComponent(key)
 }
 
 /**

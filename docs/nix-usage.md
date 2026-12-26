@@ -58,6 +58,18 @@ nix run .#dev -- --db=docker
 nix run .#dev -- --db=external --db-url "postgresql://..." --direct-url "postgresql://..."
 ```
 
+### File uploads
+
+With a local database (`--db=nix` and `--db=docker`), the runner also starts a local storage server (SeaweedFS). An upload works without any key: the file lands in `.data/storage` and opens at `http://localhost:<port>/opencouncil-dev/...`. The runner prints the address at the start.
+
+- The runner sets the `DO_SPACES_*` variables itself. They replace the values of your `.env`.
+- The database keeps the address of a file, and the port is a part of it. So each checkout has a fixed port (19000 to 19999), made from its path, and two worktrees can run together. When the port is in use, the runner stops with a message. `OC_STORAGE_PORT` selects another port; files from before keep the old one in their address.
+- The server listens on `localhost` only. A phone on the same network, or a remote task server, cannot open the files. A task server on the same computer can.
+- `--storage=env` turns it off and uses the storage of your `.env`. This is the default for a remote database.
+- `nix run .#cleanup` removes the files together with the local database.
+
+The Docker setup (`./run.sh`) has no local storage. Uploads need storage keys there.
+
 ### Prisma Studio
 
 By default, the dev runner starts **Prisma Studio** for local DB modes (`--db=nix` and `--db=docker`).

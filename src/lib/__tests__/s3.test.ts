@@ -1,4 +1,4 @@
-const mockEnv: { DO_SPACES_ENDPOINT: string; DO_SPACES_KEY?: string; DO_SPACES_SECRET?: string; DO_SPACES_BUCKET: string } = {
+const mockEnv: { DO_SPACES_ENDPOINT: string; DO_SPACES_KEY?: string; DO_SPACES_SECRET?: string; DO_SPACES_BUCKET: string; DO_SPACES_PATH_STYLE?: boolean; CDN_URL?: string } = {
     DO_SPACES_ENDPOINT: 'https://fra1.digitaloceanspaces.com',
     DO_SPACES_KEY: 'key',
     DO_SPACES_SECRET: 'secret',
@@ -7,7 +7,7 @@ const mockEnv: { DO_SPACES_ENDPOINT: string; DO_SPACES_KEY?: string; DO_SPACES_S
 // A getter: the import below runs before mockEnv is initialised.
 jest.mock('@/env.mjs', () => ({ get env() { return mockEnv; } }));
 
-import { bucketKeyOf, extractFileExtension, objectKey, objectKeyPrefix, presignGet, presignPart, presignPut } from '../s3';
+import { bucketKeyOf, constructPublicUrl, extractFileExtension, objectKey, objectKeyPrefix, presignGet, presignPart, presignPut } from '../s3';
 
 const UUID_V4 = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 
@@ -99,5 +99,29 @@ describe('without storage keys', () => {
             mockEnv.DO_SPACES_KEY = 'key';
             mockEnv.DO_SPACES_SECRET = 'secret';
         }
+    });
+});
+
+describe('the address of a file', () => {
+    afterEach(() => {
+        mockEnv.DO_SPACES_ENDPOINT = 'https://fra1.digitaloceanspaces.com';
+        delete mockEnv.DO_SPACES_PATH_STYLE;
+    });
+
+    it('has the bucket in the host on Spaces, or is on the CDN', () => {
+        mockEnv.CDN_URL = 'https://data.opencouncil.gr';
+        expect(constructPublicUrl('bucket', 'uploads/a.pdf')).toBe('https://bucket.fra1.digitaloceanspaces.com/uploads/a.pdf');
+        expect(constructPublicUrl('bucket', 'uploads/a.pdf', true)).toBe('https://data.opencouncil.gr/uploads/a.pdf');
+    });
+
+    it('has the bucket in the path on a path-style storage, which has no CDN', () => {
+        mockEnv.DO_SPACES_ENDPOINT = 'http://localhost:9000';
+        mockEnv.DO_SPACES_PATH_STYLE = true;
+        const url = 'http://localhost:9000/bucket/uploads/a.pdf';
+        expect(constructPublicUrl('bucket', 'uploads/a.pdf')).toBe(url);
+        expect(constructPublicUrl('bucket', 'uploads/a.pdf', true)).toBe(url);
+        expect(bucketKeyOf(url)).toBe('uploads/a.pdf');
+        expect(bucketKeyOf('http://localhost:9000/bucket-2/uploads/a.pdf')).toBeNull();
+        expect(bucketKeyOf('http://localhost:9000/bucket/')).toBeNull();
     });
 });

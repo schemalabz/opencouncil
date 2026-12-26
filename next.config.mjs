@@ -4,7 +4,9 @@ import { withPostHogConfig } from "@posthog/nextjs-config";
 import { lanIPv4Addresses } from './src/lib/dev/lan-ips.mjs';
 import { videoLinkRewrites } from './src/lib/utils/videoLinkRewrites.mjs';
 import { POSTHOG_EU_ASSETS, POSTHOG_EU_INGEST } from './src/lib/utils/posthogHosts.cjs';
-import { IMAGE_STORAGE_HOSTS } from './src/lib/utils/storageHosts.cjs';
+import { IMAGE_STORAGE_HOSTS, pathStyleBucketUrl } from './src/lib/utils/storageHosts.cjs';
+
+const ownStorage = pathStyleBucketUrl();
 
 // Log which DB the build will use (host + db name only, no credentials)
 try {
@@ -40,6 +42,17 @@ const nextConfig = {
     generateBuildId: async () => process.env.SOURCE_COMMIT || process.env.BUILD_ID || null,
     images: {
         domains: IMAGE_STORAGE_HOSTS,
+        // The storage of `nix run .#dev` and of the PR previews. The port is a
+        // part of the pattern, so no other local server is an image host.
+        remotePatterns: ownStorage ? [{
+            protocol: ownStorage.protocol.replace(':', ''),
+            hostname: ownStorage.hostname,
+            port: ownStorage.port,
+            pathname: `${ownStorage.pathname}**`,
+        }] : [],
+        // Next refuses to optimise an image from a local address, which is
+        // where the storage of `nix run .#dev` is.
+        dangerouslyAllowLocalIP: ownStorage?.hostname === 'localhost',
     },
     transpilePackages: ['@opencouncil/ui', '@opencouncil/subject-images'],
     turbopack: {
