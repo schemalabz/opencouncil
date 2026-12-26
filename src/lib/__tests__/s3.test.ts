@@ -45,10 +45,11 @@ describe('extractFileExtension', () => {
 describe('signed URLs', () => {
     it('signs a whole-file PUT with the public ACL and the length of the file', async () => {
         const url = new URL(await presignPut('uploads/a.pdf', 'application/pdf', 1000, 300));
-        expect(url.searchParams.get('X-Amz-SignedHeaders')).toBe('content-length;host');
         expect(url.host).toBe('bucket.fra1.digitaloceanspaces.com');
         expect(url.pathname).toBe('/uploads/a.pdf');
-        expect(url.searchParams.get('x-amz-acl')).toBe('public-read');
+        expect(url.searchParams.get('X-Amz-SignedHeaders')).toBe('content-length;host;x-amz-acl');
+        expect(url.searchParams.get('x-amz-acl')).toBeNull();
+        expect([...url.searchParams.keys()].filter(name => name.includes('checksum'))).toEqual([]);
         expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
     });
 

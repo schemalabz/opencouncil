@@ -27,6 +27,9 @@ export function isStorageConfigured(): boolean {
 export const s3Client = new S3Client({
     endpoint: env.DO_SPACES_ENDPOINT,
     region: 'fra-1',
+    // By default the SDK signs the checksum of an empty body into a presigned
+    // PUT. Spaces ignores it; a strict S3 server refuses the file.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
     credentials: storageCredentials() ?? (async () => { throw new Error('Storage needs DO_SPACES_KEY and DO_SPACES_SECRET') }),
 })
 
@@ -155,9 +158,9 @@ export async function deleteFile(bucket: string, key: string): Promise<void> {
 
 /**
  * A signed PUT of a whole file of exactly `sizeBytes`: the length is a signed
- * header, so the bucket refuses a PUT of any other size. A public file has the
- * ACL signed in, but Spaces ignores an ACL in the query string: the PUT must
- * send the `x-amz-acl: public-read` header, or the file stays private.
+ * header, so the bucket refuses a PUT of any other size. The ACL of a public
+ * file is a signed header too: the PUT must send `x-amz-acl: public-read`, or
+ * the bucket refuses it. (In the query string, Spaces ignores an ACL.)
  */
 export async function presignPut(
     key: string, contentType: string, sizeBytes: number, expiresIn: number, { publicRead = true }: { publicRead?: boolean } = {},
@@ -169,7 +172,7 @@ export async function presignPut(
         ContentLength: sizeBytes,
         ...(publicRead ? { ACL: 'public-read' } : {}),
     })
-    return getSignedUrl(s3Client, command, { expiresIn })
+    return getSignedUrl(s3Client, command, { expiresIn, unhoistableHeaders: new Set(['x-amz-acl']) })
 }
 
 /**
