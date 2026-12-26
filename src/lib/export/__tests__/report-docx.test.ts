@@ -1,8 +1,9 @@
 import { Offer } from '@prisma/client';
 import { renderReportDocx, ReportMeeting } from '../report-docx';
+import { makeOffer } from '../../../../tests/helpers/builders';
 import { docxPart } from '../../../../tests/helpers/docx';
 
-const offer = {
+const offer = makeOffer({
     id: 'offer1',
     cityId: 'chalandri',
     startDate: new Date('2025-08-31'),
@@ -14,7 +15,7 @@ const offer = {
     equipmentRentalPrice: 200,
     physicalPresenceHours: 150,
     version: 3,
-} as unknown as Offer;
+});
 
 const meetings: ReportMeeting[] = [
     { id: 'sep10_2025', cityId: 'chalandri', name: 'Τακτική συνεδρίαση', dateTime: new Date('2025-09-10'), durationMs: 2 * 3600_000, operatorName: 'Χειριστής Ένας' },
@@ -68,7 +69,7 @@ describe('renderReportDocx', () => {
     });
 
     describe('with the one-hour minimum charge of physical presence', () => {
-        const minimumOffer = { ...offer, physicalPresenceMinimumCharge: true } as Offer;
+        const minimumOffer = { ...offer, physicalPresenceMinimumCharge: true };
         const shortMeetings: ReportMeeting[] = [
             ...meetings,
             { id: 'nov10_2025', cityId: 'chalandri', name: 'Ειδική συνεδρίαση', dateTime: new Date('2025-11-10'), durationMs: 20 * 60_000, operatorName: 'Χειριστής Ένας' },
@@ -112,7 +113,7 @@ describe('renderReportDocx', () => {
         });
 
         it('has no effect on an offer without physical presence', async () => {
-            const text = await renderText({ ...minimumOffer, physicalPresenceHours: null } as Offer);
+            const text = await renderText({ ...minimumOffer, physicalPresenceHours: null });
 
             expect(text).not.toContain('Φυσική παρουσία');
         });
