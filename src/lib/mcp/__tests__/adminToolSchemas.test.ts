@@ -1,6 +1,7 @@
 /** @jest-environment node */
 // The schemas load without the write layer: no mock of Prisma, env.mjs or
 // adminData is necessary here.
+import { CONVENTION_FIELDS, CONVENTION_FLAGS } from '@/lib/decisionConventions';
 import {
     createAdministrativeBodyToolInput,
     createMeetingToolInput,
@@ -168,7 +169,41 @@ describe('the MCP body tools, the REST body routes and populate_city', () => {
 
     it('refuses a field that the tool does not write', () => {
         expect(createAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', ...body, documentSendSettings: [] }).success).toBe(false);
-        expect(updateAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', bodyId: 'b1', decisionConventions: {} }).success).toBe(false);
+        expect(updateAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', bodyId: 'b1', documentSendSettings: [] }).success).toBe(false);
+    });
+
+    describe('the decision conventions of an update', () => {
+        const conventions = {
+            rollCallLayout: 'present_and_absent', presentListMeaning: 'opening', attendanceChangeAnchors: ['agenda_item'],
+            statesPerDecisionAttendance: false, statesPerVoteAbsence: false, usesSubstitutes: true,
+            namedVoters: 'dissenters_only', mayorStatedSeparately: false, listOmitsSecretary: false,
+        };
+        const accepts = (decisionConventions: object) =>
+            updateAdministrativeBodyToolInput.safeParse({ cityId: 'glyfada', bodyId: 'b1', decisionConventions }).success;
+
+        it('takes a whole record, with or without its survey', () => {
+            expect(accepts(conventions)).toBe(true);
+            expect(accepts({ ...conventions, notes: 'n', survey: { profiledAt: '2026-11-25', documentsSampled: 57 } })).toBe(true);
+        });
+
+        it.each([
+            ['a record with a field missing', { rollCallLayout: 'mixed' }],
+            ['an anchor outside the vocabulary', { ...conventions, attendanceChangeAnchors: ['session_phase'] }],
+            ['a caller who names the person who confirmed', { ...conventions, survey: { confirmedBy: 'someone' } }],
+            ['a provenance', { ...conventions, provenance: { source: 'manual', confirmedBy: 'someone' } }],
+        ])('refuses %s', (_label, record) => {
+            expect(accepts(record)).toBe(false);
+        });
+
+        it('explains every field and value, with the words of the form', () => {
+            const { properties } = z.toJSONSchema(updateAdministrativeBodyToolInput) as { properties: Record<string, { description?: string }> };
+            const description = properties.decisionConventions.description ?? '';
+            for (const name of [...Object.entries(CONVENTION_FIELDS).flatMap(([field, values]) => [field, ...values]), ...CONVENTION_FLAGS]) {
+                expect(description).toContain(name);
+            }
+            // catalogText answers a key that has no message with the key itself.
+            expect(description).not.toMatch(/\.(description|fieldLabel)/);
+        });
     });
 
     it('refuses an update with nothing to change', () => {

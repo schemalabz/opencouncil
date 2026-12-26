@@ -620,8 +620,9 @@ function registerBodyAdminTools(server: McpServer) {
                 'Superadmin only. Add an administrative body to an existing city, for example its municipal committee, '
                 + 'so that meetings of the body can be created. A setting that you omit takes the default of the type, as '
                 + 'in the body form of the admin page. Call get_city first: it lists the bodies of the city, and a second '
-                + 'call creates a second body. Returns the body with its id and url. The document send settings, the '
-                + 'decision conventions and the transcript review setting are set on the admin page of the city. '
+                + 'call creates a second body. Returns the body with its id and url. The document send '
+                + 'settings and the transcript review setting are set on the admin page of the city. The decision '
+                + 'conventions are set with update_administrative_body. '
                 + 'Confirm the names and the type with the user before you call.',
             inputSchema: createAdministrativeBodyToolInput,
         },
@@ -635,13 +636,15 @@ function registerBodyAdminTools(server: McpServer) {
             annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
             _meta: category('admin'),
             description:
-                'Superadmin only. Change the name, type, tier, notifications, YouTube channel, Diavgeia units or hall of '
-                + 'an administrative body (ids from get_city). A field that you omit stays as it is. Pass null to clear '
+                'Superadmin only. Change the name, type, tier, notifications, YouTube channel, Diavgeia units, hall or '
+                + 'decision conventions of an administrative body (ids from get_city). A field that you omit stays as it is. Pass null to clear '
                 + 'youtubeChannelUrl or place. diavgeiaUnitIds replaces the whole list: read the stored list in the admin '
                 + 'block of get_city, and pass the complete new list. A new type keeps the stored tier: '
                 + 'pass tier to change it. A new tier moves the meetings and the members of the body between the default '
                 + 'lists and the secondary lists: say so to the user. A new tier keeps the stored notificationBehavior, and '
-                + 'a secondary body has nobody to approve a pending notification: pass notificationBehavior with the tier. Returns the body with its url, and `changes`: each '
+                + 'a secondary body has nobody to approve a pending notification: pass notificationBehavior with the tier. '
+                + 'decisionConventions records you as the person who confirmed the values, and a poll reads the decisions of the '
+                + 'body only when it has them: show each value and its evidence to the user, and get an explicit yes. Returns the body with its url, and `changes`: each '
                 + 'changed field with its value before and after. Confirm the change with the user before you call.',
             inputSchema: updateAdministrativeBodyToolInput,
         },
