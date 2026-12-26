@@ -93,7 +93,7 @@ export default async function EmbedMeetingsPage(props: EmbedMeetingsPageProps) {
                 </div>
             )}
 
-            <EmbedFooter baseUrl={baseUrl} cityId={cityId} />
+            <EmbedFooter surface="meetings" baseUrl={baseUrl} linkTo="city" cityId={cityId} />
         </div>
     );
 }

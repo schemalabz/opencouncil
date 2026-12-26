@@ -1,4 +1,4 @@
-import { parseEmbedConfig, parseBoundedInt, embedLocalePrefix, EMBED_SUMMARY_LIMITS } from '../embedParams';
+import { parseEmbedConfig, parseBoundedInt, embedLink, embedLocalePrefix, parseEmbedRef, EMBED_SUMMARY_LIMITS } from '../embedParams';
 
 describe('parseBoundedInt', () => {
     const spec = { default: 6, min: 1, max: 20 };
@@ -46,5 +46,28 @@ describe('embedLocalePrefix', () => {
     it('is empty for the default locale and a path segment otherwise', () => {
         expect(embedLocalePrefix('el')).toBe('');
         expect(embedLocalePrefix('en')).toBe('/en');
+    });
+});
+
+describe('embedLink', () => {
+    it('leaves out the city when the link belongs to none', () => {
+        expect(embedLink('https://opencouncil.gr', { surface: 'subjects' }))
+            .toBe('https://opencouncil.gr/?utm_source=widget&utm_medium=embed&utm_campaign=subjects');
+    });
+
+    it('names an API consumer as the source, with a default for one that gives no name', () => {
+        const source = (ref: string | null) =>
+            new URL(embedLink('https://opencouncil.gr/athens', { surface: 'api', ref })).searchParams.get('utm_source');
+        expect(source('osektutu')).toBe('osektutu');
+        expect(source(null)).toBe('embed_api');
+    });
+});
+
+describe('parseEmbedRef', () => {
+    it('takes a short name in any case and ignores anything else', () => {
+        expect(parseEmbedRef('OsekTutu')).toBe('osektutu');
+        for (const raw of [undefined, '', 'a b', 'x&utm_medium=y', 'a'.repeat(41)]) {
+            expect(parseEmbedRef(raw)).toBeNull();
+        }
     });
 });
