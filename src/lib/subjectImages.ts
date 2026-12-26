@@ -6,7 +6,7 @@ import { claimAlertWindow } from '@/lib/cache/alertWindow';
 import { getSubjectIdsForMeeting, getSubjectPromptInput } from '@/lib/db/subject';
 import { stripMarkdown } from '@/lib/formatters/markdown';
 import { getRealmDisplayName } from '@/lib/realm';
-import { isStorageConfigured, s3Client } from '@/lib/s3';
+import { constructPublicUrl, isStorageConfigured, s3Client } from '@/lib/s3';
 import { reportFailure } from '@/lib/reportFailure';
 
 /**
@@ -82,13 +82,16 @@ function storeDeps() {
     return { client: s3Client, bucket: env.DO_SPACES_BUCKET, prefix: env.SUBJECT_IMAGES_PREFIX };
 }
 
+const withoutEndSlash = (url: string) => url.replace(/\/+$/, '');
+
+/** This deployment's own folder: on the CDN, or in a storage that has no CDN. */
 function resolveDeps() {
-    return { ...storeDeps(), publicBaseUrl: env.CDN_URL.replace(/\/+$/, '') };
+    return { ...storeDeps(), publicBaseUrl: withoutEndSlash(constructPublicUrl(env.DO_SPACES_BUCKET, '', true)) };
 }
 
 /** Production's folder, read without a key through the same public origin. */
 function fallbackDeps(prefix: string) {
-    return { ...resolveDeps(), client: null, prefix };
+    return { ...storeDeps(), publicBaseUrl: withoutEndSlash(env.CDN_URL), client: null, prefix };
 }
 
 function sleep(ms: number): Promise<void> {

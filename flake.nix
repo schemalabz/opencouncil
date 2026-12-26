@@ -561,6 +561,46 @@ EOF
             '';
           };
 
+          # An S3 server for the uploads of local development. The PR previews
+          # run the same program (github:schemalabz/pr-previews).
+          oc-dev-storage = pkgs.writeShellApplication {
+            name = "oc-dev-storage";
+            runtimeInputs = [ pkgs.coreutils pkgs.seaweedfs ];
+            text = ''
+              data_dir="$(pwd)/.data/storage/files"
+              mkdir -p "$data_dir"
+              cd ${pkgs.writeTextDir "master.toml" "[master.volume_growth]\ncopy_1 = 1\n"}
+
+              export AWS_ACCESS_KEY_ID="$DO_SPACES_KEY" AWS_SECRET_ACCESS_KEY="$DO_SPACES_SECRET"
+              grpc() { echo $(($1 + 10)); }
+              weed server -dir="$data_dir" -ip=127.0.0.1 -ip.bind=127.0.0.1 \
+                -master.port="$OC_STORAGE_MASTER_PORT" -master.port.grpc="$(grpc "$OC_STORAGE_MASTER_PORT")" \
+                -volume.port="$OC_STORAGE_VOLUME_PORT" -volume.port.grpc="$(grpc "$OC_STORAGE_VOLUME_PORT")" \
+                -filer.port="$OC_STORAGE_FILER_PORT" -filer.port.grpc="$(grpc "$OC_STORAGE_FILER_PORT")" \
+                -s3 -s3.port="$OC_STORAGE_PORT" -s3.port.grpc="$OC_STORAGE_GRPC_PORT" \
+                -s3.port.iceberg=0 -s3.port.lance=0 \
+                -volume.preStopSeconds=1 \
+                -master.volumeSizeLimitMB=1024 -volume.max=1000 &
+              server=$!
+              trap 'kill "$server" 2>/dev/null || true' EXIT INT TERM
+
+              weed_shell() {
+                printf '%s\n' "$1" | weed shell \
+                  -master="127.0.0.1:$OC_STORAGE_MASTER_PORT.$(grpc "$OC_STORAGE_MASTER_PORT")" \
+                  -filer="127.0.0.1:$OC_STORAGE_FILER_PORT.$(grpc "$OC_STORAGE_FILER_PORT")"
+              }
+              until buckets="$(weed_shell s3.bucket.list 2>/dev/null)"; do
+                kill -0 "$server" || exit 1
+                sleep 0.5
+              done
+              if [[ "$buckets" != *"$DO_SPACES_BUCKET"* ]]; then
+                weed_shell "s3.bucket.create -name $DO_SPACES_BUCKET" >/dev/null
+              fi
+              echo "Storage is ready: bucket $DO_SPACES_BUCKET on http://localhost:$OC_STORAGE_PORT"
+              wait "$server"
+            '';
+          };
+
           oc-dev-app-local = pkgs.writeShellApplication {
             name = "oc-dev-app-local";
             runtimeInputs = (mkPrismaToolchain pkgs) ++ [
@@ -720,17 +760,21 @@ USAGE
               fi
 
               postgres_data="$repo_root/.data/postgres"
+              stored_files="$repo_root/.data/storage"
               next_build="$repo_root/.next"
 
               echo "This will remove:"
               if [ -d "$postgres_data" ]; then
                 echo "  - Local database: $postgres_data"
               fi
+              if [ -d "$stored_files" ]; then
+                echo "  - Uploaded files: $stored_files"
+              fi
               if [ -d "$next_build" ]; then
                 echo "  - Next.js build cache: $next_build"
               fi
 
-              if [ ! -d "$postgres_data" ] && [ ! -d "$next_build" ]; then
+              if [ ! -d "$postgres_data" ] && [ ! -d "$stored_files" ] && [ ! -d "$next_build" ]; then
                 echo "Nothing to clean up."
                 exit 0
               fi
@@ -742,6 +786,10 @@ USAGE
                   if [ -d "$postgres_data" ]; then
                     echo "Removing $postgres_data..."
                     rm -rf "$postgres_data"
+                  fi
+                  if [ -d "$stored_files" ]; then
+                    echo "Removing $stored_files..."
+                    rm -rf "''${repo_root:?}/.data/storage"
                   fi
                   if [ -d "$next_build" ]; then
                     echo "Removing $next_build..."
@@ -777,6 +825,7 @@ USAGE
                 oc-dev-db-docker
                 oc-dev-cache
                 oc-dev-app-local
+                oc-dev-storage
               ]
               ++ (pkgs.lib.optionals pkgs.stdenv.isLinux [
                 pkgs.iproute2
@@ -816,6 +865,8 @@ Flags:
   --no-studio      Disable Prisma Studio process (enabled by default for local DB modes)
   --fast           Use pre-built PostGIS from binary cache (faster first build, but may not match production)
   --no-lan         Bind dev server to localhost only (default: binds to 0.0.0.0 for mobile preview)
+  --storage=local|env  Uploads go to a local storage server (local, the default for --db=nix
+                       and --db=docker), or to the storage that .env names (env)
   --cache            Start a local Valkey instance for shared cache testing (sets CACHE_URL automatically)
   --preview-tasks=N  Connect to opencouncil-tasks preview for PR #N (starts ngrok tunnel for callbacks)
   --preview-db=N     Connect to the database used by opencouncil preview PR #N (requires OC_PREVIEW_SSH)
@@ -833,6 +884,7 @@ USAGE
               postgis_locked="''${OC_POSTGIS_LOCKED:-1}"
               lan_enabled="''${OC_LAN:-1}"
               cache_enabled="''${OC_DEV_CACHE:-0}"
+              storage_mode="''${OC_DEV_STORAGE:-}"
               tasks_preview_pr="''${OC_PREVIEW_TASKS:-}"
               preview_db_pr=""
 
@@ -844,6 +896,7 @@ USAGE
                   --migrate) migrate="1" ;;
                   --no-studio) studio_override="0" ;;
                   --cache) cache_enabled="1" ;;
+                  --storage=local|--storage=env) storage_mode="''${arg#--storage=}" ;;
                   --fast) postgis_locked="0" ;;
                   --no-lan) lan_enabled="0" ;;
                   --preview-tasks=*) tasks_preview_pr="''${arg#--preview-tasks=}" ;;
@@ -916,6 +969,15 @@ USAGE
               esac
               if [ -n "$studio_override" ]; then
                 studio_enabled="$studio_override"
+              fi
+
+              # A local database gets a local storage. A remote one has files
+              # that a local storage does not hold.
+              if [ -z "$storage_mode" ]; then
+                case "$db_mode" in
+                  nix|docker) storage_mode="local" ;;
+                  *) storage_mode="env" ;;
+                esac
               fi
 
               studio_port="''${OC_PRISMA_STUDIO_PORT:-''${PRISMA_STUDIO_PORT:-}}"
@@ -1231,6 +1293,45 @@ EOF
                 echo "Cache: Valkey on port $cache_port (CACHE_URL=$cache_url)"
               fi
 
+              # The local storage server of this runner (see the storage flag).
+              if [ "$storage_mode" = "local" ]; then
+                # The database keeps the address of a stored file, port included.
+                # So a checkout always gets the same port, made from its path.
+                read -r path_sum _ < <(printf '%s' "$repo_root" | cksum)
+                storage_port="''${OC_STORAGE_PORT:-$((19000 + path_sum % 1000))}"
+                if is_port_in_use "$storage_port"; then
+                  echo "The storage port $storage_port of this checkout is in use." >&2
+                  echo "Stop the other process, or choose another port: OC_STORAGE_PORT=<port> nix run .#dev" >&2
+                  echo "Files that you uploaded before keep the old port in their address." >&2
+                  exit 1
+                fi
+                export OC_STORAGE_PORT="$storage_port"
+                OC_STORAGE_GRPC_PORT="$(find_available_port 9300)"
+                OC_STORAGE_MASTER_PORT="$(find_available_port 9400)"
+                OC_STORAGE_VOLUME_PORT="$(find_available_port 9500)"
+                OC_STORAGE_FILER_PORT="$(find_available_port 9600)"
+                export OC_STORAGE_GRPC_PORT OC_STORAGE_MASTER_PORT OC_STORAGE_VOLUME_PORT OC_STORAGE_FILER_PORT
+                # process-compose gives these to the app, and Next keeps a
+                # variable that is set over the value in .env.
+                export DO_SPACES_ENDPOINT="http://localhost:$storage_port"
+                export DO_SPACES_PATH_STYLE=true
+                export DO_SPACES_BUCKET=opencouncil-dev
+                export DO_SPACES_KEY=opencouncil-dev
+                export DO_SPACES_SECRET=opencouncil-dev
+                cat >>"$pc_file" <<EOF
+  storage:
+    working_dir: "$repo_root"
+    command: "bash -lc 'set -o pipefail; oc-dev-storage 2>&1 | tee -a \"$logs_dir/storage.log\"'"
+EOF
+                echo "Storage: uploads go to $DO_SPACES_ENDPOINT (files in .data/storage)"
+                case "''${TASK_API_URL:-}" in
+                  "" | http://localhost* | http://127.0.0.1*) ;;
+                  *) echo "   ⚠ The task server at $TASK_API_URL cannot read a file that you upload here" ;;
+                esac
+              else
+                echo "Storage: the settings of .env"
+              fi
+
               pc_port="$(find_available_port 8080)"
 
               # Determine if we need cleanup on exit (firewall rule and/or ngrok).
@@ -1338,6 +1439,10 @@ EOF
               export SKIP_FULL_SITEMAP=true
               export ELASTICSEARCH_URL=http://localhost:9200
               export ELASTICSEARCH_API_KEY=dummy
+              # This package runs on the PR previews only. next.config.mjs reads
+              # the host of their shared storage here, for the image optimiser.
+              export DO_SPACES_ENDPOINT=https://storage.opencouncil.dev
+              export DO_SPACES_PATH_STYLE=true
 
               # NOTE: The Nix sandbox blocks network access during the build phase,
               # so database queries (Prisma) will fail silently. Pages that depend
@@ -1422,6 +1527,12 @@ EOF
 
               ln -s ${seed} $out/seed
               ln -s ${seed-bundle} $out/seed-bundle
+
+              # The preview server gives a storage key only to a build with this
+              # file: an older build cannot read a path-style address. Remove it
+              # when no open PR is from before it, together with the check in
+              # nix-openclaw.
+              touch $out/shared-storage
 
               # Create start script. The Nix store is read-only; Next.js needs a writable
               # .next/cache for ISR, image optimization, and response cache. We create a
@@ -1727,7 +1838,7 @@ EOF
           };
 
         in {
-          inherit oc-dev oc-dev-db-nix oc-dev-db-nix-locked oc-dev-db-docker oc-dev-cache oc-dev-app-local oc-studio oc-cleanup oc-rss opencouncil-prod notis-prod seed-pipeline seed-pipeline-bundle seed seed-bundle;
+          inherit oc-dev oc-dev-db-nix oc-dev-db-nix-locked oc-dev-db-docker oc-dev-cache oc-dev-storage oc-dev-app-local oc-studio oc-cleanup oc-rss opencouncil-prod notis-prod seed-pipeline seed-pipeline-bundle seed seed-bundle;
           # The test-backup skill runs a private throwaway cluster with this build.
           postgres-postgis = postgres;
           # The seed pipeline's scratch cluster: PostGIS 3.3.5, the version the migrations pin.

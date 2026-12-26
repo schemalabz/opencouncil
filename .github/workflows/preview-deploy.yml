@@ -2,8 +2,9 @@ name: Deploy PR Preview
 
 on:
   pull_request_target:
-    # `labeled` lets the preview-notis label trigger a paired notis deploy
-    # on an already-open PR; the root jobs skip every other label event.
+    # `labeled` lets the preview-notis label trigger a paired notis deploy, and
+    # the preview-large-files label raise the storage limit, on an already-open
+    # PR; the root jobs skip every other label event.
     types: [opened, synchronize, reopened, labeled]
 
 permissions:
@@ -34,7 +35,7 @@ jobs:
     # app-authored PR, unlike a list of bot login names. Bots push branches to
     # this repo, so a same-repo/fork check does not exclude them.
     if: >-
-      (github.event.action != 'labeled' || github.event.label.name == 'preview-notis')
+      (github.event.action != 'labeled' || contains(fromJSON('["preview-notis", "preview-large-files"]'), github.event.label.name))
       && github.event.pull_request.user.type != 'Bot'
     name: Determine Deploy Environment
     runs-on: ubuntu-latest
@@ -72,7 +73,7 @@ jobs:
     # app-authored PR, unlike a list of bot login names. Bots push branches to
     # this repo, so a same-repo/fork check does not exclude them.
     if: >-
-      (github.event.action != 'labeled' || github.event.label.name == 'preview-notis')
+      (github.event.action != 'labeled' || contains(fromJSON('["preview-notis", "preview-large-files"]'), github.event.label.name))
       && github.event.pull_request.user.type != 'Bot'
     name: Pre-flight Checks
     runs-on: ubuntu-latest
@@ -297,6 +298,8 @@ jobs:
           PREVIEW_HOST: ${{ secrets.PREVIEW_HOST }}
           PREVIEW_USER: ${{ secrets.PREVIEW_USER || 'opencouncil' }}
           STORE_PATH: ${{ steps.store-path.outputs.path }}
+          # Uploads of this preview may go over the limit that all previews share.
+          LARGE_FILES: ${{ contains(github.event.pull_request.labels.*.name, 'preview-large-files') && '--large-files' || '' }}
         run: |
           set -euo pipefail
 
@@ -319,7 +322,7 @@ jobs:
 
           # Older hosts reject this module flag, so deployment cannot fall back to staging.
           echo "Creating/updating preview instance..."
-          $SSH_CMD "sudo opencouncil-preview-create '$PR_NUM' '$STORE_PATH' --data-variant=default"
+          $SSH_CMD "sudo opencouncil-preview-create '$PR_NUM' '$STORE_PATH' --data-variant=default $LARGE_FILES"
 
           echo "### 🚀 Preview Deployed" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY

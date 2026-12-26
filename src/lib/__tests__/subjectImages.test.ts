@@ -13,8 +13,10 @@ const mockEnv: { GEMINI_API_KEY?: string; DO_SPACES_KEY?: string; DO_SPACES_SECR
 // A getter: the imports above run before mockEnv is initialised, and the service reads env at call time.
 jest.mock('@/env.mjs', () => ({ get env() { return mockEnv; } }));
 
+const mockPublicUrl = jest.fn((_bucket: string, key: string) => `https://cdn.example/${key}`);
 jest.mock('@/lib/s3', () => ({
     s3Client: { send: jest.fn() },
+    constructPublicUrl: (bucket: string, key: string) => mockPublicUrl(bucket, key),
     isStorageConfigured: () => Boolean(mockEnv.DO_SPACES_KEY && mockEnv.DO_SPACES_SECRET),
 }));
 
@@ -109,6 +111,15 @@ afterEach(() => {
 });
 
 describe('resolveSubjectImage', () => {
+    it('reads the own image from a storage without a CDN, and production\'s image from the CDN', async () => {
+        mockEnv.SUBJECT_IMAGES_FALLBACK_PREFIX = 'subject-images/prod/8bit';
+        mockPublicUrl.mockReturnValueOnce('http://localhost:9000/bucket/');
+        mockResolve.mockResolvedValue(null);
+        await resolveSubjectImage('s1');
+        expect(mockResolve.mock.calls.map(([, deps]) => deps.publicBaseUrl)).toEqual(['http://localhost:9000/bucket', 'https://cdn.example']);
+        delete mockEnv.SUBJECT_IMAGES_FALLBACK_PREFIX;
+    });
+
     it('passes the bucket, the folder and the CDN origin without its trailing slashes', async () => {
         await resolveSubjectImage('s1');
         expect(mockResolve).toHaveBeenCalledWith('s1', expect.objectContaining({

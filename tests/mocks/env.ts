@@ -29,6 +29,8 @@ export const env = new Proxy(defaults, {
         if (prop === 'DIRECT_URL') {
             return process.env.DIRECT_URL || process.env.DATABASE_URL || target[prop]
         }
+        // The schema in src/env.mjs turns this one into a boolean.
+        if (prop === 'DO_SPACES_PATH_STYLE') return process.env[prop] === 'true'
         return process.env[prop] || target[prop]
     },
 })

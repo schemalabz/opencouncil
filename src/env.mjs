@@ -133,6 +133,10 @@ export const env = createEnv({
     DO_SPACES_KEY: z.string().min(1).optional(),
     DO_SPACES_SECRET: z.string().min(1).optional(),
     DO_SPACES_BUCKET: z.string().min(1),
+    // Set to 'true' where the bucket is in the path of a file address and not
+    // in the host: the local storage of `nix run .#dev` and the storage of the
+    // PR previews. Such a storage has no CDN in front of it.
+    DO_SPACES_PATH_STYLE: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
     CDN_URL: z.url(),
 
     // Task Server
@@ -235,6 +239,7 @@ export const env = createEnv({
     DO_SPACES_KEY: process.env.DO_SPACES_KEY || undefined,
     DO_SPACES_SECRET: process.env.DO_SPACES_SECRET || undefined,
     DO_SPACES_BUCKET: process.env.DO_SPACES_BUCKET,
+    DO_SPACES_PATH_STYLE: process.env.DO_SPACES_PATH_STYLE || undefined,
     CDN_URL: process.env.CDN_URL,
     TASK_API_URL: process.env.TASK_API_URL,
     TASK_API_KEY: process.env.TASK_API_KEY,
