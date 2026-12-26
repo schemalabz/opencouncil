@@ -32,6 +32,11 @@ const adminBlock = {
         id: 'council', name: 'Kommunfullmäktige', name_en: 'Municipal Council', type: 'council', tier: 'primary',
         notificationBehavior: 'NOTIFICATIONS_DISABLED', showUnreviewedTranscript: false, youtubeChannelUrl: null,
         diavgeiaUnitIds: [], place: null,
+        decisionConventions: {
+            version: 1, rollCallLayout: 'present_only', presentListMeaning: 'unknown', attendanceChangeAnchors: [],
+            statesPerDecisionAttendance: false, statesPerVoteAbsence: false, usesSubstitutes: false, namedVoters: 'none',
+            mayorStatedSeparately: false, provenance: { source: 'manual', confirmedBy: 'u1', confirmedAt: '2026-11-25T10:00:00.000Z' },
+        },
     }],
 } as const;
 

@@ -41,7 +41,7 @@ export const cityProfileSchema = z.object({
     url: webUrl(),
     admin: z.object({
         settings: storedCitySettingsSchema,
-        administrativeBodies: z.array(AdministrativeBodyWithSettingsSchema.pick({ id: true, ...administrativeBodyEditSelect })),
+        administrativeBodies: z.array(AdministrativeBodyWithSettingsSchema.pick({ id: true, decisionConventions: true, ...administrativeBodyEditSelect })),
     }).optional().meta({ description: 'Only for a superadmin or an admin of the city, not for the admin of one body: the stored settings of the city and of each body. '
         + 'update_city and update_administrative_body change them, except showUnreviewedTranscript, which changes on the admin page of the city only.' }),
 });

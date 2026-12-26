@@ -20,6 +20,9 @@ import {
     youtubeChannelUrlValue,
 } from '@/lib/zod-schemas/administrativeBody';
 import { decisionUpsertSchema } from '@/lib/zod-schemas/decision';
+import { CONVENTION_FIELDS, CONVENTION_FLAGS, decisionConventionsRecordSchema } from '@/lib/decisionConventions';
+import { catalogText } from '@/i18n/catalogText';
+import enAdmin from '../../../messages/en/admin.json';
 import { ADAM_FORMAT_MESSAGE, ADAM_REGEX, offerFormSchema } from '@/lib/zod-schemas/offer';
 
 /**
@@ -469,6 +472,27 @@ export const createAdministrativeBodyToolInput = z.object({
 }).strict();
 export type CreateAdministrativeBodyToolArgs = z.output<typeof createAdministrativeBodyToolInput>;
 
+// The words of the conventions form, so that an assistant reads what a person reads there.
+const conventionsText = catalogText({ messages: enAdmin, namespace: 'conventions' });
+const CONVENTION_WORDS = [
+    ...Object.entries(CONVENTION_FIELDS).map(([field, values]) => `${field} (${conventionsText(`${field}.fieldLabel`)}): `
+        + values.map(value => `${value} = ${conventionsText(`${field}.${value}.description`)}`).join(' ')),
+    ...CONVENTION_FLAGS.map(flag => `${flag}: ${conventionsText(`${flag}.description`)}`),
+].join('\n');
+
+/** The conventions of a body as a person confirms them. The server writes the version and who confirmed them. */
+const decisionConventionsToolInput = decisionConventionsRecordSchema
+    .omit({ version: true, provenance: true })
+    .extend({
+        notes: decisionConventionsRecordSchema.shape.notes
+            .meta({ description: 'Pasted into the prompt that reads each decision of the body. Only what the other fields cannot say' }),
+        survey: decisionConventionsRecordSchema.shape.provenance.pick({ profiledAt: true, documentsSampled: true }).strict().optional()
+            .meta({ description: 'The survey behind the values: its date and how many documents it read. Omit it to keep the stored one' }),
+    })
+    .strict()
+    .meta({ description: 'What the decision documents of the body state, and how. Replaces the whole record, which get_city returns in its admin block: '
+        + `a field that you leave out is lost.\n${CONVENTION_WORDS}` });
+
 export const updateAdministrativeBodyToolInput = z.object({
     cityId: z.string().min(1),
     bodyId: z.string().min(1).meta({ description: 'The id of the body, from get_city' }),
@@ -480,6 +504,7 @@ export const updateAdministrativeBodyToolInput = z.object({
     youtubeChannelUrl: clearable(bodyFields.youtubeChannelUrl).optional(),
     diavgeiaUnitIds: bodyFields.diavgeiaUnitIds.optional(),
     place: clearable(bodyFields.place).optional(),
+    decisionConventions: decisionConventionsToolInput.optional(),
 }).strict().refine(({ cityId, bodyId, ...changes }) => Object.values(changes).some(value => value !== undefined), {
     error: 'Pass at least one field to change.',
 });

@@ -1,11 +1,13 @@
 import "server-only";
 import { CityLanguage, Prisma, type City } from '@prisma/client';
+import { after } from 'next/server';
 import { inspectMedia } from '@/lib/tasks/inspectMedia';
 import prisma from '@/lib/db/prisma';
 import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors';
 import { createCityDirect, applyCityUpdateDirect } from '@/lib/db/citiesAdmin';
 import { populateCity } from '@/lib/db/cityPopulate';
 import { createAdministrativeBodyDirect, editAdministrativeBodyDirect } from '@/lib/db/administrativeBodies';
+import { confirmDecisionConventionsDirect } from '@/lib/db/administrativeBodiesInternal';
 import { revalidateAfterBodyWrite } from '@/lib/administrativeBodyWrites';
 import { revalidateAfterCityWrite } from '@/lib/cityWrites';
 import { CITY_SETTINGS_KEYS, type AdministrativeBodyWithSettings, type StoredAdministrativeBody } from '@/lib/db/types';
@@ -71,7 +73,7 @@ import { changedOfferTerms, OfferTermsError, resolveOfferTerms, type OfferTermsD
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 import { readingStatesFacts, type Issue } from '@/lib/derivation';
 import { writeRefusal } from '@/lib/derivation/persist';
-import { rederiveMeetingOnRequest } from '@/lib/derivation/rederive';
+import { rederiveMeetingOnRequest, rederiveMeetingsOfBody } from '@/lib/derivation/rederive';
 import { localCalendarDate } from '@/lib/formatters/time';
 import { ISSUE_SEVERITY, type IssueSeverity } from '@/lib/derivation/issueCatalogue';
 import { issuePerson, issuePersonIds, nameIssue } from '@/lib/derivation/issueText';
@@ -807,11 +809,14 @@ function projectAdministrativeBody(body: AdministrativeBodyWithSettings) {
         youtubeChannelUrl: body.youtubeChannelUrl,
         diavgeiaUnitIds: body.diavgeiaUnitIds,
         place: body.place,
+        decisionConventions: body.decisionConventions,
         url: `${cityBaseUrl(body.cityId)}/${body.cityId}/bodies/${body.id}`,
     };
 }
 
-const BODY_SETTINGS_ON_SITE = 'The document send settings, the decision conventions and the transcript review setting are on the admin page of the city.';
+const BODY_SETTINGS_ON_SITE = 'The document send settings and the transcript review setting are on the admin page of the city.';
+const CONVENTIONS_SAVED = 'The attendance and the votes of the meetings of the body are derived again in the background, from the readings they hold. '
+    + 'No page was read: a decision with no reading gets one at the next pollDecisions of its meeting, which is billed. ';
 
 export async function mcpCreateAdministrativeBody(identity: McpIdentity, { cityId, ...body }: CreateAdministrativeBodyToolArgs) {
     await requireSuperadmin(identity);
@@ -828,23 +833,38 @@ export async function mcpCreateAdministrativeBody(identity: McpIdentity, { cityI
  * The fields that a body update changed, with the stored value before it, so that an assistant can
  * report the change or restore the value.
  */
-function bodyChanges(edit: Omit<UpdateAdministrativeBodyToolArgs, 'cityId' | 'bodyId'>, before: StoredAdministrativeBody, after: AdministrativeBodyWithSettings) {
+function bodyChanges(edit: Omit<UpdateAdministrativeBodyToolArgs, 'cityId' | 'bodyId' | 'decisionConventions'>, before: StoredAdministrativeBody, after: AdministrativeBodyWithSettings) {
     const keys = Object.keys(edit) as (keyof typeof edit)[];
     return Object.fromEntries(keys
         .filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
         .map(key => [key, { before: before[key], after: after[key] }]));
 }
 
-export async function mcpUpdateAdministrativeBody(identity: McpIdentity, { cityId, bodyId, ...edit }: UpdateAdministrativeBodyToolArgs) {
+export async function mcpUpdateAdministrativeBody(identity: McpIdentity, { cityId, bodyId, decisionConventions, ...edit }: UpdateAdministrativeBodyToolArgs) {
     await requireSuperadmin(identity);
+    const { userId } = await requireAdminAccess(identity);
     await requireRealmCity(cityId);
     await requireCityBodies(cityId, [bodyId]);
     const { before, body } = await editAdministrativeBodyDirect(bodyId, edit);
-    await revalidateAfterBodyWrite(before, body);
+    const changes = bodyChanges(edit, before, body);
+    if (!decisionConventions) {
+        await revalidateAfterBodyWrite(before, body);
+        return { administrativeBody: projectAdministrativeBody(body), changes, next: BODY_SETTINGS_ON_SITE };
+    }
+
+    const { survey, ...values } = decisionConventions;
+    const confirmed = await confirmDecisionConventionsDirect(bodyId, {
+        ...values,
+        version: 1,
+        provenance: { ...(survey ?? body.decisionConventions?.provenance), source: 'manual' },
+    }, userId);
+    await revalidateAfterBodyWrite(before, confirmed);
+    // Through after(), as the conventions form does: a body can hold hundreds of meetings.
+    after(() => rederiveMeetingsOfBody(bodyId));
     return {
-        administrativeBody: projectAdministrativeBody(body),
-        changes: bodyChanges(edit, before, body),
-        next: BODY_SETTINGS_ON_SITE,
+        administrativeBody: projectAdministrativeBody(confirmed),
+        changes: { ...changes, decisionConventions: { before: body.decisionConventions, after: confirmed.decisionConventions } },
+        next: CONVENTIONS_SAVED + BODY_SETTINGS_ON_SITE,
     };
 }
 

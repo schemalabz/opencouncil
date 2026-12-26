@@ -38,6 +38,9 @@ jest.mock('../../db/administrativeBodies', () => ({
     createAdministrativeBodyDirect: jest.fn(),
     editAdministrativeBodyDirect: jest.fn(),
 }));
+jest.mock('../../db/administrativeBodiesInternal', () => ({ confirmDecisionConventionsDirect: jest.fn() }));
+// after() runs its callback at once.
+jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: jest.fn((callback: () => unknown) => { callback(); }) }));
 jest.mock('../../administrativeBodyWrites', () => ({ revalidateAfterBodyWrite: jest.fn() }));
 jest.mock('../../cityWrites', () => ({ revalidateAfterCityWrite: jest.fn() }));
 jest.mock('../realmGuards', () => ({
@@ -50,7 +53,7 @@ jest.mock('../gate', () => ({ requireVisibleMeeting: jest.fn() }));
 jest.mock('../../db/adaLookups', () => ({ getRecentAdaLookups: jest.fn() }));
 jest.mock('../../db/meetingDecisionsView', () => ({ getMeetingDecisionsView: jest.fn() }));
 jest.mock('../../db/decisionLinks', () => ({ getHeldDecision: jest.fn(), linkCandidate: jest.fn(), saveDecision: jest.fn(), unlinkDecision: jest.fn(), resetReading: jest.fn() }));
-jest.mock('../../derivation/rederive', () => ({ rederiveMeetingOnRequest: jest.fn() }));
+jest.mock('../../derivation/rederive', () => ({ rederiveMeetingOnRequest: jest.fn(), rederiveMeetingsOfBody: jest.fn() }));
 jest.mock('../../db/decisionCandidates', () => ({ dismissCandidate: jest.fn(), undismissCandidate: jest.fn() }));
 jest.mock('../../db/contracts', () => ({ getContract: jest.fn(), getContractCities: jest.fn(), getContracts: jest.fn() }));
 jest.mock('../../db/offerTerms', () => ({
@@ -77,7 +80,7 @@ import { createOfferDirect, getOfferResponder, getOfferTerms, getOfferTermsList,
 import { getReportMeetings } from '../../db/reportMeetings';
 import { dismissCandidate, undismissCandidate } from '../../db/decisionCandidates';
 import { getHeldDecision, linkCandidate, resetReading, saveDecision, unlinkDecision } from '../../db/decisionLinks';
-import { rederiveMeetingOnRequest } from '../../derivation/rederive';
+import { rederiveMeetingOnRequest, rederiveMeetingsOfBody } from '../../derivation/rederive';
 import { issueMessageEn } from '../../derivation/issueTextEn';
 import { DecisionWriteError } from '../../utils/decisionWriteCause';
 import { getMeetingDecisionsView } from '../../db/meetingDecisionsView';
@@ -102,6 +105,7 @@ import { LifecycleRuleError } from '../../meetingLifecycleRules';
 import { completeUpload, startUpload } from '../../uploads';
 import * as cityPopulate from '../../db/cityPopulate';
 import { createAdministrativeBodyDirect, editAdministrativeBodyDirect } from '../../db/administrativeBodies';
+import { confirmDecisionConventionsDirect } from '../../db/administrativeBodiesInternal';
 import { revalidateAfterBodyWrite } from '../../administrativeBodyWrites';
 import { revalidateAfterCityWrite } from '../../cityWrites';
 import { requireCityBodies } from '../realmGuards';
@@ -851,6 +855,42 @@ describe('administrative body tools', () => {
             cityId: 'argos', bodyId: 'committee', diavgeiaUnitIds: ['123'], youtubeChannelUrl: null,
         });
         expect(result.changes).toEqual({});
+        expect(confirmDecisionConventionsDirect).not.toHaveBeenCalled();
+        expect(rederiveMeetingsOfBody).not.toHaveBeenCalled();
+    });
+
+    describe('with decision conventions', () => {
+        const VALUES = {
+            rollCallLayout: 'present_and_absent' as const, presentListMeaning: 'opening' as const, attendanceChangeAnchors: ['agenda_item' as const],
+            statesPerDecisionAttendance: false, statesPerVoteAbsence: false, usesSubstitutes: true, namedVoters: 'dissenters_only' as const, mayorStatedSeparately: false,
+        };
+        const PROFILED = { ...VALUES, version: 1 as const, usesSubstitutes: false, provenance: { source: 'profile' as const, profiledAt: '2026-09-13', documentsSampled: 40 } };
+
+        const update = async (stored: typeof PROFILED | null, args: object) => {
+            asSuperadmin();
+            const row = { ...STORED, decisionConventions: stored };
+            (editAdministrativeBodyDirect as jest.Mock).mockResolvedValue({ before: STORED, body: row });
+            (confirmDecisionConventionsDirect as jest.Mock).mockImplementation(async (_id, decisionConventions) => ({ ...row, decisionConventions }));
+            return mcpUpdateAdministrativeBody(SUPERADMIN_TOKEN, { cityId: 'argos', bodyId: 'committee', ...args });
+        };
+
+        it('confirms them as the owner of the token, and derives the meetings of the body again', async () => {
+            const survey = { profiledAt: '2026-11-25', documentsSampled: 57 };
+            const result = await update(null, { decisionConventions: { ...VALUES, survey } });
+            const written = { ...VALUES, version: 1, provenance: { ...survey, source: 'manual' } };
+            expect(confirmDecisionConventionsDirect).toHaveBeenCalledWith('committee', written, 'bot');
+            expect(rederiveMeetingsOfBody).toHaveBeenCalledWith('committee');
+            expect(result.administrativeBody.decisionConventions).toEqual(written);
+            expect(result.changes).toEqual({ decisionConventions: { before: null, after: written } });
+        });
+
+        it('keeps the stored survey when the call names none, and shows the record it replaced', async () => {
+            const result = await update(PROFILED, { decisionConventions: VALUES });
+            expect(confirmDecisionConventionsDirect).toHaveBeenCalledWith('committee', expect.objectContaining({
+                provenance: { source: 'manual', profiledAt: '2026-09-13', documentsSampled: 40 },
+            }), 'bot');
+            expect(result.changes).toMatchObject({ decisionConventions: { before: PROFILED } });
+        });
     });
 });
 

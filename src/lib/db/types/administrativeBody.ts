@@ -97,15 +97,19 @@ export type StoredAdministrativeBody = Prisma.AdministrativeBodyGetPayload<{
     select: typeof storedAdministrativeBodySelect;
 }>;
 
-/** Each body of a city with the fields that an editor may change, for the editors of the city. */
+/** Each body of a city with the fields that an editor may change and its conventions, for the editors of the city. */
 export const editableAdministrativeBodySelect = {
     id: true,
+    decisionConventions: true,
     ...administrativeBodyEditSelect,
 } satisfies Prisma.AdministrativeBodySelect;
 
-export type EditableAdministrativeBody = Prisma.AdministrativeBodyGetPayload<{
+/** The conventions are the parsed record, as in AdministrativeBodyWithSettings. */
+export type EditableAdministrativeBody = Omit<Prisma.AdministrativeBodyGetPayload<{
     select: typeof editableAdministrativeBodySelect;
-}>;
+}>, 'decisionConventions'> & {
+    decisionConventions: DecisionConventions | null;
+};
 
 /**
  * A whole AdministrativeBody row as the editor reads and writes answer it. The
