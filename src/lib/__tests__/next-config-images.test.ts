@@ -106,5 +106,6 @@ describe('next.config.mjs images', () => {
         const flake = fs.readFileSync(path.join(root, 'flake.nix'), 'utf8');
         expect(flake).toContain('export DO_SPACES_ENDPOINT="http://localhost:$storage_port"');
         expect(flake).toContain('export DO_SPACES_BUCKET=opencouncil-dev\n');
+        expect(flake).toContain('export DO_SPACES_ENDPOINT=https://storage.opencouncil.dev\n');
     });
 });
