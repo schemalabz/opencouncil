@@ -49,5 +49,8 @@
     "imageMaxSize": "Image must be at most 5 MB",
     "logoType": "Logo must be one of: image/png, image/jpeg",
     "logoMaxSize": "Logo must be at most 5 MB",
-    "machineAccountLabelInvalid": "The label needs 1 to 100 characters, with at least one Latin letter or digit."
+    "machineAccountLabelInvalid": "The label needs 1 to 100 characters, with at least one Latin letter or digit.",
+    "reportCityNoContract": "This municipality has no signed contract, so no report can be made.",
+    "reportPeriodNoContract": "No signed contract covers the whole period. Choose a period inside one contract.",
+    "reportPeriodSeveralContracts": "The period has days of more than one contract. Create one report for each contract."
 }

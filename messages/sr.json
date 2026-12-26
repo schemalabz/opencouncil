@@ -851,6 +851,8 @@
         "contractReference": "Број уговора",
         "contractReferencePlaceholder": "нпр. 25SYMV01234567",
         "period": "Период",
+        "contract": "Уговор {adam}",
+        "contractWithoutAdam": "Уговор без ΑΔΑΜ",
         "halfYear": "{number}. полугодиште",
         "months": "{count, plural, one {# месец} few {# месеца} other {# месеци}}",
         "generating": "Креирање...",

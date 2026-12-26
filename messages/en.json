@@ -851,6 +851,8 @@
         "contractReference": "Contract Number",
         "contractReferencePlaceholder": "e.g. 25SYMV01234567",
         "period": "Period",
+        "contract": "Contract {adam}",
+        "contractWithoutAdam": "Contract without ΑΔΑΜ",
         "halfYear": "Half-year {number}",
         "months": "{count, plural, one {# month} other {# months}}",
         "generating": "Generating...",

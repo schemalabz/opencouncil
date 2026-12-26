@@ -64,7 +64,6 @@ import { getRecentAdaLookups } from '@/lib/db/adaLookups';
 import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
 import { getHeldDecision, linkCandidate, resetReading, saveDecision, unlinkDecision, type HeldDecision } from '@/lib/db/decisionLinks';
 import { dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
-import { formatInTimeZone } from 'date-fns-tz';
 import { getContract, getContractCities, getContracts } from '@/lib/db/contracts';
 import { createOfferDirect, getOfferResponder, getOfferTerms, getOfferTermsList, updateOfferDirect, type OfferTerms } from '@/lib/db/offerTerms';
 import { getReportMeetings } from '@/lib/db/reportMeetings';
@@ -1078,7 +1077,7 @@ export async function mcpUpdateOffer(identity: McpIdentity, args: UpdateOfferToo
         ? (await getContractCities([current.cityId])).get(current.cityId)
         : city;
     const [storedZone, zone] = [offerTimeZone(storedCity), offerTimeZone(city)];
-    const storedDay = (date: Date | null) => date && formatInTimeZone(date, storedZone, 'yyyy-MM-dd');
+    const storedDay = (date: Date | null) => date && localCalendarDate(date, storedZone);
     const input: OfferTermsInput = storedZone === zone ? terms : {
         startDate: storedDay(current.startDate) ?? undefined,
         endDate: storedDay(current.endDate) ?? undefined,

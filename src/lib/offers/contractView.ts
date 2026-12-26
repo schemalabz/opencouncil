@@ -1,4 +1,3 @@
-import { formatInTimeZone } from 'date-fns-tz';
 import type { Contract, ContractCity } from '@/lib/db/contracts';
 import type { OfferTerms } from '@/lib/db/offerTerms';
 import { calculateOfferTotals } from '@/lib/pricing/calculations';
@@ -12,7 +11,7 @@ import {
     type UsagePricing,
 } from '@/lib/pricing/usage';
 import { dayBounds } from '@/lib/dates/dayBounds';
-import { DEFAULT_TIMEZONE } from '@/lib/formatters/time';
+import { DEFAULT_TIMEZONE, localCalendarDate } from '@/lib/formatters/time';
 import { monthsBetween } from '@/lib/utils';
 import { offerHasPhysicalPresence, offerHasPresenceMinimumCharge } from './display';
 import { getOfferState, getSupersedingOffer, isSigned } from './state';
@@ -24,11 +23,6 @@ import { getOfferState, getSupersedingOffer, isSigned } from './state';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
-
-/** A stored date of an offer as a calendar day in the zone of its city. */
-function contractDay(date: Date, timeZone: string): string {
-    return formatInTimeZone(date, timeZone, 'yyyy-MM-dd');
-}
 
 /**
  * The zone that holds the days of an offer: the zone of its city. An offer
@@ -72,9 +66,9 @@ export function describeContract(contract: Contract, city: ContractCity | undefi
         agreed: contract.agreed,
         adam: contract.adam || null,
         extensionAdam: contract.extensionAdam || null,
-        startDate: contractDay(contract.startDate, timeZone),
-        endDate: contractDay(contract.endDate, timeZone),
-        extendedUntil: contract.extendedUntil && contractDay(contract.extendedUntil, timeZone),
+        startDate: localCalendarDate(contract.startDate, timeZone),
+        endDate: localCalendarDate(contract.endDate, timeZone),
+        extendedUntil: contract.extendedUntil && localCalendarDate(contract.extendedUntil, timeZone),
         prices: {
             platformPerMonth: contract.platformPrice,
             perMeetingHour: contract.ingestionPerHourPrice,
@@ -135,8 +129,8 @@ export function describeOffer(
 /** The period of the contract as two calendar days in the zone of its city. */
 export function contractPeriod(contract: Contract, city: ContractCity): { from: string; to: string } {
     return {
-        from: contractDay(contract.startDate, city.timezone),
-        to: contractDay(contract.endDate, city.timezone),
+        from: localCalendarDate(contract.startDate, city.timezone),
+        to: localCalendarDate(contract.endDate, city.timezone),
     };
 }
 

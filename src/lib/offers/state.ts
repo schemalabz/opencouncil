@@ -1,4 +1,6 @@
 import { Offer } from '@prisma/client';
+import { dayBefore } from '@/lib/dates/dayBounds';
+import { localCalendarDate } from '@/lib/formatters/time';
 import { calculateOfferTotals } from '@/lib/pricing';
 import { monthsBetween } from '@/lib/utils';
 
@@ -45,15 +47,60 @@ export function getOfferState(
     return 'active';
 }
 
+/** The days that a report can charge to a contract, in the zone of its city. */
+export interface ContractDays {
+    startDay: string;
+    /** The last day of the term, or of the extension when it runs longer. */
+    lastDay: string;
+}
+
 /**
- * The contract a report for a city is about: the in-effect offer, else the
- * most recently created one. The report page and the report API both select
- * the contract with this function, so the form's period and ΑΔΑΜ prefill and
- * the API's prices come from the same offer.
+ * The signed offers of one city, each with its own days, in the order given.
+ * An offer that is not signed is left out: nobody owes money for it.
+ *
+ * A renewal can start while an extension of the old contract still runs, and
+ * those days belong to the renewal. The extension therefore ends on the day
+ * before another contract has a day of its own term, but never before the
+ * `endDate` of its contract. Two contracts can still share days of their terms.
  */
-export function getReportContract(cityOffers: Offer[], now: Date = new Date()): Offer | undefined {
-    const sorted = [...cityOffers].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    return sorted.find((o) => getOfferState(o, now) === 'active') ?? sorted[0];
+export function getReportContracts<T extends Pick<Offer, 'agreed' | 'adam' | 'startDate' | 'endDate' | 'extendedUntil'>>(
+    cityOffers: T[],
+    timeZone: string,
+): (ContractDays & { offer: T })[] {
+    const contracts = cityOffers.filter(isSigned).map(offer => ({
+        offer,
+        startDay: localCalendarDate(offer.startDate, timeZone),
+        endDay: localCalendarDate(offer.endDate, timeZone),
+    }));
+    return contracts.map(({ offer, startDay, endDay }) => {
+        const lastDays = contracts
+            .filter(other => other.endDay > endDay)
+            .map(other => other.startDay > endDay ? dayBefore(other.startDay) : endDay);
+        const [lastDay] = [localCalendarDate(effectiveEndDate(offer), timeZone), ...lastDays].sort();
+        return { offer, startDay, lastDay };
+    });
+}
+
+export type ReportContractMatch<T> =
+    | { contract: T; problem?: undefined }
+    | { contract?: undefined; problem: 'reportCityNoContract' | 'reportPeriodNoContract' | 'reportPeriodSeveralContracts' };
+
+/**
+ * The contract that a progress report is about: the one that covers every day
+ * of the report period, when no other contract has a day in it. The report
+ * states the prices and the ΑΔΑΜ of one contract, so a period with days of two
+ * contracts has no answer. A city without contracts has no answer for any
+ * period. The date on which someone makes the report has no effect.
+ *
+ * The contracts come from `getReportContracts`. The report form and the report
+ * API both use this function.
+ */
+export function findReportContract<T extends ContractDays>(contracts: T[], period: { from: string; to: string }): ReportContractMatch<T> {
+    if (contracts.length === 0) return { problem: 'reportCityNoContract' };
+    const [contract, ...others] = contracts.filter(c => c.startDay <= period.to && period.from <= c.lastDay);
+    if (others.length > 0) return { problem: 'reportPeriodSeveralContracts' };
+    if (!contract || period.from < contract.startDay || contract.lastDay < period.to) return { problem: 'reportPeriodNoContract' };
+    return { contract };
 }
 
 /** The fields of an offer that decide which offer supersedes which. */

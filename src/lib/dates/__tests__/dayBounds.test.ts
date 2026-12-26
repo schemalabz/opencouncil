@@ -1,4 +1,4 @@
-import { dayBounds, dayRangeToInstants, hasDayBound, resolveDateRange } from '@/lib/dates/dayBounds';
+import { dayBefore, dayBounds, dayRangeToInstants, hasDayBound, resolveDateRange } from '@/lib/dates/dayBounds';
 
 // The bounds must not depend on the zone of the machine: CI runs in UTC, a
 // developer in Athens. Node reads process.env.TZ again when it changes.
@@ -24,6 +24,15 @@ describe.each(machineZones)('on a machine in %s', (machineZone) => {
             expect(bounds.start.toISOString()).toBe(start);
             expect(bounds.end.toISOString()).toBe(end);
         });
+    });
+
+    it.each([
+        ['2026-12-04', '2026-12-03'],
+        ['2027-01-01', '2026-12-31'],
+        ['2028-03-01', '2028-02-29'],
+        ['2026-03-30', '2026-03-29'],
+    ])('the day before %s is %s', (day, expected) => {
+        expect(dayBefore(day)).toBe(expected);
     });
 
     describe('resolveDateRange', () => {
