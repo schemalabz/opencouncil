@@ -641,7 +641,7 @@ export async function mcpCreateUploadUrl(identity: McpIdentity, args: CreateUplo
             + 'partNumber, with no headers, within expiresIn seconds. Then call complete_upload with cityId, key, '
             + 'sizeBytes and the two completion fields: the file does not exist until then. After that, '
         : 'Send the file with a PUT to the uploadUrl of part 1, with exactly these headers, within expiresIn '
-            + `seconds.${'x-amz-acl' in plan.headers ? ' Without the x-amz-acl header the file stays private.' : ''} Then `;
+            + `seconds.${'x-amz-acl' in plan.headers ? ' Without the x-amz-acl header the bucket refuses the file.' : ''} Then `;
     return { ...plan, next: next + UPLOAD_NEXT_STEP[args.kind] };
 }
 
