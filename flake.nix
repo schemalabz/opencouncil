@@ -1439,6 +1439,10 @@ EOF
               export SKIP_FULL_SITEMAP=true
               export ELASTICSEARCH_URL=http://localhost:9200
               export ELASTICSEARCH_API_KEY=dummy
+              # This package runs on the PR previews only. next.config.mjs reads
+              # the host of their shared storage here, for the image optimiser.
+              export DO_SPACES_ENDPOINT=https://storage.opencouncil.dev
+              export DO_SPACES_PATH_STYLE=true
 
               # NOTE: The Nix sandbox blocks network access during the build phase,
               # so database queries (Prisma) will fail silently. Pages that depend
@@ -1523,6 +1527,12 @@ EOF
 
               ln -s ${seed} $out/seed
               ln -s ${seed-bundle} $out/seed-bundle
+
+              # The preview server gives a storage key only to a build with this
+              # file: an older build cannot read a path-style address. Remove it
+              # when no open PR is from before it, together with the check in
+              # nix-openclaw.
+              touch $out/shared-storage
 
               # Create start script. The Nix store is read-only; Next.js needs a writable
               # .next/cache for ISR, image optimization, and response cache. We create a

@@ -228,10 +228,9 @@ NEXTAUTH_SECRET=...
 ANTHROPIC_API_KEY=...
 GOOGLE_API_KEY=...
 
-# Storage (DigitalOcean Spaces)
+# Storage: a preview gets its own bucket and key when it is created (see
+# "File Storage"). These two are for a build that cannot use them.
 DO_SPACES_ENDPOINT=...
-DO_SPACES_KEY=...
-DO_SPACES_SECRET=...
 DO_SPACES_BUCKET=...
 CDN_URL=https://...
 
@@ -266,6 +265,17 @@ The NixOS module loads this file via systemd `EnvironmentFile=`. Optional vars (
 | `PREVIEW_DEPLOY_SSH_KEY` | SSH private key (full content including headers) |
 | `PREVIEW_HOST` | Droplet IP (e.g., `113.54.65.12`) |
 | `PREVIEW_USER` | `opencouncil` |
+
+## File Storage
+
+The previews share one S3 server (SeaweedFS) on the preview host, at `https://storage.opencouncil.dev`. The [pr-previews](https://github.com/schemalabz/pr-previews) module runs it. Each preview has its own bucket and its own key, so an upload works as in production and never reaches the production bucket.
+
+- **Life of the files.** A new push keeps them. They go away when the PR closes. A preview that is linked to a tasks preview shares the bucket of that preview, and the files stay until both PRs close.
+- **Limit.** All previews together may store 5 GB. After that, an upload fails until a preview with files closes.
+- **The label `preview-large-files`.** Add it to the PR for a large recording. The preview deploys again, and its uploads may then go over the 5 GB, up to 8 GB for all previews together. For linked previews, the label on one of the two PRs is enough. When you remove the label, the change applies at the next deploy.
+- **A build from before this storage** gets no key, so its uploads fail. A build from before 2026-11-08 does not start without a key. Rebase the PR on `main` in both cases.
+
+On the host, `sudo pr-previews-storage list` shows the buckets with their sizes.
 
 ## Paired Notis Previews
 
