@@ -58,6 +58,19 @@ nix run .#dev -- --db=docker
 nix run .#dev -- --db=external --db-url "postgresql://..." --direct-url "postgresql://..."
 ```
 
+### File uploads
+
+With a local database (`--db=nix` and `--db=docker`), the runner also starts a local storage server (SeaweedFS). An upload works without any key: the file lands in `.data/storage` and opens at `http://localhost:<port>/opencouncil-dev/...`. The runner prints the address at the start.
+
+- The runner sets the `DO_SPACES_*` variables itself. They replace the values of your `.env`.
+- The database keeps the address of a file, and the port is a part of it. So each checkout has a fixed port (19000 to 19999), made from its path, and two worktrees can run together. When the port is in use, the runner stops with a message. `OC_STORAGE_PORT` selects another port; files from before keep the old one in their address. A page with an image from before still opens, but the image does not show while its storage is off.
+- The server listens on `localhost` only. A phone on the same network, or a remote task server, cannot open the files. A task server on the same computer can.
+- `--storage=env` turns it off and uses the storage of your `.env`. This is the default for a remote database, and for `--preview-db`. `--storage=local` turns the local storage on for these.
+- `OC_DEV_STORAGE=local` or `OC_DEV_STORAGE=env` does the same as the flag. The flag wins over the variable. The runner stops when the variable has another value. Set the variable in the shell: the runner does not read it from `.env`.
+- `nix run .#cleanup` deletes the files. See [Reset Local Database](#reset-local-database).
+
+The Docker setup (`./run.sh`) has no local storage. Uploads need storage keys there.
+
 ### Prisma Studio
 
 By default, the dev runner starts **Prisma Studio** for local DB modes (`--db=nix` and `--db=docker`).
@@ -158,9 +171,10 @@ To disable LAN binding: `nix run .#dev -- --no-lan`
 When you run `nix run .#dev`, you enter a `process-compose` terminal UI:
 
 - **What's running**:
-  - `--db=remote`: `app` only
-  - `--db=nix`: `db` + `app`
-  - `--db=docker`: `db` + `app`
+  - `--db=nix` and `--db=docker`: `db`, `app`, `studio` and `storage`
+  - `--db=remote` and `--db=external`: `app` only
+  - `--preview-db`: `app` and `studio`
+  - `--storage=local` and `--cache` each add their process. `--storage=env` and `--no-studio` each remove one.
 - **Exit**: quitting the TUI stops the processes started by it.
 - **Logs**: the runner also writes copy/paste-friendly logs to files (see below).
 
@@ -190,6 +204,8 @@ The runner writes logs under:
 - `.data/process-compose/db.log`
 - `.data/process-compose/app.log`
 - `.data/process-compose/studio.log` (if Studio is enabled)
+- `.data/process-compose/storage.log` (if the local storage is on)
+- `.data/process-compose/cache.log` (with `--cache`)
 
 Example:
 
@@ -280,7 +296,10 @@ nix run .#cleanup
 
 This will:
 - Remove `.data/postgres` (local database files)
+- Remove `.data/storage` (uploaded files, see [File uploads](#file-uploads))
 - Remove `.next` (Next.js build cache)
+
+It deletes the uploaded files for every database mode, but only the database in `.data/postgres`. A Docker database (`--db=docker`), or one in another `OC_DB_DATA_DIR`, keeps its rows. Those rows then name uploaded files that are gone.
 
 You'll be prompted for confirmation before deletion. After cleanup, simply run `nix run .#dev` again to create a fresh database with seeded data.
 

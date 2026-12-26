@@ -25,6 +25,19 @@ function derivedCookieDomain() {
     }
 }
 
+/**
+ * 'true' and 'false' as a boolean; unset and empty are false. It runs before
+ * the schema, because SKIP_ENV_VALIDATION, which the previews set, also skips
+ * the schema's transforms. Any other text stays as it is, for the schema to
+ * refuse.
+ * @param {string | undefined} value
+ */
+function booleanSetting(value) {
+    if (value === 'true') return true;
+    if (!value || value === 'false') return false;
+    return value;
+}
+
 function derivedCookieSuffix() {
     return deploymentEnv === 'production' ? '' : `-${deploymentEnv}`;
 }
@@ -120,8 +133,9 @@ export const env = createEnv({
     // draws it with scripts/backfill-subject-images.ts; the old folder stays.
     SUBJECT_IMAGES_PREFIX: z.string().min(1).default('subject-images/8bit'),
     // Production's folder, read through CDN_URL where this deployment has no
-    // image. Derived from DEPLOYMENT_ENV: unset in production, production's
-    // folder elsewhere. See derivedSubjectImagesFallback.
+    // image or cannot read its own folder. Derived from DEPLOYMENT_ENV: unset
+    // in production, production's folder elsewhere. See
+    // derivedSubjectImagesFallback.
     SUBJECT_IMAGES_FALLBACK_PREFIX: z.string().min(1).optional(),
     // YouTube Data API v3 key (used by the poll-livestreams cron to find meeting
     // livestreams). Optional — when unset, the cron no-ops.
@@ -133,6 +147,10 @@ export const env = createEnv({
     DO_SPACES_KEY: z.string().min(1).optional(),
     DO_SPACES_SECRET: z.string().min(1).optional(),
     DO_SPACES_BUCKET: z.string().min(1),
+    // Set to 'true' where the bucket is in the path of a file address and not
+    // in the host: the local storage of `nix run .#dev` and the storage of the
+    // PR previews. Such a storage has no CDN in front of it.
+    DO_SPACES_PATH_STYLE: z.boolean({ error: "Must be 'true' or 'false'" }),
     CDN_URL: z.url(),
 
     // Task Server
@@ -235,6 +253,7 @@ export const env = createEnv({
     DO_SPACES_KEY: process.env.DO_SPACES_KEY || undefined,
     DO_SPACES_SECRET: process.env.DO_SPACES_SECRET || undefined,
     DO_SPACES_BUCKET: process.env.DO_SPACES_BUCKET,
+    DO_SPACES_PATH_STYLE: booleanSetting(process.env.DO_SPACES_PATH_STYLE),
     CDN_URL: process.env.CDN_URL,
     TASK_API_URL: process.env.TASK_API_URL,
     TASK_API_KEY: process.env.TASK_API_KEY,

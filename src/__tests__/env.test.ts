@@ -1,5 +1,5 @@
 /**
- * The cross-variable rule in src/env.mjs, loaded as the app loads it. Jest
+ * The rules in src/env.mjs, loaded as the app loads it. Jest
  * cannot load the ESM-only @t3-oss/env-nextjs, and every other test mocks
  * env.mjs, so this imports it in a child Node process, as next.config.mjs does.
  */
@@ -27,18 +27,18 @@ const required: Record<string, string> = {
     NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN: 'm',
 };
 
-/** Loads src/env.mjs with exactly these variables and prints its fallback; `client` loads it as the browser bundle would. */
+/** Loads src/env.mjs with exactly these variables and prints the values that the tests read; `client` loads it as the browser bundle would. */
 function loadEnv(extra: Record<string, string>, { client = false } = {}) {
     const script = `${client ? 'globalThis.window = {};' : ''} const { env } = await import('./src/env.mjs');`
-        + ` ${client ? '' : 'console.log(JSON.stringify({ fallback: env.SUBJECT_IMAGES_FALLBACK_PREFIX ?? null }));'}`;
+        + ` ${client ? '' : 'console.log(JSON.stringify({ fallback: env.SUBJECT_IMAGES_FALLBACK_PREFIX ?? null, pathStyle: env.DO_SPACES_PATH_STYLE }));'}`;
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
         cwd: root,
         // NODE_ENV as `next start` sets it; each case names its DEPLOYMENT_ENV.
         env: { PATH: process.env.PATH ?? '', NODE_ENV: 'production', ...required, ...extra },
         encoding: 'utf8',
     });
-    const fallback = result.status === 0 && !client ? JSON.parse(result.stdout.trim().split('\n').pop() ?? '{}').fallback : undefined;
-    return { ok: result.status === 0, stderr: result.stderr, fallback };
+    const values: { fallback?: string | null; pathStyle?: unknown } = result.status === 0 && !client ? JSON.parse(result.stdout.trim().split('\n').pop() ?? '{}') : {};
+    return { ok: result.status === 0, stderr: result.stderr, ...values };
 }
 
 const keys = { DO_SPACES_KEY: 'k', DO_SPACES_SECRET: 's' };
@@ -75,5 +75,29 @@ describe('src/env.mjs: storage keys and the subject image fallback', () => {
     // The browser bundle sees no server variables: the rule must not run there.
     it('does not apply the rule in the browser bundle', () => {
         expect(loadEnv({ DEPLOYMENT_ENV: 'production' }, { client: true }).ok).toBe(true);
+    });
+});
+
+describe('src/env.mjs: DO_SPACES_PATH_STYLE', () => {
+    // The preview server starts the app with SKIP_ENV_VALIDATION=1, and the
+    // storage client accepts only a boolean.
+    describe.each<[string, Record<string, string>]>([
+        ['with the validation', {}],
+        ['with SKIP_ENV_VALIDATION=1', { SKIP_ENV_VALIDATION: '1' }],
+    ])('%s', (_mode, flag) => {
+        it.each<[string, boolean, Record<string, string>]>([
+            ['unset', false, {}],
+            ['empty', false, { DO_SPACES_PATH_STYLE: '' }],
+            ["'false'", false, { DO_SPACES_PATH_STYLE: 'false' }],
+            ["'true'", true, { DO_SPACES_PATH_STYLE: 'true' }],
+        ])('reads %s as %s', (_case, pathStyle, extra) => {
+            expect(loadEnv({ DEPLOYMENT_ENV: 'staging', ...keys, ...flag, ...extra })).toMatchObject({ ok: true, pathStyle });
+        });
+    });
+
+    it('refuses any other value', () => {
+        const { ok, stderr } = loadEnv({ DEPLOYMENT_ENV: 'staging', ...keys, DO_SPACES_PATH_STYLE: '1' });
+        expect(ok).toBe(false);
+        expect(stderr).toContain("DO_SPACES_PATH_STYLE: Must be 'true' or 'false'");
     });
 });
