@@ -260,7 +260,7 @@ model AdministrativeBody {
   /// What this body's decision documents state and how: roll-call layout, what the present
   /// list means, what attendance changes are pinned to, whether per-vote absence is printed.
   /// Shape: DecisionConventions in src/lib/decisionConventions.ts. Written by the import of
-  /// fixtures/body-conventions.json or by a person in admin; read by extraction and by the minutes.
+  /// fixtures/body-conventions.json, or by a person in admin or through the MCP; read by extraction and by the minutes.
   decisionConventions Json?
   place     String?  // the hall the body sits in as a rule; a meeting's own place overrides it
   createdAt DateTime @default(now())
