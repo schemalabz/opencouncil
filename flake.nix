@@ -952,8 +952,27 @@ USAGE
                 set +a
               fi
 
+              # What this runner opened and must close. Set each one at the place
+              # that opens it: from then on, every exit closes it.
+              ngrok_pid=""
+              ssh_tunnel_pid=""
+              firewall_opened="0"
               tmp_dir="$(mktemp -d)"
-              trap 'rm -rf "$tmp_dir"' EXIT
+              cleanup() {
+                # A step that fails must not stop the steps after it.
+                set +e
+                # The tunnels come first: a closed terminal or pipe can end the
+                # shell at an echo, and sudo can wait for a password.
+                [ -z "$ngrok_pid" ] || kill "$ngrok_pid" 2>/dev/null
+                [ -z "$ssh_tunnel_pid" ] || kill "$ssh_tunnel_pid" 2>/dev/null
+                rm -rf "$tmp_dir"
+                if [ "$firewall_opened" = "1" ] && sudo iptables -D INPUT -p tcp --dport "$app_port" -j ACCEPT 2>/dev/null; then
+                  echo "Closed firewall port $app_port"
+                fi
+                [ -z "$ngrok_pid" ] || echo "Stopped ngrok tunnel"
+                [ -z "$ssh_tunnel_pid" ] || echo "Stopped SSH tunnel"
+              }
+              trap cleanup EXIT
 
               pc_file="$tmp_dir/process-compose.yaml"
               logs_dir="$repo_root/.data/process-compose"
@@ -1030,7 +1049,6 @@ USAGE
               }
 
               # --preview-tasks: connect to a remote tasks preview and start ngrok for callbacks
-              ngrok_pid=""
               if [ -n "$tasks_preview_pr" ]; then
                 tasks_preview_url="https://pr-''${tasks_preview_pr}.tasks.opencouncil.gr"
                 export TASK_API_URL="$tasks_preview_url"
@@ -1063,7 +1081,6 @@ USAGE
                   echo "  ✗ Failed to start ngrok tunnel." >&2
                   echo "  Check $logs_dir/ngrok.log" >&2
                   echo "  If first run: ngrok config add-authtoken <TOKEN>" >&2
-                  kill "$ngrok_pid" 2>/dev/null || true
                   exit 1
                 fi
 
@@ -1077,7 +1094,6 @@ USAGE
               fi
 
               # --preview-db=N: connect to the database used by opencouncil preview PR #N
-              ssh_tunnel_pid=""
               if [ -n "$preview_db_pr" ]; then
                 if [ -z "''${OC_PREVIEW_SSH:-}" ]; then
                   echo "  ✗ OC_PREVIEW_SSH is not set." >&2
@@ -1130,7 +1146,6 @@ USAGE
                 done
                 if ! is_port_in_use "$preview_db_port"; then
                   echo "  ✗ SSH tunnel failed to bind port $preview_db_port." >&2
-                  kill "$ssh_tunnel_pid" 2>/dev/null || true
                   exit 1
                 fi
 
@@ -1344,12 +1359,6 @@ EOF
 
               pc_port="$(find_available_port 8080)"
 
-              # Determine if we need cleanup on exit (firewall rule and/or ngrok).
-              # When cleanup is needed we run process-compose without exec so the
-              # trap fires after it exits. Otherwise we exec for a cleaner process tree.
-              needs_cleanup=false
-              cleanup_cmds=""
-
               # On Linux with --lan, open the firewall port automatically.
               if [ "$lan_enabled" = "1" ] && command -v iptables >/dev/null 2>&1 \
                 && ! sudo -n iptables -C INPUT -p tcp --dport "$app_port" -j ACCEPT 2>/dev/null; then
@@ -1359,25 +1368,12 @@ EOF
                   echo "(sudo is needed to add a temporary iptables rule — it will be removed on exit)"
                   echo ""
                   sudo iptables -I INPUT -p tcp --dport "$app_port" -j ACCEPT
+                  firewall_opened="1"
                   echo "Opened firewall port $app_port for LAN access"
-                  needs_cleanup=true
-                  cleanup_cmds="sudo iptables -D INPUT -p tcp --dport \"$app_port\" -j ACCEPT 2>/dev/null; echo \"Closed firewall port $app_port\";"
                 else
                   # sudo would prompt for a password, which needs a terminal.
                   echo "No TTY for sudo: skipping firewall opening for LAN access (open port $app_port manually, or use --no-lan)"
                 fi
-              fi
-
-              # If ngrok is running, ensure it gets cleaned up on exit.
-              if [ -n "$ngrok_pid" ]; then
-                needs_cleanup=true
-                cleanup_cmds="''${cleanup_cmds}kill $ngrok_pid 2>/dev/null || true; echo \"Stopped ngrok tunnel\";"
-              fi
-
-              # If SSH tunnel is running, ensure it gets cleaned up on exit.
-              if [ -n "$ssh_tunnel_pid" ]; then
-                needs_cleanup=true
-                cleanup_cmds="''${cleanup_cmds}kill $ssh_tunnel_pid 2>/dev/null || true; echo \"Stopped SSH tunnel\";"
               fi
 
               # Announce endpoints and logs up front: in headless mode this is the
@@ -1405,10 +1401,9 @@ EOF
                 sleep 5
               fi
 
-              if [ "$needs_cleanup" = "true" ]; then
-                cleanup_cmds="''${cleanup_cmds}rm -rf \"$tmp_dir\";"
-                # shellcheck disable=SC2064 # Intentional: expand commands now, not at signal time
-                trap "$cleanup_cmds" EXIT
+              # exec gives a cleaner process tree, but it drops the EXIT trap. So it is
+              # only for a run that opened no tunnel and no firewall port.
+              if [ -n "$ngrok_pid$ssh_tunnel_pid" ] || [ "$firewall_opened" = "1" ]; then
                 process-compose -f "$pc_file" up --port "$pc_port"
               else
                 exec process-compose -f "$pc_file" up --port "$pc_port"
