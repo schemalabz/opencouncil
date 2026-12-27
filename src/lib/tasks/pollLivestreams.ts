@@ -9,6 +9,7 @@ import { parseVideoId } from "@/lib/utils/youtube";
 import { getRecentTranscribeFailureErrors } from "@/lib/db/tasksInternal";
 import { cacheDelete, cacheHas, cacheIncrWindow, cacheSetJSON } from "../cache/valkey";
 import { claimAlertWindow } from "../cache/alertWindow";
+import { blocksAutomaticTranscribe } from "./pipelineRules";
 import { requestTranscribeInternal } from "./transcribeInternal";
 import { sendLivestreamMatchedAlert, sendLivestreamMatcherFailingAlert, sendLivestreamMultipleMeetingsAlert, sendLivestreamRetriesExhaustedAlert, type LivestreamMatcherFailure } from "../discord";
 import type { MeetingKind } from "@prisma/client";
@@ -37,11 +38,6 @@ const ALERT_DEDUP_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
 const MAX_AUTO_TRANSCRIBE_ATTEMPTS = 5;
 /** Truncation for failure text carried into the give-up alert, matching pollDecisions. */
 const ERROR_PREVIEW_LENGTH = 200;
-/**
- * Transcribe statuses that mean "already handled" — anything but a failed attempt. A cancelled one
- * counts: a person stopped it, so a person starts the next one.
- */
-const TRANSCRIBE_ACTIVE_STATUSES = new Set(["pending", "processing", "running", "succeeded", "cancelled"]);
 /**
  * A shorter video is a stream that broke off at its start. Matched, it would be transcribed in
  * place of the restart, which is still live and not listed yet, and the meeting would count as
@@ -322,22 +318,22 @@ export async function pollLivestreamsForRecentMeetings(
     });
 
     const processAgendaSucceeded = new Set<string>();
-    const transcribeActive = new Set<string>();
+    const transcribeBlocked = new Set<string>();
     const transcribeFailures = new Map<string, number>();
     for (const t of taskStatuses) {
         const key = meetingKey(t.cityId, t.councilMeetingId);
         if (t.type === 'processAgenda' && t.status === 'succeeded') {
             processAgendaSucceeded.add(key);
         }
-        if (t.type === 'transcribe' && TRANSCRIBE_ACTIVE_STATUSES.has(t.status)) {
-            transcribeActive.add(key);
+        if (blocksAutomaticTranscribe(t)) {
+            transcribeBlocked.add(key);
         }
         if (t.type === 'transcribe' && t.status === 'failed') {
             transcribeFailures.set(key, (transcribeFailures.get(key) ?? 0) + 1);
         }
     }
 
-    // Candidate = processAgenda succeeded AND no transcribe that is succeeded or in flight.
+    // Candidate = processAgenda succeeded AND no transcribe that blocks an automatic start.
     // A meeting whose only prior transcribe attempts failed is eligible again (auto-retry).
     // A body whose pipeline runs unattended (#829) rarely has an agenda PDF, so
     // its meetings are candidates without the agenda task. One of them with a
@@ -346,7 +342,7 @@ export async function pollLivestreamsForRecentMeetings(
     // could keep the URL of the one whose task was refused.
     const candidates = meetings.filter(m => {
         const key = meetingKey(m.cityId, m.id);
-        if (transcribeActive.has(key)) return false;
+        if (transcribeBlocked.has(key)) return false;
         if (pipelineRunsUnattended(m.administrativeBody)) return !m.youtubeUrl;
         return processAgendaSucceeded.has(key);
     });

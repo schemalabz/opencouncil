@@ -6,6 +6,7 @@
 // attempt is retried on the next tick, up to a cap, like the livestream cron.
 import "server-only";
 import prisma from "@/lib/db/prisma";
+import { BLOCKS_AUTOMATIC_TRANSCRIBE_WHERE } from "./pipelineRules";
 import { requestTranscribeInternal } from "./transcribeInternal";
 import { PUBLIC_RECORDING_WHERE, TAKES_PLACE_WHERE, UNATTENDED_START_DELAY_MS } from "@/lib/meetingLifecycleRules";
 import { pipelineRunsUnattended, unattendedMeetingWhere } from "@/lib/utils/youthCouncil";
@@ -17,8 +18,6 @@ export const UNATTENDED_WINDOW_MS = 36 * HOUR_MS;
 /** How many failed attempts the pass makes on one meeting before it stops. */
 export const MAX_UNATTENDED_ATTEMPTS = 5;
 const MAX_STARTS_PER_RUN = 10;
-/** A transcription in one of these states means the meeting needs no start. A cancelled one waits for a person. */
-const TRANSCRIBE_ACTIVE_STATUSES = ["pending", "processing", "running", "succeeded", "cancelled"];
 
 export interface UnattendedTranscriptionResult {
     cityId: string;
@@ -38,7 +37,7 @@ export interface UnattendedTranscriptionSummary {
 export async function transcribeUnattendedMeetings(
     { dryRun = false, now = new Date() }: { dryRun?: boolean; now?: Date } = {},
 ): Promise<UnattendedTranscriptionSummary> {
-    // A meeting whose transcription runs or succeeded is excluded in the query:
+    // A meeting whose transcription runs, succeeded or was cancelled is excluded in the query:
     // taken into the window first, such meetings could fill it and keep a
     // later meeting that still needs a start out of every tick.
     const meetings = await prisma.councilMeeting.findMany({
@@ -46,7 +45,7 @@ export async function transcribeUnattendedMeetings(
             dateTime: { gte: new Date(now.getTime() - UNATTENDED_WINDOW_MS), lte: new Date(now.getTime() - UNATTENDED_START_DELAY_MS) },
             youtubeUrl: { not: null },
             ...unattendedMeetingWhere,
-            taskStatuses: { none: { type: 'transcribe', status: { in: TRANSCRIBE_ACTIVE_STATUSES } } },
+            taskStatuses: { none: BLOCKS_AUTOMATIC_TRANSCRIBE_WHERE },
             ...TAKES_PLACE_WHERE,
             ...PUBLIC_RECORDING_WHERE,
         },

@@ -23,7 +23,7 @@ import { meetingNameSelect } from '@/lib/db/types';
 import { meetingLabelInCity } from '@/lib/meetingName';
 import { notifySubscribersOfTask } from '@/lib/notifications/meetingNotifications';
 import { isNewsPhase } from '@/lib/notifications/freshness';
-import { CANCELLING_STAGE, CLAIM_REPLAY_AFTER_MS, RESULT_PERSISTING_STAGE } from './resultStage';
+import { CANCELLING_STAGE, CLAIM_REPLAY_AFTER_MS, RESULT_PERSISTING_STAGE, TASK_RUNNING_WHERE } from './resultStage';
 
 export interface TaskIdempotencyResult {
     proceed: boolean;
@@ -214,10 +214,16 @@ export const startTask = async (taskType: MeetingTaskType, requestBody: any, cou
 
         const fullError = `Failed to start task: ${response?.statusText} (${reason})`;
 
-        // Update task status to failed with error details
-        await prisma.taskStatus.update({
-            where: { id: newTask.id },
+        // The call can fail after the task server took the task: a callback
+        // that already ended the task, or brought its result, wins.
+        await prisma.taskStatus.updateMany({
+            where: { id: newTask.id, ...TASK_RUNNING_WHERE },
             data: { status: 'failed', failureReason: fullError }
+        });
+        // A person can have asked to cancel the task during the call.
+        await prisma.taskStatus.updateMany({
+            where: { id: newTask.id, status: 'failed', stage: CANCELLING_STAGE },
+            data: { stage: null }
         });
 
         throw new Error(fullError);
@@ -279,6 +285,10 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
     const mediaSource = task.type === 'transcribe' && update.result && typeof update.result === 'object' && 'source' in update.result
         ? parseMediaSource(update.result.source) : undefined;
 
+    // A task can end before a requested cancel takes effect. The stage must not
+    // outlive the wait for the cancel.
+    const cancelRequested = task.stage === CANCELLING_STAGE;
+
     const successClaimWhere: Prisma.TaskStatusWhereInput = {
         id: taskId,
         // A person ended a cancelled task, and another run may have started since.
@@ -315,7 +325,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
             // success must not flip it early.
             const claimed = await prisma.taskStatus.updateMany({
                 where: successClaimWhere,
-                data: { status: 'succeeded', failureReason: null, version: update.version, ...(task.type === 'transcribe' && { responseBody: null }) }
+                data: { status: 'succeeded', ...(cancelRequested && { stage: null }), failureReason: null, version: update.version, ...(task.type === 'transcribe' && { responseBody: null }) }
             });
             if (claimed.count === 0) {
                 console.warn(`Ignoring duplicate success callback for task ${taskId}`);
@@ -370,7 +380,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
                 try {
                     await prisma.taskStatus.updateMany({
                         where: { id: taskId },
-                        data: { status: 'succeeded', stage: task.stage }
+                        data: { status: 'succeeded', stage: cancelRequested ? null : task.stage }
                     });
                     flipped = true;
                 } catch (flipError) {
@@ -397,8 +407,8 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
         // A task whose result already arrived (a success payload in responseBody) is being
         // written by its handler; a late error callback does not fail it.
         const claimed = await prisma.taskStatus.updateMany({
-            where: { id: taskId, status: { notIn: FINISHED_TASK_STATUSES }, responseBody: null },
-            data: { status: 'failed', failureReason: mediaError, version: update.version, ...(mediaFailure && { responseBody: encodeMediaFailureResponse(mediaFailure) }) }
+            where: { id: taskId, ...TASK_RUNNING_WHERE },
+            data: { status: 'failed', ...(cancelRequested && { stage: null }), failureReason: mediaError, version: update.version, ...(mediaFailure && { responseBody: encodeMediaFailureResponse(mediaFailure) }) }
         });
         if (claimed.count === 0) {
             console.warn(
@@ -415,19 +425,23 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
         }
     } else if (update.status === 'cancelled') {
         // No alert: a person stopped the task. As with an error, a result that
-        // already arrived wins.
-        await prisma.taskStatus.updateMany({
-            where: { id: taskId, status: { notIn: FINISHED_TASK_STATUSES }, responseBody: null },
-            data: { status: 'cancelled', version: update.version },
+        // already arrived wins. The stage goes whatever this request read: the
+        // cancelling stage can be written between that read and this write.
+        const claimed = await prisma.taskStatus.updateMany({
+            where: { id: taskId, ...TASK_RUNNING_WHERE },
+            data: { status: 'cancelled', stage: null, version: update.version },
         });
+        if (claimed.count === 0) {
+            console.warn(`Ignoring cancelled callback for task ${taskId}: it ended, or its result arrived`);
+            return;
+        }
     } else if (update.status === 'processing') {
         // Use updateMany with WHERE clause to atomically prevent overwriting
         // terminal states, or the claim of a result that already arrived.
         await prisma.taskStatus.updateMany({
             where: {
                 id: taskId,
-                status: { notIn: FINISHED_TASK_STATUSES },
-                responseBody: null,
+                ...TASK_RUNNING_WHERE,
                 // A report sent before the cancel must not hide it. SQL: null <> 'x' is not true.
                 OR: [{ stage: null }, { stage: { not: CANCELLING_STAGE } }],
             },

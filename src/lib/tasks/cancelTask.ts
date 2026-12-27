@@ -2,9 +2,9 @@ import 'server-only';
 import { env } from '@/env.mjs';
 import { withUserAuthorizedToEdit } from '@/lib/auth';
 import prisma from '@/lib/db/prisma';
-import { CANCELLING_STAGE, isTaskRunning } from './resultStage';
+import { CANCELLING_STAGE, TASK_RUNNING_WHERE, isTaskRunning } from './resultStage';
 import { handleTaskUpdate } from './tasks';
-import { FINISHED_TASK_STATUSES, taskScope } from './types';
+import { taskScope } from './types';
 
 /**
  * - 'cancelling': the task server took the request. A running task stops at its
@@ -69,7 +69,7 @@ export async function cancelTask(taskId: string): Promise<CancelTaskOutcome> {
 
     // The callback can arrive first; it must not be overwritten.
     await prisma.taskStatus.updateMany({
-        where: { id: taskId, status: { notIn: FINISHED_TASK_STATUSES }, responseBody: null },
+        where: { id: taskId, ...TASK_RUNNING_WHERE },
         data: { stage: CANCELLING_STAGE },
     });
     return 'cancelling';

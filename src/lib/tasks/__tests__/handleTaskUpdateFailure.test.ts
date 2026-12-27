@@ -229,7 +229,7 @@ describe('media callback metadata', () => {
     expect(mockUpdateMany).toHaveBeenCalledTimes(1);
     expect(mockUpdateMany).toHaveBeenCalledWith({
       where: { id: TASK_ID, status: { notIn: ['succeeded', 'failed', 'cancelled'] }, responseBody: null },
-      data: { status: 'cancelled', version: 7 },
+      data: { status: 'cancelled', stage: null, version: 7 },
     });
     expect(sendTaskAdminAlert).not.toHaveBeenCalled();
   });

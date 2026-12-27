@@ -4,13 +4,21 @@ jest.mock('@/lib/tasks/registry', () => ({ taskHandlers: {}, taskTerminalHooks: 
 jest.mock('next/cache', () => ({ revalidateTag: jest.fn() }));
 jest.mock('@/lib/notifications/meetingNotifications', () => ({ notifySubscribersOfTask: jest.fn() }));
 jest.mock('@/lib/auth', () => ({ withUserAuthorizedToEdit: jest.fn(), withRight: jest.fn() }));
+jest.mock('@/lib/tasks/generateHighlight', () => ({ handleGenerateHighlightResult: jest.fn() }));
+jest.mock('@/lib/discord', () => ({
+    ...jest.requireActual('@/lib/discord'),
+    sendTaskAdminAlert: jest.fn(),
+    sendPollDecisionsBatchCompletedAlert: jest.fn(),
+}));
 
 import prisma from '@/lib/db/prisma';
 import { withUserAuthorizedToEdit } from '@/lib/auth';
 import { deleteTaskStatus } from '@/lib/db/tasks';
+import { sendPollDecisionsBatchCompletedAlert } from '@/lib/discord';
 import { cancelTask } from '@/lib/tasks/cancelTask';
+import { checkBatchCompletionAndAlert } from '@/lib/tasks/pollDecisions';
 import { CLAIM_REPLAY_AFTER_MS, RESULT_PERSISTING_STAGE } from '@/lib/tasks/resultStage';
-import { checkTaskIdempotency, handleTaskUpdate } from '@/lib/tasks/tasks';
+import { checkTaskIdempotency, handleTaskUpdate, startTask } from '@/lib/tasks/tasks';
 import { resetDatabase } from '../helpers/test-db';
 import { createCity, createMeeting, createTaskStatus } from '../helpers/factories';
 
@@ -25,6 +33,7 @@ const makeTask = (data: Record<string, unknown> = {}) =>
     createTaskStatus('meeting', 'city', { type: 'transcribe', requestBody: '{}', createdAt: LONG_AGO, ...data });
 const stored = (id: string) => prisma.taskStatus.findUnique({ where: { id } });
 const progress = { status: 'processing', stage: 'transcribing', progressPercent: 40, version: 1 } as const;
+const cancelled = { status: 'cancelled', stage: 'cancelled', progressPercent: 100, version: 1 } as const;
 
 beforeEach(async () => {
     jest.clearAllMocks();
@@ -50,8 +59,8 @@ describe('cancelTask', () => {
         expect(await stored(task.id)).toMatchObject({ status: 'pending', stage: 'cancelling' });
         expect(await checkTaskIdempotency('transcribe', 'city', 'meeting')).toMatchObject({ blockedReason: 'already_running' });
 
-        await handleTaskUpdate(task.id, { ...progress, status: 'cancelled' }, jest.fn());
-        expect(await stored(task.id)).toMatchObject({ status: 'cancelled' });
+        await handleTaskUpdate(task.id, cancelled, jest.fn());
+        expect(await stored(task.id)).toMatchObject({ status: 'cancelled', stage: null });
         expect(await checkTaskIdempotency('transcribe', 'city', 'meeting')).toMatchObject({ proceed: true });
     });
 
@@ -123,6 +132,69 @@ describe('cancelTask', () => {
         await expect(cancelTask(task.id)).rejects.toThrow('Not authorized');
         expect(withUserAuthorizedToEdit).toHaveBeenCalledWith({ cityId: 'city', councilMeetingId: 'meeting' });
         expect(mockFetch).not.toHaveBeenCalled();
+    });
+});
+
+describe('a task that ends', () => {
+    it('sends the batch alert once when the cancelled callback arrives twice', async () => {
+        mockTerminalHook.mockImplementationOnce(checkBatchCompletionAndAlert).mockImplementationOnce(checkBatchCompletionAndAlert);
+        await makeTask({ type: 'pollDecisions', status: 'succeeded' });
+        const task = await makeTask({ type: 'pollDecisions' });
+
+        await handleTaskUpdate(task.id, cancelled, jest.fn());
+        await handleTaskUpdate(task.id, cancelled, jest.fn());
+
+        expect(sendPollDecisionsBatchCompletedAlert).toHaveBeenCalledTimes(1);
+        mockTerminalHook.mockReset();
+    });
+
+    /** A start call that the task server answers with an error, after `meanwhile` happened to the task. */
+    const failStart = (meanwhile: (taskId: string) => Promise<unknown>) => {
+        mockFetch.mockImplementationOnce(async () => {
+            const task = await prisma.taskStatus.findFirstOrThrow({ where: { type: 'transcribe' } });
+            await meanwhile(task.id);
+            return { ok: false, status: 504, statusText: 'Gateway Timeout', text: async () => 'too late' };
+        });
+        return expect(startTask('transcribe', {}, 'meeting', 'city')).rejects.toThrow('Failed to start task: Gateway Timeout (too late)');
+    };
+
+    it('stays cancelled when its start call fails afterwards, and the caller still gets the error', async () => {
+        await failStart(id => handleTaskUpdate(id, cancelled, jest.fn()));
+        expect(await prisma.taskStatus.findFirst()).toMatchObject({ status: 'cancelled', failureReason: null });
+    });
+
+    it('fails on a failed start call, and keeps the stage that the task server reported', async () => {
+        await failStart(id => handleTaskUpdate(id, progress, jest.fn()));
+        expect(await prisma.taskStatus.findFirst()).toMatchObject({
+            status: 'failed', stage: 'transcribing', failureReason: 'Failed to start task: Gateway Timeout (too late)',
+        });
+    });
+
+    it('does not stay cancelling when its start call fails after a cancel request', async () => {
+        await failStart(async id => {
+            mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ status: 'cancelling' }) });
+            expect(await cancelTask(id)).toBe('cancelling');
+        });
+        expect(await prisma.taskStatus.findFirst()).toMatchObject({ status: 'failed', stage: null });
+    });
+
+    it.each([
+        ['fails', { status: 'error', error: 'boom' }, 'failed'],
+        ['succeeds with a result', { status: 'success', result: {} }, 'succeeded'],
+        ['succeeds without a result', { status: 'success' }, 'succeeded'],
+    ] as const)('does not stay cancelling when it %s before the cancel takes effect', async (_label, end, status) => {
+        const task = await makeTask();
+        answer(200, { status: 'cancelling' });
+        await cancelTask(task.id);
+        await handleTaskUpdate(task.id, { ...progress, ...end }, jest.fn());
+        expect(await stored(task.id)).toMatchObject({ status, stage: null });
+    });
+
+    it('keeps the last reported stage when it fails', async () => {
+        const task = await makeTask();
+        await handleTaskUpdate(task.id, progress, jest.fn());
+        await handleTaskUpdate(task.id, { ...progress, status: 'error', stage: 'finished', error: 'boom' }, jest.fn());
+        expect(await stored(task.id)).toMatchObject({ status: 'failed', stage: 'transcribing' });
     });
 });
 

@@ -1,4 +1,5 @@
-import { isTaskFinished } from './types';
+import type { Prisma } from '@prisma/client';
+import { FINISHED_TASK_STATUSES, isTaskFinished } from './types';
 
 /**
  * The stage a task shows between the arrival of its result and the end of the
@@ -23,6 +24,16 @@ type TaskProgress = { status: string; responseBody: string | null; updatedAt: Da
 export function isTaskRunning(task: Pick<TaskProgress, 'status' | 'responseBody'>): boolean {
     return !isTaskFinished(task.status) && task.responseBody === null;
 }
+
+/**
+ * `isTaskRunning`, as a query. Every write that ends a running task without a
+ * result carries it, so that one write ends the task and the later ones do
+ * nothing. A write that ended nothing has no effects after it.
+ */
+export const TASK_RUNNING_WHERE = {
+    status: { notIn: FINISHED_TASK_STATUSES },
+    responseBody: null,
+} satisfies Prisma.TaskStatusWhereInput;
 
 /**
  * Whether the row may go. The delete of a running task would hide it while the
