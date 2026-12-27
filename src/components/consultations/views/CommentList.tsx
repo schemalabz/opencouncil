@@ -20,8 +20,8 @@ export interface CommentListProps {
     /** Where each comment was left, for the list of every comment; omit on a single place's list. */
     placeFor?: (comment: ConsultationCommentWithUpvotes) => { label: string; href: string } | null;
     currentUserId?: string;
-    /** Whether the page holds an unsent comment, which the sign-in for agreeing would throw away. */
-    hasDraft?: boolean;
+    /** Whether the page holds an unsent comment, on any screen. The sign-in for agreeing would throw it away. */
+    hasUnsentComment?: () => boolean;
     /** "Δήμος Χ": the name the municipality's responses show under. */
     municipalityName?: string;
     /** Whether the reader administers the city: shows the response controls. The API checks again. */
@@ -40,7 +40,7 @@ const NOTICE_TEXT: Record<Notice['kind'], string> = {
 };
 
 /** Comments with their author, age, place, agreement count and the municipality's response. Agreeing needs an account: a signed-out reader goes to sign in. */
-export default function CommentList({ comments, placeFor, currentUserId, hasDraft, municipalityName, canRespond, onUpvoted, onDeleted, onResponded }: CommentListProps) {
+export default function CommentList({ comments, placeFor, currentUserId, hasUnsentComment, municipalityName, canRespond, onUpvoted, onDeleted, onResponded }: CommentListProps) {
     const router = useRouter();
     const [busy, setBusy] = useState<string | null>(null);
     const [editing, setEditing] = useState<{ commentId: string; text: string } | null>(null);
@@ -53,7 +53,7 @@ export default function CommentList({ comments, placeFor, currentUserId, hasDraf
 
     const toggleUpvote = async (commentId: string) => {
         if (!currentUserId) {
-            if (hasDraft && !confirm('Το σχόλιο που γράφετε θα χαθεί με τη σύνδεση. Να συνεχίσουμε;')) return;
+            if (hasUnsentComment?.() && !confirm('Το σχόλιο που γράφετε θα χαθεί με τη σύνδεση. Να συνεχίσουμε;')) return;
             const back = window.location.pathname + window.location.search + window.location.hash;
             router.push(`/sign-in?callbackUrl=${encodeURIComponent(back)}`);
             return;

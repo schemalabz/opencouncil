@@ -21,7 +21,7 @@ import {
     type ConsultationView,
 } from "./consultationUrl";
 import { describeEntity, extractGeoSets, findExplainingCard } from "./entityDisplay";
-import type { ConfirmedPendingComment, CurrentUser, RegulationData } from "./types";
+import type { CommentSend, ConfirmedPendingComment, CurrentUser, RegulationData, UnsentInput } from "./types";
 import CommentsView from "./views/CommentsView";
 import CommentView from "./views/CommentView";
 import HomeView from "./views/HomeView";
@@ -155,11 +155,21 @@ export default function ConsultationViewer({
         current: { view: urlState.view, entityId: urlState.entityId },
         previous: null,
     });
+    // The state of each item's send. The page holds it, because the reader can leave the form and open it
+    // again before the answer comes. A result goes away when the reader leaves the form that shows it.
+    const [sends, setSends] = useState<ReadonlyMap<string, CommentSend>>(() => new Map());
+    const onSend = useCallback((entityId: string, send: CommentSend) => {
+        setSends(current => new Map(current).set(entityId, send));
+    }, []);
     if (trail.current.view !== urlState.view || trail.current.entityId !== urlState.entityId) {
         setTrail({
             current: { view: urlState.view, entityId: urlState.entityId },
             previous: trail.current.view !== urlState.view ? trail.current : trail.previous,
         });
+        const left = trail.current.view === 'comment' ? trail.current.entityId : null;
+        if (left && sends.has(left) && sends.get(left)?.kind !== 'sending') {
+            setSends(new Map([...sends].filter(([entityId]) => entityId !== left)));
+        }
     }
     const previous = trail.previous;
 
@@ -234,6 +244,14 @@ export default function ConsultationViewer({
     const onResponded = useCallback((commentId: string, response: ConsultationCommentResponseView | null) => {
         setLiveComments(list => list.map(comment => comment.id === commentId ? { ...comment, response } : comment));
     }, []);
+
+    // What the reader typed and did not send, kept while the page is open. The name and the email must
+    // not reach the URL, storage or analytics. It is mutable, so that typing does not render the map.
+    const [unsent] = useState<UnsentInput>(() => new Map());
+    const hasUnsentComment = useCallback(
+        () => [...unsent].some(([field, value]) => field.startsWith('text:') && !!value.trim()),
+        [unsent]
+    );
 
     const commentCounts = useMemo(() => {
         const counts = new Map<string, number>();
@@ -382,7 +400,12 @@ export default function ConsultationViewer({
                 if (!entityDisplay) return homeView;
                 return (
                     <CommentView
+                        key={entityDisplay.id}
                         display={entityDisplay}
+                        unsent={unsent}
+                        send={sends.get(entityDisplay.id) ?? null}
+                        onSend={onSend}
+                        hasUnsentComment={hasUnsentComment}
                         backHref={previous && previous.view !== 'comment'
                             ? href(previous.view, previous.entityId)
                             : href(getConsultationViewForEntityType(entityDisplay.type), entityDisplay.id)}
@@ -423,6 +446,7 @@ export default function ConsultationViewer({
                         href={href}
                         backHref={href('home')}
                         commentHref={commentHref}
+                        hasUnsentComment={hasUnsentComment}
                         printHref={`/${cityId}/consultation/${consultationId}/comments`}
                         currentUserId={currentUser?.id}
                         municipalityName={municipalityName}
