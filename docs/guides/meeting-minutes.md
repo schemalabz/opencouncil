@@ -100,7 +100,7 @@ Where a fact is missing, unresolved or contradicted, the derivation returns an i
 
 - At the end of each poll callback that returns readings (`handlePollDecisionsResult()`).
 - After an edit of a reading commits: a link that replaces a document, an unlink, a reset, or a candidate that moves to another subject (`src/lib/derivation/rederive.ts`).
-- After a person confirms or starts a body's conventions record, for every meeting of that body (`rederiveMeetingsOfBody()`). The route schedules the work with `after()`, so the response does not wait. It reads no page ([below](#a-body-with-no-record)).
+- After a person confirms or starts a body's conventions record, for every meeting of that body (`rederiveMeetingsOfBody()`). The route and the MCP tool schedule the work with `after()`, so the response does not wait. It reads no page ([below](#a-body-with-no-record)).
 - When a superadmin clicks «Επανυπολογισμός» on the decisions page. The button is the `rederive` action of the meeting decisions route. It rewrites the rows without a poll. The button shows only in audit mode, because nothing else runs the derivation after a change to the people or to the transcript. The MCP tool `rederive_meeting` does the same for a superadmin (`rederiveMeetingOnRequest()` serves both).
 
 A failure in the first three cases is logged, not thrown: the edit stands, and the rows keep their last snapshot.
@@ -113,7 +113,7 @@ The write replaces every `decision`-sourced `MeetingAttendance`, `AttendanceEven
 
 `AdministrativeBody.decisionConventions` records how one body writes its documents: the roll-call layout, whether the present list is the opening roll call or already includes late arrivals, what changes are anchored to, whether each decision prints its own present list. The shape is `DecisionConventions` in `src/lib/decisionConventions.ts`; the glossary for every value lives under `messages/<locale>/admin.json → conventions` — the `el` text for the admin form, the `en` sentences opencouncil renders into the poll request for the extractor's prompt.
 
-A person writes or confirms the record in the administrative body form, which sets `provenance.source = 'manual'`. The records in `fixtures/body-conventions.json` came from a survey of each body's documents. Five of them still carry `provenance.source = 'profile'`, because no person has confirmed them. The derivation reads the record to decide what the present list means and whether a per-decision list is expected. It raises `CONVENTIONS_UNCONFIRMED` on every meeting of a body whose record says `profile`. A body with no record gets no extraction ([below](#a-body-with-no-record)).
+A person writes or confirms the record in the administrative body form. The MCP tool `update_administrative_body` does the same for a superadmin. Both set `provenance.source = 'manual'` and the person who confirmed. The `profile-body` skill (`.claude/skills/profile-body/`) finds the values from the body's documents and saves them after a person approves them. The records in `fixtures/body-conventions.json` came from a survey of each body's documents. Five of them still carry `provenance.source = 'profile'`, because no person has confirmed them. The derivation reads the record to decide what the present list means and whether a per-decision list is expected. It raises `CONVENTIONS_UNCONFIRMED` on every meeting of a body whose record says `profile`. A body with no record gets no extraction ([below](#a-body-with-no-record)).
 
 #### Where a body's rules live
 
@@ -122,7 +122,7 @@ Two places, each with one job:
 | what | where | who changes it |
 | --- | --- | --- |
 | **The record a body starts from** — one settled record per body, in the stored shape | opencouncil, `fixtures/body-conventions.json` | a page read that corrects it; edit the file |
-| **The record in force** | the database, `AdministrativeBody.decisionConventions` | a person confirming it in the administrative body form |
+| **The record in force** | the database, `AdministrativeBody.decisionConventions` | a person confirming it in the administrative body form, or through `update_administrative_body` |
 
 The first one is in this repository because everything that gives it meaning is here too. That is the schema that validates it, the derivation that reads it, and the seed that needs it. A test parses every record against `decisionConventionsSchema`, so the file and the shape cannot drift apart unnoticed.
 

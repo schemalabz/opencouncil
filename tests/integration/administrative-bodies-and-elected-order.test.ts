@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import * as z from 'zod'
+import { revalidateTag } from 'next/cache'
 import prisma from '@/lib/db/prisma'
 import { paths } from '@/lib/openapi'
 import { AdministrativeBodyWithSendSettingsSchema, AdministrativeBodyWithSettingsSchema } from '@/lib/openapi/entities'
@@ -17,7 +18,11 @@ const mockAfter = jest.fn()
 jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: (fn: () => unknown) => mockAfter(fn) }))
 // The derivation has its own tests: here only which meetings it runs on.
 const mockDeriveAndPersist = jest.fn()
-jest.mock('@/lib/derivation/persist', () => ({ deriveAndPersist: (...a: unknown[]) => mockDeriveAndPersist(...a), explainMeeting: jest.fn() }))
+jest.mock('@/lib/derivation/persist', () => ({
+    ...jest.requireActual('@/lib/derivation/persist'),
+    deriveAndPersist: (...a: unknown[]) => mockDeriveAndPersist(...a),
+    explainMeeting: jest.fn(),
+}))
 
 const cityId = 'testcity'
 
@@ -179,10 +184,10 @@ describe('administrative body and elected order routes', () => {
 
         beforeEach(() => {
             mockAfter.mockReset()
-            mockDeriveAndPersist.mockReset().mockResolvedValue(undefined)
+            mockDeriveAndPersist.mockReset().mockResolvedValue({ attendance: [], votes: [], rollCall: [], events: [], issues: [] })
         })
 
-        it('derives every meeting of the body again, after the response, and reads no page', async () => {
+        it('derives every meeting of the body again, after the response, refreshes the pages, and reads no page', async () => {
             const body = await createAdministrativeBody(cityId)
             const other = await createAdministrativeBody(cityId)
             // Linked while the body had no record: the page stays unread until a
@@ -198,8 +203,19 @@ describe('administrative body and elected order routes', () => {
             expect(mockAfter).toHaveBeenCalledTimes(1)
             expect(mockDeriveAndPersist).not.toHaveBeenCalled()
 
+            // The route refreshed its own tags before the response; what follows is the background work.
+            jest.mocked(revalidateTag).mockClear()
+            const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
             await mockAfter.mock.calls[0][0]()
             expect(mockDeriveAndPersist.mock.calls.map(c => c[1]).sort()).toEqual(['m-read', 'm-unread'])
+            expect(consoleError).not.toHaveBeenCalled()
+            consoleError.mockRestore()
+
+            // The work schedules the refresh, after the last meeting.
+            expect(mockAfter).toHaveBeenCalledTimes(2)
+            expect(mockAfter.mock.invocationCallOrder[1]).toBeGreaterThan(Math.max(...mockDeriveAndPersist.mock.invocationCallOrder))
+            await mockAfter.mock.calls[1][0]()
+            expect(jest.mocked(revalidateTag).mock.calls).toEqual([[`city:${cityId}:meetings`, 'max']])
             expect(await prisma.taskStatus.count({ where: { type: 'pollDecisions' } })).toBe(0)
         })
 

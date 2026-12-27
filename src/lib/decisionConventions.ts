@@ -22,7 +22,7 @@ export type NamedVoters = (typeof CONVENTION_FIELDS.namedVoters)[number];
  * A stored or posted value as a conventions record, or null when it is not one
  * in full.
  *
- * The record is written by the import and by the admin form, read by the
+ * The record is written by the import, the admin form and the MCP, read by the
  * derivation and pasted verbatim into the extraction prompt, so a half-shaped
  * one is a crash in three places rather than a bad hint. The result is the
  * parsed record, not the value: a row with legacy anchor names comes back with
@@ -104,7 +104,7 @@ export const decisionConventionsSchema = z.object({
  * What an administrative body's decision documents state, and how. Extraction
  * reads it to know what the page will look like; the minutes read it to know
  * which facts can be derived and which cannot. Stored on
- * AdministrativeBody.decisionConventions, written by a person in admin or by the
+ * AdministrativeBody.decisionConventions, written by a person in admin or through the MCP, or by the
  * import of fixtures/body-conventions.json.
  */
 export type DecisionConventions = z.output<typeof decisionConventionsSchema>;
