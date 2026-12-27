@@ -29,7 +29,7 @@ import { normalizeText } from '@/lib/utils';
 import { TWO_COLUMN_GRID } from '@/components/ui/surface-card';
 import { CollapsibleMarkdown, NameList } from '@/components/meetings/decisions/shared';
 import { scrollElementToContainerTop } from '@/lib/utils/scrollAnchor';
-import { attentionCount, estimateWork, isLikelyMatch, meetingPageQueues, splitWaitingSubjects } from '@/components/meetings/decisions/candidates';
+import { attentionCount, estimateWork, isLikelyMatch, meetingPageQueues, splitWaitingSubjects, linksToRead } from '@/components/meetings/decisions/candidates';
 import { rowCandidates } from '@/components/meetings/decisions/rowCandidates';
 import { QuestionsCard, type Receipt } from '@/components/meetings/decisions/QuestionsCard';
 import { DecisionsTable, type DecisionsFilter, type TableRow } from '@/components/meetings/decisions/DecisionsTable';
@@ -570,6 +570,10 @@ export function MeetingDecisionsPage({ cityAdmin, isSuperAdmin, bodySettings, mi
 
     // A poll reads the documents of a body only by its recorded rules.
     const readsDecisions = conventionsPanel?.rules != null;
+    // Zero until the poll history loads, or every past link would ask to be read.
+    const toRead = readsDecisions && pollingStatus
+        ? linksToRead(Object.values(decisions), id => (extractedData[id]?.votes.length ?? 0) > 0, pollingStatus.lastPollAt)
+        : 0;
     const rows: TableRow[] = table.rows.map(row => {
         const subject = row.subject;
         const decision = decisions[subject.id];
@@ -695,6 +699,8 @@ export function MeetingDecisionsPage({ cityAdmin, isSuperAdmin, bodySettings, mi
         canPoll: Boolean(city.diavgeiaUid) && pollScope.every(entry => entry.scope !== null),
         pollInFlight: Boolean(pollingStatus?.pendingTaskId),
     });
+    // The page asks only a person who can start the poll now; for anyone else the reading is still on its way.
+    const askedToRead = canEdit && pollState.kind === 'ready' ? toRead : 0;
 
     // ─── Writes ──────────────────────────────────────────────────────────
 
@@ -1592,6 +1598,7 @@ export function MeetingDecisionsPage({ cityAdmin, isSuperAdmin, bodySettings, mi
                                 pollState={pollState}
                                 onPoll={() => { void handlePoll(false); }}
                                 polling={isPolling}
+                                toRead={askedToRead}
                                 onOpenDocument={documentId => openSheet(documentId, null)}
                                 onOpenPicker={candidateId => { setPanel(null); setPickerQuery(''); setPickerCandidateId(candidateId); }}
                                 onDismiss={candidateId => { void handleDismiss(candidateId); }}
@@ -1740,6 +1747,7 @@ export function MeetingDecisionsPage({ cityAdmin, isSuperAdmin, bodySettings, mi
                         canEdit={canEdit}
                         canExport={canExport}
                         readsDecisions={readsDecisions}
+                        toRead={askedToRead}
                         isSuperAdmin={isSuperAdmin}
                         minutesAvailable={authorityHasDocument(city, 'minutes')}
                         authorityType={city.authorityType}

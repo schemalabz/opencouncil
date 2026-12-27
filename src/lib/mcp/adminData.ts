@@ -564,8 +564,9 @@ export async function mcpLinkDecision(identity: McpIdentity, args: LinkDecisionT
         url: `${meetingUrl(cityId, meetingId)}/decisions`,
         next: decision?.read
             ? 'The decision keeps its reading, so its attendance and votes still count. No poll is needed.'
-            : 'The linked document is not read yet. Start pollDecisions with start_task to read its '
-                + 'attendance and votes, which the minutes need.',
+            : 'The linked document is not read yet, and the minutes need its attendance and votes. When '
+                + 'you link more decisions of this meeting, do that first. Then, after the last link, start one '
+                + 'pollDecisions with start_task: it reads every linked decision of the meeting that is not read yet.',
     };
 }
 

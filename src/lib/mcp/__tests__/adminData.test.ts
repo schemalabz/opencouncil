@@ -1542,7 +1542,7 @@ describe('link_decision', () => {
         const result = await mcpLinkDecision(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId: 's1', pdfUrl: 'https://d/2', replace: true });
 
         expect(result.decision).toMatchObject({ read: false });
-        expect(result.next).toMatch(/not read yet[\s\S]*pollDecisions/);
+        expect(result.next).toMatch(/not read yet[\s\S]*after the last link[\s\S]*one pollDecisions/);
     });
 
     it('links a document by its URL, and refuses to overwrite another decision without replace', async () => {

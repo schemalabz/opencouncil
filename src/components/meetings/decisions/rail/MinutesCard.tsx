@@ -32,7 +32,7 @@ function ReadinessLine({ text, hint, quiet }: { text: string; hint?: string; qui
  * its own line, because the clerk cannot fill it in. They therefore count the minutes
  * snapshot, which is what the preview and the DOCX render — never the
  * decisions payload, which answers a different request. */
-export function MinutesCard({ available, onPreview, onExport, previewDisabled, readiness, readsDecisions, isSuperAdmin, missingValues = [], onRederive, isRederiving, showRederive, send }: {
+export function MinutesCard({ available, onPreview, onExport, previewDisabled, readiness, readsDecisions, toRead, isSuperAdmin, missingValues = [], onRederive, isRederiving, showRederive, send }: {
     /** False for an authority that gets no minutes (authorityHasDocument): the card then says so, and offers no document. */
     available: boolean;
     onPreview: () => void;
@@ -45,6 +45,9 @@ export function MinutesCard({ available, onPreview, onExport, previewDisabled, r
     readiness: { subjects: number; undecided: number; unread: number } | null;
     /** A poll reads this body's decisions. Without it, a new poll is no answer to an unread one. */
     readsDecisions: boolean;
+    /** The unread decisions that wait for the reader to ask for their reading
+     * (`linksToRead`), a part of `readiness.unread`. The rest wait for us. */
+    toRead: number;
     /** The gap of an unread decision is ours: only a superadmin is told to act on it. */
     isSuperAdmin: boolean;
     /** The values that the fixed sentences of the document print without
@@ -65,6 +68,8 @@ export function MinutesCard({ available, onPreview, onExport, previewDisabled, r
     const tSentences = useTranslations('admin.MinutesFixedSentences');
 
     const hasSubjects = readiness !== null && readiness.subjects > 0;
+    // The two counts come from two requests, so one can be a moment older.
+    const unreadOurs = Math.max(0, (readiness?.unread ?? 0) - toRead);
 
     const rederive = showRederive && (
         <div>
@@ -94,16 +99,17 @@ export function MinutesCard({ available, onPreview, onExport, previewDisabled, r
                     {readiness.undecided > 0 && (
                         <ReadinessLine text={tPage('rail.minutesUndecided', { n: readiness.undecided })} hint={tPage('rail.minutesUndecidedHint', { n: readiness.undecided })} />
                     )}
-                    {readiness.unread > 0 && !isSuperAdmin && (
-                        <ReadinessLine quiet text={tPage('rail.minutesProcessing', { n: readiness.unread })} hint={tPage('rail.minutesProcessingHint', { n: readiness.unread })} />
+                    {toRead > 0 && <ReadinessLine text={tPage('rail.minutesToRead', { n: toRead })} hint={tPage('rail.minutesToReadHint')} />}
+                    {unreadOurs > 0 && !isSuperAdmin && (
+                        <ReadinessLine quiet text={tPage('rail.minutesProcessing', { n: unreadOurs })} hint={tPage('rail.minutesProcessingHint', { n: unreadOurs })} />
                     )}
-                    {readiness.unread > 0 && isSuperAdmin && (
+                    {unreadOurs > 0 && isSuperAdmin && (
                         <ReadinessLine
-                            text={tPage('rail.minutesUnread', { n: readiness.unread })}
-                            hint={tPage(readsDecisions ? 'rail.minutesUnreadHint' : 'rail.minutesUnreadNoRulesHint', { n: readiness.unread })}
+                            text={tPage('rail.minutesUnread', { n: unreadOurs })}
+                            hint={tPage(readsDecisions ? 'rail.minutesUnreadHint' : 'rail.minutesUnreadNoRulesHint', { n: unreadOurs })}
                         />
                     )}
-                    {readiness.undecided === 0 && readiness.unread === 0 && <ReadinessLine text={tPage('rail.minutesAllDecided')} />}
+                    {readiness.undecided === 0 && unreadOurs === 0 && toRead === 0 && <ReadinessLine text={tPage('rail.minutesAllDecided')} />}
                 </div>
             ) : (
                 <p className="text-xs leading-snug text-muted-foreground">{t('minutes.noSubjects')}</p>

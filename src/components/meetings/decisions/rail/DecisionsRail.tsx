@@ -51,6 +51,7 @@ export function DecisionsRail({
     onAuditModeChange,
     conventions,
     readsDecisions,
+    toRead,
     isSuperAdmin,
     minutesAvailable,
     onPreviewMinutes,
@@ -93,6 +94,8 @@ export function DecisionsRail({
     conventions: ConventionsPanel | null;
     /** A poll reads this body's decisions: it has recorded reading rules. */
     readsDecisions: boolean;
+    /** Decisions that a person linked and no poll read yet: the questions card asks for their reading. */
+    toRead: number;
     /** The minutes card tells a superadmin that a decision was not read, and everyone else that we work on it. */
     isSuperAdmin: boolean;
     /** False for an authority that gets no minutes (authorityHasDocument). */
@@ -146,6 +149,7 @@ export function DecisionsRail({
                     previewDisabled={previewDisabled}
                     readiness={minutes && minutesReadiness(minutes)}
                     readsDecisions={readsDecisions}
+                    toRead={toRead}
                     isSuperAdmin={isSuperAdmin}
                     missingValues={missingMinutesValues}
                     onRederive={onRederive}

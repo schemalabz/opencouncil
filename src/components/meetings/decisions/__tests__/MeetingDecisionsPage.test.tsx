@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { MeetingDecisionsPage } from '../MeetingDecisionsPage';
 import { TranscriptOptionsProvider } from '../../options/OptionsContext';
-import { requestPollDecisions } from '@/lib/actions/decisions';
+import { getPollingHistoryForMeeting, requestPollDecisions } from '@/lib/actions/decisions';
+import type { DecisionConventions } from '@/lib/decisionConventions';
 import { readAdaLookup } from '@/lib/actions/adaLookups';
 import admin from '../../../../../messages/el/admin.json';
 import decisionsTable from '../../../../../messages/el/decisionsTable.json';
@@ -1321,5 +1322,91 @@ describe('MeetingDecisionsPage — matching a candidate from its document sheet'
         await waitFor(() => expect(postsOf('assignCandidate')).toEqual([
             { action: 'assignCandidate', candidateId: 'cand-1', subjectId: 's2' },
         ]));
+    });
+});
+
+describe('MeetingDecisionsPage — decisions that a person linked and no poll read', () => {
+    const rules: DecisionConventions = {
+        version: 1, rollCallLayout: 'present_and_absent', presentListMeaning: 'opening', attendanceChangeAnchors: ['agenda_item'],
+        statesPerDecisionAttendance: true, statesPerVoteAbsence: false, usesSubstitutes: false, namedVoters: 'dissenters_only',
+        mayorStatedSeparately: true, provenance: { source: 'profile', documentsSampled: 8 },
+    };
+    const mockHistory = getPollingHistoryForMeeting as jest.MockedFunction<typeof getPollingHistoryForMeeting>;
+    const linkedByHand = (subjectId: string) => ({
+        ...linkedDecision(subjectId, `64${subjectId}/2026`), extractorVersion: null,
+        createdById: 'u1', createdAt: '2026-07-25T10:00:00.000Z',
+    });
+
+    beforeEach(() => {
+        mockRequestPoll.mockClear();
+        Object.assign(mockMeetingData.meeting, { administrativeBodyId: 'b1', administrativeBody: { id: 'b1', name: 'Δημοτικό Συμβούλιο', name_en: 'Council', type: 'council', tier: 'primary' } });
+        store.decisions = [linkedByHand('s1'), linkedByHand('s2')];
+        store.minutes = { ...withUnread(committeeWithSubstitute(), ['s1', 's2']), missingFixedValues: [] };
+    });
+    afterEach(() => { Object.assign(mockMeetingData.meeting, { administrativeBodyId: null, administrativeBody: null }); });
+
+    /** The minutes carry the same two linked decisions, not read. */
+    function withUnread(data: MinutesData, ids: string[]): MinutesData {
+        return {
+            ...data,
+            subjects: ids.map((subjectId, i) => ({
+                subjectId, agendaItemIndex: i + 1, agendaSectionIndex: null, nonAgendaReason: null, withdrawn: false, name: subjectId,
+                discussedWith: null, discussedElsewhere: null,
+                decision: { decisionNumber: `64${subjectId}/2026`, protocolNumber: null, excerpt: null, references: null, voteResultPhrase: null, unread: true },
+                presidedBy: null, attendance: null, voteResult: null, discussion: { kind: 'none', seconds: 0, start: null }, preDiscussionEntries: [], transcriptEntries: [],
+            })),
+        };
+    }
+
+    const open = async ({ rights = ['records.read', 'records.edit', 'minutes.export'], isSuperAdmin = false }: { rights?: React.ComponentProps<typeof TranscriptOptionsProvider>['rights']; isSuperAdmin?: boolean } = {}) => {
+        render(
+            <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
+                <TranscriptOptionsProvider rights={rights} canCreateHighlights={false}>
+                    <MeetingDecisionsPage cityAdmin={isSuperAdmin} isSuperAdmin={isSuperAdmin} bodySettings={{ diavgeiaUnitIds: [], decisionConventions: rules }} minutesSend={null} />
+                </TranscriptOptionsProvider>
+            </NextIntlClientProvider>,
+        );
+        await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
+        await screen.findAllByText('64s1/2026');
+    };
+    const READ_TWO = { name: 'Ανάγνωση 2 αποφάσεων' };
+
+    it('asks a records keeper for one reading of both, and the click starts the poll', async () => {
+        await open();
+        await userEvent.click(await screen.findByRole('button', READ_TWO));
+        await waitFor(() => expect(mockRequestPoll).toHaveBeenCalledTimes(1));
+        expect(await screen.findByText('2 αποφάσεις περιμένουν ανάγνωση')).toBeInTheDocument();
+        expect(screen.queryByText(/Επεξεργαζόμαστε ακόμη/)).not.toBeInTheDocument();
+    });
+
+    it('asks nothing of a person who cannot start a poll: the readings wait for us', async () => {
+        await open({ rights: ['records.read', 'minutes.export'] });
+        expect(await screen.findByText('Επεξεργαζόμαστε ακόμη 2 αποφάσεις')).toBeInTheDocument();
+        expect(screen.queryByText(/περιμένουν ανάγνωση/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', READ_TWO)).not.toBeInTheDocument();
+    });
+
+    it('asks nothing while a poll runs', async () => {
+        mockPendingTaskId = 't0';
+        await open();
+        expect(await screen.findByText('Επεξεργαζόμαστε ακόμη 2 αποφάσεις')).toBeInTheDocument();
+        expect(screen.queryByText(/περιμένουν ανάγνωση/)).not.toBeInTheDocument();
+    });
+
+    it('asks nothing when the poll history did not load: an old link may be one that a poll tried', async () => {
+        mockHistory.mockRejectedValueOnce(new Error('down'));
+        await open();
+        expect(await screen.findByText('Επεξεργαζόμαστε ακόμη 2 αποφάσεις')).toBeInTheDocument();
+        expect(screen.queryByRole('button', READ_TWO)).not.toBeInTheDocument();
+    });
+
+    it('tells a superadmin which rows were not read, and the card which are ours to read', async () => {
+        const at = (await mockHistory('c', 'm'));
+        mockHistory.mockResolvedValueOnce({ ...at, totalPolls: 1, lastPollAt: '2026-07-26T10:00:00.000Z' });
+        await open({ isSuperAdmin: true });
+        expect(await screen.findAllByText('Δεν διαβάστηκε')).toHaveLength(2);
+        expect(screen.getAllByText(/Η απόφαση συνδέθηκε, αλλά δεν έχει διαβαστεί/)).toHaveLength(2);
+        expect(await screen.findByText('2 αποφάσεις δεν έχουν διαβαστεί')).toBeInTheDocument();
+        expect(screen.queryByRole('button', READ_TWO)).not.toBeInTheDocument();
     });
 });

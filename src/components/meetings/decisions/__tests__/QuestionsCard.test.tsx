@@ -28,6 +28,7 @@ const props: QuestionsCardProps = {
     pollState: { kind: 'ready' as const },
     onPoll: jest.fn(),
     polling: false,
+    toRead: 0,
     onOpenDocument: jest.fn(),
     onOpenPicker: jest.fn(),
     onDismiss: jest.fn(),
@@ -58,6 +59,27 @@ describe('QuestionsCard', () => {
         expect(screen.queryByText(/Όλα εντάξει/)).not.toBeInTheDocument();
         expect(screen.getByText(/Τελευταίος έλεγχος/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Έλεγχος τώρα/ })).toBeInTheDocument();
+    });
+
+    describe('decisions that a person linked and nobody read', () => {
+        it('asks for one reading of all of them, on the button that polls', async () => {
+            const onPoll = jest.fn();
+            renderCard({ toRead: 3, onPoll });
+            expect(screen.getByText(/Συνδέθηκαν 3 αποφάσεις που δεν έχουν διαβαστεί ακόμη/)).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Έλεγχος τώρα/ })).not.toBeInTheDocument();
+            await userEvent.click(screen.getByRole('button', { name: 'Ανάγνωση 3 αποφάσεων' }));
+            expect(onPoll).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+            ['while a poll runs', { pollState: { kind: 'running' as const } }],
+            ['when no poll can run', { pollState: { kind: 'blocked' as const } }],
+            ['to a reader, who may not start one', { canEdit: false }],
+        ])('asks nothing %s', (_when, over) => {
+            renderCard({ toRead: 3, ...over });
+            expect(screen.queryByText(/δεν έχουν διαβαστεί/)).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: /Ανάγνωση/ })).not.toBeInTheDocument();
+        });
     });
 
     it('draws no rule above the footer when the footer is the whole card', () => {

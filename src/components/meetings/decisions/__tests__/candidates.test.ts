@@ -1,4 +1,4 @@
-import { routeCandidates, LIKELY_MATCH_THRESHOLD, isLikelyMatch, splitWaitingSubjects, attentionCount, estimateWork, meetingDocumentQueues, meetingPageQueues } from '../candidates';
+import { routeCandidates, LIKELY_MATCH_THRESHOLD, isLikelyMatch, splitWaitingSubjects, attentionCount, estimateWork, meetingDocumentQueues, meetingPageQueues, linksToRead } from '../candidates';
 
 const candidate = (id: string, o: Partial<{ subjectId: string | null; conflict: { subjectId: string } | null }> = {}) =>
     ({ id, subjectId: null, conflict: null, ...o });
@@ -201,5 +201,26 @@ describe('meetingPageQueues', () => {
         expect([...q.proposalBySubject.entries()].map(([s, c]) => [s, c.id])).toEqual([['item', 'c-item'], ['out', 'c-out']]);
         expect(q.unplaced.map(c => c.id)).toEqual(['c-gone', 'c-pre']);
         expect(q.conflicts).toEqual([]);
+    });
+});
+
+describe('linksToRead', () => {
+    const lastPollAt = '2026-12-20T12:00:00.000Z';
+    const before = '2026-12-20T11:59:00.000Z';
+    const after = '2026-12-20T12:01:00.000Z';
+    const link = (over: Partial<Parameters<typeof linksToRead>[0][number]> = {}) =>
+        ({ subjectId: 's1', createdAt: after, createdById: 'u1', extractorVersion: null, ...over });
+    const count = (decision: ReturnType<typeof link>, poll: string | null = lastPollAt, votes = false) => linksToRead([decision], () => votes, poll);
+
+    test('counts what a person linked after the last poll, also during it, and everything when no poll ran', () => {
+        expect(count(link())).toBe(1);
+        expect(count(link({ createdAt: before }), null)).toBe(1);
+    });
+
+    test('leaves out what a poll already tried, what a poll linked, and what is read', () => {
+        expect(count(link({ createdAt: before }))).toBe(0);
+        expect(count(link({ createdById: null }))).toBe(0);
+        expect(count(link({ extractorVersion: '4' }))).toBe(0);
+        expect(count(link(), lastPollAt, true)).toBe(0);
     });
 });

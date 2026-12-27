@@ -437,6 +437,8 @@
     },
     "poll": {
       "action": "Check now",
+      "toRead": "{n, plural, one {# linked decision is not read yet.} other {# linked decisions are not read yet.}} When you finish linking, ask for the reading, to fill in the text and the votes.",
+      "readAction": "{n, plural, one {Read # decision} other {Read # decisions}}",
       "running": "We are checking Diavgeia for decisions on this meeting. It usually takes one to two minutes. The page will update itself, you can carry on.",
       "alreadyRunning": "A Diavgeia search is already running for this meeting.",
       "noDecisions": "This meeting takes no decisions, so it has none on Diavgeia."
@@ -537,6 +539,8 @@
       "minutesUnreadNoRulesHint": "{n, plural, one {Its text and its votes will be missing from the minutes.} other {Their text and their votes will be missing from the minutes.}} No reading rules are recorded for the body.",
       "minutesProcessing": "{n, plural, one {We are still processing # decision} other {We are still processing # decisions}}",
       "minutesProcessingHint": "{n, plural, one {Its text and its votes are not in the minutes yet. You do not need to do anything.} other {Their text and their votes are not in the minutes yet. You do not need to do anything.}}",
+      "minutesToRead": "{n, plural, one {# decision waits to be read} other {# decisions wait to be read}}",
+      "minutesToReadHint": "Ask for the reading above the table, to add the text and the votes to the minutes.",
       "minutesProvenance": "Drafted from the transcript and the decisions on this page.",
       "regionMinutes": "OpenCouncil does not draft the minutes of a region yet.",
       "conventionsTitle": "Reading rules",

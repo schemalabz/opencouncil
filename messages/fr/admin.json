@@ -437,6 +437,8 @@
     },
     "poll": {
       "action": "Vérifier maintenant",
+      "toRead": "{n, plural, one {# décision liée n’est pas encore lue.} other {# décisions liées ne sont pas encore lues.}} Une fois les liens terminés, demandez la lecture, pour compléter le texte et les votes.",
+      "readAction": "{n, plural, one {Lire # décision} other {Lire # décisions}}",
       "running": "Nous vérifions Diavgeia pour les décisions de cette séance. Cela prend généralement une à deux minutes. La page se mettra à jour toute seule, vous pouvez continuer.",
       "alreadyRunning": "Une recherche Diavgeia est déjà en cours pour cette séance.",
       "noDecisions": "Cette séance ne prend pas de décisions : elle n'en a aucune sur Diavgeia."
@@ -537,6 +539,8 @@
       "minutesUnreadNoRulesHint": "{n, plural, one {Son texte et ses votes manqueront au procès-verbal.} other {Leur texte et leurs votes manqueront au procès-verbal.}} Aucune règle de lecture n’est enregistrée pour cet organe.",
       "minutesProcessing": "{n, plural, one {Nous traitons encore # décision} other {Nous traitons encore # décisions}}",
       "minutesProcessingHint": "{n, plural, one {Son texte et ses votes ne sont pas encore au procès-verbal. Vous n’avez rien à faire.} other {Leur texte et leurs votes ne sont pas encore au procès-verbal. Vous n’avez rien à faire.}}",
+      "minutesToRead": "{n, plural, one {# décision attend sa lecture} other {# décisions attendent leur lecture}}",
+      "minutesToReadHint": "Demandez la lecture au-dessus du tableau, pour ajouter le texte et les votes au procès-verbal.",
       "minutesProvenance": "Rédigé à partir de la transcription et des décisions de cette page.",
       "regionMinutes": "OpenCouncil ne rédige pas encore le procès-verbal d'une région.",
       "conventionsTitle": "Règles de lecture",

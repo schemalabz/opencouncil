@@ -15,6 +15,7 @@ function renderCard(overrides: Partial<React.ComponentProps<typeof MinutesCard>>
             previewDisabled={false}
             readiness={{ subjects: 12, undecided: 3, unread: 0 }}
             readsDecisions
+            toRead={0}
             isSuperAdmin
             onRederive={jest.fn()}
             isRederiving={false}
@@ -86,6 +87,18 @@ describe('MinutesCard', () => {
         expect(screen.getByText('rail.minutesProcessing{"n":1}')).not.toHaveClass('text-amber-700');
         expect(screen.getByText('rail.minutesProcessingHint{"n":1}')).toBeInTheDocument();
         expect(screen.queryByText(/rail\.minutesUnread/)).not.toBeInTheDocument();
+        expect(screen.queryByText('rail.minutesAllDecided')).not.toBeInTheDocument();
+    });
+
+    it('tells the links that wait for a click from the readings that wait for us', () => {
+        renderCard({ isSuperAdmin: false, toRead: 2, readiness: { subjects: 12, undecided: 0, unread: 3 } });
+        expect(screen.getByText('rail.minutesToRead{"n":2}')).toHaveClass('text-amber-700');
+        expect(screen.getByText('rail.minutesProcessing{"n":1}')).toBeInTheDocument();
+    });
+
+    it('never says that there is nothing to do while links wait for a click', () => {
+        renderCard({ isSuperAdmin: false, toRead: 2, readiness: { subjects: 12, undecided: 0, unread: 2 } });
+        expect(screen.queryByText(/rail\.minutesProcessing/)).not.toBeInTheDocument();
         expect(screen.queryByText('rail.minutesAllDecided')).not.toBeInTheDocument();
     });
 
