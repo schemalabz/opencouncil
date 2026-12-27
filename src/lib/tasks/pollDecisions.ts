@@ -755,10 +755,12 @@ const BATCH_WINDOW_MS = 2 * 60 * 1000;
  *
  * NOTE: Tasks that fail during startTask() (backend API errors) are set to
  * 'failed' directly without a callback, so handleTaskUpdate and this hook are
- * never invoked for them. Partial dispatch failures self-heal (surviving tasks
- * trigger this hook and find failed siblings via the time-window query). A
- * complete dispatch failure produces only a batch started alert — no completed
- * alert fires, since the started alert already shows the dispatch errors.
+ * never invoked for them. A task with an accepted cancel is the exception: it
+ * ends as cancelled, and startTask() runs this hook. Partial dispatch failures
+ * self-heal (surviving tasks trigger this hook and find failed siblings via the
+ * time-window query). A complete dispatch failure produces only a batch started
+ * alert — no completed alert fires, since the started alert already shows the
+ * dispatch errors.
  */
 export async function checkBatchCompletionAndAlert(
     _taskId: string,

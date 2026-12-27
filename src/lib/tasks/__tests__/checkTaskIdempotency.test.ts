@@ -587,7 +587,10 @@ describe('handleTaskUpdate — duplicate terminal callbacks', () => {
     );
 
     expect(mockUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: 'task-1', status: { notIn: ['succeeded', 'cancelled'] }, responseBody: null },
+      where: {
+        id: 'task-1', status: { notIn: ['succeeded', 'cancelled'] }, responseBody: null,
+        AND: { OR: [{ stage: null }, { stage: { not: 'cancelling' } }] },
+      },
     }));
     expect(mockProcessResult).toHaveBeenCalledTimes(1);
     expect(sendTaskAdminAlert).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed' }));
@@ -619,7 +622,7 @@ describe('handleTaskUpdate — duplicate terminal callbacks', () => {
     );
 
     expect(mockUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: 'task-1', status: { notIn: ['succeeded', 'failed', 'cancelled'] }, responseBody: null },
+      where: { id: 'task-1', status: { notIn: ['succeeded', 'failed', 'cancelled'] }, responseBody: null, OR: [{ stage: null }, { stage: { not: 'cancelling' } }] },
     }));
     expect(sendTaskAdminAlert).not.toHaveBeenCalled();
     expect(mockTerminalHook).not.toHaveBeenCalled();

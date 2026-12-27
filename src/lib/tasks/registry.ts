@@ -22,9 +22,10 @@ export const taskHandlers: Record<string, TaskResultHandler> = {
 };
 
 // Hooks called after a task reaches a terminal state (succeeded, failed or cancelled).
-// Runs after handleTaskUpdate has settled the DB status, so the hook always
-// sees the correct final state. Used by task types that need post-terminal
-// coordination (e.g., batch completion detection for pollDecisions).
+// Runs once the DB status is settled, so the hook always sees the correct final
+// state: from handleTaskUpdate, or from startTask when the start call of a
+// cancelled task failed. Used by task types that need post-terminal coordination
+// (e.g., batch completion detection for pollDecisions).
 export type TaskTerminalHook = (taskId: string, taskCreatedAt: Date) => Promise<void>;
 
 export const taskTerminalHooks: Partial<Record<string, TaskTerminalHook>> = {

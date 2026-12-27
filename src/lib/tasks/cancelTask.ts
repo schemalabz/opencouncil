@@ -7,12 +7,15 @@ import { handleTaskUpdate } from './tasks';
 import { taskScope } from './types';
 
 /**
- * - 'cancelling': the task server took the request. A running task stops at its
- *   next checkpoint, and the server then posts the `cancelled` callback.
- * - 'cancelled': the task ended as cancelled. Either it was so before the
- *   request, or the task server does not know the task, so no callback comes
- *   and the task ended here.
- * - 'notRunning': the task ended in another way, or its result arrived, before the request.
+ * - 'cancelling': the task server took the request, and the app stored it. A
+ *   running task stops at its next checkpoint, and the server then posts the
+ *   `cancelled` callback. If the task finishes or fails first, its result or its
+ *   error is dropped and the task ends as cancelled.
+ * - 'cancelled': the task ended as cancelled. Its callback came before the app
+ *   stored the cancel, or the task server does not know the task, so no callback
+ *   comes and the task ended here.
+ * - 'notRunning': the task ended in another way, or its result arrived, before
+ *   the app stored the cancel.
  * - 'starting': the task server does not know the task yet.
  * - 'unavailable': the task server did not answer as expected. It can still have
  *   taken the request.
@@ -46,6 +49,12 @@ async function requestCancel(taskId: string): Promise<'accepted' | 'unknown' | '
     return 'unavailable';
 }
 
+/** What to tell the caller about a task that no longer runs. */
+async function endedOutcome(taskId: string): Promise<'cancelled' | 'notRunning'> {
+    const after = await prisma.taskStatus.findUnique({ where: { id: taskId }, select: { status: true } });
+    return after?.status === 'cancelled' ? 'cancelled' : 'notRunning';
+}
+
 /** Stop a running task. It asks for the same right as the delete of the task. */
 export async function cancelTask(taskId: string): Promise<CancelTaskOutcome> {
     const task = await prisma.taskStatus.findUnique({
@@ -63,14 +72,13 @@ export async function cancelTask(taskId: string): Promise<CancelTaskOutcome> {
         if (Date.now() - task.createdAt.getTime() < START_GRACE_MS) return 'starting';
         // The callback that will never come: the same path also runs the terminal hooks.
         await handleTaskUpdate(taskId, { status: 'cancelled', stage: 'cancelled', progressPercent: 100, version: undefined }, async () => {});
-        const after = await prisma.taskStatus.findUnique({ where: { id: taskId }, select: { status: true } });
-        return after?.status === 'cancelled' ? 'cancelled' : 'notRunning';
+        return endedOutcome(taskId);
     }
 
     // The callback can arrive first; it must not be overwritten.
-    await prisma.taskStatus.updateMany({
+    const { count } = await prisma.taskStatus.updateMany({
         where: { id: taskId, ...TASK_RUNNING_WHERE },
         data: { stage: CANCELLING_STAGE },
     });
-    return 'cancelling';
+    return count > 0 ? 'cancelling' : endedOutcome(taskId);
 }

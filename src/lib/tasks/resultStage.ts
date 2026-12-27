@@ -15,8 +15,17 @@ export const RESULT_PERSISTING_STAGE = 'persisting results';
  */
 export const CLAIM_REPLAY_AFTER_MS = 15 * 60_000;
 
-/** The stage of a task that a person asked to cancel, until the task server confirms. */
+/**
+ * The stage of a task that a person asked to cancel, until the task ends. From
+ * the moment it is stored, the cancel wins: a success callback, an error
+ * callback and a failed start call all end the task as cancelled.
+ */
 export const CANCELLING_STAGE = 'cancelling';
+
+/** No cancel is stored. SQL: null <> 'x' is not true, so the null is named. */
+export const NOT_CANCELLING_WHERE = {
+    OR: [{ stage: null }, { stage: { not: CANCELLING_STAGE } }],
+} satisfies Prisma.TaskStatusWhereInput;
 
 type TaskProgress = { status: string; responseBody: string | null; updatedAt: Date };
 
