@@ -1,7 +1,7 @@
 import { ArrowRight, Clock, FileText, Users } from 'lucide-react';
 import { DEFAULT_TIMEZONE, formatDate } from '@/lib/formatters/time';
 import { getLocalizedName } from '@/lib/formatters/name';
-import { embedLocalePrefix } from '@/lib/utils/embedParams';
+import { embedLink, embedLocalePrefix } from '@/lib/utils/embedParams';
 import { pickSummarySubjects } from '@/lib/utils/subjects';
 import type { MeetingSummary } from '@/lib/db/types';
 import { EmbedSummarySubjectCard } from '@/components/embed/EmbedSummarySubjectCard';
@@ -45,6 +45,7 @@ function formatDurationText(seconds: number, t: EmbedSummaryTranslations): strin
 export function EmbedMeetingSummary({ summary, maxSubjects, locale, baseUrl, cityTimezone, translations: t }: EmbedMeetingSummaryProps) {
     const { meeting, durationSeconds, speakerCount, subjectStartSeconds } = summary;
     const meetingUrl = `${baseUrl}${embedLocalePrefix(locale)}/${meeting.cityId}/${meeting.id}`;
+    const attribution = { surface: 'summary', cityId: meeting.cityId } as const;
     const subjects = pickSummarySubjects(meeting.subjects, maxSubjects);
 
     const meetingName = meetingDisplayName(meeting, locale, cityTimezone ?? DEFAULT_TIMEZONE);
@@ -70,7 +71,7 @@ export function EmbedMeetingSummary({ summary, maxSubjects, locale, baseUrl, cit
                             key={subject.id}
                             subject={subject}
                             startSeconds={subjectStartSeconds[subject.id] ?? null}
-                            href={`${meetingUrl}/subjects/${subject.id}`}
+                            href={embedLink(`${meetingUrl}/subjects/${subject.id}`, attribution)}
                             locale={locale}
                         />
                     ))}
@@ -98,7 +99,7 @@ export function EmbedMeetingSummary({ summary, maxSubjects, locale, baseUrl, cit
                         </span>
                     )}
                 </div>
-                <a href={meetingUrl} target="_blank" rel="noopener noreferrer" className="embed-summary-link">
+                <a href={embedLink(meetingUrl, attribution)} target="_blank" rel="noopener noreferrer" className="embed-summary-link">
                     {t.fullMeeting}
                     <ArrowRight size={14} />
                 </a>

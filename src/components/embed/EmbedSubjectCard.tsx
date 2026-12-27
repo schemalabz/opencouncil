@@ -6,7 +6,7 @@ import { SubjectCardContent } from '@/components/subject/SubjectCardContent';
 import { SubjectCardFooter } from '@/components/subject/SubjectCardFooter';
 import type { SubjectCardStats } from '@/lib/subjectCardStats';
 import type { PersonWithRelations } from '@/lib/db/people';
-import { embedLocalePrefix } from '@/lib/utils/embedParams';
+import { embedLink, embedLocalePrefix } from '@/lib/utils/embedParams';
 import { localizeText } from '@/lib/serbian';
 import { useTranslations } from 'next-intl';
 import { meetingLabel } from '@/lib/meetingName';
@@ -34,7 +34,7 @@ interface EmbedSubjectCardProps {
  */
 export function EmbedSubjectCard({ subject, meeting, locationText, speakers, stats, locale, baseUrl, cityTimezone }: EmbedSubjectCardProps) {
     const t = useTranslations('Subject');
-    const subjectUrl = `${baseUrl}${embedLocalePrefix(locale)}/${meeting.cityId}/${meeting.id}/subjects/${subject.id}`;
+    const subjectUrl = embedLink(`${baseUrl}${embedLocalePrefix(locale)}/${meeting.cityId}/${meeting.id}/subjects/${subject.id}`, { surface: 'subjects', cityId: meeting.cityId });
 
     return (
         <a href={subjectUrl} target="_blank" rel="noopener noreferrer" className="block hover:no-underline">

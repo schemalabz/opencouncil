@@ -28,4 +28,9 @@ describe('EmbedSubjectCard', () => {
         renderCard({ ...subject, description: null } as unknown as HotCardSubject);
         expect(screen.queryByText('aiGenerated')).toBeNull();
     });
+
+    it('tags its link, so a click counts as widget traffic', () => {
+        renderCard(subject);
+        expect(screen.getByRole('link')).toHaveAttribute('href', 'https://example.test/athens/m1/subjects/s1?utm_source=widget&utm_medium=embed&utm_campaign=subjects&utm_content=athens');
+    });
 });

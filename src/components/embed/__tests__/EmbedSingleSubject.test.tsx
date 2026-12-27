@@ -15,7 +15,7 @@ describe('one public subject in a third-party iframe', () => {
         expect(screen.getByText('Πράσινο και δέντρα.')).toBeInTheDocument();
         expect(screen.getByText('AI-generated summary')).toBeInTheDocument();
         const link = screen.getByRole('link', { name: 'Read the discussion' });
-        expect(link).toHaveAttribute('href', 'https://example.test/en/city/old_2020/subjects/historic');
+        expect(link).toHaveAttribute('href', 'https://example.test/en/city/old_2020/subjects/historic?utm_source=widget&utm_medium=embed&utm_campaign=subject&utm_content=city');
         expect(link).toHaveAttribute('target', '_blank');
         expect(link).toHaveAttribute('rel', 'noopener noreferrer');
         expect(screen.getAllByRole('link')).toHaveLength(1);

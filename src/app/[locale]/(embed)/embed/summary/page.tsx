@@ -76,7 +76,7 @@ export default async function EmbedSummaryPage(props: EmbedSummaryPageProps) {
                 </div>
             )}
 
-            <EmbedFooter baseUrl={baseUrl} cityId={cityId} />
+            <EmbedFooter surface="summary" baseUrl={baseUrl} linkTo="city" cityId={cityId} />
         </div>
     );
 }

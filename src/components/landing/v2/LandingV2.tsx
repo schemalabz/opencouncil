@@ -47,6 +47,7 @@ import {
 } from '@/lib/landing/landingCore';
 import { markInfoHintSeen, readInfoHintSeen, readSavedView, writeSavedView } from '@/lib/landing/savedView';
 import { calculateGeometryBounds, isInSupportedMunicipality } from '@/lib/geo';
+import { keepUtmParams } from '@/lib/utils/utmParams';
 import { useRouter } from '@/i18n/routing';
 import { hasExplainPage } from '@/lib/explain/availability';
 import type { Realm } from '@prisma/client';
@@ -287,7 +288,8 @@ export function LandingV2({ realm, defaultView, initial }: LandingV2Props) {
         if (filters.dateFrom) p.set('from', filters.dateFrom);
         if (filters.dateTo) p.set('to', filters.dateTo);
         const qs = p.toString();
-        window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+        const href = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+        window.history.replaceState(null, '', keepUtmParams(href, window.location.search));
     }, [view, infoOpen, selectedId, cats, query, range, filters, committedSearch]);
 
     // All derived subject views (see useFilteredSubjects).

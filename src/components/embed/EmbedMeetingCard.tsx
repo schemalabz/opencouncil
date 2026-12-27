@@ -9,6 +9,7 @@ import { SiYoutube } from 'react-icons/si';
 import { CouncilMeetingWithSubjectPreview } from '@/lib/db/meetings';
 import { meetingDisplayName } from '@/lib/meetingName';
 import { hasPublicRecording, takesPlace } from '@/lib/meetingLifecycleRules';
+import { embedLink } from '@/lib/utils/embedParams';
 
 interface EmbedMeetingCardProps {
     /**
@@ -34,7 +35,7 @@ export interface EmbedTranslations {
 }
 
 export function EmbedMeetingCard({ meeting, locale, showSubjects, baseUrl, cityTimezone, translations: t, isUpcoming }: EmbedMeetingCardProps) {
-    const meetingUrl = `${baseUrl}/${meeting.cityId}/${meeting.id}`;
+    const meetingUrl = embedLink(`${baseUrl}/${meeting.cityId}/${meeting.id}`, { surface: 'meetings', cityId: meeting.cityId });
     const sortedSubjects = sortSubjectsByImportance(meeting.subjects, 'importance');
     const topSubjects = sortedSubjects.slice(0, 3);
     const remainingCount = Math.max(0, meeting.subjects.length - 3);
