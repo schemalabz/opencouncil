@@ -121,7 +121,11 @@ async function handleUpdateRequest(
             throw new Error(`Unsupported task type: ${taskStatus.type}`);
         }
 
-        await handleTaskUpdate(taskStatusId, update, handler, { force: wasForced(taskStatus.requestBody) });
+        const outcome = await handleTaskUpdate(taskStatusId, update, handler, { force: wasForced(taskStatus.requestBody) });
+        if (outcome === 'refusedCancelled') {
+            // The task server deletes its saved copy of the result on a 2xx, and does not retry a 4xx.
+            return NextResponse.json({ error: 'The task was cancelled: its result is not stored' }, { status: 409 });
+        }
 
         return NextResponse.json({ message: 'Task status updated successfully' });
     } catch (error) {

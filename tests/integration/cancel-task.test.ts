@@ -221,6 +221,46 @@ describe('a success for a task that a person cancelled', () => {
         });
     });
 
+    it.each([['with a result', withResult], ['without a result', withoutResult]])('answers 409 %s when the task was already cancelled, and stores nothing', async (_label, success) => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            const task = await makeTask({ type: 'pollDecisions', status: 'cancelled' });
+            expect((await post(task.id, success)).status).toBe(409);
+            expect(await stored(task.id)).toEqual(task);
+            await expectDropped(task.id);
+            expect(mockTerminalHook).not.toHaveBeenCalled();
+            expect(warn).toHaveBeenCalledTimes(1);
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('was already cancelled'));
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    it('answers 200 to a success that repeats while its result is written, and after it', async () => {
+        const task = await makeTask();
+        let repeated: Response | undefined;
+        mockHandler.mockImplementationOnce(async () => { repeated = await post(task.id, withResult); });
+        expect((await post(task.id, withResult)).status).toBe(200);
+        expect(repeated?.status).toBe(200);
+        const succeeded = await stored(task.id);
+        expect(succeeded).toMatchObject({ status: 'succeeded' });
+
+        expect((await post(task.id, withResult)).status).toBe(200);
+        expect((await post(task.id, withoutResult)).status).toBe(200);
+        expect(mockHandler).toHaveBeenCalledTimes(1);
+        expect(await stored(task.id)).toEqual(succeeded);
+    });
+
+    it.each([
+        ['cancelled', cancelled],
+        ['error', { ...progress, status: 'error', error: 'boom' }],
+        ['processing', progress],
+    ])('answers 200 to a %s callback that changes nothing', async (_label, update) => {
+        const task = await makeTask({ status: 'cancelled' });
+        expect((await post(task.id, update)).status).toBe(200);
+        expect(await stored(task.id)).toEqual(task);
+    });
+
     it('still succeeds when the result arrives first and the cancel after it', async () => {
         const task = await makeTask();
         // The task server accepts the cancel while the handler writes the result.

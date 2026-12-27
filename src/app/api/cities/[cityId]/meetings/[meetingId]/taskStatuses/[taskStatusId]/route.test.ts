@@ -91,7 +91,7 @@ beforeEach(() => {
     jest.spyOn(console, 'warn').mockImplementation(() => { });
     tableWith(TASK);
     mockDeleteMany.mockResolvedValue({ count: 1 } as never);
-    mockHandleTaskUpdate.mockResolvedValue(undefined as never);
+    mockHandleTaskUpdate.mockResolvedValue('accepted');
     mockIsUserAuthorizedToEdit.mockResolvedValue(false as never);
     mockHasRight.mockResolvedValue(false as never);
 });

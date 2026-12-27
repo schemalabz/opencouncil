@@ -301,6 +301,7 @@ To add a new cron-triggered task:
 -   The cancel also wins over an error callback and over a failed start call that come after the app stored `cancelling`. The task ends as `cancelled`, the error text goes to the log and not to the row, no failure alert of the task goes out, and the terminal hook runs once. A failed start call still throws its error to the caller. Without a stored cancel, both end the task as `failed`, and a failed task still accepts a later success.
 -   When the task server does not know the task (for example after a restart), no callback comes, and the app ends the task itself. A task younger than a minute is left alone, because the row exists before the task server knows it.
 -   A cancelled task stays cancelled: a result that arrives later is not written, and a start call that fails later does not turn it into a failed task.
+-   A success callback, with or without a result, for a task that was already cancelled answers 409. The task server then keeps the saved result, and a forced replay reports the refusal. This includes a repeat of the success callback that ended the task as cancelled. Every other callback that changes nothing answers 200.
 -   The stage `cancelling` goes when the task ends, however it ends. Every write that ends a running task without a result carries `TASK_RUNNING_WHERE` (`src/lib/tasks/resultStage.ts`).
 
 ## 5. Task Handler Registry Pattern

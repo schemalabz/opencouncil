@@ -300,12 +300,28 @@ async function endAsFailed(
 }
 
 /**
- * A success callback that claimed nothing: a cancel was stored before it, so
- * the task ends as cancelled and the result is dropped, or it is a duplicate.
+ * - 'accepted': the task server has nothing more to do. The callback was
+ *   applied, or it is one that the app ignores, such as a duplicate.
+ * - 'refusedCancelled': a success for a task that was already cancelled. Its
+ *   result is not stored, so the task server must not count it as delivered.
  */
-async function settleUnclaimedSuccess(task: Pick<TaskStatus, 'id' | 'type' | 'createdAt'>, version: number | undefined): Promise<void> {
-    if (await endAcceptedCancel(task, version, 'its result is dropped')) return;
+export type TaskUpdateOutcome = 'accepted' | 'refusedCancelled';
+
+/**
+ * A success callback that claimed nothing: a cancel was stored before it, so
+ * the task ends as cancelled and the result is dropped; the task was already
+ * cancelled, so the callback is refused; or it is a duplicate.
+ */
+async function settleUnclaimedSuccess(task: Pick<TaskStatus, 'id' | 'type' | 'createdAt'>, version: number | undefined): Promise<TaskUpdateOutcome> {
+    if (await endAcceptedCancel(task, version, 'its result is dropped')) return 'accepted';
+    // The caller read its row before the claim: the task can have been cancelled since.
+    const current = await prisma.taskStatus.findUnique({ where: { id: task.id }, select: { status: true } });
+    if (current?.status === 'cancelled') {
+        console.warn(`Refusing success callback for task ${task.id}: it was already cancelled, and its result is not stored`);
+        return 'refusedCancelled';
+    }
     console.warn(`Ignoring duplicate success callback for task ${task.id}`);
+    return 'accepted';
 }
 
 /** Call it after the write that ended the task, so that the hook sees the final status. */
@@ -319,7 +335,7 @@ async function runTerminalHook(task: Pick<TaskStatus, 'id' | 'type' | 'createdAt
     }
 }
 
-export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>, processResult: (taskId: string, result: T, options?: { force?: boolean }) => Promise<void>, options?: { force?: boolean }) => {
+export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>, processResult: (taskId: string, result: T, options?: { force?: boolean }) => Promise<void>, options?: { force?: boolean }): Promise<TaskUpdateOutcome> => {
     // Get task details for Discord admin alerts
     const task = await prisma.taskStatus.findUnique({
         where: { id: taskId },
@@ -328,7 +344,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
 
     if (!task) {
         console.error(`Task ${taskId} not found`);
-        return;
+        return 'accepted';
     }
 
     // Check if generic Discord alerts should be sent for this task type
@@ -381,8 +397,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
                 data: { status: 'succeeded', failureReason: null, version: update.version, ...(task.type === 'transcribe' && { responseBody: null }) }
             });
             if (claimed.count === 0) {
-                await settleUnclaimedSuccess(task, update.version);
-                return;
+                return settleUnclaimedSuccess(task, update.version);
             }
             console.log(`No result for task ${taskId}`);
 
@@ -404,8 +419,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
                 }
             });
             if (claimed.count === 0) {
-                await settleUnclaimedSuccess(task, update.version);
-                return;
+                return settleUnclaimedSuccess(task, update.version);
             }
 
             let written = false;
@@ -464,14 +478,14 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
             version: update.version,
             ...(mediaFailure && { responseBody: encodeMediaFailureResponse(mediaFailure) }),
         });
-        if (end === 'cancelled') return;
+        if (end === 'cancelled') return 'accepted';
         if (end === 'notRunning') {
             console.warn(
                 task.responseBody != null
                     ? `Ignoring error callback for task ${taskId}: its result already arrived`
                     : `Ignoring error callback for task ${taskId}, which is already ${task.status}`,
             );
-            return;
+            return 'accepted';
         }
 
         // Send Discord admin alert for task failure
@@ -483,7 +497,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
         // already arrived wins.
         if (!await endAsCancelled(taskId, update.version)) {
             console.warn(`Ignoring cancelled callback for task ${taskId}: it ended, or its result arrived`);
-            return;
+            return 'accepted';
         }
     } else if (update.status === 'processing') {
         // Use updateMany with WHERE clause to atomically prevent overwriting
@@ -500,6 +514,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
     }
 
     if (update.status !== 'processing') await runTerminalHook(task);
+    return 'accepted';
 }
 
 // Helper function to determine which task types should trigger cache revalidation
