@@ -51,7 +51,7 @@ export async function previewDocumentSend(cityId: string, meetingId: string, kin
     return {
         recipientEmails: recipientsFor(input.setting),
         readiness: evaluateManualReadiness(target.kind, input),
-        unreadDecisions: target.kind === 'minutes' ? unreadCountOf(input) : 0,
+        unreadDecisions: target.kind === 'minutes' ? unreadCountOf(facts) : 0,
     };
 }
 

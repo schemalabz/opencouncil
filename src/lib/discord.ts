@@ -877,14 +877,19 @@ export async function sendPollDecisionsBatchCompletedAlert(data: {
     });
 }
 
+/** Discord limits the size of a message. The title keeps the full count. */
+const HELD_MINUTES_ALERT_LISTED = 20;
+
 /**
  * Minutes past their threshold with a linked decision that we did not read (see
  * sendDueDocuments). One alert for each daily run, until the meetings are read:
- * the back office gets nothing in the meantime, and is not told why.
+ * the back office gets nothing in the meantime, and is not told why. The oldest
+ * meetings come first.
  */
 export async function sendMinutesHeldForReadingAlert(meetings: Array<{ cityId: string; meetingId: string; unread: number }>): Promise<void> {
-    const lines = await Promise.all(meetings.map(async m =>
+    const lines = await Promise.all(meetings.slice(0, HELD_MINUTES_ALERT_LISTED).map(async m =>
         `[${m.cityId}/${m.meetingId}](${await meetingUrl(m, '/decisions')}) — ${m.unread} not read`));
+    if (meetings.length > lines.length) lines.push(`…and ${meetings.length - lines.length} more`);
     await sendAdminAlert({
         title: `⏳ Minutes held: ${meetings.length} meeting(s) wait for us to read a decision`,
         description: 'The minutes are overdue. The decisions are linked, but we did not read them. Poll the meeting again. The municipality is not told.',

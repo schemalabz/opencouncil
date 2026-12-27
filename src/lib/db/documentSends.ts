@@ -6,6 +6,7 @@ import { DocumentKind, Prisma } from '@prisma/client';
 import prisma from './prisma';
 import { lockKey } from './advisoryLock';
 import { TAKES_PLACE_WHERE } from '@/lib/meetingLifecycleRules';
+import { DECISION_ELIGIBLE_SUBJECT_WHERE } from './decisionEligibility';
 import { CLAIM_REPLAY_AFTER_MS, RESULT_PERSISTING_STAGE } from '@/lib/tasks/resultStage';
 import { staleBefore } from '@/lib/documents/settings';
 import type { DocumentSendSettingInput } from '@/lib/zod-schemas/administrativeBody';
@@ -183,6 +184,17 @@ export async function getReadinessFacts(cityId: string, meetingId: string): Prom
 /** The cron looks this far back. The review hook covers a meeting reviewed later than this. */
 export const DOCUMENT_SEND_WINDOW_DAYS = 120;
 
+/** The meetings a document can still go out for: held, reviewed, a first part, of a body with the document switched on, and with no send of it pending or sent. */
+function unsentMeetingsWhere(kind: DocumentKind) {
+    return {
+        ...TAKES_PLACE_WHERE,
+        continuationOfId: null,
+        administrativeBody: { documentSendSettings: { some: { kind, enabled: true } } },
+        taskStatuses: { some: { type: 'humanReview', status: 'succeeded' } },
+        documentSends: { none: { kind, ...DOCUMENT_SLOT_TAKEN_WHERE } },
+    } satisfies Prisma.CouncilMeetingWhereInput;
+}
+
 /** How many candidates one query reads. The cron reads the next page until its batch is full. */
 export const CANDIDATE_PAGE_SIZE = 200;
 
@@ -203,12 +215,8 @@ export async function findDocumentSendCandidates(
 ): Promise<ReadinessFacts[]> {
     return prisma.councilMeeting.findMany({
         where: {
-            ...TAKES_PLACE_WHERE,
-            continuationOfId: null,
+            ...unsentMeetingsWhere(kind),
             dateTime: { gte: new Date(now.getTime() - DOCUMENT_SEND_WINDOW_DAYS * 24 * 60 * 60 * 1000), lte: now },
-            administrativeBody: { documentSendSettings: { some: { kind, enabled: true } } },
-            taskStatuses: { some: { type: 'humanReview', status: 'succeeded' } },
-            documentSends: { none: { kind, ...DOCUMENT_SLOT_TAKEN_WHERE } },
             ...(after && {
                 OR: [
                     { dateTime: { gt: after.dateTime } },
@@ -220,6 +228,24 @@ export async function findDocumentSendCandidates(
         select: readinessMeetingSelect,
         orderBy: [{ dateTime: 'asc' }, { cityId: 'asc' }, { id: 'asc' }],
         take: CANDIDATE_PAGE_SIZE,
+    });
+}
+
+/**
+ * Every meeting with unsent minutes and a linked decision that has no votes,
+ * oldest first. The readiness rule then says which of them wait for our
+ * reading. No window and no page: that wait has no end date, so a meeting that
+ * this left out would wait with nobody told.
+ */
+export async function findMeetingsWithVotelessDecisions(now: Date = new Date()): Promise<ReadinessFacts[]> {
+    return prisma.councilMeeting.findMany({
+        where: {
+            ...unsentMeetingsWhere('minutes'),
+            dateTime: { lte: now },
+            subjects: { some: { ...DECISION_ELIGIBLE_SUBJECT_WHERE, decision: { isNot: null }, votes: { none: {} } } },
+        },
+        select: readinessMeetingSelect,
+        orderBy: [{ dateTime: 'asc' }, { cityId: 'asc' }, { id: 'asc' }],
     });
 }
 

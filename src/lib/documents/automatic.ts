@@ -7,11 +7,13 @@ import {
     CANDIDATE_PAGE_SIZE,
     failStaleDocumentSends,
     findDocumentSendCandidates,
+    findMeetingsWithVotelessDecisions,
     getReadinessFacts,
 } from '@/lib/db/documentSends';
 import type { CandidateCursor } from '@/lib/db/types';
 import { errorMessage } from '@/lib/utils/errors';
 import { sendMinutesHeldForReadingAlert } from '@/lib/discord';
+import { reportFailure } from '@/lib/reportFailure';
 import { AUTOMATIC_DOCUMENTS, evaluateReadiness, isOverdueForReading, isSendable, readinessInputFor, unreadCountOf, type Readiness } from './readiness';
 import { recipientsFor } from './settings';
 import { attemptsExhausted, skipsAutomaticSend } from './status';
@@ -52,7 +54,7 @@ export interface SendDueDocumentsSummary {
     sent: Array<{ cityId: string; meetingId: string; document: DocumentKind; complete: boolean }>;
     failed: Array<{ cityId: string; meetingId: string; document: DocumentKind; error: string }>;
     waiting: number;
-    /** The waiting candidates past the threshold that wait only for us to read a decision. The team gets one alert for all of them. */
+    /** Every meeting whose minutes are past the threshold and wait for us to read a decision, also the ones this run did not reach. The team gets one alert for all of them. */
     heldForReading: Array<{ cityId: string; meetingId: string; unread: number }>;
     /** Candidates the setting does not cover (held before the switch-on, a later part, not held). */
     notCovered: number;
@@ -71,11 +73,24 @@ export interface SendDueDocumentsSummary {
  */
 export async function sendDueDocuments(options: { now?: Date; limit?: number } = {}): Promise<SendDueDocumentsSummary> {
     const summary = await sendDueBatch(options);
-    if (summary.heldForReading.length > 0) {
-        await sendMinutesHeldForReadingAlert(summary.heldForReading)
-            .catch((error: unknown) => console.error('Failed to send the alert about unread decisions:', error));
+    try {
+        summary.heldForReading = await minutesHeldForReading(options.now ?? new Date());
+        if (summary.heldForReading.length > 0) await sendMinutesHeldForReadingAlert(summary.heldForReading);
+    } catch (error) {
+        // The sends are done: a failure here must not read as a failed run
+        reportFailure('Held minutes', 'Failed to report the minutes that wait for our reading', error, { document: 'minutes' });
     }
     return summary;
+}
+
+/** Apart from the batch, which stops when it is full and looks back only DOCUMENT_SEND_WINDOW_DAYS. */
+async function minutesHeldForReading(now: Date): Promise<SendDueDocumentsSummary['heldForReading']> {
+    return (await findMeetingsWithVotelessDecisions(now)).flatMap(facts => {
+        const input = readinessInputFor(facts, 'minutes', now);
+        return isOverdueForReading(input, evaluateReadiness('minutes', input))
+            ? [{ cityId: facts.cityId, meetingId: facts.id, unread: unreadCountOf(facts) }]
+            : [];
+    });
 }
 
 async function sendDueBatch({ now = new Date(), limit = CRON_SEND_BATCH }: { now?: Date; limit?: number }): Promise<SendDueDocumentsSummary> {
@@ -94,17 +109,13 @@ async function sendDueBatch({ now = new Date(), limit = CRON_SEND_BATCH }: { now
                 }
                 summary.evaluated++;
                 // The page's facts only filter; the sender reads the meeting again before it claims
-                const input = readinessInputFor(facts, document, now);
-                const readiness = evaluateReadiness(document, input);
+                const readiness = evaluateReadiness(document, readinessInputFor(facts, document, now));
                 if (readiness.state === 'none') {
                     summary.notCovered++;
                     continue;
                 }
                 if (!isSendable(readiness)) {
                     summary.waiting++;
-                    if (isOverdueForReading(input, readiness)) {
-                        summary.heldForReading.push({ cityId: facts.cityId, meetingId: facts.id, unread: unreadCountOf(input) });
-                    }
                     continue;
                 }
                 const result = await sendDocument(facts.cityId, facts.id, document, { by: 'automatic' })

@@ -322,7 +322,6 @@ describe('a linked decision that we did not read', () => {
     it('lets a superadmin send by hand, and names only the subjects with no decision', () => {
         expect(evaluateManualReadiness('minutes', input({ subjects: owed }))).toEqual({ state: 'complete' });
         expect(evaluateManualReadiness('minutes', input({ subjects: owedAndMissing }))).toEqual({ state: 'incomplete', missingSubjectIds: ['s3'] });
-        expect(unreadCountOf(input({ subjects: owedAndMissing }))).toBe(1);
     });
 
     it('is overdue from the threshold on', () => {
@@ -379,6 +378,7 @@ describe('readinessInputFor', () => {
             subjects: [
                 { id: 'read', decision: { id: 'd1', extractorVersion: '4' }, votes: [] },
                 { id: 'unread', decision: { id: 'd2', extractorVersion: null }, votes: [] },
+                { id: 'old-with-votes', decision: { id: 'd3', extractorVersion: null }, votes: [{ id: 'v1' }] },
                 { id: 'unlinked', decision: null, votes: [] },
             ],
         }), 'minutes', daysAfter(3)).subjects;
@@ -387,6 +387,13 @@ describe('readinessInputFor', () => {
         expect(ids(inputOf(conventions), 'unread', true)).toEqual(['unread']);
         expect(ids(inputOf(conventions), 'decided', false)).toEqual(['unlinked']);
         expect(ids(inputOf(null), 'unread', true)).toEqual([]);
+        // The minutes lack it with or without conventions: the warning of a send by hand counts it
+        expect(unreadCountOf({ subjects: [
+            { id: 'read', decision: { id: 'd1', extractorVersion: '4' }, votes: [] },
+            { id: 'unread', decision: { id: 'd2', extractorVersion: null }, votes: [] },
+            { id: 'old-with-votes', decision: { id: 'd3', extractorVersion: null }, votes: [{ id: 'v1' }] },
+            { id: 'unlinked', decision: null, votes: [] },
+        ] })).toBe(1);
     });
 
     it('reads the review from a humanReview row, and lets the review dialog assume it', () => {

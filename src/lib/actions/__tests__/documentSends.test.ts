@@ -92,6 +92,12 @@ describe('previewDocumentSend', () => {
         expect(mockFacts).toHaveBeenCalledWith('c1', 'm1');
     });
 
+    it('counts the decisions that we did not read for the minutes, and not for the transcript', async () => {
+        mockFacts.mockResolvedValue(facts({ subjects: [{ id: 's1', decision: { id: 'd1', extractorVersion: null }, votes: [] }] }));
+        expect(await previewDocumentSend('c1', 'm1', 'minutes')).toMatchObject({ readiness: { state: 'complete' }, unreadDecisions: 1 });
+        expect(await previewDocumentSend('c1', 'm1', 'transcript')).toMatchObject({ unreadDecisions: 0 });
+    });
+
     it('previews the refusal of a meeting that waits for its summarize', async () => {
         mockFacts.mockResolvedValue(facts({ taskStatuses: [reviewTask] }));
         expect(await previewDocumentSend('c1', 'm1', 'minutes')).toEqual({ recipientEmails: ['to@x.org'], readiness: { state: 'wait', reason: 'summarize', dueAt: null }, unreadDecisions: 0 });

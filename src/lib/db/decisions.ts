@@ -12,7 +12,7 @@ import { AttendanceStatus, DataSource, Decision, Prisma, VoteType } from '@prism
 /** Subjects eligible for decisions: agenda + out-of-agenda, excluding withdrawn.
  *  Shared between decision count queries and the polling pipeline. */
 export { DECISION_ELIGIBLE_SUBJECT_WHERE } from './decisionEligibility';
-import { DECISION_ELIGIBLE_SUBJECT_WHERE } from './decisionEligibility';
+import { DECISION_ELIGIBLE_SUBJECT_WHERE, owedReadingWhere } from './decisionEligibility';
 
 /**
  * Who linked a decision by hand, as the decisions page names them. Only the
@@ -39,6 +39,11 @@ export async function getDecisionsForMeeting(cityId: string, meetingId: string):
         },
         include: decisionSourceInclude,
     });
+}
+
+/** The linked decisions of a meeting that a poll should have read, and did not (`owedReadingWhere`). */
+export async function countDecisionsOwedReading(cityId: string, meetingId: string): Promise<number> {
+    return prisma.subject.count({ where: owedReadingWhere(cityId, meetingId) });
 }
 
 export interface UpsertDecisionData {

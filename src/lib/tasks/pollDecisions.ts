@@ -15,9 +15,9 @@ import { TAKES_PLACE_WHERE, takesPlace } from "@/lib/meetingLifecycleRules";
 
 import { sortSubjectsByDiscussionOrder } from "@/lib/minutes/builders";
 
-import { AWAITING_DECISIONS_MEETING_WHERE, decisionPollCandidateWhere, owedReadingWhere } from "@/lib/db/decisionEligibility";
+import { AWAITING_DECISIONS_MEETING_WHERE, decisionPollCandidateWhere } from "@/lib/db/decisionEligibility";
 import { isCustomer } from "@/lib/cityStatus";
-import { upsertDecision, deleteDecision, DECISION_ELIGIBLE_SUBJECT_WHERE } from "@/lib/db/decisions";
+import { countDecisionsOwedReading, upsertDecision, deleteDecision, DECISION_ELIGIBLE_SUBJECT_WHERE } from "@/lib/db/decisions";
 import { hasRight, withRight } from "@/lib/auth";
 import { claimClientWorkAt, claimSharedBudget } from "@/lib/rate-limit/publicWork";
 import { RATE_LIMIT_KEY_PREFIX } from "@/lib/rate-limit/limiter";
@@ -1346,7 +1346,7 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
         // Same query the decisions page uses, so the alert and the UI agree on
         // what needs triage after this run.
         const unresolved = await getUnresolvedCandidatesForMeeting(task.cityId, task.councilMeetingId);
-        const unread = await prisma.subject.count({ where: owedReadingWhere(task.cityId, task.councilMeetingId) });
+        const unread = await countDecisionsOwedReading(task.cityId, task.councilMeetingId);
         const reads = result.decisions ?? [];
         await prisma.taskStatus.update({
             where: { id: taskId },

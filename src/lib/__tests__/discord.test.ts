@@ -144,6 +144,13 @@ describe('decisions that we did not read', () => {
         expect(postedLinks()).toEqual(['https://opencouncil.fr/rennes/cm-1/decisions']);
     });
 
+    it('lists the first 20 meetings, and counts the rest', async () => {
+        await sendMinutesHeldForReadingAlert(Array.from({ length: 23 }, (_, i) => ({ cityId: 'rennes', meetingId: `cm-${i}`, unread: 1 })));
+        expect(postedEmbed().title).toContain('23 meeting(s)');
+        expect(postedLinks()).toHaveLength(20);
+        expect(JSON.stringify(postedEmbed().fields)).toContain('…and 3 more');
+    });
+
     it('names each meeting whose minutes wait for us, in one message', async () => {
         await sendMinutesHeldForReadingAlert([{ cityId: 'rennes', meetingId: 'cm-1', unread: 1 }, { cityId: 'rennes', meetingId: 'cm-2', unread: 3 }]);
         expect(postedEmbed().title).toContain('2 meeting(s)');

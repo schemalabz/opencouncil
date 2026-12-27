@@ -249,9 +249,13 @@ export function evaluateManualReadiness(document: DocumentKind, input: Readiness
     return readiness;
 }
 
-/** How many linked decisions of the meeting we did not read yet. */
-export function unreadCountOf(input: Pick<ReadinessInput, 'subjects'>): number {
-    return input.subjects.filter(subject => subject.unread).length;
+/**
+ * How many linked decisions of the meeting nobody read: what its minutes lack
+ * now. It also counts the decisions of a body with no conventions record, which
+ * hold no send (`ReadinessInput.subjects`) and are missing all the same.
+ */
+export function unreadCountOf(facts: Pick<ReadinessFacts, 'subjects'>): number {
+    return facts.subjects.filter(({ decision, votes }) => decision !== null && isUnreadDecision(decision, votes.length > 0)).length;
 }
 
 /**

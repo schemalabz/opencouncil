@@ -8,7 +8,7 @@ jest.mock('@/lib/tasks/generateHighlight', () => ({
 import prisma from '@/lib/db/prisma'
 import { findDecisionPollCandidates, getPollingHistoryForMeeting } from '@/lib/tasks/pollDecisions'
 import { getPollingStats } from '@/lib/tasks/pollingStats'
-import { owedReadingWhere } from '@/lib/db/decisionEligibility'
+import { countDecisionsOwedReading } from '@/lib/db/decisions'
 import { getPollableMeetingDateRange } from '@/lib/tasks/pollDecisionsBackoff'
 import { resetDatabase } from '../helpers/test-db'
 import { createAdministrativeBody, createCity, createMeeting, createSubject, createTaskStatus } from '../helpers/factories'
@@ -116,9 +116,17 @@ describe('findDecisionPollCandidates', () => {
         expect(ids).toEqual(['undecided', 'unread'])
 
         // What the poll's alert counts: the same decisions, meeting by meeting
-        const owed = (meetingId: string) => prisma.subject.count({ where: owedReadingWhere('c1', meetingId) })
+        const owed = (meetingId: string) => countDecisionsOwedReading('c1', meetingId)
         expect(await Promise.all(['unread', 'read', 'old-version', 'unread-withdrawn', 'unread-no-conventions', 'undecided'].map(owed)))
             .toEqual([1, 0, 0, 0, 0, 0])
+
+        // A meeting id is unique only inside its city: the same id of another city adds nothing
+        await createCity({ id: 'c2', diavgeiaUid: 'DIAV-2', status: 'supported' })
+        const otherBody = await createAdministrativeBody('c2', { type: 'council', decisionConventions: { version: 1 } })
+        await createMeeting('c2', { id: 'read', administrativeBodyId: otherBody.id })
+        const other = await createSubject('read', 'c2', { agendaItemIndex: 1 })
+        await prisma.decision.create({ data: { subjectId: other.id, pdfUrl: 'https://example.com/3.pdf' } })
+        expect(await owed('read')).toBe(0)
     })
 
     test('keeps a meeting whose name is null', async () => {
