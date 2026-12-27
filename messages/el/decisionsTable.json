@@ -15,9 +15,11 @@
     "majority": "Κατά πλειοψηφία",
     "rejected": "Απορρίφθηκε",
     "none": "—",
+    "unread": "—",
     "noVote": "—"
   },
   "noVoteHint": "Το έγγραφο δεν αναφέρει ψηφοφορία",
+  "unreadHint": "Δεν έχουμε ακόμη το αποτέλεσμα",
   "fromDiscussion": "Από τη συζήτηση",
   "openDocument": "Άνοιγμα απόφασης (PDF)",
   "export": "Λήψη DOCX",

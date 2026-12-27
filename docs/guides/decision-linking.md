@@ -85,7 +85,7 @@ On both paths, an ΑΔΑ reaches an item only through a candidate.
 | Change | What happens next |
 |---|---|
 | A new link by the poll | The same poll reads the document, and the meeting is derived again. |
-| A new link by a person or an assistant | The document is not read yet. The next poll of the meeting reads it, and the meeting is derived again. |
+| A new link by a person or an assistant | The document is not read yet. The page counts such links, and its poll button asks for one reading of all of them. A person who links several thus starts one poll. Without it, the next poll of the meeting reads them. The meeting is then derived again. |
 | A PDF from outside Diavgeia, on the page | The page starts a poll at once. |
 | A link through the MCP tools | The answer says whether the document is read, and it asks for a poll when it is not. |
 | An unlink | The reading goes with the link. The meeting is derived again without it. |

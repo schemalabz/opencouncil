@@ -16,7 +16,7 @@ import path from 'path'
 import prisma from '@/lib/db/prisma'
 import { sendDocument, type DocumentPayload } from '@/lib/documents/send'
 import { documentsAfterReview, sendDueDocuments, sendReadyDocuments, waitsForPoll } from '@/lib/documents/automatic'
-import { CANDIDATE_PAGE_SIZE, claimDocumentSend, failStaleDocumentSends, replaceDocumentSendSettings, settleDocumentSend } from '@/lib/db/documentSends'
+import { CANDIDATE_PAGE_SIZE, claimDocumentSend, DOCUMENT_SEND_WINDOW_DAYS, failStaleDocumentSends, replaceDocumentSendSettings, settleDocumentSend } from '@/lib/db/documentSends'
 import { MAX_AUTOMATIC_ATTEMPTS, MINUTES_THRESHOLD_DAYS, STALE_PENDING_MINUTES } from '@/lib/documents/settings'
 import type { DocumentSendSettingInput } from '@/lib/zod-schemas/administrativeBody'
 import { sendDocumentSentAdminAlert } from '@/lib/discord'
@@ -374,6 +374,34 @@ describe('document sends', () => {
             expect(rows[1].missingSubjects).toEqual([{ subjectId: subject.id }])
             // The payload builder saw why the minutes went out
             expect(mockPayload).toHaveBeenCalledWith(expect.objectContaining({ id: meetingId }), expect.objectContaining({ state: 'incomplete' }))
+        })
+
+        test('holds the minutes for a decision we did not read, past the threshold too, and sends them once it is read', async () => {
+            await prisma.administrativeBody.update({
+                where: { id: bodyId },
+                data: { decisionConventions: {
+                    version: 1, rollCallLayout: 'present_and_absent', presentListMeaning: 'opening', attendanceChangeAnchors: ['agenda_item'],
+                    statesPerDecisionAttendance: true, statesPerVoteAbsence: false, usesSubstitutes: false, namedVoters: 'dissenters_only',
+                    mayorStatedSeparately: true, provenance: { source: 'profile', documentsSampled: 8 },
+                } },
+            })
+            const subject = await createSubject(meetingId, cityId, { name: 'Θέμα 1', agendaItemIndex: 1 })
+            await prisma.decision.create({ data: { subjectId: subject.id, pdfUrl: 'https://example.com/1.pdf' } })
+
+            // Before the threshold: every subject is linked, and nothing goes out
+            expect(await sendDueDocuments({ now: daysAfter(MINUTES_THRESHOLD_DAYS - 1) })).toMatchObject({ sent: [], waiting: 1 })
+            // After it: still nothing for the back office, and the run names the meeting for the team
+            expect(await sendDueDocuments({ now: daysAfter(MINUTES_THRESHOLD_DAYS + 1) }))
+                .toMatchObject({ sent: [], waiting: 1, heldForReading: [{ cityId, meetingId, unread: 1 }] })
+            expect(await sends()).toEqual([])
+
+            // Long after the window of the sends: the meeting still waits, so the team still hears of it
+            expect(await sendDueDocuments({ now: daysAfter(DOCUMENT_SEND_WINDOW_DAYS + 30) }))
+                .toMatchObject({ evaluated: 0, heldForReading: [{ cityId, meetingId, unread: 1 }] })
+
+            await prisma.decision.update({ where: { subjectId: subject.id }, data: { extractorVersion: '4', extraction: {} } })
+            expect(await sendDueDocuments({ now: daysAfter(MINUTES_THRESHOLD_DAYS + 2) }))
+                .toMatchObject({ sent: [{ cityId, meetingId, document: 'minutes', complete: true }], heldForReading: [] })
         })
 
         test('releases only the pending claims older than the stale limit, never a sent row', async () => {

@@ -25,6 +25,9 @@ export interface DiavgeiaFooterProps {
     /** A manual check this page asked for is on its way to the task service.
      * Every run costs an extraction, so the button must not take a second click. */
     polling: boolean;
+    /** Decisions that a person linked and no poll read yet (`linksToRead`). The
+     * button then asks for that reading: it is the same poll, and it reads them all. */
+    toRead: number;
     /** False when the footer is the whole card: a rule above nothing reads as
      * the top edge of an empty box. */
     dividerAbove: boolean;
@@ -55,9 +58,11 @@ export function DiavgeiaFooter({
     pollState,
     onPoll,
     polling,
+    toRead,
     dividerAbove,
 }: DiavgeiaFooterProps) {
     const t = useTranslations('admin.decisionsPage');
+    const asksToRead = toRead > 0 && pollState.kind === 'ready' && onPoll !== null;
 
     return (
         <div
@@ -68,6 +73,7 @@ export function DiavgeiaFooter({
                 dividerAbove && 'border-t border-border/60',
             )}
         >
+            {asksToRead && <p className="w-full text-sm text-foreground">{t('poll.toRead', { n: toRead })}</p>}
             {/* Full width on a phone, so the button wraps under the sentence
                 instead of squeezing it into a column of single words. */}
             <p className="w-full min-w-0 sm:w-auto sm:flex-1">
@@ -84,10 +90,9 @@ export function DiavgeiaFooter({
             ) : pollState.kind === 'noDecisions' ? (
                 <span className="w-full">{t('poll.noDecisions')}</span>
             ) : pollState.kind === 'blocked' || !onPoll ? null : (
-                <Button variant="outline" size="sm" className="shrink-0" disabled={polling} onClick={onPoll}>
-                    {polling
-                        ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{t('poll.action')}</>
-                        : t('poll.action')}
+                <Button variant={asksToRead ? 'default' : 'outline'} size="sm" className="shrink-0" disabled={polling} onClick={onPoll}>
+                    {polling && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                    {asksToRead ? t('poll.readAction', { n: toRead }) : t('poll.action')}
                 </Button>
             )}
         </div>

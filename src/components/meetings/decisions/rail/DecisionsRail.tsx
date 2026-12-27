@@ -50,6 +50,9 @@ export function DecisionsRail({
     auditMode,
     onAuditModeChange,
     conventions,
+    readsDecisions,
+    toRead,
+    isSuperAdmin,
     minutesAvailable,
     onPreviewMinutes,
     onExportDocx,
@@ -89,6 +92,12 @@ export function DecisionsRail({
      * Null when the meeting names no administrative body: there is then no body
      * to describe and no form to send anyone to. */
     conventions: ConventionsPanel | null;
+    /** A poll reads this body's decisions: it has recorded reading rules. */
+    readsDecisions: boolean;
+    /** Decisions that a person linked and no poll read yet: the questions card asks for their reading. */
+    toRead: number;
+    /** The minutes card tells a superadmin that a decision was not read, and everyone else that we work on it. */
+    isSuperAdmin: boolean;
     /** False for an authority that gets no minutes (authorityHasDocument). */
     minutesAvailable: boolean;
     /** The cards name the authority and its head: a municipality or a region. */
@@ -139,6 +148,9 @@ export function DecisionsRail({
                     onExport={onExportDocx}
                     previewDisabled={previewDisabled}
                     readiness={minutes && minutesReadiness(minutes)}
+                    readsDecisions={readsDecisions}
+                    toRead={toRead}
+                    isSuperAdmin={isSuperAdmin}
                     missingValues={missingMinutesValues}
                     onRederive={onRederive}
                     isRederiving={isRederiving}

@@ -52,6 +52,13 @@ describe('SendDocumentButton', () => {
         expect(within(dialog).getByRole('button', { name: 'Send' })).toBeEnabled();
     });
 
+    it('warns that the minutes lack a decision we did not read, and still offers the send', async () => {
+        mockPreview.mockResolvedValue({ recipientEmails: ['clerk@example.org'], readiness: { state: 'complete' }, unreadDecisions: 1 });
+        const dialog = await openDialog();
+        expect(await within(dialog).findByText('1 decision was not read. Its text and its votes are missing from the minutes.')).toBeInTheDocument();
+        expect(within(dialog).getByRole('button', { name: 'Send' })).toBeEnabled();
+    });
+
     it('says why the minutes cannot go out, and does not offer the send', async () => {
         mockPreview.mockResolvedValue({ recipientEmails: ['clerk@example.org'], readiness: { state: 'wait', reason: 'summarize', dueAt: null } });
         const dialog = await openDialog();

@@ -84,6 +84,8 @@ export interface QuestionsCardProps {
     onPoll: () => void;
     /** A check this page already asked for is on its way. */
     polling: boolean;
+    /** Decisions that a person linked and no poll read yet. */
+    toRead: number;
     onOpenDocument: (candidateId: string) => void;
     onOpenPicker: (candidateId: string) => void;
     onDismiss: (candidateId: string) => void;
@@ -128,6 +130,7 @@ export function QuestionsCard({
     pollState,
     onPoll,
     polling,
+    toRead,
     onOpenDocument,
     onOpenPicker,
     onDismiss,
@@ -341,6 +344,7 @@ export function QuestionsCard({
                 pollState={pollState}
                 onPoll={canEdit ? onPoll : null}
                 polling={polling}
+                toRead={toRead}
                 dividerAbove={!noQuestions || receipts.length > 0}
             />
         </section>

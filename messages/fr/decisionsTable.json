@@ -15,9 +15,11 @@
     "majority": "À la majorité",
     "rejected": "Rejetée",
     "none": "—",
+    "unread": "—",
     "noVote": "—"
   },
   "noVoteHint": "Le document ne mentionne aucun vote",
+  "unreadHint": "Nous n’avons pas encore le résultat",
   "fromDiscussion": "D'après la discussion",
   "openDocument": "Ouvrir la décision (PDF)",
   "export": "Télécharger le DOCX",

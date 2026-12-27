@@ -51,6 +51,7 @@ describe('two polls of one meeting', () => {
     async function poll(pages: ExtractedDecisionData[]) {
         const task = await createTaskStatus(meetingId, cityId, { type: 'pollDecisions', version: 4 })
         await handlePollDecisionsResult(task.id, makePollDecisionsResult({ extractions: { decisions: pages, warnings: [] } }))
+        return prisma.taskStatus.findUniqueOrThrow({ where: { id: task.id } })
     }
     const statusOf = async (personId: string, item: number) =>
         (await prisma.subjectAttendance.findFirst({ where: { subjectId: s[item - 1].id, personId, source: 'decision' } }))?.status
@@ -86,6 +87,13 @@ describe('two polls of one meeting', () => {
         await prisma.meetingAttendance.updateMany({ where: { cityId, councilMeetingId: meetingId, personId: b.id, source: 'decision' }, data: { status: 'ABSENT' } })
         await prisma.attendanceEvent.deleteMany({ where: { cityId, councilMeetingId: meetingId, source: 'decision' } })
         expect(await explainMeeting(cityId, meetingId)).toEqual(before)
+    })
+
+    test('the poll stores how many linked decisions are still not read, for the alert', async () => {
+        await prisma.administrativeBody.updateMany({ where: { cityId }, data: { decisionConventions: { version: 1 } } })
+        const unreadAfter = async (pages: ExtractedDecisionData[]) => JSON.parse((await poll(pages)).responseBody!)._processedCounts.unread
+        expect(await unreadAfter([page(1)])).toBe(2)
+        expect(await unreadAfter([page(2), page(3)])).toBe(0)
     })
 
     test('a manual roll-call row still outranks the pages', async () => {

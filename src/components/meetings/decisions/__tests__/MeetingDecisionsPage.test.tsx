@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { MeetingDecisionsPage } from '../MeetingDecisionsPage';
 import { TranscriptOptionsProvider } from '../../options/OptionsContext';
-import { requestPollDecisions } from '@/lib/actions/decisions';
+import { getPollingHistoryForMeeting, requestPollDecisions } from '@/lib/actions/decisions';
+import type { DecisionConventions } from '@/lib/decisionConventions';
 import { readAdaLookup } from '@/lib/actions/adaLookups';
 import admin from '../../../../../messages/el/admin.json';
 import decisionsTable from '../../../../../messages/el/decisionsTable.json';
@@ -69,6 +70,7 @@ const linkedDecision = (subjectId: string, number: string) => ({
     pdfUrl: `https://diavgeia.gov.gr/doc/ΑΔΑ-${subjectId}`,
     excerpt: null,
     references: null,
+    extractorVersion: '4' as string | null,
     candidateBacked: true,
     createdBy: null,
 });
@@ -206,11 +208,11 @@ beforeEach(() => {
 afterAll(() => { global.fetch = originalFetch; });
 
 /** A records keeper's page, or a superadmin's with `cityAdmin`: the superadmin may also send the documents. */
-const renderPage = async (cityAdmin = false) => {
+const renderPage = async (cityAdmin = false, minutesSend: DocumentState | null = null) => {
     render(
         <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
             <TranscriptOptionsProvider rights={['records.read', 'records.edit', 'minutes.export']} canCreateHighlights={false}>
-                <MeetingDecisionsPage cityAdmin={cityAdmin} canSendDocuments={cityAdmin} bodySettings={null} minutesSend={null} />
+                <MeetingDecisionsPage cityAdmin={cityAdmin} isSuperAdmin={cityAdmin} bodySettings={null} minutesSend={minutesSend} />
             </TranscriptOptionsProvider>
         </NextIntlClientProvider>,
     );
@@ -244,7 +246,7 @@ describe('MeetingDecisionsPage — a viewer', () => {
         render(
             <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
                 <TranscriptOptionsProvider rights={['records.read']} canCreateHighlights={false}>
-                    <MeetingDecisionsPage cityAdmin={false} canSendDocuments={false} bodySettings={null} minutesSend={null} />
+                    <MeetingDecisionsPage cityAdmin={false} isSuperAdmin={false} bodySettings={null} minutesSend={null} />
                 </TranscriptOptionsProvider>
             </NextIntlClientProvider>,
         );
@@ -426,6 +428,23 @@ describe('MeetingDecisionsPage — the vote behind the Αποτέλεσμα word
 
         expect(await screen.findByTitle('Το έγγραφο δεν αναφέρει ψηφοφορία')).toBeInTheDocument();
         expect(screen.queryByText(/υπέρ/)).not.toBeInTheDocument();
+    });
+
+    it('never says that a document nobody read records no vote', async () => {
+        store.decisions = [{ ...linkedDecision('s1', '640/2026'), extractorVersion: null }];
+        await renderPage(true);
+
+        // No reading rules on this body: the row says why, and asks for nothing.
+        expect(await screen.findByText('Δεν διαβάστηκε')).toHaveAttribute('title', expect.stringContaining('κανόνες ανάγνωσης'));
+        expect(screen.queryByTitle('Το έγγραφο δεν αναφέρει ψηφοφορία')).not.toBeInTheDocument();
+    });
+
+    it('tells a clerk only that there is no result yet', async () => {
+        store.decisions = [{ ...linkedDecision('s1', '640/2026'), extractorVersion: null }];
+        await renderPage();
+
+        expect(await screen.findByTitle('Δεν έχουμε ακόμη το αποτέλεσμα')).toBeInTheDocument();
+        expect(screen.queryByText('Δεν διαβάστηκε')).not.toBeInTheDocument();
     });
 });
 
@@ -969,7 +988,7 @@ describe('MeetingDecisionsPage — the minutes send line follows the server', ()
             render(
                 <NextIntlClientProvider locale="el" messages={{ admin, Subject: el.Subject }}>
                     <TranscriptOptionsProvider rights={['records.read', 'records.edit', 'minutes.export']} canCreateHighlights={false}>
-                        <MeetingDecisionsPage cityAdmin={false} canSendDocuments={false} bodySettings={null} minutesSend={waiting} />
+                        <MeetingDecisionsPage cityAdmin={false} isSuperAdmin={false} bodySettings={null} minutesSend={waiting} />
                     </TranscriptOptionsProvider>
                 </NextIntlClientProvider>,
             );
@@ -990,7 +1009,7 @@ describe('MeetingDecisionsPage — the minutes send line follows the server', ()
             render(
                 <NextIntlClientProvider locale="el" messages={{ admin, Subject: el.Subject }}>
                     <TranscriptOptionsProvider rights={['records.read', 'records.edit', 'minutes.export']} canCreateHighlights={false}>
-                        <MeetingDecisionsPage cityAdmin canSendDocuments bodySettings={null} minutesSend={{ ...waiting, state: 'pending', waitReason: null, dueAt: null }} />
+                        <MeetingDecisionsPage cityAdmin isSuperAdmin bodySettings={null} minutesSend={{ ...waiting, state: 'pending', waitReason: null, dueAt: null }} />
                     </TranscriptOptionsProvider>
                 </NextIntlClientProvider>,
             );
@@ -1007,13 +1026,137 @@ describe('MeetingDecisionsPage — the minutes send line follows the server', ()
         render(
             <NextIntlClientProvider locale="el" messages={{ admin, Subject: el.Subject }}>
                 <TranscriptOptionsProvider rights={['records.read', 'records.edit', 'minutes.export']} canCreateHighlights={false}>
-                    <MeetingDecisionsPage cityAdmin canSendDocuments={false} bodySettings={null} minutesSend={sent} />
+                    <MeetingDecisionsPage cityAdmin isSuperAdmin={false} bodySettings={null} minutesSend={sent} />
                 </TranscriptOptionsProvider>
             </NextIntlClientProvider>,
         );
         await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
         expect(screen.getByText(/στάλθηκαν/)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Αποστολή στη γραμματεία' })).not.toBeInTheDocument();
+    });
+
+    describe('after a write to a decision or its reading', () => {
+        const page = admin.decisionsPage;
+        const waitsForReading: DocumentState = { ...waiting, waitReason: 'reading', dueAt: null };
+        const DECISIONS_LINE = /όταν κάθε θέμα έχει απόφαση/;
+        const READING_LINE = page.rail.minutesSend.waitReading;
+
+        beforeEach(() => { jest.spyOn(window, 'confirm').mockReturnValue(true); });
+        afterEach(() => { jest.restoreAllMocks(); window.localStorage.clear(); });
+
+        const readDecision = () => {
+            store.decisions = [linkedDecision('s1', '640/2026')];
+            store.extractedData = [{ subjectId: 's1', attendance: [], votes: [{ personId: 'p1', personName: 'Α. Παπαδόπουλος', voteType: 'FOR' }] }];
+        };
+        /** The server's answer: the minutes wait for a reading once `action` reached the route. */
+        const waitForReadingAfter = (action: string) => {
+            mockGetDocumentState.mockImplementation(async () => (postsOf(action).length > 0 ? waitsForReading : waiting));
+        };
+        const resetAllReadings = async () =>
+            userEvent.click(await screen.findByRole('button', { name: page.resetExtractions }));
+
+        it('says that the minutes wait for a reading once the readings of the meeting are reset', async () => {
+            readDecision();
+            waitForReadingAfter('clearExtractedData');
+            await renderPage(true, waiting);
+            expect(screen.getByText(DECISIONS_LINE)).toBeInTheDocument();
+
+            await resetAllReadings();
+
+            expect(await screen.findByText(READING_LINE)).toBeInTheDocument();
+            expect(screen.queryByText(DECISIONS_LINE)).not.toBeInTheDocument();
+            expect(mockToast).toHaveBeenCalledWith({ title: page.resetExtractions });
+        });
+
+        it('says so once the reading of one decision is reset', async () => {
+            readDecision();
+            waitForReadingAfter('resetExtraction');
+            await renderPage(true, waiting);
+
+            await userEvent.click(await screen.findByRole('button', { name: /640\/2026/ }));
+            await userEvent.click(await screen.findByRole('button', { name: page.sheet.tabExtraction }));
+            await userEvent.click(await screen.findByRole('button', { name: page.resetExtraction }));
+
+            expect(await screen.findByText(READING_LINE)).toBeInTheDocument();
+            expect(postsOf('resetExtraction')).toEqual([{ action: 'resetExtraction', subjectId: 's1' }]);
+            expect(mockToast).toHaveBeenCalledWith({ title: page.extractionReset });
+        });
+
+        it('asks again after the meeting is derived again', async () => {
+            window.localStorage.setItem('oc.decisions.auditMode', 'true');
+            waitForReadingAfter('rederive');
+            await renderPage(true, waiting);
+
+            await userEvent.click(await screen.findByRole('button', { name: page.rederive }));
+
+            expect(await screen.findByText(READING_LINE)).toBeInTheDocument();
+        });
+
+        it('keeps the line and shows the error when the reset fails', async () => {
+            readDecision();
+            waitForReadingAfter('clearExtractedData');
+            store.failWrite = { status: 500, body: { error: 'boom' } };
+            await renderPage(true, waiting);
+
+            await resetAllReadings();
+
+            await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: page.resetError, variant: 'destructive' })));
+            expect(mockToast).not.toHaveBeenCalledWith({ title: page.resetExtractions });
+            expect(screen.getByText(DECISIONS_LINE)).toBeInTheDocument();
+        });
+
+        it('asks for no send state when the body does not send its minutes', async () => {
+            readDecision();
+            await renderPage(true, null);
+            const decisionLoads = () => fetchMock.mock.calls
+                .filter(([url, init]) => String(url).endsWith('/decisions') && !(init as { method?: string } | undefined)?.method).length;
+            const loadsBefore = decisionLoads();
+
+            await resetAllReadings();
+
+            await waitFor(() => expect(decisionLoads()).toBe(loadsBefore + 1));
+            expect(await screen.findByRole('button', { name: page.resetExtractions })).toBeEnabled();
+            expect(mockGetDocumentState).not.toHaveBeenCalled();
+        });
+
+        describe('a replace whose second half fails', () => {
+            /** Saves a manual decision over the linked one: the delete lands, the save does not. */
+            const replaceAndFail = async (freed: StoreCandidate[]) => {
+                store.decisions = [linkedDecision('s1', '640/2026')];
+                const serve = fetchMock.getMockImplementation();
+                fetchMock.mockImplementation(async (url: string, init?: { method?: string; body?: string }) => {
+                    if (init?.method === 'PUT') return { ok: false, status: 500, json: async () => ({ error: 'boom' }) };
+                    if (init?.method === 'DELETE') { store.decisions = []; store.candidates = freed; }
+                    return serve?.(url, init);
+                });
+                // The linked decision is unread; without it the meeting waits for decisions
+                mockGetDocumentState.mockImplementation(async () => (store.decisions.length > 0 ? waitsForReading : waiting));
+                await renderPage(false, waitsForReading);
+                await userEvent.click((await screen.findAllByRole('button', { name: 'Αλλαγή' }))[0]);
+                await userEvent.click(screen.getByRole('button', { name: 'Χειροκίνητη προσθήκη' }));
+                await userEvent.type(screen.getByLabelText('PDF απόφασης'), 'https://files.example/a.pdf');
+                await userEvent.type(screen.getByLabelText('Αριθμός απόφασης'), '12/2025');
+                await userEvent.click(screen.getByRole('button', { name: 'Συνέχεια' }));
+                await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Αποθήκευση' }));
+            };
+
+            it('shows the state of the row it left empty', async () => {
+                await replaceAndFail([]);
+                expect(await screen.findByText(DECISIONS_LINE)).toBeInTheDocument();
+                expect(screen.queryByText(READING_LINE)).not.toBeInTheDocument();
+            });
+
+            it('links the candidate that the fresh answer holds, and shows the state after that link', async () => {
+                // The candidate is in no answer before the delete, so only the reload can supply its id
+                await replaceAndFail([candidate({ id: 'cand-freed', ada: 'ΑΔΑ-s1', decisionNumber: '640/2026', subjectId: null })]);
+                await waitFor(() => expect(postsOf('assignCandidate')).toEqual([
+                    { action: 'assignCandidate', candidateId: 'cand-freed', subjectId: 's1' },
+                ]));
+                expect(await screen.findByText(page.panel.saveFailed, { exact: false })).toBeInTheDocument();
+                expect(screen.getByText(READING_LINE)).toBeInTheDocument();
+                expect(mockGetDocumentState).toHaveBeenCalledTimes(2);
+            });
+        });
     });
 });
 
@@ -1179,5 +1322,91 @@ describe('MeetingDecisionsPage — matching a candidate from its document sheet'
         await waitFor(() => expect(postsOf('assignCandidate')).toEqual([
             { action: 'assignCandidate', candidateId: 'cand-1', subjectId: 's2' },
         ]));
+    });
+});
+
+describe('MeetingDecisionsPage — decisions that a person linked and no poll read', () => {
+    const rules: DecisionConventions = {
+        version: 1, rollCallLayout: 'present_and_absent', presentListMeaning: 'opening', attendanceChangeAnchors: ['agenda_item'],
+        statesPerDecisionAttendance: true, statesPerVoteAbsence: false, usesSubstitutes: false, namedVoters: 'dissenters_only',
+        mayorStatedSeparately: true, provenance: { source: 'profile', documentsSampled: 8 },
+    };
+    const mockHistory = getPollingHistoryForMeeting as jest.MockedFunction<typeof getPollingHistoryForMeeting>;
+    const linkedByHand = (subjectId: string) => ({
+        ...linkedDecision(subjectId, `64${subjectId}/2026`), extractorVersion: null,
+        createdById: 'u1', createdAt: '2026-07-25T10:00:00.000Z',
+    });
+
+    beforeEach(() => {
+        mockRequestPoll.mockClear();
+        Object.assign(mockMeetingData.meeting, { administrativeBodyId: 'b1', administrativeBody: { id: 'b1', name: 'Δημοτικό Συμβούλιο', name_en: 'Council', type: 'council', tier: 'primary' } });
+        store.decisions = [linkedByHand('s1'), linkedByHand('s2')];
+        store.minutes = { ...withUnread(committeeWithSubstitute(), ['s1', 's2']), missingFixedValues: [] };
+    });
+    afterEach(() => { Object.assign(mockMeetingData.meeting, { administrativeBodyId: null, administrativeBody: null }); });
+
+    /** The minutes carry the same two linked decisions, not read. */
+    function withUnread(data: MinutesData, ids: string[]): MinutesData {
+        return {
+            ...data,
+            subjects: ids.map((subjectId, i) => ({
+                subjectId, agendaItemIndex: i + 1, agendaSectionIndex: null, nonAgendaReason: null, withdrawn: false, name: subjectId,
+                discussedWith: null, discussedElsewhere: null,
+                decision: { decisionNumber: `64${subjectId}/2026`, protocolNumber: null, excerpt: null, references: null, voteResultPhrase: null, unread: true },
+                presidedBy: null, attendance: null, voteResult: null, discussion: { kind: 'none', seconds: 0, start: null }, preDiscussionEntries: [], transcriptEntries: [],
+            })),
+        };
+    }
+
+    const open = async ({ rights = ['records.read', 'records.edit', 'minutes.export'], isSuperAdmin = false }: { rights?: React.ComponentProps<typeof TranscriptOptionsProvider>['rights']; isSuperAdmin?: boolean } = {}) => {
+        render(
+            <NextIntlClientProvider locale="el" messages={{ admin, decisionsTable, Subject: el.Subject }}>
+                <TranscriptOptionsProvider rights={rights} canCreateHighlights={false}>
+                    <MeetingDecisionsPage cityAdmin={isSuperAdmin} isSuperAdmin={isSuperAdmin} bodySettings={{ diavgeiaUnitIds: [], decisionConventions: rules }} minutesSend={null} />
+                </TranscriptOptionsProvider>
+            </NextIntlClientProvider>,
+        );
+        await screen.findByRole('table', { name: 'Πίνακας αποφάσεων' });
+        await screen.findAllByText('64s1/2026');
+    };
+    const READ_TWO = { name: 'Ανάγνωση 2 αποφάσεων' };
+
+    it('asks a records keeper for one reading of both, and the click starts the poll', async () => {
+        await open();
+        await userEvent.click(await screen.findByRole('button', READ_TWO));
+        await waitFor(() => expect(mockRequestPoll).toHaveBeenCalledTimes(1));
+        expect(await screen.findByText('2 αποφάσεις περιμένουν ανάγνωση')).toBeInTheDocument();
+        expect(screen.queryByText(/Επεξεργαζόμαστε ακόμη/)).not.toBeInTheDocument();
+    });
+
+    it('asks nothing of a person who cannot start a poll: the readings wait for us', async () => {
+        await open({ rights: ['records.read', 'minutes.export'] });
+        expect(await screen.findByText('Επεξεργαζόμαστε ακόμη 2 αποφάσεις')).toBeInTheDocument();
+        expect(screen.queryByText(/περιμένουν ανάγνωση/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', READ_TWO)).not.toBeInTheDocument();
+    });
+
+    it('asks nothing while a poll runs', async () => {
+        mockPendingTaskId = 't0';
+        await open();
+        expect(await screen.findByText('Επεξεργαζόμαστε ακόμη 2 αποφάσεις')).toBeInTheDocument();
+        expect(screen.queryByText(/περιμένουν ανάγνωση/)).not.toBeInTheDocument();
+    });
+
+    it('asks nothing when the poll history did not load: an old link may be one that a poll tried', async () => {
+        mockHistory.mockRejectedValueOnce(new Error('down'));
+        await open();
+        expect(await screen.findByText('Επεξεργαζόμαστε ακόμη 2 αποφάσεις')).toBeInTheDocument();
+        expect(screen.queryByRole('button', READ_TWO)).not.toBeInTheDocument();
+    });
+
+    it('tells a superadmin which rows were not read, and the card which are ours to read', async () => {
+        const at = (await mockHistory('c', 'm'));
+        mockHistory.mockResolvedValueOnce({ ...at, totalPolls: 1, lastPollAt: '2026-07-26T10:00:00.000Z' });
+        await open({ isSuperAdmin: true });
+        expect(await screen.findAllByText('Δεν διαβάστηκε')).toHaveLength(2);
+        expect(screen.getAllByText(/Η απόφαση συνδέθηκε, αλλά δεν έχει διαβαστεί/)).toHaveLength(2);
+        expect(await screen.findByText('2 αποφάσεις δεν έχουν διαβαστεί')).toBeInTheDocument();
+        expect(screen.queryByRole('button', READ_TWO)).not.toBeInTheDocument();
     });
 });

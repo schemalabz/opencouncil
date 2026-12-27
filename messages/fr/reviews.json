@@ -58,7 +58,8 @@
         "later": "Le procès-verbal partira vers {toEmail} quand chaque point aura sa décision, au plus tard le {dueDate}.",
         "noAgenda": "Le procès-verbal partira vers {toEmail} quand les points de la séance seront enregistrés.",
         "afterSummarize": "Le procès-verbal part à {toEmail} une fois le résumé de la séance prêt.",
-        "afterPoll": "Le procès-verbal part à {toEmail} après une nouvelle recherche de ses décisions sur Diavgeia."
+        "afterPoll": "Le procès-verbal part à {toEmail} après une nouvelle recherche de ses décisions sur Diavgeia.",
+        "afterReading": "Le procès-verbal part à {toEmail} une fois toutes les décisions lues."
       }
     }
   },

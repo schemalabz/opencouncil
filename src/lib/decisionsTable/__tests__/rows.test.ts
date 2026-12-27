@@ -20,6 +20,7 @@ const decision = (overrides: Partial<NonNullable<DecisionTableSubject['decision'
     pdfUrl: 'https://example.test/decision.pdf',
     ada: 'ΑΔΑ-1',
     summary: null,
+    extractorVersion: '4' as string | null,
     ...overrides,
 });
 
@@ -84,6 +85,17 @@ describe('buildDecisionTable', () => {
         const [row] = buildDecisionTable([subject({ decision: decision() })]).rows;
         expect(row.result).toBe('noVote');
         expect(row.voteCounts).toBeNull();
+    });
+
+    it('tells a decision that nobody read from one whose document records no vote', () => {
+        const [never, oldVersion, oldWithVotes] = buildDecisionTable([
+            subject({ id: 'a1', agendaItemIndex: 1, decision: decision({ extractorVersion: null }) }),
+            subject({ id: 'a2', agendaItemIndex: 2, decision: decision({ extractorVersion: '3' }) }),
+            // Read before v4: the votes of that time still stand behind the word.
+            subject({ id: 'a3', agendaItemIndex: 3, decision: decision({ extractorVersion: null }), votes: [{ voteType: 'FOR' }] }),
+        ]).rows;
+        expect([never.result, oldVersion.result, oldWithVotes.result]).toEqual(['unread', 'unread', 'unanimous']);
+        expect(never.voteCounts).toBeNull();
     });
 
     it('calls a withdrawn subject withdrawn and gives it no summary', () => {

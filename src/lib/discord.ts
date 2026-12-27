@@ -760,13 +760,14 @@ export async function sendPollDecisionsBatchCompletedAlert(data: {
     totalSuggested: number;
     totalUnmatchedSubjects: number;
     totalReadIssues: number;
+    totalUnread: number;
     meetingBreakdown: PollDecisionsMeetingResult[];
 }): Promise<void> {
     const hasFailures = data.failedCount > 0;
     // Check per-meeting breakdown for any conflicts
     const hasConflicts = data.meetingBreakdown.some(m => m.conflicts > 0);
 
-    const color = hasFailures ? 0xff0000 : hasConflicts ? 0xf39c12 : 0x00ff00;
+    const color = hasFailures ? 0xff0000 : hasConflicts || data.totalUnread > 0 ? 0xf39c12 : 0x00ff00;
 
     // Human work left behind by this batch: candidates without a subject,
     // subjects without a decision, and ADA collisions.
@@ -775,6 +776,7 @@ export async function sendPollDecisionsBatchCompletedAlert(data: {
     const parts: string[] = [];
     if (data.totalMatches > 0) parts.push(`${data.totalMatches} linked`);
     if (needsReview > 0) parts.push(`${needsReview} to review`);
+    if (data.totalUnread > 0) parts.push(`${data.totalUnread} not read`);
     if (hasFailures) parts.push(`${data.failedCount} failure(s)`);
     const title = parts.length > 0
         ? `📋 pollDecisions: ${parts.join(' · ')}`
@@ -811,10 +813,14 @@ export async function sendPollDecisionsBatchCompletedAlert(data: {
         fields.push({ name: 'Read issues', value: `${data.totalReadIssues} (unreadable / no meeting date)`, inline: true });
     }
 
+    if (data.totalUnread > 0) {
+        fields.push({ name: 'Linked, not read', value: `${data.totalUnread} (poll the meeting again)`, inline: true });
+    }
+
     // Per-meeting breakdown for meetings with results or failures
     const notable = data.meetingBreakdown.filter(
         m => m.matches > 0 || m.reassignments > 0 || m.conflicts > 0 || m.extractions > 0
-            || m.unplaced > 0 || m.unmatchedSubjects > 0 || m.readIssues > 0 || m.status === 'failed'
+            || m.unplaced > 0 || m.unmatchedSubjects > 0 || m.readIssues > 0 || m.unread > 0 || m.status === 'failed'
     );
 
     if (notable.length > 0) {
@@ -832,6 +838,7 @@ export async function sendPollDecisionsBatchCompletedAlert(data: {
                     if (m.reassignments > 0) details.push(`${m.reassignments} reassignment(s)`);
                     if (m.extractions > 0) details.push(`${m.extractions} extracted`);
                     if (m.readIssues > 0) details.push(`${m.readIssues} read issue(s)`);
+                    if (m.unread > 0) details.push(`${m.unread} linked, not read`);
                     parts.push(details.join(', '));
                 }
                 return parts.join(' — ');
@@ -847,7 +854,7 @@ export async function sendPollDecisionsBatchCompletedAlert(data: {
     // Review links: decisions work lives on the meeting decisions page since
     // the DecisionsPanel dialog was retired; failures still point at the admin
     // page, where task errors are handled.
-    const actionable = data.meetingBreakdown.filter(m => m.matches > 0 || m.conflicts > 0 || m.unplaced > 0 || m.unmatchedSubjects > 0 || m.status === 'failed');
+    const actionable = data.meetingBreakdown.filter(m => m.matches > 0 || m.conflicts > 0 || m.unplaced > 0 || m.unmatchedSubjects > 0 || m.unread > 0 || m.status === 'failed');
     if (actionable.length > 0) {
         // Prisma batches same-tick findUnique calls by query shape, so these
         // resolve in one round trip without a hand-rolled per-city cache.
@@ -867,6 +874,27 @@ export async function sendPollDecisionsBatchCompletedAlert(data: {
         description: `${data.succeededCount + data.failedCount} task(s) completed`,
         color,
         fields,
+    });
+}
+
+/** Discord limits the size of a message. The title keeps the full count. */
+const HELD_MINUTES_ALERT_LISTED = 20;
+
+/**
+ * Minutes past their threshold with a linked decision that we did not read (see
+ * sendDueDocuments). One alert for each daily run, until the meetings are read:
+ * the back office gets nothing in the meantime, and is not told why. The oldest
+ * meetings come first.
+ */
+export async function sendMinutesHeldForReadingAlert(meetings: Array<{ cityId: string; meetingId: string; unread: number }>): Promise<void> {
+    const lines = await Promise.all(meetings.slice(0, HELD_MINUTES_ALERT_LISTED).map(async m =>
+        `[${m.cityId}/${m.meetingId}](${await meetingUrl(m, '/decisions')}) — ${m.unread} not read`));
+    if (meetings.length > lines.length) lines.push(`…and ${meetings.length - lines.length} more`);
+    await sendAdminAlert({
+        title: `⏳ Minutes held: ${meetings.length} meeting(s) wait for us to read a decision`,
+        description: 'The minutes are overdue. The decisions are linked, but we did not read them. Poll the meeting again. The municipality is not told.',
+        color: 0xf39c12, // Orange
+        fields: linesToFieldValues(lines).map((value, i) => ({ name: i === 0 ? 'Meetings' : 'Meetings (continued)', value, inline: false })),
     });
 }
 

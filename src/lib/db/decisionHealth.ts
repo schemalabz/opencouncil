@@ -3,7 +3,7 @@ import { Prisma, type Realm } from '@prisma/client';
 import { localCalendarDate } from '../formatters/time';
 import { DECISION_KIND_SELECT, takesNoDecisions } from '@/lib/tasks/pollDecisionsBackoff';
 import { takesPlace } from '@/lib/meetingLifecycleRules';
-import { versionStatesFacts } from '@/lib/derivation/load';
+import { versionStatesFacts } from '@/lib/decisionReading';
 import { DECISION_ELIGIBLE_SUBJECT_WHERE } from './decisionEligibility';
 import { CUSTOMER_CITY_WHERE } from '../cityStatus';
 import { findAdaHolders, getConflictingCandidates, type CandidateConflict } from './decisionCandidates';

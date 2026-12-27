@@ -102,6 +102,21 @@ describe('checkBatchCompletionAndAlert', () => {
     );
   });
 
+  it('tells the team how many linked decisions were still not read', async () => {
+    const task = (id: string, unread: number) => ({
+      id, status: 'succeeded', cityId: CITY_ID, councilMeetingId: id,
+      responseBody: JSON.stringify({ _processedCounts: { matches: 0, unread } }),
+    });
+    mockTaskStatusFindMany.mockResolvedValue([task('m1', 2), task('m2', 0)]);
+
+    await checkBatchCompletionAndAlert('m1', TASK_CREATED_AT);
+
+    expect(mockSendBatchCompleted).toHaveBeenCalledWith(expect.objectContaining({
+      totalUnread: 2,
+      meetingBreakdown: [expect.objectContaining({ meetingId: 'm1', unread: 2 }), expect.objectContaining({ meetingId: 'm2', unread: 0 })],
+    }));
+  });
+
   it('does not send alert when some sibling tasks are still pending', async () => {
     mockTaskStatusFindMany.mockResolvedValue([
       {

@@ -8,13 +8,20 @@ jest.mock('@/lib/db/documentSends', () => ({
     CANDIDATE_PAGE_SIZE: 3,
     failStaleDocumentSends: (...a: unknown[]) => mockFailStale(...a),
     findDocumentSendCandidates: (...a: unknown[]) => mockFindCandidates(...a),
+    findMeetingsWithVotelessDecisions: (...a: unknown[]) => mockFindVoteless(...a),
     getReadinessFacts: (...a: unknown[]) => mockGetFacts(...a),
 }));
 const mockSendDocument = jest.fn();
+const mockFindVoteless = jest.fn();
+const mockHeldAlert = jest.fn().mockResolvedValue(undefined);
+jest.mock('@/lib/discord', () => ({ sendMinutesHeldForReadingAlert: (...a: unknown[]) => mockHeldAlert(...a) }));
+const mockReportFailure = jest.fn();
+jest.mock('@/lib/reportFailure', () => ({ reportFailure: (...a: unknown[]) => mockReportFailure(...a) }));
 jest.mock('../send', () => ({ sendDocument: (...a: unknown[]) => mockSendDocument(...a) }));
 
 import type { ReadinessFacts } from '@/lib/db/types';
 import { documentsAfterReview, sendDueDocuments, sendReadyDocuments, waitsForPoll, type AutomaticSendOutcome } from '../automatic';
+import { evaluateReadiness, readinessInputFor } from '../readiness';
 import { MAX_AUTOMATIC_ATTEMPTS } from '../settings';
 import { daysAfter, documentSend as send, meetingDate, readinessFacts, setting, summarizeTask } from './factsFixture';
 
@@ -25,15 +32,15 @@ const settings = [setting('transcript', { recipientEmails: ['t@example.org'] }),
 function facts(id: string, overrides: Partial<ReadinessFacts> = {}): ReadinessFacts {
     return readinessFacts({
         id,
-        administrativeBody: { tier: 'primary' as const, documentSendSettings: settings },
-        subjects: [{ id: 's1', decision: { id: 'd1' } }],
+        administrativeBody: { tier: 'primary' as const, decisionConventions: null, documentSendSettings: settings },
+        subjects: [{ id: 's1', decision: { id: 'd1', extractorVersion: '4' }, votes: [] }],
         _count: { subjects: 1 },
         ...overrides,
     });
 }
 
 /** A candidate that waits for its decisions at `now`. */
-const waiting = (id: string, cityId = 'c1') => facts(id, { cityId, subjects: [{ id: 's1', decision: null }] });
+const waiting = (id: string, cityId = 'c1') => facts(id, { cityId, subjects: [{ id: 's1', decision: null, votes: [] }] });
 
 const failedAutomatic = (n: number) => Array.from({ length: n }, (_, i) => send({ id: `f${i}`, status: 'failed', trigger: 'complete', sentAt: null }));
 
@@ -45,6 +52,8 @@ beforeEach(() => {
     mockFindCandidates.mockResolvedValue([]);
     mockFailStale.mockResolvedValue(0);
     mockSendDocument.mockResolvedValue(sent);
+    mockHeldAlert.mockResolvedValue(undefined);
+    mockFindVoteless.mockResolvedValue([]);
 });
 
 describe('sendDueDocuments', () => {
@@ -72,6 +81,69 @@ describe('sendDueDocuments', () => {
     it('reports a sent complete document as complete', async () => {
         mockFindCandidates.mockResolvedValueOnce([facts('a')]);
         expect((await sendDueDocuments({ now })).sent).toEqual([{ cityId: 'c1', meetingId: 'a', document: 'minutes', complete: true }]);
+    });
+
+    describe('minutes that wait for us to read a decision', () => {
+        const conventions = {
+            version: 1, rollCallLayout: 'present_and_absent', presentListMeaning: 'opening', attendanceChangeAnchors: ['agenda_item'],
+            statesPerDecisionAttendance: true, statesPerVoteAbsence: false, usesSubstitutes: false, namedVoters: 'dissenters_only',
+            mayorStatedSeparately: true, provenance: { source: 'profile', documentsSampled: 8 },
+        };
+        const unread = (id: string) => facts(id, {
+            administrativeBody: { tier: 'primary' as const, decisionConventions: conventions, documentSendSettings: settings },
+            subjects: [{ id: 's1', decision: { id: 'd1', extractorVersion: null }, votes: [] }],
+        });
+
+        it('tells the team about all of them, also the ones that a full batch did not reach', async () => {
+            mockFindCandidates.mockResolvedValueOnce([facts('ready')]);
+            mockFindVoteless.mockResolvedValueOnce([unread('a'), unread('b')]);
+            const summary = await sendDueDocuments({ now: daysAfter(200), limit: 1 });
+
+            const held = [{ cityId: 'c1', meetingId: 'a', unread: 1 }, { cityId: 'c1', meetingId: 'b', unread: 1 }];
+            expect(summary).toMatchObject({ sent: [{ meetingId: 'ready' }], heldForReading: held });
+            expect(mockHeldAlert.mock.calls).toEqual([[held]]);
+        });
+
+        it('names a meeting that also waits for the poll after the summarize', async () => {
+            const city = { timezone: 'Europe/Athens', status: 'supported' as const, diavgeiaUid: '6104', authorityType: 'municipality' as const };
+            const missing = { id: 's2', decision: null, votes: [] };
+            const both = { ...unread('a'), city };
+            both.subjects = [...both.subjects, missing];
+            mockFindCandidates.mockResolvedValueOnce([both]);
+            mockFindVoteless.mockResolvedValueOnce([both, { ...both, id: 'nothing-unread', subjects: [missing] }]);
+
+            const at = daysAfter(20);
+            expect(evaluateReadiness('minutes', readinessInputFor(both, 'minutes', at))).toMatchObject({ state: 'wait', reason: 'poll' });
+            expect(await sendDueDocuments({ now: at })).toMatchObject({ waiting: 1, sent: [], heldForReading: [{ cityId: 'c1', meetingId: 'a', unread: 1 }] });
+            expect(mockHeldAlert.mock.calls).toEqual([[[{ cityId: 'c1', meetingId: 'a', unread: 1 }]]]);
+            expect(mockSendDocument).not.toHaveBeenCalled();
+        });
+
+        it('sends the back office nothing for them', async () => {
+            mockFindCandidates.mockResolvedValueOnce([unread('a')]);
+            expect(await sendDueDocuments({ now: daysAfter(20) })).toMatchObject({ waiting: 1, sent: [] });
+            expect(mockSendDocument).not.toHaveBeenCalled();
+        });
+
+        it('stays quiet before the threshold, and for a meeting that waits for something else', async () => {
+            mockFindVoteless.mockResolvedValueOnce([unread('a')]);
+            expect(await sendDueDocuments({ now })).toMatchObject({ heldForReading: [] });
+            mockFindVoteless.mockResolvedValueOnce([waiting('b'), { ...unread('c'), taskStatuses: [summarizeTask] }]);
+            expect(await sendDueDocuments({ now: daysAfter(20) })).toMatchObject({ heldForReading: [] });
+            expect(mockHeldAlert).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['the alert', 'discord is down', (error: Error) => mockHeldAlert.mockRejectedValueOnce(error)],
+            ['the query', 'database is down', (error: Error) => mockFindVoteless.mockReset().mockRejectedValueOnce(error)],
+        ])('reports the sends even when %s fails, and tells the team', async (_what, message, fail) => {
+            const error = new Error(message);
+            mockFindCandidates.mockResolvedValueOnce([facts('ready')]);
+            mockFindVoteless.mockResolvedValueOnce([unread('a')]);
+            fail(error);
+            expect(await sendDueDocuments({ now: daysAfter(20) })).toMatchObject({ sent: [{ meetingId: 'ready' }] });
+            expect(mockReportFailure.mock.calls).toEqual([['Held minutes', expect.any(String), error, expect.any(Object)]]);
+        });
     });
 
     it('counts a candidate whose automatic attempts are used up, and does not evaluate it', async () => {
@@ -119,7 +191,7 @@ describe('sendDueDocuments', () => {
 
     it('counts a candidate the setting does not cover apart from one that waits, and sends neither', async () => {
         mockFindCandidates.mockResolvedValueOnce([
-            facts('before-switch', { administrativeBody: { tier: 'primary' as const, documentSendSettings: [setting('minutes', { enabledAt: daysAfter(1) })] } }),
+            facts('before-switch', { administrativeBody: { tier: 'primary' as const, decisionConventions: null, documentSendSettings: [setting('minutes', { enabledAt: daysAfter(1) })] } }),
             facts('later-part', { continuationOfId: 'first', kind: null, continuationOf: { kind: 'ordinary' } }),
             waiting('decisions'),
         ]).mockResolvedValueOnce([facts('not-summarized', { taskStatuses: [] })]);
@@ -177,6 +249,7 @@ describe('waitsForPoll', () => {
         expect(waitsForPoll([])).toBe(false);
         expect(waitsForPoll([outcome({ state: 'wait', reason: 'decisions', dueAt: daysAfter(5) })])).toBe(false);
         expect(waitsForPoll([outcome({ state: 'wait', reason: 'summarize', dueAt: null })])).toBe(false);
+        expect(waitsForPoll([outcome({ state: 'wait', reason: 'reading', dueAt: null })])).toBe(false);
         expect(waitsForPoll([outcome({ state: 'incomplete', missingSubjectIds: ['s1'] })])).toBe(false);
         expect(waitsForPoll([outcome(null)])).toBe(false);
     });
@@ -199,7 +272,7 @@ describe('documentsAfterReview', () => {
         expect(await documentsAfterReview('c1', 'm1', now)).toEqual([]);
         mockGetFacts.mockResolvedValue(facts('m1', { documentSends: failedAutomatic(MAX_AUTOMATIC_ATTEMPTS) }));
         expect(await documentsAfterReview('c1', 'm1', now)).toEqual([]);
-        mockGetFacts.mockResolvedValue(facts('m1', { administrativeBody: { tier: 'primary' as const, documentSendSettings: [setting('minutes', { enabledAt: daysAfter(1) })] } }));
+        mockGetFacts.mockResolvedValue(facts('m1', { administrativeBody: { tier: 'primary' as const, decisionConventions: null, documentSendSettings: [setting('minutes', { enabledAt: daysAfter(1) })] } }));
         expect(await documentsAfterReview('c1', 'm1', now)).toEqual([]);
     });
 

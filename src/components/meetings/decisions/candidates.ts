@@ -1,4 +1,5 @@
 import { isPendingDecision } from '@/components/meetings/decisions/timeline';
+import { isUnreadDecision } from '@/lib/decisionReading';
 import { isRecordSubject } from '@/lib/utils/subjects';
 
 /** What routing needs from an unplaced candidate. */
@@ -194,4 +195,23 @@ export function estimateWork(
         + queues.conflicts.length * SECONDS_PER_ITEM.conflict;
     if (seconds < 60) return { kind: 'underMinute' };
     return { kind: 'minutes', minutes: Math.ceil(seconds / 60) };
+}
+
+/**
+ * How many decisions a person linked since the last poll: nobody read them yet,
+ * and a poll reads them all in one run. A link starts no poll by itself, so a
+ * person who links several in a row asks for one reading at the end.
+ *
+ * A decision that a poll already tried is not counted, read or not: a failed
+ * reading is ours to fix, and the page must not ask the clerk to try again.
+ */
+export function linksToRead(
+    decisions: ReadonlyArray<{ subjectId: string; createdAt: Date | string; createdById: string | null; extractorVersion: string | null }>,
+    hasVotes: (subjectId: string) => boolean,
+    lastPollAt: string | null,
+): number {
+    const since = lastPollAt === null ? -Infinity : new Date(lastPollAt).getTime();
+    return decisions.filter(decision => decision.createdById !== null
+        && new Date(decision.createdAt).getTime() > since
+        && isUnreadDecision(decision, hasVotes(decision.subjectId))).length;
 }

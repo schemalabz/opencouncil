@@ -17,7 +17,7 @@ import { sortSubjectsByDiscussionOrder } from "@/lib/minutes/builders";
 
 import { AWAITING_DECISIONS_MEETING_WHERE, decisionPollCandidateWhere } from "@/lib/db/decisionEligibility";
 import { isCustomer } from "@/lib/cityStatus";
-import { upsertDecision, deleteDecision, DECISION_ELIGIBLE_SUBJECT_WHERE } from "@/lib/db/decisions";
+import { countDecisionsOwedReading, upsertDecision, deleteDecision, DECISION_ELIGIBLE_SUBJECT_WHERE } from "@/lib/db/decisions";
 import { hasRight, withRight } from "@/lib/auth";
 import { claimClientWorkAt, claimSharedBudget } from "@/lib/rate-limit/publicWork";
 import { RATE_LIMIT_KEY_PREFIX } from "@/lib/rate-limit/limiter";
@@ -726,6 +726,8 @@ export interface PollDecisionsMeetingResult {
     unmatchedSubjects: number;
     /** Documents the reader could not use: unreadable + missing meeting date. */
     readIssues: number;
+    /** Linked decisions that this run should have read, and did not: the download or the reader failed. */
+    unread: number;
     status: 'succeeded' | 'failed';
     error?: string;
 }
@@ -798,6 +800,7 @@ export async function checkBatchCompletionAndAlert(
     let totalSuggested = 0;
     let totalUnmatchedSubjects = 0;
     let totalReadIssues = 0;
+    let totalUnread = 0;
     let succeededCount = 0;
     let failedCount = 0;
     const meetingBreakdown: PollDecisionsMeetingResult[] = [];
@@ -819,6 +822,7 @@ export async function checkBatchCompletionAndAlert(
                 suggested: 0,
                 unmatchedSubjects: 0,
                 readIssues: 0,
+                unread: 0,
                 status: 'failed',
                 error: sibling.failureReason?.substring(0, ERROR_PREVIEW_LENGTH) ?? undefined,
             });
@@ -838,6 +842,7 @@ export async function checkBatchCompletionAndAlert(
         let suggested = 0;
         let unmatchedSubjects = 0;
         let readIssues = 0;
+        let unread = 0;
         if (sibling.responseBody) {
             try {
                 const parsed = JSON.parse(sibling.responseBody);
@@ -850,6 +855,7 @@ export async function checkBatchCompletionAndAlert(
                     suggested = parsed._processedCounts.suggested ?? 0;
                     unmatchedSubjects = parsed._processedCounts.unmatchedSubjects ?? 0;
                     readIssues = parsed._processedCounts.readIssues ?? 0;
+                    unread = parsed._processedCounts.unread ?? 0;
                 } else {
                     matches = Array.isArray(parsed.matches) ? parsed.matches.length : 0;
                     reassignments = Array.isArray(parsed.reassignments) ? parsed.reassignments.length : 0;
@@ -864,6 +870,7 @@ export async function checkBatchCompletionAndAlert(
         totalSuggested += suggested;
         totalUnmatchedSubjects += unmatchedSubjects;
         totalReadIssues += readIssues;
+        totalUnread += unread;
         meetingBreakdown.push({
             cityId,
             meetingId,
@@ -875,6 +882,7 @@ export async function checkBatchCompletionAndAlert(
             suggested,
             unmatchedSubjects,
             readIssues,
+            unread,
             status: 'succeeded',
         });
     }
@@ -890,6 +898,7 @@ export async function checkBatchCompletionAndAlert(
         totalSuggested,
         totalUnmatchedSubjects,
         totalReadIssues,
+        totalUnread,
         meetingBreakdown,
     }).catch(err => console.error('Failed to send pollDecisions batch completed alert:', err));
 }
@@ -1337,6 +1346,7 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
         // Same query the decisions page uses, so the alert and the UI agree on
         // what needs triage after this run.
         const unresolved = await getUnresolvedCandidatesForMeeting(task.cityId, task.councilMeetingId);
+        const unread = await countDecisionsOwedReading(task.cityId, task.councilMeetingId);
         const reads = result.decisions ?? [];
         await prisma.taskStatus.update({
             where: { id: taskId },
@@ -1352,6 +1362,7 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
                         suggested: unresolved.filter(c => c.subjectId !== null).length,
                         unmatchedSubjects: result.unmatchedSubjects.length,
                         readIssues: reads.filter(d => d.readStatus === 'unreadable' || d.readStatus === 'no_meeting_date').length,
+                        unread,
                     },
                 }),
             },

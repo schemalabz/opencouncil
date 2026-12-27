@@ -181,6 +181,9 @@ export function SendDocumentButton({
               {readiness?.state === 'incomplete' && (
                 <p className="text-amber-700 dark:text-amber-500">{t('provisional', { n: readiness.missingSubjectIds.length })}</p>
               )}
+              {canSend && (preview?.unreadDecisions ?? 0) > 0 && (
+                <p className="text-amber-700 dark:text-amber-500">{t('unread', { n: preview!.unreadDecisions })}</p>
+              )}
               {(readiness?.state === 'wait' || readiness?.state === 'none') && refusalKey(readiness.reason) && (
                 <p className="text-destructive">{t(refusalKey(readiness.reason)!)}</p>
               )}

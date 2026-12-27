@@ -128,7 +128,19 @@ Details:
 Admin Panel: athens/jan15_2025 | thessaloniki/feb10_2025
 ```
 
-Color coding: green (all succeeded), orange (conflicts found), red (failures).
+Color coding: green (all succeeded), orange (conflicts found, or linked decisions that were not read), red (failures).
+
+«Linked, not read» counts the linked decisions of the polled meetings that have no reading after the poll. The PDF download or the reader failed. The cron polls these meetings again. Bodies with no conventions record do not count.
+
+**Minutes held for our reading (daily, from the `send-documents` cron):**
+
+Minutes past their threshold wait while a linked decision is not read. The municipality is not told. The run sends one alert for all such meetings, each day until they are read:
+```
+⏳ Minutes held: 2 meeting(s) wait for us to read a decision
+Meetings:
+  athens/jan15_2025 — 1 not read
+  chania/jan16_2025 — 3 not read
+```
 
 No-op runs (no new decisions):
 ```

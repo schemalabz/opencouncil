@@ -138,7 +138,7 @@ function fullMinutes(): MinutesData {
                 subjectId: 'urgent',
                 nonAgendaReason: 'outOfAgenda',
                 name: 'Κατεπείγουσα επισκευή σχολείου',
-                decision: { decisionNumber: '201/2026', protocolNumber: null, excerpt: null, references: null, voteResultPhrase: 'Ομόφωνα' },
+                decision: { decisionNumber: '201/2026', protocolNumber: null, excerpt: null, references: null, voteResultPhrase: 'Ομόφωνα', unread: false },
                 voteResult: { ...noVoters, fromPhraseOnly: true, outcome: 'unanimous', phrase: 'Ομόφωνα' },
             }),
             subject({
@@ -146,7 +146,7 @@ function fullMinutes(): MinutesData {
                 agendaItemIndex: 2,
                 name: 'Ασφαλτόστρωση',
                 discussedWith: { id: 'budget', name: 'Έγκριση προϋπολογισμού', agendaItemIndex: 1, nonAgendaReason: null },
-                decision: { decisionNumber: '203/2026', protocolNumber: '9912', excerpt: null, references: null, voteResultPhrase: 'Με τρεις (3) θετικές ψήφους' },
+                decision: { decisionNumber: '203/2026', protocolNumber: '9912', excerpt: null, references: null, voteResultPhrase: 'Με τρεις (3) θετικές ψήφους', unread: false },
                 voteResult: { ...noVoters, againstMembers: [head], fromPhraseOnly: true, outcome: null, phrase: 'Με τρεις (3) θετικές ψήφους' },
             }),
             subject({
@@ -163,7 +163,7 @@ function fullMinutes(): MinutesData {
                     protocolNumber: '9911',
                     excerpt: 'Εγκρίνει **κατά πλειοψηφία** τον προϋπολογισμό.\n\n- Έσοδα: 10 εκατ.\n- Έξοδα: 10 εκατ.',
                     references: '- Ν. 3852/2010',
-                    voteResultPhrase: 'κατά πλειοψηφία',
+                    voteResultPhrase: 'κατά πλειοψηφία', unread: false,
                 },
                 voteResult: {
                     forMembers: [president, late],
