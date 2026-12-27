@@ -56,7 +56,7 @@ describe('CommentList agree button', () => {
 
     it('asks before the sign-in throws away an unsent comment', () => {
         const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
-        renderList({ hasDraft: true });
+        renderList({ hasUnsentComment: () => true });
 
         fireEvent.click(screen.getByRole('button', { name: /Συμφωνώ/ }));
 

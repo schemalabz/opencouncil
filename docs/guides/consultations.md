@@ -312,7 +312,8 @@ For local development, you can place regulation JSON files in the `public/` dire
 2. Links between screens change only the query string, through the history API. This avoids a server round trip, and with it a new download of the regulation, on every tap
 3. `{REF:id}` links in markdown content open the referenced entity on the map or in the study
 4. The comment screen's back link returns to the previous screen. Opened from the email link, it returns to the entity on the map or in the study
-5. The comments print page orders comments by document structure (chapters/articles first, then geosets/geometries)
+5. The page keeps an unsent comment for each entity, and the reader's name and email once, until a reload or a sign-in. They stay in memory only. The page also holds the state of the send of each entity, so a form that the reader opens again shows a comment on its way, or its result. When an unsent comment exists, "Συμφωνώ" asks a signed-out reader before it opens the sign-in page
+6. The comments print page orders comments by document structure (chapters/articles first, then geosets/geometries)
 
 ### Multi-Tenancy
 1. All consultation data is city-scoped — queries always filter by `cityId`

@@ -174,3 +174,16 @@ export interface ConfirmedPendingComment {
     entityId: string;
     result: PendingCommentConfirmation;
 }
+
+/** A field of the comment form: the text belongs to one item, the name and the email to the reader. */
+export type UnsentField = `text:${string}` | 'name' | 'email';
+
+/** What the reader typed in the comment forms and did not send. */
+export type UnsentInput = Map<UnsentField, string>;
+
+/** One item's comment on its way to the server, or what became of it. */
+export type CommentSend =
+    | { kind: 'sending' }
+    | { kind: 'published' }
+    | { kind: 'pending'; email: string }
+    | { kind: 'error'; message: string };

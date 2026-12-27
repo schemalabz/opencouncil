@@ -20,6 +20,7 @@ export interface CommentsViewProps {
     printHref: string;
     /** Where "Σχολιάστε κι εσείς" leads while the consultation is open. */
     commentHref?: string;
+    hasUnsentComment: CommentListProps['hasUnsentComment'];
     currentUserId?: string;
     /** "Δήμος Χ": the name the municipality's responses show under. */
     municipalityName?: string;
@@ -33,7 +34,7 @@ export interface CommentsViewProps {
 type Sort = 'newest' | 'popular';
 
 /** Every comment, newest or most agreed with first, each with the place it is about. */
-export default function CommentsView({ comments, regulationData, geoSets, href, backHref, printHref, commentHref, currentUserId, municipalityName, canRespond, onUpvoted, onDeleted, onResponded }: CommentsViewProps) {
+export default function CommentsView({ comments, regulationData, geoSets, href, backHref, printHref, commentHref, hasUnsentComment, currentUserId, municipalityName, canRespond, onUpvoted, onDeleted, onResponded }: CommentsViewProps) {
     const [sort, setSort] = useState<Sort>('newest');
 
     const sorted = useMemo(() => [...comments].sort((a, b) => sort === 'popular'
@@ -79,6 +80,7 @@ export default function CommentsView({ comments, regulationData, geoSets, href, 
                             comments={sorted}
                             placeFor={placeFor}
                             currentUserId={currentUserId}
+                            hasUnsentComment={hasUnsentComment}
                             municipalityName={municipalityName}
                             canRespond={canRespond}
                             onUpvoted={onUpvoted}
