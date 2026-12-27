@@ -18,6 +18,23 @@ jest.mock('@/lib/auth', () => ({
 // asserted by the unit tests; here it only has to stay out of the way.
 jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: () => {} }))
 
+// The order of the two steps that follow a moved decision. The derivation is
+// the real one: it is recorded when it ends, so a refresh before that shows.
+const mockSteps: string[] = []
+jest.mock('@/lib/derivation/rederive', () => {
+    const actual = jest.requireActual('@/lib/derivation/rederive')
+    return {
+        ...actual,
+        rederiveMeetingsOfSubjects: async (subjectIds: string[]) => {
+            await actual.rederiveMeetingsOfSubjects(subjectIds)
+            mockSteps.push('derived')
+        },
+    }
+})
+jest.mock('@/lib/cache/afterResponse', () => ({
+    revalidateAfterResponse: ({ tags = [] }: { tags?: string[] }) => { mockSteps.push(`refreshed ${tags.join(' ')}`) },
+}))
+
 import prisma from '@/lib/db/prisma'
 import { handleProcessAgendaResult } from '@/lib/tasks/processAgenda'
 import { handleSummarizeResult } from '@/lib/tasks/summarize'
@@ -991,6 +1008,7 @@ describe('resolveCandidateConflict', () => {
 
     beforeEach(async () => {
         await resetDatabase(prisma)
+        mockSteps.length = 0
 
         const city = await createCity({ id: 'c1' })
         cityId = city.id
@@ -1034,6 +1052,7 @@ describe('resolveCandidateConflict', () => {
         const decisionA = await prisma.decision.findUnique({ where: { subjectId: subjectA.id } })
         expect(decisionA!.ada).toBe('ADA-X')
         expect(await prisma.decision.findUnique({ where: { subjectId: subjectB.id } })).toBeNull()
+        expect(mockSteps).toEqual([])
     })
 
     test('reassign — moves the decision to the claiming subject and links the candidate', async () => {
@@ -1065,6 +1084,7 @@ describe('resolveCandidateConflict', () => {
         expect(await prisma.decision.findUnique({ where: { subjectId: subjectA.id } })).toBeNull()
         const updated = await prisma.decisionCandidate.findUnique({ where: { id: claim.id } })
         expect(updated!.decisionId).toBe(decisionB!.id)
+        expect(mockSteps).toEqual(['derived', 'refreshed city:c1:meetings'])
     })
 
     test('reassign — when the holding decision was deleted, completes the assignment from candidate data', async () => {
@@ -1085,6 +1105,7 @@ describe('resolveCandidateConflict', () => {
 
         const updated = await prisma.decisionCandidate.findUnique({ where: { id: claim.id } })
         expect(updated!.decisionId).toBe(decisionB!.id)
+        expect(mockSteps).toEqual(['derived', 'refreshed city:c1:meetings'])
     })
 
     test('reassign — when claiming subject already has a decision, dismisses instead', async () => {
@@ -1106,6 +1127,7 @@ describe('resolveCandidateConflict', () => {
         // Both decisions unchanged
         expect((await prisma.decision.findUnique({ where: { subjectId: subjectB.id } }))!.ada).toBe('ADA-Y')
         expect((await prisma.decision.findUnique({ where: { subjectId: subjectA.id } }))!.ada).toBe('ADA-X')
+        expect(mockSteps).toEqual([])
     })
 })
 

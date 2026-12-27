@@ -21,6 +21,7 @@ import { upsertDecision, deleteDecision, DECISION_ELIGIBLE_SUBJECT_WHERE } from 
 import { hasRight, withRight } from "@/lib/auth";
 import { claimClientWorkAt, claimSharedBudget } from "@/lib/rate-limit/publicWork";
 import { RATE_LIMIT_KEY_PREFIX } from "@/lib/rate-limit/limiter";
+import { revalidateAfterResponse } from "@/lib/cache/afterResponse";
 import { claimAlertWindow } from "@/lib/cache/alertWindow";
 import { sendErrorAdminAlert } from "@/lib/discord-core";
 import { getPeopleForMeeting } from "@/lib/db/people";
@@ -702,7 +703,10 @@ export async function resolveCandidateConflict(
         });
         if (holding) await withRight('records.edit', holding.subject);
     }
-    return applyCandidateConflictResolution(candidateId, resolution);
+    const outcome = await applyCandidateConflictResolution(candidateId, resolution);
+    // The public pages show the decision, never the claim: only a move changes them.
+    if (outcome === 'reassigned') revalidateAfterResponse({ tags: [`city:${candidate.cityId}:meetings`] });
+    return outcome;
 }
 
 /** Per-meeting entry in the batch completion summary. */
