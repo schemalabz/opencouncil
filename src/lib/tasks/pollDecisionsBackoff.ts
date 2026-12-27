@@ -238,7 +238,7 @@ export interface PollCadenceInput {
  * Map a meeting's polling state onto the footer's four states.
  *
  * The footer no longer names the cron's cadence, so the cron's own gates —
- * the pollable date window, the undecided-subject clause and the backoff
+ * the pollable date window, the clause on undecided and unread subjects and the backoff
  * tier — are not restated here. They stay in
  * `pollDecisionsForRecentMeetings`'s query and in `shouldSkipPolling()`. A
  * meeting the cron skips for those reasons still reads as `ready`, because a

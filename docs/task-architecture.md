@@ -112,10 +112,10 @@ The `pollDecisions` task can be triggered automatically to fetch decisions from 
 
 **What it does:**
 1. Finds meetings from the last 90 days in supported cities that have `diavgeiaUid` configured. A poll is a paid task, so the cron does not poll a pending or demo city. An admin can still poll any meeting by hand. The filter is `decisionPollCandidateWhere` in `src/lib/db/decisionEligibility.ts`, which the polling stats also use.
-2. Filters to meetings that still have subjects with no linked decision
+2. Filters to meetings that still have a subject with no linked decision, or with a linked decision that has no reading (the PDF download or the reader failed, or a person reset the reading). An unread decision counts only for a body with a conventions record, because a poll reads nothing for the other bodies
 3. Applies progressive backoff based on previous polling history (see below)
 4. Dispatches `pollDecisions` tasks to the backend task server for up to 10 meetings per invocation
-5. Only polls for subjects that don't already have a decision
+5. Looks for decisions only for the subjects that have none, and reads the linked decisions that have no usable reading
 
 **Progressive backoff:**
 Some subjects may never have decisions on Diavgeia, so the cron uses time-based backoff to avoid polling forever. It derives the first and last poll dates from existing `TaskStatus` records (type `pollDecisions`, status `succeeded`) for each meeting:

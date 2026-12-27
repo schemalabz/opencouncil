@@ -47,15 +47,36 @@ export const AWAITING_DECISIONS_MEETING_WHERE = {
 } satisfies Prisma.CouncilMeetingWhereInput;
 
 /**
+ * A subject whose linked decision was never read, or whose reading was reset:
+ * the PDF download or the reader failed, and the next poll reads it again. A
+ * reading of an old version is stored, so it does not count here: a deploy that
+ * raises the version must not make the cron read every past document again.
+ */
+const UNREAD_DECISION_SUBJECT_WHERE = {
+    ...DECISION_ELIGIBLE_SUBJECT_WHERE,
+    decision: { is: { extraction: { equals: Prisma.AnyNull } } },
+} satisfies Prisma.SubjectWhereInput;
+
+/**
  * The meetings that the decision-polling cron polls on its own: in the pollable
- * date window, waiting on decisions, in a supported city with a Diavgeia org uid.
+ * date window, in a supported city with a Diavgeia org uid, and waiting on a
+ * decision or on the reading of a linked one. A body with no conventions record
+ * gets no reading from a poll, so its unread decisions do not count.
  * Each poll is a paid task, so a pending or demo city is polled only when an
  * admin asks for it. The cron and the polling stats both read this one filter,
  * so the stats list exactly the meetings that the cron can still poll.
  */
 export function decisionPollCandidateWhere(now: Date = new Date()) {
     return {
-        ...AWAITING_DECISIONS_MEETING_WHERE,
+        ...TAKES_DECISIONS_WHERE,
+        ...TAKES_PLACE_WHERE,
+        OR: [
+            { subjects: AWAITING_DECISIONS_MEETING_WHERE.subjects },
+            {
+                administrativeBody: { is: { decisionConventions: { not: Prisma.AnyNull } } },
+                subjects: { some: UNREAD_DECISION_SUBJECT_WHERE },
+            },
+        ],
         dateTime: getPollableMeetingDateRange(now),
         city: { diavgeiaUid: { not: null }, ...CUSTOMER_CITY_WHERE },
     } satisfies Prisma.CouncilMeetingWhereInput;

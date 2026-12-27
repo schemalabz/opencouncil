@@ -88,6 +88,33 @@ describe('findDecisionPollCandidates', () => {
         expect((await getPollingHistoryForMeeting('supported', 'supported-meeting')).currentTier).toEqual({ kind: 'everyRun' })
     })
 
+    test('takes a fully linked meeting only when a decision has no reading and the body has conventions', async () => {
+        await createCity({ id: 'c1', diavgeiaUid: 'DIAV-1', status: 'supported' })
+        const withConventions = (await createAdministrativeBody('c1', { type: 'council', decisionConventions: { version: 1 } })).id
+        const withoutConventions = (await createAdministrativeBody('c1', { type: 'committee' })).id
+        const reading = { extraction: { subjectId: 's' }, extractorVersion: '4' }
+
+        /** A meeting whose items are all linked: one read decision, and a second as given. */
+        async function linkedMeeting(id: string, administrativeBodyId: string, second: { extraction?: object; extractorVersion?: string }, subject: { withdrawn?: boolean } = {}) {
+            await pollableMeeting(id, { administrativeBodyId, kind: 'ordinary' })
+            await createSubject(id, 'c1', { agendaItemIndex: 2, ...subject })
+            const subjects = await prisma.subject.findMany({ where: { councilMeetingId: id }, orderBy: { agendaItemIndex: 'asc' } })
+            await prisma.decision.create({ data: { subjectId: subjects[0].id, pdfUrl: 'https://example.com/1.pdf', ...reading } })
+            await prisma.decision.create({ data: { subjectId: subjects[1].id, pdfUrl: 'https://example.com/2.pdf', ...second } })
+        }
+
+        await linkedMeeting('unread', withConventions, {})
+        await linkedMeeting('read', withConventions, reading)
+        await linkedMeeting('old-version', withConventions, { ...reading, extractorVersion: '3' })
+        await linkedMeeting('unread-withdrawn', withConventions, {}, { withdrawn: true })
+        await linkedMeeting('unread-no-conventions', withoutConventions, {})
+        // Still polled for its undecided subject, with or without conventions.
+        await pollableMeeting('undecided', { administrativeBodyId: withoutConventions, kind: 'ordinary' })
+
+        const ids = (await findDecisionPollCandidates()).map((m) => m.id).sort()
+        expect(ids).toEqual(['undecided', 'unread'])
+    })
+
     test('keeps a meeting whose name is null', async () => {
         await createCity({ id: 'c1', diavgeiaUid: 'DIAV-1', status: 'supported' })
         const council = await createAdministrativeBody('c1', { type: 'council' })

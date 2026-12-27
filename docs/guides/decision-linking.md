@@ -108,7 +108,8 @@ To correct the link, unlink the document and link its candidate to the right ite
 ## Known limits
 
 - **The version of an act is not read.** After a corrected copy under the same ΑΔΑ, a stored reading still describes the old PDF.
-- **A fully linked meeting gets no automatic poll.** An unread decision of such a meeting stays unread until somebody starts a poll.
+- **An unread decision can wait for its automatic poll.** The cron polls a fully linked meeting again when a decision has no reading, on the same schedule as other meetings: once a week from the fourth week, and not after 90 days. A person can start a poll at any time.
+- **A reading of an old version gets no automatic poll.** The next poll of the meeting reads the document again, but a fully linked meeting is not polled for this reason alone.
 - **A body with no conventions record gets no reading.** A poll links its documents and reads none of them. See [meeting-minutes.md](./meeting-minutes.md#a-body-with-no-record).
 - **A corrected number of a Diavgeia decision can be lost.** A later reading of the document writes the printed number back. A number typed for a PDF from outside Diavgeia stays.
 
