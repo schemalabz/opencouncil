@@ -124,6 +124,24 @@ describe('LinkOrDrop', () => {
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    // 403: the preview storage takes no more uploads. 500: its disk is full.
+    it.each([403, 500])('shows an error and reports no URL when the storage refuses the file with %i', async status => {
+        manual = true;
+        fetchMock.mockResolvedValueOnce(json({
+            key: 'k', publicUrl: 'https://bucket.test/k.pdf', method: 'PUT', headers: {},
+            partSize: pdf.size, parts: [{ partNumber: 1, uploadUrl: 'https://bucket.test/put' }], expiresIn: 300, completion: null,
+        }));
+        const onUrlChange = jest.fn();
+        const { container } = render(<LinkOrDrop config={DECISION} onUrlChange={onUrlChange} />);
+        drop(container, pdf);
+
+        await waitFor(() => expect(puts).toHaveLength(1));
+        puts[0].xhr.status = status;
+        act(() => { puts[0].xhr.onload?.(); });
+        expect(await screen.findByText(`Upload failed with status ${status}`)).toBeInTheDocument();
+        expect(onUrlChange).not.toHaveBeenCalled();
+    });
+
     it('sends a big file in parts of the planned size, then completes the upload', async () => {
         const video = new File(['0123456789'], 'sitting.mp4', { type: 'video/mp4' });
         fetchMock

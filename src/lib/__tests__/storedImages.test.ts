@@ -4,14 +4,14 @@ import sharp from 'sharp';
 const mockUploadFile = jest.fn();
 const mockDeleteFile = jest.fn();
 const mockStorageConfigured = jest.fn(() => true);
-const mockPublicUrl = jest.fn((bucket: string, key: string) => `https://${bucket}.fra1.digitaloceanspaces.com/${key}`);
+const mockEnv = { DO_SPACES_ENDPOINT: 'https://fra1.digitaloceanspaces.com', DO_SPACES_BUCKET: 'townhalls-gr', CDN_URL: 'https://data.opencouncil.gr' };
+jest.mock('@/env.mjs', () => ({ env: mockEnv }));
 jest.mock('@/lib/s3', () => ({
     uploadFile: (...args: unknown[]) => mockUploadFile(...args),
     deleteFile: (...args: unknown[]) => mockDeleteFile(...args),
     isStorageConfigured: () => mockStorageConfigured(),
-    constructPublicUrl: (bucket: string, key: string) => mockPublicUrl(bucket, key),
+    constructPublicUrl: jest.requireActual('@/lib/s3').constructPublicUrl,
 }));
-jest.mock('@/env.mjs', () => ({ env: { DO_SPACES_BUCKET: 'townhalls-gr' } }));
 
 import { deleteStoredImages, imageStorageProblem, RemoteImageError, StoredImageWriteError, storeRemoteImage } from '@/lib/storedImages';
 import { isStoredImageUrl } from '@/lib/utils/storedImageUrl';
@@ -59,6 +59,8 @@ describe('isStoredImageUrl', () => {
 });
 
 describe('imageStorageProblem', () => {
+    afterEach(() => { mockEnv.DO_SPACES_BUCKET = 'townhalls-gr'; });
+
     it('is null for a bucket that the site draws from', () => {
         expect(imageStorageProblem()).toBeNull();
     });
@@ -69,7 +71,7 @@ describe('imageStorageProblem', () => {
     });
 
     it('names a bucket that the site does not draw from', () => {
-        mockPublicUrl.mockReturnValueOnce('https://opencouncil-previews.fra1.digitaloceanspaces.com/probe');
+        mockEnv.DO_SPACES_BUCKET = 'opencouncil-previews';
         expect(imageStorageProblem()).toMatch(/is not served from a host the site draws/);
     });
 });

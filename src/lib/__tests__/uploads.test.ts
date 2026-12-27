@@ -1,11 +1,11 @@
 /** @jest-environment node */
 
-// The bucket calls are mocked; objectKey and the token are real.
-jest.mock('@/env.mjs', () => ({ env: { DO_SPACES_BUCKET: 'bucket', NEXTAUTH_SECRET: 'test-secret' } }));
+// The bucket calls are mocked; the keys, the addresses and the token are real.
+jest.mock('@/env.mjs', () => ({ env: { DO_SPACES_ENDPOINT: 'https://test', DO_SPACES_BUCKET: 'bucket', CDN_URL: 'https://cdn.test', NEXTAUTH_SECRET: 'test-secret' } }));
 jest.mock('@/lib/s3', () => ({
     objectKey: jest.requireActual('@/lib/s3').objectKey,
     objectKeyPrefix: jest.requireActual('@/lib/s3').objectKeyPrefix,
-    constructPublicUrl: (bucket: string, key: string) => `https://${bucket}.test/${key}`,
+    constructPublicUrl: jest.requireActual('@/lib/s3').constructPublicUrl,
     presignPut: jest.fn(async () => 'https://bucket.test/put'),
     presignPart: jest.fn(async (_key: string, _id: string, n: number) => `https://bucket.test/part-${n}`),
     startMultipartUpload: jest.fn(async () => 'upload-1'),

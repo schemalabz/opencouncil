@@ -227,7 +227,10 @@ nix run .#cleanup
 ```
 
 This command will:
-- Remove `.data/postgres` (all local database files)
+- Remove `.data/postgres` (local database files)
+- Remove `.data/storage` (uploaded files)
 - Remove `.next` (Next.js build cache)
+
+A Docker database keeps its rows, but its uploaded files go away. See [nix-usage.md](./nix-usage.md#reset-local-database).
 
 You'll be prompted for confirmation before deletion. After cleanup, run `nix run .#dev` again to create a fresh database with seeded data.

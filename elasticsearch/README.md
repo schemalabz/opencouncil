@@ -677,7 +677,7 @@ curl -X DELETE "$ELASTICSEARCH_URL/subjects_test" -H "Authorization: ApiKey ..."
 # Or use the cleanup flag for one-time bootstrap tests
 ./scripts/pgsync-test.sh --cleanup
 
-# Reset local database and build cache (from opencouncil repo)
+# Delete the local database, the uploaded files and the build cache (from opencouncil repo)
 nix run .#cleanup
 ```
 

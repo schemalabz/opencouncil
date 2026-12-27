@@ -53,6 +53,8 @@ These variables are used by the flake runner (`nix run .#dev`) to configure **lo
 | `OC_PRISMA_STUDIO_PORT` | Prisma Studio port (if unset, the runner auto-selects a free port starting at 5555). | No | auto |
 | `OC_DEV_DB_MODE` | Default DB mode for `nix run .#dev` (`nix`, `docker`, `remote`, `external`). | No | `nix` |
 | `OC_DEV_MIGRATE` | If `1`, run `npm run db:deploy` before starting the app in remote/external modes. | No | `0` |
+| `OC_DEV_STORAGE` | Default storage for the uploads in `nix run .#dev` (`local`, `env`). See [File uploads](./nix-usage.md#file-uploads). | No | `local` for a local database, `env` for any other |
+| `OC_STORAGE_PORT` | Port of the local storage. See [File uploads](./nix-usage.md#file-uploads). | No | 19000 to 19999, fixed for each checkout |
 | `OC_DEV_STUDIO` | If `0`, disable Prisma Studio in the runner. | No | auto (enabled for local DB modes) |
 
 ### Database Connection
@@ -128,7 +130,7 @@ Copy the output and set it as your `NEXTAUTH_SECRET` in your `.env` file.
 | `ANTHROPIC_API_KEY` | API key for Claude. | Yes | - |
 | `GEMINI_API_KEY` | Gemini key for the subject illustrations. Generation also needs `SUBJECT_IMAGES_FALLBACK_PREFIX` to be unset, which is true in production only. When no image is generated, subjects show the topic-coloured placeholder. | No | - |
 | `SUBJECT_IMAGES_PREFIX` | Folder inside `DO_SPACES_BUCKET` that holds the subject illustrations. The folder names the style. | No | `subject-images/8bit` |
-| `SUBJECT_IMAGES_FALLBACK_PREFIX` | Production's folder of subject illustrations, read through `CDN_URL` without a key when this deployment has no image for a subject. Where it is set, no image is generated. Derived from `DEPLOYMENT_ENV`, so no deployment sets it: unset in production, production's folder everywhere else. A value set in production is refused at start-up. | No | `subject-images/prod/8bit` outside production |
+| `SUBJECT_IMAGES_FALLBACK_PREFIX` | Production's folder of subject illustrations, read through `CDN_URL` without a key when this deployment has no image for a subject or cannot read its own folder. Where it is set, no image is generated. Derived from `DEPLOYMENT_ENV`, so no deployment sets it: unset in production, production's folder everywhere else. A value set in production is refused at start-up. | No | `subject-images/prod/8bit` outside production |
 
 ### Search Configuration
 | Variable | Description | Required | Default |
@@ -146,9 +148,10 @@ Copy the output and set it as your `NEXTAUTH_SECRET` in your `.env` file.
 | Variable | Description | Required | Default |
 |----------|-------------|----------|---------|
 | `DO_SPACES_ENDPOINT` | Storage endpoint. | Yes | - |
-| `DO_SPACES_KEY` | Storage access key. Set it together with `DO_SPACES_SECRET`. Both may be empty outside production: the app then writes nothing to the bucket and uploads fail. Contributors get no key. | In production | - |
+| `DO_SPACES_KEY` | Storage access key. Set it together with `DO_SPACES_SECRET`. Both may be empty outside production: the app then writes nothing to the bucket and uploads fail. `nix run .#dev` sets both for its [local storage](./nix-usage.md#file-uploads), and each PR preview gets its own pair, so uploads work there. Contributors get no key for Spaces. | In production | - |
 | `DO_SPACES_SECRET` | Storage secret key. See `DO_SPACES_KEY`. | In production | - |
 | `DO_SPACES_BUCKET` | Storage bucket name. | Yes | - |
+| `DO_SPACES_PATH_STYLE` | `true` when a file address has the bucket in the path (`{endpoint}/{bucket}/{key}`). `nix run .#dev` and the PR previews set it for their own storage. Leave it unset for Spaces. | No | `false` |
 | `CDN_URL` | CDN URL for serving static assets from storage. | Yes | - |
 
 ### Maps and Location

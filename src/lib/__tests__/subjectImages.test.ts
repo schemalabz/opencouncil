@@ -1,22 +1,20 @@
 /** @jest-environment node */
 
-import { generateImageForSubject, generateImagesForMeeting, generationOffReason, isSubjectImageGenerationEnabled, listSubjectsWithImages, reportLookupFailure, resolveSubjectImage, storeSubjectImage } from '../subjectImages';
-
-const mockEnv: { GEMINI_API_KEY?: string; DO_SPACES_KEY?: string; DO_SPACES_SECRET?: string; DO_SPACES_BUCKET: string; SUBJECT_IMAGES_PREFIX: string; SUBJECT_IMAGES_FALLBACK_PREFIX?: string; CDN_URL: string } = {
+const SPACES_ENDPOINT = 'https://fra1.digitaloceanspaces.com';
+const mockEnv: { GEMINI_API_KEY?: string; DO_SPACES_ENDPOINT: string; DO_SPACES_PATH_STYLE: boolean; DO_SPACES_KEY?: string; DO_SPACES_SECRET?: string; DO_SPACES_BUCKET: string; SUBJECT_IMAGES_PREFIX: string; SUBJECT_IMAGES_FALLBACK_PREFIX?: string; CDN_URL: string } = {
     GEMINI_API_KEY: 'gemini-key',
+    DO_SPACES_ENDPOINT: SPACES_ENDPOINT,
+    DO_SPACES_PATH_STYLE: false,
     DO_SPACES_KEY: 'key',
     DO_SPACES_SECRET: 'secret',
     DO_SPACES_BUCKET: 'bucket',
     SUBJECT_IMAGES_PREFIX: 'subject-images/8bit',
     CDN_URL: 'https://cdn.example//',
 };
-// A getter: the imports above run before mockEnv is initialised, and the service reads env at call time.
-jest.mock('@/env.mjs', () => ({ get env() { return mockEnv; } }));
+jest.mock('@/env.mjs', () => ({ env: mockEnv }));
 
-jest.mock('@/lib/s3', () => ({
-    s3Client: { send: jest.fn() },
-    isStorageConfigured: () => Boolean(mockEnv.DO_SPACES_KEY && mockEnv.DO_SPACES_SECRET),
-}));
+// Only the client is fake: the addresses are the ones that the app builds.
+jest.mock('@/lib/s3', () => ({ ...jest.requireActual('@/lib/s3'), s3Client: { send: jest.fn() } }));
 
 const mockSendErrorAdminAlert = jest.fn().mockResolvedValue(undefined);
 jest.mock('@/lib/discord-core', () => ({
@@ -71,6 +69,8 @@ jest.mock('@opencouncil/subject-images', () => ({
     toWebp: (b: Buffer) => mockToWebp(b),
 }));
 
+import { generateImageForSubject, generateImagesForMeeting, generationOffReason, isSubjectImageGenerationEnabled, listSubjectsWithImages, reportLookupFailure, resolveSubjectImage, storeSubjectImage } from '../subjectImages';
+
 const image = Buffer.from('webp');
 const athens = { councilMeeting: { city: { name: 'Αθήνα', name_en: 'Athens', realm: 'greece' } } };
 const DAY_S = 24 * 60 * 60;
@@ -93,6 +93,8 @@ beforeEach(() => {
     mockResolve.mockReset();
     mockCache.clear();
     mockEnv.GEMINI_API_KEY = 'gemini-key';
+    mockEnv.DO_SPACES_ENDPOINT = SPACES_ENDPOINT;
+    mockEnv.DO_SPACES_PATH_STYLE = false;
     mockEnv.DO_SPACES_KEY = 'key';
     mockEnv.DO_SPACES_SECRET = 'secret';
     mockEnv.SUBJECT_IMAGES_FALLBACK_PREFIX = undefined;
@@ -109,6 +111,14 @@ afterEach(() => {
 });
 
 describe('resolveSubjectImage', () => {
+    it('reads the own image from a storage without a CDN, and production\'s image from the CDN', async () => {
+        mockEnv.SUBJECT_IMAGES_FALLBACK_PREFIX = 'subject-images/prod/8bit';
+        mockEnv.DO_SPACES_ENDPOINT = 'http://localhost:9000';
+        mockEnv.DO_SPACES_PATH_STYLE = true;
+        await resolveSubjectImage('s1');
+        expect(mockResolve.mock.calls.map(([, deps]) => deps.publicBaseUrl)).toEqual(['http://localhost:9000/bucket', 'https://cdn.example']);
+    });
+
     it('passes the bucket, the folder and the CDN origin without its trailing slashes', async () => {
         await resolveSubjectImage('s1');
         expect(mockResolve).toHaveBeenCalledWith('s1', expect.objectContaining({
@@ -116,6 +126,13 @@ describe('resolveSubjectImage', () => {
             prefix: 'subject-images/8bit',
             publicBaseUrl: 'https://cdn.example',
         }));
+    });
+
+    // The caller tells a failed lookup from a miss, so that it starts no drawing.
+    it('throws the error of its own folder when no fallback is set', async () => {
+        mockResolve.mockRejectedValue(new Error('connect ECONNREFUSED'));
+        await expect(resolveSubjectImage('s1')).rejects.toThrow('connect ECONNREFUSED');
+        expect(mockResolve).toHaveBeenCalledTimes(1);
     });
 
     describe('with a fallback folder', () => {
@@ -151,6 +168,34 @@ describe('resolveSubjectImage', () => {
             mockResolve.mockReset();
             mockResolve.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('HEAD answered 500'));
             await expect(resolveSubjectImage('s1')).rejects.toThrow('HEAD answered 500');
+        });
+
+        describe('when its own folder cannot be read', () => {
+            const answerFallback = (answer: () => unknown) =>
+                mockResolve.mockImplementation(async (_id: string, deps: { prefix: string }) => {
+                    if (deps.prefix === 'subject-images/8bit') throw new Error('connect ECONNREFUSED');
+                    return answer();
+                });
+
+            it("gives production's image, and reports the error once per window", async () => {
+                answerFallback(() => fallbackImage);
+                expect(await resolveSubjectImage('s1')).toEqual(fallbackImage);
+                expect(await resolveSubjectImage('s2')).toEqual(fallbackImage);
+                expect(mockSendErrorAdminAlert).toHaveBeenCalledTimes(1);
+                expect(mockSendErrorAdminAlert).toHaveBeenCalledWith(expect.objectContaining({ error: 'connect ECONNREFUSED', context: { subjectId: 's1' } }));
+            });
+
+            it('reports the error when production has no image either', async () => {
+                answerFallback(() => null);
+                expect(await resolveSubjectImage('s1')).toBeNull();
+                expect(mockSendErrorAdminAlert).toHaveBeenCalledTimes(1);
+            });
+
+            it('throws when the fallback cannot be read either', async () => {
+                answerFallback(() => { throw new Error('HEAD answered 500'); });
+                await expect(resolveSubjectImage('s1')).rejects.toThrow('HEAD answered 500');
+                expect(mockSendErrorAdminAlert).toHaveBeenCalledTimes(1);
+            });
         });
 
         // Its subjects are production's: a drawing here pays again for production's image.
@@ -395,6 +440,8 @@ describe('generateImageForSubject', () => {
 
 describe('reportLookupFailure', () => {
     it('alerts once per window from memory when no marker can be held', async () => {
+        // The window in memory outlives a test: start after the one that an earlier test opened.
+        jest.useFakeTimers({ now: Date.now() + 10 * MINUTE_MS });
         mockCacheDown = true;
         await reportLookupFailure('s1', new Error('PermanentRedirect'));
         await reportLookupFailure('s2', new Error('PermanentRedirect'));
