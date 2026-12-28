@@ -121,13 +121,14 @@ function resolveLibModule(spec: string): string | null {
 
 type LibImport = { local: string; imported: string; spec: string };
 
-function sourceFile(code: string) {
-    return ts.createSourceFile('boundary.tsx', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+/** The extension of `file` picks the syntax: read as TSX, the `<T>` of a generic arrow in a .ts file is a tag, and the functions after it are lost. */
+function sourceFile(code: string, file: string) {
+    return ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
 }
 
 function libImports(code: string, file: string): LibImport[] {
     const out: LibImport[] = [];
-    for (const node of sourceFile(code).statements) {
+    for (const node of sourceFile(code, file).statements) {
         if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)) continue;
         const clause = node.importClause;
         if (!clause || clause.isTypeOnly) continue;
@@ -154,9 +155,9 @@ function libImports(code: string, file: string): LibImport[] {
 
 type Fn = { name: string; body: string };
 
-function functions(code: string, exportedOnly: boolean): Fn[] {
+function functions(code: string, file: string, exportedOnly: boolean): Fn[] {
     const out: Fn[] = [];
-    for (const node of sourceFile(code).statements) {
+    for (const node of sourceFile(code, file).statements) {
         if (exportedOnly && (ts.isExportAssignment(node) || (ts.isExportDeclaration(node) && !node.isTypeOnly))) {
             throw new Error('Unsupported action export');
         }
@@ -180,12 +181,12 @@ function functions(code: string, exportedOnly: boolean): Fn[] {
     return out;
 }
 
-function exportedFunctions(code: string): Fn[] {
-    return functions(code, true);
+function exportedFunctions(code: string, file = 'boundary.ts'): Fn[] {
+    return functions(code, file, true);
 }
 
-function anyFunction(code: string, name: string): Fn | null {
-    return functions(code, false).find(fn => fn.name === name) ?? null;
+function anyFunction(code: string, file: string, name: string): Fn | null {
+    return functions(code, file, false).find(fn => fn.name === name) ?? null;
 }
 
 /** True when the function gates in its body, or hands the call to one imported src/lib function that does. */
@@ -195,7 +196,7 @@ function isGated(fn: Fn, imports: LibImport[]): boolean {
         if (!new RegExp(`\\b${imp.local}\\s*\\(`).test(fn.body)) continue;
         const file = resolveLibModule(imp.spec);
         if (!file) continue;
-        const target = anyFunction(fs.readFileSync(file, 'utf8'), imp.imported);
+        const target = anyFunction(fs.readFileSync(file, 'utf8'), file, imp.imported);
         if (target && GUARD.test(target.body)) return true;
     }
     return false;
@@ -223,6 +224,11 @@ export async function safe() { await withUserAuthorizedToEdit({}); }
         expect(functions.map(fn => fn.name)).toEqual(['unsafe', 'safe']);
         expect(isGated(functions[0], [])).toBe(false);
         expect(isGated(functions[1], [])).toBe(true);
+    });
+
+    it('finds a function after a generic arrow in a .ts file', () => {
+        const code = 'const first = async <T>(value: T): Promise<T> => { return value; };\nconst second = async () => { await withRight(); };';
+        expect(anyFunction(code, 'boundary.ts', 'second')?.body).toContain('withRight(');
     });
 
     it('resolves relative imports to the same library module as alias imports', () => {
@@ -272,7 +278,7 @@ describe('the Server Action boundary', () => {
             const code = fs.readFileSync(file, 'utf8');
             const imports = libImports(code, file);
             const moduleName = path.basename(file, '.ts');
-            for (const fn of exportedFunctions(code)) {
+            for (const fn of exportedFunctions(code, file)) {
                 const key = `${moduleName}.${fn.name}`;
                 seen.add(key);
                 if (key in PUBLIC_ACTIONS) continue;
