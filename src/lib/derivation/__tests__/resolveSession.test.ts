@@ -379,12 +379,12 @@ describe('resolveEvents: per-vote absences (C5)', () => {
         const r = resolveEvents({ cityId: 'c', meetingId: 'm', conventions: conv(), subjects: order, documents });
         expect(shape(r)).toEqual([
             ['x', 'DEPARTURE', 'DECISION_NUMBER', '31', 'BEFORE', 3], ['x', 'ARRIVAL', 'SUBJECT', 'n1', 'BEFORE', 3],
-            ['x', 'DEPARTURE', 'SUBJECT', 'n2', 'BEFORE', 3], ['x', 'ARRIVAL', 'SUBJECT', 'n4', 'BEFORE', 3],
+            ['x', 'DEPARTURE', 'SUBJECT', 'n2', 'BEFORE', 3], ['x', 'ARRIVAL', 'DECISION_NUMBER', '33', 'AFTER', 3],
         ]);
         expect(r.issues).toEqual([]);
         // Decision 40 with no usable page states nothing, so the run continues across it.
         const noPage = resolveEvents({ cityId: 'c', meetingId: 'm', conventions: conv(), subjects: order, documents: documents.filter(d => d.subjectId !== 'n1') });
-        expect(shape(noPage)).toEqual([['x', 'DEPARTURE', 'DECISION_NUMBER', '31', 'BEFORE', 3], ['x', 'ARRIVAL', 'SUBJECT', 'n4', 'BEFORE', 3]]);
+        expect(shape(noPage)).toEqual([['x', 'DEPARTURE', 'DECISION_NUMBER', '31', 'BEFORE', 3], ['x', 'ARRIVAL', 'DECISION_NUMBER', '33', 'AFTER', 3]]);
     });
 
     it('gives the same events for the stored pair shape and the new entry', () => {
@@ -540,6 +540,34 @@ describe('mergeRestatedChanges', () => {
     it('keeps a change anchored to an agenda item even when it repeats the kind: two anchors of one change are a disagreement', () => {
         const byItem = (item: number) => ev('out', 'DEPARTURE', '', 'DURING', 7, { anchorKind: 'AGENDA_ITEM', anchorSubjectId: null, anchorAgendaItemIndex: item });
         const events = [byItem(1), byItem(2)];
+        expect(mergeRestatedChanges(subjects, rollCall, events)).toEqual(events);
+    });
+
+    it('keeps the departure of an absent member who came and left at one point, whichever is stated first', () => {
+        const events = [ev('late', 'DEPARTURE', 's3', 'DURING'), ev('late', 'ARRIVAL', 's3', 'DURING')];
+        expect(mergeRestatedChanges(subjects, rollCall, events)).toEqual(events);
+    });
+
+    it('keeps the departure of an absent member who came during an item and left before its vote, whichever is stated first', () => {
+        const events = [ev('late', 'DEPARTURE', 's3', 'BEFORE'), ev('late', 'ARRIVAL', 's3', 'DURING')];
+        expect(mergeRestatedChanges(subjects, rollCall, events)).toEqual(events);
+    });
+
+    it.each([[['ARRIVAL', 'DEPARTURE']], [['DEPARTURE', 'ARRIVAL']]] as Array<[EventRow['kind'][]]>)(
+        'takes a restated arrival beside a new departure as a restatement, and later both, stated as %j', order => {
+            const pair = (subjectId: string) => order.map(kind => ev('late', kind, subjectId, 'DURING'));
+            const events = [ev('late', 'ARRIVAL', 's1', 'DURING'), ...pair('s3'), ...pair('s4')];
+            const pagesOf = new Set(['s1', 's3', 's4']);
+            expect(shape(mergeRestatedChanges(subjects, rollCall, events, pagesOf))).toEqual([['late', 'ARRIVAL', 's1', 3], ['late', 'DEPARTURE', 's3', 2]]);
+        });
+
+    it('takes a pair on one page as a real return where the other pages do not restate the earlier change', () => {
+        const events = [ev('late', 'ARRIVAL', 's1', 'DURING'), ev('late', 'DEPARTURE', 's3', 'DURING'), ev('late', 'ARRIVAL', 's3', 'DURING')];
+        expect(mergeRestatedChanges(subjects, rollCall, events)).toEqual(events);
+    });
+
+    it('keeps a return and a new absence before one subject: per-vote absences never restate', () => {
+        const events = [ev('out', 'DEPARTURE', 's1', 'BEFORE'), ev('out', 'ARRIVAL', 's3', 'BEFORE'), ev('out', 'DEPARTURE', 's3', 'BEFORE')];
         expect(mergeRestatedChanges(subjects, rollCall, events)).toEqual(events);
     });
 

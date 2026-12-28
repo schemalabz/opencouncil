@@ -78,7 +78,7 @@ export function deriveMeetingFacts(input: DerivationInput): DerivationOutput {
     issues.push(...session.issues);
     // The pages' own roll call and events join what other sources state; the replay
     // ranks the two with SOURCE_PRECEDENCE, so a manual row still wins.
-    const replay = replayAttendance({ ...input, rollCall: [...session.rollCall, ...input.rollCall], events: [...session.events, ...input.events] });
+    const replay = replayAttendance({ ...input, rollCall: [...session.rollCall, ...input.rollCall], events: [...session.events, ...input.events], absences: session.absences });
     issues.push(...replay.issues);
 
     const votes: DerivationOutput['votes'] = [];

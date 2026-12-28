@@ -37,6 +37,9 @@ export interface EventRow {
 /** A change one page states, before the session resolves it. */
 export type StatedChange = Omit<EventRow, 'id' | 'reportingDocuments' | 'totalDocuments' | 'source'>;
 
+/** A member out of the room for the votes on the subjects from `from` up to and not including `to`, by per-vote absences. */
+export interface OutForVotes { personId: string; from: number; to: number }
+
 /**
  * A member a page states was out of the room for a vote: for this page's own
  * decision, or for a range of decisions the page names («Εκτός αιθούσης στις με
