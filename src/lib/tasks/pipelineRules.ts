@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/db/prisma';
+import { TASK_RUNNING_WHERE } from './resultStage';
 import type { MeetingTaskType } from './types';
 
 /**
@@ -18,6 +19,23 @@ const EXCLUSIVE_WITH: Partial<Record<MeetingTaskType, readonly MeetingTaskType[]
     fixFromMinutes: ['transcribe', 'fixTranscript', 'summarize'],
     summarize: ['transcribe', 'fixFromMinutes'],
 };
+
+/**
+ * A transcribe that keeps the automatic passes (the livestream poll and the
+ * unattended pass) from starting another one on its meeting: any that did not
+ * fail. A cancelled one counts, because a person stopped it, so a person starts
+ * the next one. It blocks also after a later run that a person started and that
+ * failed: the passes do not retry that run.
+ */
+export const BLOCKS_AUTOMATIC_TRANSCRIBE_WHERE = {
+    type: 'transcribe',
+    status: { not: 'failed' },
+} satisfies Prisma.TaskStatusWhereInput;
+
+/** `BLOCKS_AUTOMATIC_TRANSCRIBE_WHERE` in memory. */
+export function blocksAutomaticTranscribe(task: { type: string; status: string }): boolean {
+    return task.type === 'transcribe' && task.status !== 'failed';
+}
 
 /**
  * A task of the meeting that is still running and excludes `taskType`, or null.
@@ -40,8 +58,7 @@ export async function findConflictingTask(
             cityId,
             councilMeetingId,
             type: { in: [...blockers] },
-            status: { notIn: ['succeeded', 'failed'] },
-            responseBody: null,
+            ...TASK_RUNNING_WHERE,
         },
         select: { id: true, type: true },
     });

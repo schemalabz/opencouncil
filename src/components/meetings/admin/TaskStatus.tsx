@@ -1,15 +1,19 @@
 import { MEDIA_FAILURE_RESPONSE_PREFIX } from "@/lib/tasks/taskResponse";
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { TaskStatus } from "@prisma/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Loader2, Trash2, XCircle, HelpCircle, ChevronDown, ChevronUp, Code, RefreshCw } from "lucide-react";
+import { CheckCircle2, CircleStop, Loader2, Ban, Trash2, XCircle, HelpCircle, ChevronDown, ChevronUp, Code, RefreshCw } from "lucide-react";
 import { Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { RelativeTime } from "@/components/RelativeTime";
 import { motion, AnimatePresence } from "framer-motion";
-import { processTaskResponse } from "@/lib/actions/tasks";
+import { cancelTask, processTaskResponse } from "@/lib/actions/tasks";
+import { CANCELLING_STAGE, isTaskDeletable, isTaskRunning } from "@/lib/tasks/resultStage";
+import { deleteLetsCronRestart, isTaskFinished } from "@/lib/tasks/types";
+import { toast } from "@/hooks/use-toast";
+import { CancelTaskDialog } from "./CancelTaskDialog";
 import {
     Dialog,
     DialogContent,
@@ -21,32 +25,99 @@ import {
 import { useTranslations } from "next-intl";
 import { JsonMetadataDialog } from "@/components/ui/json-metadata-dialog";
 
-const staleTimeMs = 10 * 60 * 1000; // 10 minutes
 interface TaskStatusComponentProps {
     task: TaskStatus
+    /** Absent for a reader who may not delete. The cancel of a running task asks for the same right. */
     onDelete?: (taskId: string) => void
     showMeetingInfo?: boolean
+}
+
+/**
+ * Whether a task whose card is gone ended, and not as cancelled. The card also
+ * goes when the admin leaves the page, and the list does not say which it was.
+ */
+async function endedWithoutCancel({ id, cityId, councilMeetingId }: TaskStatus): Promise<boolean> {
+    try {
+        const response = await fetch(`/api/cities/${cityId}/meetings/${councilMeetingId}/taskStatuses/${id}`, { cache: 'no-store' });
+        // Only an ended task can be deleted.
+        if (response.status === 404) return true;
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const { status }: Pick<TaskStatus, 'status'> = await response.json();
+        return isTaskFinished(status) && status !== 'cancelled';
+    } catch (error) {
+        console.error(`Error reading the end of task ${id}:`, error);
+        return false;
+    }
 }
 
 export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskStatusComponentProps) {
     const t = useTranslations('admin.taskStatus.reprocessDialog');
     const tStatus = useTranslations('admin.taskStatus');
-    const [isStale, setIsStale] = useState(false);
     const [isExpanded, setIsExpanded] = useState(false);
     const [showReprocessDialog, setShowReprocessDialog] = useState(false);
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+    const [showCancelDialog, setShowCancelDialog] = useState(false);
+    const [isRequestingCancel, setIsRequestingCancel] = useState(false);
+    const [cancelError, setCancelError] = useState<string | null>(null);
+    // Covers the time until the next poll of the list brings the stored stage.
+    const [cancelRequested, setCancelRequested] = useState(false);
     const [showJsonDialog, setShowJsonDialog] = useState(false);
     const [isReprocessing, setIsReprocessing] = useState(false);
     const [reprocessError, setReprocessError] = useState<string | null>(null);
     const [reprocessSuccess, setReprocessSuccess] = useState(false);
 
+    const isRunning = isTaskRunning(task);
+    const isCancelling = isRunning && (cancelRequested || task.stage === CANCELLING_STAGE);
+
+    const isMounted = useRef(false);
+    const onUnmount = useRef<(() => void) | null>(null);
+
+    // A toast, because the card can leave the list together with the task.
+    const tellEnded = () => toast({ title: tStatus('endedBeforeCancel') });
+    const tellIfEnded = async () => {
+        if (await endedWithoutCancel(task)) tellEnded();
+    };
+
+    // While a cancel request is open, its answer decides what to tell.
     useEffect(() => {
-        setIsStale(Date.now() - task.createdAt.getTime() > staleTimeMs);
-        const timer = setInterval(() => {
-            setIsStale(Date.now() - task.createdAt.getTime() > staleTimeMs);
-        }, 60000); // Check every minute
-        return () => clearInterval(timer);
-    }, [task.createdAt]);
+        if (!showCancelDialog || isRequestingCancel || (isRunning && !isCancelling)) return;
+        setShowCancelDialog(false);
+        if (!isRunning && task.status !== 'cancelled') tellEnded();
+    });
+
+    useEffect(() => {
+        onUnmount.current = showCancelDialog && !isRequestingCancel ? tellIfEnded : null;
+    });
+
+    useEffect(() => {
+        isMounted.current = true;
+        return () => {
+            isMounted.current = false;
+            onUnmount.current?.();
+        };
+    }, []);
+
+    const requestCancel = async () => {
+        setIsRequestingCancel(true);
+        setCancelError(null);
+        try {
+            const outcome = await cancelTask(task.id);
+            if (outcome === 'starting' || outcome === 'unavailable') {
+                setCancelError(tStatus(`cancelErrors.${outcome}`));
+                if (!isMounted.current) await tellIfEnded();
+                return;
+            }
+            if (outcome === 'notRunning') tellEnded();
+            setCancelRequested(outcome !== 'notRunning');
+            setShowCancelDialog(false);
+        } catch (error) {
+            console.error('Error cancelling task:', error);
+            setCancelError(tStatus('cancelErrors.unavailable'));
+            if (!isMounted.current) await tellIfEnded();
+        } finally {
+            setIsRequestingCancel(false);
+        }
+    };
 
     const handleReprocess = async (force: boolean) => {
         setIsReprocessing(true);
@@ -86,11 +157,13 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
     const StatusIcon = () => {
         switch (task.status) {
             case 'pending':
-                return <Loader2 className={`h-3 w-3 animate-spin ${getStatusColor(task.status)}`} />
+                return <Loader2 className={`h-3 w-3 animate-spin ${isCancelling ? 'text-gray-500' : getStatusColor(task.status)}`} />
             case 'succeeded':
                 return <CheckCircle2 className={`h-3 w-3 ${getStatusColor(task.status)}`} />
             case 'failed':
                 return <XCircle className={`h-3 w-3 ${getStatusColor(task.status)}`} />
+            case 'cancelled':
+                return <Ban className={`h-3 w-3 ${getStatusColor(task.status)}`} />
             default:
                 return <HelpCircle className={`h-3 w-3 ${getStatusColor(task.status)}`} />
         }
@@ -102,6 +175,7 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
     };
 
     return (
+        <>
         <Card className="mb-2 cursor-pointer" onClick={() => setIsExpanded(!isExpanded)}>
             <CardContent className="p-2 flex flex-col">
                 <div className="flex items-center justify-between gap-4">
@@ -124,29 +198,48 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                                 {task.cityId}/{task.councilMeetingId}
                             </a>
                         )}
-                        <span className="text-xs font-medium">{tStatus(task.status)}</span>
+                        <span className="text-xs font-medium">{tStatus(isCancelling ? 'cancelling' : task.status)}</span>
                     </div>
                     <div className="flex shrink-0 items-center space-x-4">
                         <div className="flex items-center space-x-1">
                             <Clock className="h-3 w-3 text-muted-foreground" />
                             <span className="text-xs text-muted-foreground"><RelativeTime date={task.updatedAt} /></span>
                         </div>
-                        {onDelete && <Button
+                        {onDelete && isTaskDeletable(task) && <Button
                             variant="ghost"
                             size="sm"
                             className="h-5 w-5 p-0"
+                            aria-label={tStatus('deleteDialog.confirm')}
+                            title={tStatus('deleteDialog.confirm')}
                             onClick={(e) => {
                                 e.stopPropagation();
                                 setShowDeleteDialog(true);
                             }}
                         >
-                            {isStale ? (
-                                <Trash2 className="h-3 w-3" />
-                            ) : (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                            )}
+                            <Trash2 className="h-3 w-3" />
                         </Button>}
-                        {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                        {onDelete && isRunning && !isCancelling && <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-5 w-5 p-0"
+                            aria-label={tStatus('cancelTask')}
+                            title={tStatus('cancelTask')}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setCancelError(null);
+                                setShowCancelDialog(true);
+                            }}
+                        >
+                            <CircleStop className="h-3 w-3" />
+                        </Button>}
+                        <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-label={tStatus('details')}
+                            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                            {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                        </button>
                     </div>
                 </div>
                 <AnimatePresence>
@@ -158,7 +251,7 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                             transition={{ duration: 0.3 }}
                             className="mt-2 text-xs text-muted-foreground"
                         >
-                            {task.status === 'pending' && (task.stage || task.percentComplete !== null) && (
+                            {task.status === 'pending' && !isCancelling && (task.stage || task.percentComplete !== null) && (
                                 <div className="flex items-center">
                                     <div className="w-1/2 overflow-hidden">
                                         <code className="font-mono truncate block">
@@ -168,6 +261,28 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                                     <div className="w-1/2 ml-2">
                                         <Progress value={task.percentComplete || 0} className="w-full" />
                                     </div>
+                                </div>
+                            )}
+                            {isCancelling && (
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <p>{tStatus('cancellingInfo')}</p>
+                                        {cancelError && !showCancelDialog && <p role="alert" className="text-destructive">{cancelError}</p>}
+                                    </div>
+                                    {/* The task server can restart and lose the task: a second request finds that out and ends it. */}
+                                    {onDelete && <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 px-2 text-xs"
+                                        disabled={isRequestingCancel}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            requestCancel();
+                                        }}
+                                    >
+                                        <RefreshCw className={`mr-1 h-3 w-3 ${isRequestingCancel ? 'animate-spin' : ''}`} />
+                                        {tStatus('checkCancel')}
+                                    </Button>}
                                 </div>
                             )}
                             {task.status === 'failed' && (
@@ -349,6 +464,7 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                         <DialogTitle>{tStatus('deleteDialog.title')}</DialogTitle>
                         <DialogDescription className="space-y-2">
                             <p>{tStatus('deleteDialog.description')}</p>
+                            {deleteLetsCronRestart(task) && <p>{tStatus('deleteDialog.transcriptionCanRestart')}</p>}
                             <p className="text-muted-foreground">{tStatus('deleteDialog.warning')}</p>
                         </DialogDescription>
                     </DialogHeader>
@@ -376,5 +492,15 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                 </DialogContent>
             </Dialog>
         </Card>
+        {/* Outside the card: a click in it, or on its backdrop, would toggle the card. */}
+        <CancelTaskDialog
+            task={task}
+            open={showCancelDialog && isRunning && !isCancelling}
+            onOpenChange={setShowCancelDialog}
+            onConfirm={requestCancel}
+            busy={isRequestingCancel}
+            error={cancelError}
+        />
+        </>
     )
 }

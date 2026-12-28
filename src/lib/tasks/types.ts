@@ -14,8 +14,25 @@ import type { Right } from '@/lib/auth/rights';
  */
 export type DiscordAlertMode = 'all' | 'none' | 'handlerReportsSuccess';
 
+/** The statuses of a task that has ended. A person stopped a `cancelled` one, and a new run can start. */
+export const FINISHED_TASK_STATUSES: string[] = ['succeeded', 'failed', 'cancelled'];
+
+export function isTaskFinished(status: string): boolean {
+  return FINISHED_TASK_STATUSES.includes(status);
+}
+
 /** Why the idempotency guard blocks a new run of a pipeline task. */
 export type TaskBlockedReason = 'already_succeeded' | 'already_running';
+
+/**
+ * Whether a cron can start a task again after a person cancels it.
+ *
+ * - 'never'       — no cron starts the type
+ * - 'afterDelete' — the cancelled row holds the cron back, so it can start
+ *                   the task again only once the row is deleted
+ * - 'always'      — the cron starts it again with or without the row
+ */
+export type CronRestartMode = 'never' | 'afterDelete' | 'always';
 
 export interface TaskConfig {
   requiredForPipeline: boolean;
@@ -29,6 +46,12 @@ export interface TaskConfig {
    * compile until it decides.
    */
   scope: 'meeting' | 'city' | 'superadmin';
+  /**
+   * The cancel dialog and the delete dialog tell the reader. The sentence of
+   * the delete dialog names the transcription, the one 'afterDelete' type. A
+   * new task type does not compile until it decides.
+   */
+  cronRestart: CronRestartMode;
   discordAlertMode?: DiscordAlertMode;
   /**
    * Required steps that a success of this task satisfies. fixFromMinutes
@@ -48,42 +71,51 @@ export interface TaskConfig {
 export const TASK_CONFIG = {
   processAgenda: {
     scope: 'meeting',
+    cronRestart: 'never',
     requiredForPipeline: false,
     discordAlertMode: 'handlerReportsSuccess',
   },
   transcribe: {
     scope: 'meeting',
+    cronRestart: 'afterDelete',
     requiredForPipeline: true,
   },
   fixTranscript: {
     scope: 'meeting',
+    cronRestart: 'never',
     requiredForPipeline: true,
   },
   fixFromMinutes: {
     requiredForPipeline: false,
     scope: 'meeting',
+    cronRestart: 'never',
     standsInFor: ['humanReview'],
   },
   humanReview: {
     scope: 'city',
+    cronRestart: 'never',
     requiredForPipeline: true,
   },
   summarize: {
     scope: 'meeting',
+    cronRestart: 'never',
     requiredForPipeline: true,
   },
   generateHighlight: {
     scope: 'meeting',
+    cronRestart: 'never',
     requiredForPipeline: false,
     concurrentRuns: true,
   },
   generateVoiceprint: {
     scope: 'superadmin',
+    cronRestart: 'never',
     requiredForPipeline: false,
     concurrentRuns: true,
   },
   pollDecisions: {
     scope: 'meeting',
+    cronRestart: 'always',
     requiredForPipeline: false,
     discordAlertMode: 'none',
     concurrentRuns: true,
@@ -116,6 +148,21 @@ export function taskScope(task: { type: string; cityId: string; councilMeetingId
     return task.councilMeetingId && scope === 'meeting'
         ? { cityId: task.cityId, councilMeetingId: task.councilMeetingId }
         : { cityId: task.cityId };
+}
+
+/** No cron starts a stored type that is no longer in TASK_CONFIG. */
+function cronRestartMode(type: string): CronRestartMode {
+    return isMeetingTaskType(type) ? TASK_CONFIG[type].cronRestart : 'never';
+}
+
+/** Whether a cron can start the task again while its cancelled row is there. */
+export function cronRestartsCancelled(type: string): boolean {
+    return cronRestartMode(type) === 'always';
+}
+
+/** Whether this row is a cancelled one that holds a cron back, so that its delete lets the cron start the task again. */
+export function deleteLetsCronRestart(task: { type: string; status: string }): boolean {
+    return task.status === 'cancelled' && cronRestartMode(task.type) === 'afterDelete';
 }
 
 /**

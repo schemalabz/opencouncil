@@ -91,7 +91,7 @@ graph TD;
 -   **Key Table:** `TaskStatus`
     -   `id`: Unique identifier for the task.
     -   `type`: The type of the task (e.g., "transcribe", "summarize").
-    -   `status`: The current status of the task ("pending", "processing", "succeeded", "failed").
+    -   `status`: The current status of the task ("pending", "processing", "succeeded", "failed", "cancelled").
     -   `requestBody`: The JSON payload sent to the task server.
     -   `responseBody`: The JSON result received from the task server. It holds only a task-server payload, or null.
     -   `failureReason`: The failure text of a failed task. It is set for every failure: the task server reports an error, the result handler throws (the stack of the error), or the task does not start (`Failed to start task: …`). A success callback sets it to null.
@@ -281,15 +281,28 @@ To add a new cron-triggered task:
     -   Upon completion, the worker sends a final update to the `callbackUrl`:
         -   If successful, the status is `"success"`, and the `result` field contains the task's output.
         -   If an error occurred, the status is `"error"`, and the `error` field contains the error message.
+        -   If a person cancelled the task on the task server, the status is `"cancelled"`.
 
 4.  **Update Handling:**
     -   The Next.js application's callback endpoint receives the update.
-    -   On success, `handleTaskUpdate` claims the callback first: it stores the result in `responseBody` and sets `stage` to `persisting results`. `responseBody` is null until this write, so a retried callback finds it set and does nothing. The status does not change yet.
+    -   On success, `handleTaskUpdate` claims the callback first: it stores the result in `responseBody` and sets `stage` to `persisting results`. `responseBody` is null until this write, so a retried callback finds it set and does nothing. The status does not change yet. A running task with the stage `cancelling` is not claimed: see "Cancel and delete".
     -   The task-specific result handler (e.g., `handleTranscribeResult`) then writes the results.
     -   Only after the handler returns does the task become `succeeded`, and `stage` returns to the task server's last report. A reader of `succeeded` outside this app, such as the Notis event feed, therefore sees complete results. If the handler throws, the task becomes `failed`, keeps the payload, and keeps the stage `persisting results`, which says where it failed.
     -   A `processing` callback that arrives after the claim is ignored.
     -   A success callback without a result has nothing to write. The status flip is the whole claim for it.
-    -   A late error callback does not fail a task whose result has arrived.
+    -   A late error callback does not fail a task whose result has arrived. An error callback for a task with the stage `cancelling` ends it as `cancelled`: see "Cancel and delete".
+    -   On `"cancelled"`, the task becomes `cancelled`, and no Discord alert goes out. A result that has arrived wins, as with an error. A second `"cancelled"` callback does nothing. A person can start a new run. The livestream poll and the unattended pass do not start a cancelled transcription again. When the cancelled row is deleted, they can. The decision poll cron can start a cancelled poll again, with or without the row. `cronRestart` in `TASK_CONFIG` says so for each type, and the cancel and delete dialogs read it.
+
+**Cancel and delete:**
+-   A running task has no delete: the admin lists show a cancel in its place, and the reader types the task type to confirm. The delete would only remove the row: the task server would work on, its callback would find no task, and a second run could start next to it. `isTaskDeletable` in `src/lib/tasks/resultStage.ts` is the rule, for the admin lists and for the server.
+-   `cancelTask` (`src/lib/tasks/cancelTask.ts`) asks the task server to stop the task (`POST /tasks/{id}/cancel`). It asks for the same right as the delete. The task stays `pending` with the stage `cancelling` until the `"cancelled"` callback arrives. The task server stops a task only between steps, so this can take minutes.
+-   When the task ends before the cancel, the list tells the admin with a toast, because the card can leave the list together with the task.
+-   The cancel wins from the moment when the app stores `cancelling`. A task can finish before the cancel takes effect on the task server. Its success callback, with or without a result, then ends the task as `cancelled`, as the `"cancelled"` callback does: the result is not stored, no handler, notification or Discord alert runs, and the callback answers 200. The terminal hook of the task type still runs, once. A result that arrived before the app stored `cancelling` is written in full, and the task becomes `succeeded`. The `where` clause of the claim decides, not the row that was read before it.
+-   The cancel also wins over an error callback and over a failed start call that come after the app stored `cancelling`. The task ends as `cancelled`, the error text goes to the log and not to the row, no failure alert of the task goes out, and the terminal hook runs once. A failed start call still throws its error to the caller. Without a stored cancel, both end the task as `failed`, and a failed task still accepts a later success.
+-   When the task server does not know the task (for example after a restart), no callback comes, and the app ends the task itself. A task younger than a minute is left alone, because the row exists before the task server knows it.
+-   A cancelled task stays cancelled: a result that arrives later is not written, and a start call that fails later does not turn it into a failed task.
+-   A success callback, with or without a result, for a task that was already cancelled answers 409. The task server then keeps the saved result, and a forced replay reports the refusal. This includes a repeat of the success callback that ended the task as cancelled. Every other callback that changes nothing answers 200.
+-   The stage `cancelling` goes when the task ends, however it ends. Every write that ends a running task without a result carries `TASK_RUNNING_WHERE` (`src/lib/tasks/resultStage.ts`).
 
 ## 5. Task Handler Registry Pattern
 
@@ -391,6 +404,8 @@ In `src/lib/tasks/types.ts`, add your new task to the `TASK_CONFIG` object:
 export const TASK_CONFIG = {
     // ... existing tasks
     myNewTask: {
+        scope: 'meeting', // who may run, read and delete it
+        cronRestart: 'never', // whether a cron can start it again after a person cancels it (CronRestartMode)
         requiredForPipeline: false, // or true if it's part of the main pipeline
     },
 } as const;

@@ -7,6 +7,7 @@ import { deleteTaskStatusDirect, getTaskStatusDirect, type TaskStatusScope } fro
 import { verifyCallbackToken } from '@/lib/tasks/callbackToken';
 import { hasRight, isUserAuthorizedToEdit } from '@/lib/auth';
 import { taskScope } from '@/lib/tasks/types';
+import { TASK_NOT_DELETABLE_MESSAGE, isTaskDeletable } from '@/lib/tasks/resultStage';
 import { redactTaskBody } from '@/lib/tasks/redactTaskBody';
 
 type RouteParams = { cityId: string; meetingId: string; taskStatusId: string };
@@ -63,13 +64,12 @@ export async function DELETE(request: NextRequest, props: { params: Promise<Rout
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-    if (taskStatus.updatedAt > tenMinutesAgo) {
-        return NextResponse.json({ error: 'Cannot delete task that has been updated within the last 10 minutes' }, { status: 403 });
+    if (!isTaskDeletable(taskStatus)) {
+        return NextResponse.json({ error: TASK_NOT_DELETABLE_MESSAGE }, { status: 409 });
     }
 
     // A callback can update the task after the check above, so the delete repeats it.
-    if (await deleteTaskStatusDirect(params.taskStatusId, scope, tenMinutesAgo) === 0) {
+    if (await deleteTaskStatusDirect(params.taskStatusId, scope) === 0) {
         return NextResponse.json({ error: 'Task status changed during the delete. Reload and try again.' }, { status: 409 });
     }
 
@@ -121,7 +121,11 @@ async function handleUpdateRequest(
             throw new Error(`Unsupported task type: ${taskStatus.type}`);
         }
 
-        await handleTaskUpdate(taskStatusId, update, handler, { force: wasForced(taskStatus.requestBody) });
+        const outcome = await handleTaskUpdate(taskStatusId, update, handler, { force: wasForced(taskStatus.requestBody) });
+        if (outcome === 'refusedCancelled') {
+            // The task server deletes its saved copy of the result on a 2xx, and does not retry a 4xx.
+            return NextResponse.json({ error: 'The task was cancelled: its result is not stored' }, { status: 409 });
+        }
 
         return NextResponse.json({ message: 'Task status updated successfully' });
     } catch (error) {

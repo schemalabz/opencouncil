@@ -57,6 +57,7 @@ import { SubjectImageAdminControls } from '@/components/subject/SubjectImageAdmi
 import { adminToolClass } from '@/components/admin/AdminStrip';
 import { AIDisclosure } from '@/components/AIDisclosure';
 import { noRecordingReason } from '@/lib/meetingLifecycleRules';
+import { isTaskFinished } from '@/lib/tasks/types';
 
 /**
  * `related` is the related-subjects section, rendered by the page on the
@@ -272,7 +273,7 @@ export default function Subject({ subjectId, highlightedContributionId, related,
                     const response = await fetch(taskUrl);
                     if (response.ok) {
                         const taskStatus = await response.json();
-                        if (taskStatus.status === 'succeeded' || taskStatus.status === 'failed') {
+                        if (isTaskFinished(taskStatus.status)) {
                             break;
                         }
                     }

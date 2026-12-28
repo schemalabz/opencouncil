@@ -41,9 +41,9 @@ describe('transcribeUnattendedMeetings', () => {
         expect(where.youtubeUrl).toEqual({ not: null });
         expect(where.administrativeBody).toEqual({ type: 'youthCouncil' });
         expect(where).toMatchObject({ scheduleStatus: { in: ['scheduled'] }, noRecording: false });
-        // A meeting whose transcription runs or succeeded stays out of the
+        // A meeting whose transcription runs, succeeded or was cancelled stays out of the
         // window, so it cannot fill the window and starve a later meeting.
-        expect(where.taskStatuses).toEqual({ none: { type: 'transcribe', status: { in: ['pending', 'processing', 'running', 'succeeded'] } } });
+        expect(where.taskStatuses).toEqual({ none: { type: 'transcribe', status: { not: 'failed' } } });
         expect(mockTaskFindMany).not.toHaveBeenCalled();
     });
 

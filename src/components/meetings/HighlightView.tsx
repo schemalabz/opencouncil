@@ -16,6 +16,7 @@ import { useHighlight } from "./HighlightContext";
 import { useTranscriptOptions } from "./options/OptionsContext";
 import { DownloadHighlightButton } from "@/components/highlights/DownloadHighlightButton";
 import { generateHighlightFileName } from "@/lib/export/download";
+import { isTaskFinished } from '@/lib/tasks/types';
 
 interface HighlightViewProps {
   highlight: HighlightWithUtterances;
@@ -52,7 +53,7 @@ export function HighlightView({ highlight }: HighlightViewProps) {
             setLatestPendingTask(null);
             router.refresh();
           }
-        } else if (latest.status === 'succeeded' || latest.status === 'failed') {
+        } else if (isTaskFinished(latest.status)) {
           setLatestPendingTask(null);
         }
       } else {
