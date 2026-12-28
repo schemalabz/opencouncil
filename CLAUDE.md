@@ -177,7 +177,7 @@ Before you add or change such an entry point, read **[docs/guides/public-work-li
 - Use `admitPerson()` (`src/lib/rate-limit/request.ts`) when only a person's browser uses the entry point. It refuses a program by its user agent. In the middle of a form, use `admitClient()`, which only counts. Use `admitPublicSearch()` (`src/lib/search/admission.ts`) for a search.
 - Send every Google Places or Geocoding request through `src/lib/google/geo.ts`.
 - Cache a paid answer that the same input gives again.
-- Do not throw from a Server Action for a refusal. Return a value. A throw sends an alert for each request.
+- Do not throw from a Server Action for a refusal. Return a value. A throw alerts the team.
 - Avoid one link per record to a URL that starts paid work when it opens. If one must exist, give it `rel="nofollow"`, disallow its target in `robots.txt`, and make the target cheap for a program.
 
 ### Task System Architecture
