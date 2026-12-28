@@ -243,11 +243,65 @@ describe('replayAttendance', () => {
         expect(present(r, 's1')).toEqual(['p2']); expect(present(r, 's2')).toEqual(['p2']); expect(present(r, 's3')).toEqual(['p1', 'p2']);
         expect(r.issues).toEqual([]);
     });
-    it('a return after N against a departure before N+1 from a meeting-wide statement is still a disagreement', () => {
-        const r = replayAttendance({ subjects, rollCall: [rc('p1'), rc('p2')], conventions: conv(), mayorPersonId: null, documents: [],
-            events: [ev({ id: 'back', personId: 'p1', kind: 'ARRIVAL', anchorAgendaItemIndex: 1, timing: 'AFTER' }),
-                ev({ id: 'out', personId: 'p1', anchorKind: 'SUBJECT', anchorSubjectId: 's2', timing: 'BEFORE' })] });
-        expect(r.issues).toEqual([expect.objectContaining({ code: 'SOURCES_DISAGREE', subjectId: 's2', personId: 'p1' })]);
+    describe('an arrival and a departure that the decisions pin to the same item', () => {
+        const cameAndWent = (order: Array<'ARRIVAL' | 'DEPARTURE'>) => order.map(kind => ev({ id: kind, personId: 'p1', kind, anchorAgendaItemIndex: 2 }));
+        const replay = (rollCall: RollCallRow[], events: EventRow[]) =>
+            replayAttendance({ subjects, rollCall, conventions: conv(), mayorPersonId: null, documents: [], events });
+        const orders = [[['ARRIVAL', 'DEPARTURE']], [['DEPARTURE', 'ARRIVAL']]] as Array<[Array<'ARRIVAL' | 'DEPARTURE'>]>;
+
+        it.each(orders)('a member who was absent came and left, stated as %j', order => {
+            const r = replay([rc('p1', 'ABSENT'), rc('p2')], cameAndWent(order));
+            for (const s of ['s1', 's2', 's3']) expect(present(r, s)).toEqual(['p2']);
+            expect(r.issues).toEqual([]);
+        });
+        it.each(orders)('a member whom the roll call does not name came and left, stated as %j', order => {
+            const r = replay([rc('p2')], cameAndWent(order));
+            for (const s of ['s1', 's2', 's3']) expect(present(r, s)).toEqual(['p2']);
+            expect(r.issues).toEqual([]);
+        });
+        it.each(orders)('a member who was present left and came back, stated as %j', order => {
+            const r = replay([rc('p1'), rc('p2')], cameAndWent(order));
+            for (const s of ['s1', 's2', 's3']) expect(present(r, s)).toEqual(['p1', 'p2']);
+            expect(r.issues).toEqual([]);
+        });
+        it('a member whom the roll call does not name, who left after one item and came back during the next, was present before', () => {
+            const r = replay([rc('p2')], [ev({ id: 'out', personId: 'p1', anchorAgendaItemIndex: 1, timing: 'AFTER' }),
+                ev({ id: 'back', personId: 'p1', kind: 'ARRIVAL', anchorAgendaItemIndex: 2 })]);
+            expect(present(r, 's1')).toEqual(['p1', 'p2']);
+        });
+        // Vrilissia ΔΣ 21/10/2026: «προσήλθε κατά τη συζήτηση του 3ου θέματος», «αποχώρησε πριν την ψήφιση του 3ου θέματος».
+        const arrival = ev({ id: 'in', personId: 'p1', kind: 'ARRIVAL', anchorAgendaItemIndex: 2, rawText: 'came' });
+        const beforeVote = ev({ id: 'out', personId: 'p1', anchorAgendaItemIndex: 2, timing: 'BEFORE' });
+        const cameAfterItem1 = ev({ id: 'in', personId: 'p1', kind: 'ARRIVAL', anchorAgendaItemIndex: 1, timing: 'AFTER' });
+        const leftDuring = ev({ id: 'out', personId: 'p1', anchorAgendaItemIndex: 2 });
+        it.each([
+            ['arrived during the item and left before its vote', [arrival, beforeVote]],
+            ['the same, with the departure stated first', [beforeVote, arrival]],
+            ['arrived after the item before and left during this one', [cameAfterItem1, leftDuring]],
+            ['the same, with the departure stated first', [leftDuring, cameAfterItem1]],
+        ])('a member who was out is out for the item and after it: %s', (_, events) => {
+            for (const rollCall of [[rc('p1', 'ABSENT'), rc('p2')], [rc('p2')]]) {
+                const r = replay(rollCall, events);
+                for (const s of ['s1', 's2', 's3']) expect(present(r, s)).toEqual(['p2']);
+                expect(r.issues).toEqual([]);
+            }
+        });
+        it('a member who was present, left before the item and came back during it, is present, whichever is stated first', () => {
+            for (const events of [[beforeVote, arrival], [arrival, beforeVote]]) {
+                const r = replay([rc('p1'), rc('p2')], events);
+                for (const s of ['s1', 's2', 's3']) expect(present(r, s)).toEqual(['p1', 'p2']);
+                expect(r.issues).toEqual([]);
+            }
+        });
+        it('a pair whose order the state does not allow is still a disagreement', () => {
+            // Out before, yet «left after item 1, came during item 2»: the roll call or a change is wrong.
+            const r = replay([rc('p1', 'ABSENT'), rc('p2')], [ev({ id: 'out', personId: 'p1', anchorAgendaItemIndex: 1, timing: 'AFTER' }), arrival]);
+            expect(r.issues).toEqual([expect.objectContaining({ code: 'SOURCES_DISAGREE', subjectId: 's2', personId: 'p1' })]);
+        });
+        it('the state before the item includes earlier changes', () => {
+            const r = replay([rc('p1'), rc('p2')], [ev({ id: 'left', personId: 'p1', anchorAgendaItemIndex: 1 }), ...cameAndWent(['ARRIVAL', 'DEPARTURE'])]);
+            for (const s of ['s1', 's2', 's3']) expect(present(r, s)).toEqual(['p2']);
+        });
     });
     it('a departure at session end affects nothing', () => {
         const r = replayAttendance({ subjects, rollCall: [rc('p1')], conventions: conv(), mayorPersonId: null, documents: [],

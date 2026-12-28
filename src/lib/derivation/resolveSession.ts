@@ -1,8 +1,9 @@
 import type { AttendanceTiming } from '@prisma/client';
 import type { DecisionConventions } from '@/lib/decisionConventions';
 import { rangeCoversDecision } from './anchors';
-import { decisionOrdinal, placeEvents } from './placeEvents';
-import type { DerivationInput, DocumentFacts, EventRow, Issue, IssueParams, NameMatch, OrderedSubject, PerVoteAbsence, RollCallRow, StatedChange } from './types';
+import { inTimeOrder, lastChange, openingStatus } from './orderChanges';
+import { decisionOrdinal, placeEvents, type PlacedEvent } from './placeEvents';
+import type { DerivationInput, DocumentFacts, EventRow, Issue, IssueParams, NameMatch, OrderedSubject, OutForVotes, PerVoteAbsence, RollCallRow, StatedChange } from './types';
 
 /**
  * What the pages of one meeting state together («Rules by body convention» in
@@ -14,6 +15,8 @@ import type { DerivationInput, DocumentFacts, EventRow, Issue, IssueParams, Name
 export interface ResolvedSession {
     rollCall: RollCallRow[];
     events: EventRow[];
+    /** The runs of per-vote absences, and the ids of the events made of them. */
+    absences: { runs: OutForVotes[]; eventIds: ReadonlySet<string> };
     issues: Issue[];
     /** Why there is no roll call, when there is none. */
     missing: 'noRollCall' | 'noMajority' | null;
@@ -102,7 +105,11 @@ export function resolveRollCall(input: Pick<DerivationInput, 'documents' | 'conv
     return { rollCall, issues, missing: null, rollCallBasis: { pagesAgreeing: winners.length, pagesWithRollCall: withRollCall.length, strategy } };
 }
 
-/** The point a change is pinned to. Timing is not part of it: pages that disagree on timing state one change. */
+/**
+ * The point a change is pinned to. Timing is not part of it: pages that disagree on
+ * timing state one change. A page that states two timings itself states two changes
+ * (`resolveEvents`).
+ */
 const anchorKey = (c: StatedChange) => {
     switch (c.anchorKind) {
         case 'AGENDA_ITEM': return `AI:${c.anchorAgendaItemIndex}:${c.anchorNonAgendaReason ?? ''}`;
@@ -286,6 +293,8 @@ function perVoteAbsenceChanges(subjects: OrderedSubject[], statements: AbsenceSt
             const stated = kind === 'DEPARTURE'
                 ? absenceChange(a, kind, { anchorKind: 'DECISION_NUMBER', anchorDecisionNumber: a.decisionNumberFrom, timing: 'BEFORE' })
                 : absenceChange(a, kind, { anchorKind: 'DECISION_NUMBER', anchorDecisionNumber: a.decisionNumberTo, timing: 'AFTER' });
+            // «After 32» with no decision 32 in the order takes effect before some other decision: the subject says which.
+            if (kind === 'ARRIVAL' && !numbered.has(decisionOrdinal(a.decisionNumberTo) ?? -1)) continue;
             if (placeEvents(subjects, [stated]).placed[0]?.effectAt === effectAt) return stated;
         }
         return absenceChange(ordered[0].absence, kind, { anchorKind: 'SUBJECT', anchorSubjectId: subjects[effectAt].id, timing: 'BEFORE' });
@@ -339,21 +348,32 @@ function perVoteAbsenceChanges(subjects: OrderedSubject[], statements: AbsenceSt
  * every page, so a change most pages leave out is probably a misread: it is
  * reported, not applied. A page that states one change twice counts once.
  *
- * Order is part of the result: the replay settles a contradiction with "first
- * wins". Session changes come in the order of the first page that states them,
+ * Order is part of the result: the replay settles a contradiction between two
+ * points at one subject with "first wins". Session changes come in the order of the first page that states them,
  * then the changes pinned to pages and the per-vote absences, in the order of
  * their first statement in page order. Ids are deterministic so the minutes,
  * which read the stored events ordered by `createdAt, id`, see this order.
  */
-export function resolveEvents(input: Pick<DerivationInput, 'cityId' | 'meetingId' | 'documents' | 'conventions' | 'subjects'>): Pick<ResolvedSession, 'events' | 'issues'> {
+export function resolveEvents(input: Pick<DerivationInput, 'cityId' | 'meetingId' | 'documents' | 'conventions' | 'subjects'>): Pick<ResolvedSession, 'events' | 'issues'> & { fromAbsences: Set<string> } {
     const pages = usablePages(input.documents);
     const total = pages.length;
     const everyStatedChangeCounts = pagesCarryOwnList(input.conventions, pages);
+    const pointKey = (c: StatedChange) => `${c.personId}|${c.kind}|${anchorKey(c)}`;
+    /** The points where one page states two timings: a member who arrived before item 3, left during it and came back after it. */
+    const twoTimings = new Set<string>();
+    for (const d of pages) {
+        const timingOf = new Map<string, AttendanceTiming | null>();
+        for (const c of d.statedChanges) {
+            const first = timingOf.get(pointKey(c));
+            if (first && c.timing && first !== c.timing) twoTimings.add(pointKey(c));
+            else if (!first) timingOf.set(pointKey(c), c.timing);
+        }
+    }
     const groups = new Map<string, { change: StatedChange; pages: DocumentFacts[]; timings: Map<AttendanceTiming | null, number> }>();
     for (const d of pages) {
         for (const c of d.statedChanges) {
             if (c.anchorKind === 'SUBJECT') continue;
-            const key = `${c.personId}|${c.kind}|${anchorKey(c)}`;
+            const key = twoTimings.has(pointKey(c)) ? `${pointKey(c)}|${c.timing}` : pointKey(c);
             const g = groups.get(key);
             if (!g) groups.set(key, { change: c, pages: [d], timings: new Map([[c.timing, 1]]) });
             else if (!g.pages.includes(d)) {
@@ -387,11 +407,15 @@ export function resolveEvents(input: Pick<DerivationInput, 'cityId' | 'meetingId
     }
     const perVote = perVoteAbsenceChanges(input.subjects, absences, new Set(pages.map(d => d.subjectId)));
     own.push(...perVote.own);
+    const fromAbsences = new Set<string>();
     issues.push(...perVote.issues);
     for (const o of own.sort((x, y) => x.seq - y.seq)) {
-        for (const c of o.changes) events.push({ ...c, id: id(), reportingDocuments: o.pages.length, totalDocuments: total, source: 'decision' });
+        for (const c of o.changes) {
+            if (perVote.own.includes(o)) fromAbsences.add(id());
+            events.push({ ...c, id: id(), reportingDocuments: o.pages.length, totalDocuments: total, source: 'decision' });
+        }
     }
-    return { events, issues };
+    return { events, issues, fromAbsences };
 }
 
 /**
@@ -446,6 +470,53 @@ export function nameMatchIssues(input: Pick<DerivationInput, 'documents'>): Issu
     return issues;
 }
 
+/** The runs of per-vote absences, from the events made of them: each departure, up to the member's next return. */
+function absenceRuns(subjects: OrderedSubject[], events: EventRow[], fromAbsences: ReadonlySet<string>): OutForVotes[] {
+    const placed = placeEvents(subjects, events.filter(e => fromAbsences.has(e.id))).placed;
+    return placed.filter(p => p.event.kind === 'DEPARTURE').map(({ event: { personId }, effectAt: from }) => {
+        const returns = placed.filter(p => p.event.personId === personId && p.event.kind === 'ARRIVAL' && p.effectAt > from).map(p => p.effectAt);
+        return { personId, from, to: Math.min(subjects.length, ...returns) };
+    });
+}
+
+/** One member's changes in the order they happened, and where the member stands after those that take effect up to a subject. */
+function walk(listed: RollCallRow['status'] | undefined, meaning: DecisionConventions['presentListMeaning'], changes: PlacedEvent[]) {
+    const opening = openingStatus(listed, meaning, changes);
+    const ordered: PlacedEvent[] = [];
+    const after: Array<{ effectAt: number; status: RollCallRow['status'] }> = [];
+    let status = opening;
+    for (const effectAt of [...new Set(changes.map(c => c.effectAt))].sort((x, y) => x - y)) {
+        const here = changes.filter(c => c.effectAt === effectAt);
+        ordered.push(...inTimeOrder(status, here));
+        status = lastChange(status, here).last.event.kind === 'ARRIVAL' ? 'PRESENT' : 'ABSENT';
+        after.push({ effectAt, status });
+    }
+    return { ordered, statusAt: (index: number) => after.findLast(a => a.effectAt <= index)?.status ?? opening };
+}
+
+/**
+ * Drops the return from a per-vote absence where the member did not return. No page
+ * states that return: the resolver makes it, because the next page does not repeat
+ * the absence. A member whom the stated changes, or the roll call, have out at that
+ * point stays out: «αποχώρησε κατά τη συζήτηση του 2ου θέματος» beside «απουσίαζε
+ * κατά την ψηφοφορία» on item 2 is one departure and no return.
+ */
+export function withoutUnstatedReturns(
+    subjects: OrderedSubject[], rollCall: RollCallRow[], events: EventRow[], fromAbsences: ReadonlySet<string>, meaning: DecisionConventions['presentListMeaning'],
+): EventRow[] {
+    const listed = new Map(rollCall.map(r => [r.personId, r.status]));
+    const { placed } = placeEvents(subjects, events);
+    const dropped = new Set<EventRow>();
+    for (const { event, effectAt } of placed) {
+        if (event.kind !== 'ARRIVAL' || !fromAbsences.has(event.id)) continue;
+        const stated = placed.filter(p => p.event.personId === event.personId && !fromAbsences.has(p.event.id));
+        // Nothing but absences names this member: the return is all that says they are in.
+        if (stated.length === 0 && !listed.has(event.personId)) continue;
+        if (walk(listed.get(event.personId), meaning, stated).statusAt(effectAt) === 'ABSENT') dropped.add(event);
+    }
+    return events.filter(e => !dropped.has(e));
+}
+
 /**
  * Drops the events that state nothing new. A page can restate a change an earlier
  * page stated, pinned to its own subject: every Thira page after item 3 says
@@ -461,29 +532,59 @@ export function nameMatchIssues(input: Pick<DerivationInput, 'documents'>): Issu
  * absent in the opening roll call is dropped too: that member was never in the
  * room. A run of per-vote absences that starts at the first subject gives one.
  * The replay ignores both kinds; the event list and the minutes print them.
+ * That departure is kept when an arrival takes effect at the same subject and can
+ * come before it: the member came and left.
+ *
+ * A page can also print a restated change beside a new one: a member who arrived
+ * at item 3 and leaves during item 8 is under both headings of page 8, and of
+ * every page after it. So where a page pins an arrival and a departure to its own
+ * subject, each one that an earlier change of the same kind states is a
+ * restatement, whichever the page prints first. That holds only where the pages do
+ * restate: `pagesOf` holds the subjects with a usable page, and more than half of
+ * the other pages after the earlier change state it too. Where they do not, the
+ * member left and came back during the item. With no other page to compare, it is a
+ * restatement. Only `DURING` pairs: the changes made from per-vote absences are
+ * `BEFORE`, and never restate.
  */
-export function mergeRestatedChanges(subjects: OrderedSubject[], rollCall: RollCallRow[], events: EventRow[]): EventRow[] {
+export function mergeRestatedChanges(
+    subjects: OrderedSubject[], rollCall: RollCallRow[], events: EventRow[],
+    pagesOf: ReadonlySet<string> = new Set(subjects.map(s => s.id)), meaning: DecisionConventions['presentListMeaning'] = 'opening',
+): EventRow[] {
     const opening = new Map(rollCall.map(r => [r.personId, r.status]));
-    const effectAt = new Map(placeEvents(subjects, events).placed.map(p => [p.event, p.effectAt]));
-    const inOrder = events
-        .map((event, index) => ({ event, index, at: effectAt.get(event) }))
-        .filter((x): x is { event: EventRow; index: number; at: number } => x.at !== undefined)
-        .sort((x, y) => x.at - y.at || x.index - y.index);
+    const { placed } = placeEvents(subjects, events);
+    const inOrder = [...new Set(events.map(e => e.personId))].flatMap(personId => walk(opening.get(personId), meaning, placed.filter(p => p.event.personId === personId)).ordered);
     const dropped = new Set<EventRow>();
     const absorbed = new Map<EventRow, number>();
     const previous = new Map<string, EventRow>();
-    for (const { event } of inOrder) {
+    const lastOfKind = new Map<string, PlacedEvent>();
+    const cameFirst = (departure: PlacedEvent) => inOrder.some(x => x.effectAt === departure.effectAt && x.event.personId === departure.event.personId
+        && x.event.kind === 'ARRIVAL' && x.window[0] <= departure.window[1]);
+    const pinned = (e: EventRow) => e.anchorKind === 'SUBJECT' && e.timing === 'DURING';
+    const pairOnPage = (e: EventRow) => pinned(e) && events.some(x => pinned(x) && x.personId === e.personId && x.kind !== e.kind && x.anchorSubjectId === e.anchorSubjectId);
+    /** Whether the pages after `earlier` restate it, so that `p` on its own page is one more restatement. */
+    const pagesRestate = (earlier: PlacedEvent, p: PlacedEvent) => {
+        if (earlier.event.anchorSubjectId === p.event.anchorSubjectId) return false;  // a page does not restate itself
+        const statedOn = earlier.event.anchorKind === 'SUBJECT' ? subjects.findIndex(s => s.id === earlier.event.anchorSubjectId) : earlier.effectAt;
+        const others = subjects.slice(statedOn + 1).filter(s => pagesOf.has(s.id) && s.id !== p.event.anchorSubjectId);
+        const stating = others.filter(s => events.some(e => pinned(e) && e.personId === p.event.personId && e.kind === p.event.kind && e.anchorSubjectId === s.id));
+        return others.length === 0 || stating.length * 2 > others.length;
+    };
+    for (const p of inOrder) {
+        const { event } = p;
         const prev = previous.get(event.personId);
-        if (!prev && event.kind === 'DEPARTURE' && opening.get(event.personId) === 'ABSENT') {
+        if (!prev && event.kind === 'DEPARTURE' && opening.get(event.personId) === 'ABSENT' && !cameFirst(p)) {
             dropped.add(event);
             continue;
         }
-        if (prev && prev.kind === event.kind && event.anchorKind === 'SUBJECT') {
+        const earlier = lastOfKind.get(`${event.personId}|${event.kind}`);
+        const restated = pairOnPage(event) ? (earlier && pagesRestate(earlier, p) ? earlier.event : undefined) : prev?.kind === event.kind ? prev : undefined;
+        if (restated && event.anchorKind === 'SUBJECT') {
             dropped.add(event);
-            absorbed.set(prev, (absorbed.get(prev) ?? 0) + event.reportingDocuments);
+            absorbed.set(restated, (absorbed.get(restated) ?? 0) + event.reportingDocuments);
             continue;
         }
         previous.set(event.personId, event);
+        lastOfKind.set(`${event.personId}|${event.kind}`, p);
     }
     return events
         .filter(e => !dropped.has(e))
@@ -494,8 +595,12 @@ export function mergeRestatedChanges(subjects: OrderedSubject[], rollCall: RollC
 export function resolveSession(input: DerivationInput): ResolvedSession {
     const roll = resolveRollCall(input);
     const ev = resolveEvents(input);
+    const meaning = input.conventions?.presentListMeaning ?? 'unknown';
+    const absences = { runs: absenceRuns(input.subjects, ev.events, ev.fromAbsences), eventIds: ev.fromAbsences };
+    const returned = withoutUnstatedReturns(input.subjects, roll.rollCall, ev.events, ev.fromAbsences, meaning);
+    const events = mergeRestatedChanges(input.subjects, roll.rollCall, returned, new Set(usablePages(input.documents).map(d => d.subjectId)), meaning);
     return {
-        rollCall: roll.rollCall, events: mergeRestatedChanges(input.subjects, roll.rollCall, ev.events), missing: roll.missing, rollCallBasis: roll.rollCallBasis,
+        rollCall: roll.rollCall, events, absences, missing: roll.missing, rollCallBasis: roll.rollCallBasis,
         issues: [...roll.issues, ...ev.issues, ...lateArrivalsInOpeningList(input), ...nameMatchIssues(input)],
     };
 }

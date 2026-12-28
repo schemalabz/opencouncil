@@ -1,9 +1,10 @@
 import type { AttendanceStatus } from '@prisma/client';
 import type { DecisionConventions } from '@/lib/decisionConventions';
 import { outForOwnVote, rangeCoversDecision } from './anchors';
+import { lastChange, openingStatus } from './orderChanges';
 import { placeEvents, type PlacedEvent } from './placeEvents';
 import { sourceRank } from './types';
-import type { DerivedAttendanceRow, DocumentFacts, EventRow, Issue, IssueParams, OrderedSubject, RollCallRow } from './types';
+import type { DerivedAttendanceRow, DocumentFacts, EventRow, Issue, IssueParams, OrderedSubject, OutForVotes, RollCallRow } from './types';
 
 export interface ReplayInput {
     subjects: OrderedSubject[];
@@ -18,6 +19,13 @@ export interface ReplayInput {
     presidentPersonId?: string | null;
     /** The body's secretary, only where its conventions say the list leaves them out as well. */
     secretaryPersonId?: string | null;
+    /**
+     * The runs of per-vote absences. A run takes the member out of its own subjects
+     * and changes nothing after it: no page states the return, so where the member
+     * stands then is what the stated changes say. `eventIds` are the events the
+     * resolver made from the runs, which the minutes print.
+     */
+    absences?: { runs: OutForVotes[]; eventIds: ReadonlySet<string> };
 }
 
 export interface ReplayResult {
@@ -153,8 +161,8 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
      */
     const statesAnArrival = placed.some(p => p.event.kind === 'ARRIVAL');
     issues.push(...placeIssues);
-    const byIndex = new Map<number, EventRow[]>();
-    for (const p of placed) byIndex.set(p.effectAt, [...(byIndex.get(p.effectAt) ?? []), p.event]);
+    const byIndex = new Map<number, PlacedEvent[]>();
+    for (const p of placed) byIndex.set(p.effectAt, [...(byIndex.get(p.effectAt) ?? []), p]);
     const docBySubject = new Map(input.documents.map(d => [d.subjectId, d]));
     /**
      * Per subject, the members a range of decisions on any page puts out of the
@@ -176,22 +184,18 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
 
     const state = new Map<string, AttendanceStatus>([...rankRollCall(rollCall)].map(([personId, r]) => [personId, r.status]));
 
-    // Someone the roll call never named still needs a row for every subject: their
-    // first placed event says which side of it they were on before it fired.
-    const firstEvent = new Map<string, PlacedEvent>();
-    for (const p of placed) {
-        const prev = firstEvent.get(p.event.personId);
-        if (!prev || p.effectAt < prev.effectAt) firstEvent.set(p.event.personId, p);
-    }
-    for (const [personId, p] of firstEvent) {
-        if (state.has(personId)) continue;
-        state.set(personId, p.event.kind === 'ARRIVAL' ? 'ABSENT' : 'PRESENT');
-    }
-
-    // A cumulative present list already contains the late arrivals, so a roll-call
-    // PRESENT for someone who also has an ARRIVAL means "present by the end", not
-    // "present from subject 0"; their arrival event is what puts them in the room.
-    if (meaning === 'cumulative') for (const p of placed) if (p.event.kind === 'ARRIVAL') state.set(p.event.personId, 'ABSENT');
+    const changesOf = new Map<string, PlacedEvent[]>();
+    const fromAbsence = (e: EventRow) => input.absences?.eventIds.has(e.id) ?? false;
+    for (const p of placed) if (!fromAbsence(p.event)) changesOf.set(p.event.personId, [...(changesOf.get(p.event.personId) ?? []), p]);
+    // Someone the roll call never named still needs a row for every subject, and a
+    // cumulative list does not say when a late member came: their changes do.
+    for (const [personId, changes] of changesOf) state.set(personId, openingStatus(state.get(personId), meaning, changes));
+    // A member only a per-vote absence names was there: the page says for which votes they were not.
+    for (const run of input.absences?.runs ?? []) if (!state.has(run.personId)) state.set(run.personId, 'PRESENT');
+    // An event of a better source than the pages, during the run, ends it.
+    const endsRun = (p: PlacedEvent) => sourceRank(p.event.source) < sourceRank('decision');
+    const outForVote = (personId: string, i: number) => (input.absences?.runs ?? []).some(r => r.personId === personId && r.from <= i && i < r.to
+        && !placed.some(p => endsRun(p) && p.event.personId === personId && r.from <= p.effectAt && p.effectAt <= i));
 
     const emit = (subjectId: string, origin: DerivedAttendanceRow['origin']) => {
         const present = new Set<string>(), absent = new Set<string>();
@@ -205,43 +209,33 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
     };
 
     /**
-     * A per-vote absence is a pair on the document's own subject: out before it,
-     * back after it. «Back after N» takes effect where «out before N+1» does, so a
-     * member out for two decisions running has an arrival and a departure at one
-     * point. Those are two documents each describing their own vote, in time order,
-     * and the later one stands. Only this shape: a return stated any other way
-     * against a departure is still two sources disagreeing. The resolver combines
-     * the pages' per-vote absences into one departure and one arrival per run
-     * (resolveSession.ts), so this settles the pair shape only when it reaches the
-     * replay some other way.
+     * The events at one index, one per person: the last one in the order they
+     * happened (`lastChange`). A member who is out two decisions running has a
+     * return and a new absence at one index, and the order settles those too. A
+     * pair of one source that no order explains is reported, and so are two
+     * sources that disagree about the last change; the better source stands.
      */
-    const outAgainForTheNextVote = (a: EventRow, b: EventRow, i: number, subjectId: string): EventRow | null => {
-        const [back, out] = a.kind === 'ARRIVAL' ? [a, b] : [b, a];
-        const ownVote = (e: EventRow, timing: EventRow['timing'], anchor: string | undefined) =>
-            e.anchorKind === 'SUBJECT' && e.timing === timing && anchor !== undefined && e.anchorSubjectId === anchor;
-        return ownVote(back, 'AFTER', subjects[i - 1]?.id) && ownVote(out, 'BEFORE', subjectId) ? out : null;
-    };
-
-    /** The events at one index, one per person: an arrival and a departure at the same point contradict each other. */
     const settleEventsAt = (i: number, subjectId: string): EventRow[] => {
-        const chosen = new Map<string, EventRow>();
-        for (const e of byIndex.get(i) ?? []) {
-            const prev = chosen.get(e.personId);
-            if (!prev) { chosen.set(e.personId, e); continue; }
-            if (prev.kind === e.kind) continue;  // the same change stated twice
-            const stillOut = outAgainForTheNextVote(prev, e, i, subjectId);
-            if (stillOut) { chosen.set(e.personId, stillOut); continue; }
-            const [win, lose] = sourceRank(e.source) < sourceRank(prev.source) ? [e, prev] : [prev, e];
-            issues.push({ code: 'SOURCES_DISAGREE', subjectId, personId: e.personId, source: win.source, rawText: win.rawText,
+        const byPerson = new Map<string, PlacedEvent[]>();
+        for (const p of byIndex.get(i) ?? []) if (!fromAbsence(p.event)) byPerson.set(p.event.personId, [...(byPerson.get(p.event.personId) ?? []), p]);
+        return [...byPerson].map(([personId, changes]) => {
+            const sources = [...new Set(changes.map(c => c.event.source))].sort((x, y) => sourceRank(x) - sourceRank(y));
+            const [best, ...others] = sources.map(source => lastChange(state.get(personId) ?? 'ABSENT', changes.filter(c => c.event.source === source)));
+            const win = best.last.event;
+            const lose = best.against?.event ?? others.find(o => o.last.event.kind !== win.kind)?.last.event;
+            if (lose) issues.push({ code: 'SOURCES_DISAGREE', subjectId, personId, source: win.source, rawText: win.rawText,
                 params: { kind: 'event', winKind: win.kind, winRawText: win.rawText, winSource: win.source, loseRawText: lose.rawText, loseSource: lose.source } });
-            chosen.set(e.personId, win);
-        }
-        return [...chosen.values()];
+            return win;
+        });
     };
 
     subjects.forEach((s, i) => {
-        const eventsHere = settleEventsAt(i, s.id);
-        for (const e of eventsHere) state.set(e.personId, e.kind === 'ARRIVAL' ? 'PRESENT' : 'ABSENT');
+        const settled = settleEventsAt(i, s.id);
+        for (const e of settled) state.set(e.personId, e.kind === 'ARRIVAL' ? 'PRESENT' : 'ABSENT');
+        // Members out for this vote are absent on this subject only; `state` gets their own status back after it.
+        const steppedOut = new Map([...state].filter(([personId]) => outForVote(personId, i)));
+        for (const personId of steppedOut.keys()) state.set(personId, 'ABSENT');
+        const eventsHere = [...(byIndex.get(i) ?? []).map(p => p.event).filter(e => fromAbsence(e) && (e.kind === 'DEPARTURE') === steppedOut.has(e.personId)), ...settled.filter(e => !steppedOut.has(e.personId))];
         const doc = docBySubject.get(s.id);
         // A per-decision roll call is this document's own statement of who was in
         // the room for its item — Argos ΔΣ prints Μπουλούκος under ΑΠΟΝΤΕΣ on items
@@ -343,6 +337,7 @@ export function replayAttendance(input: ReplayInput): ReplayResult {
                 issues.push({ code: 'PRESENCE_UNKNOWN', subjectId: s.id, source: null, params: { reason: 'assumedOpening' } });
             }
         }
+        for (const [personId, status] of steppedOut) if (state.get(personId) === 'ABSENT') state.set(personId, status);
     });
     return { attendance, presentBySubject, absentBySubject, issues };
 }

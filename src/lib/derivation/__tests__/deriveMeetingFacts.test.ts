@@ -284,5 +284,20 @@ describe('deriveMeetingFacts', () => {
             // The output is the pages' own statement, not the ranked result.
             expect(out.rollCall.find(r => r.personId === 'p1')).toMatchObject({ status: 'PRESENT', source: 'decision' });
         });
+
+        it('a member who joined and left during one item casts no vote on the items after it', () => {
+            // Corfu ΔΣ 10/12/2026 (Ψ06Ρ46ΜΓ2Α-ΠΤΓ): the page names p3 in neither list, and prints «συνδέθηκε κατά τη συζήτηση
+            // του 3ου θέματος» and «αποσυνδέθηκε κατά τη συζήτηση του 3ου θέματος». The site had them FOR on 14 decisions.
+            const during = { ...departure, personId: 'p3', timing: 'DURING' as const };
+            const out = deriveMeetingFacts({ ...base, rollCall: [], documents: pages.map(d => ({ ...d, statedChanges: [
+                { ...during, kind: 'ARRIVAL' as const, rawText: 'συνδέθηκε κατά τη συζήτηση του 1ου θέματος' },
+                { ...during, rawText: 'αποσυνδέθηκε κατά τη συζήτηση του 1ου θέματος' },
+            ] })) });
+            expect(out.attendance.filter(a => a.personId === 'p3').map(a => [a.subjectId, a.status])).toEqual([['s1', 'ABSENT'], ['s2', 'ABSENT']]);
+            expect(out.votes.filter(v => v.personId === 'p3')).toEqual([]);
+            // Both changes stay in the output, because the minutes print them.
+            expect(out.events.map(e => e.kind)).toEqual(['ARRIVAL', 'DEPARTURE']);
+            expect(out.issues.filter(i => i.code === 'SOURCES_DISAGREE')).toEqual([]);
+        });
     });
 });

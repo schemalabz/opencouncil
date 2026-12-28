@@ -11,7 +11,14 @@ export type PlaceableEvent = Pick<EventRow,
     | 'anchorDecisionNumber' | 'anchorSubjectId' | 'anchorPhase' | 'timing' | 'rawText'
 > & { source?: DataSource };
 
-export interface PlacedEvent<E extends PlaceableEvent = EventRow> { event: E; effectAt: number }
+/**
+ * `effectAt` is the first subject whose attendance the event changes. `window` is
+ * when it happened, on that subject's own clock: the earliest and the latest of
+ * `BEFORE_ITEM`, `DURING_ITEM` and `BEFORE_VOTE`.
+ */
+export interface PlacedEvent<E extends PlaceableEvent = EventRow> { event: E; effectAt: number; window: [number, number] }
+
+const BEFORE_ITEM = 0, DURING_ITEM = 1, BEFORE_VOTE = 2;
 
 /**
  * The first digit run of a decision number, which for «286/2026» is the 286 the
@@ -43,6 +50,18 @@ function afterOrAt(index: number, timing: PlaceableEvent['timing']): number {
 }
 
 /**
+ * When an event on a subject happened (`PlacedEvent.window`). «After item 2» is before
+ * item 3 starts. «Before item 3» can be before the item or before its vote (Vrilissia
+ * ΔΣ 21/10/2026: «αποχώρησε πριν την ψήφιση του 3ου θέματος», after an arrival during
+ * it).
+ */
+function windowOf(e: PlaceableEvent): [number, number] {
+    if (e.timing === 'AFTER') return [BEFORE_ITEM, BEFORE_ITEM];
+    if (e.timing === 'DURING') return [DURING_ITEM, DURING_ITEM];
+    return [BEFORE_ITEM, BEFORE_VOTE];
+}
+
+/**
  * Where each stored event takes effect in the transcript order: the index of the
  * first subject whose attendance it changes. `subjects.length` means "after the
  * last subject" (no effect). Unplaceable events become issues, not rows; an event
@@ -60,6 +79,7 @@ export function placeEvents<E extends PlaceableEvent>(subjects: OrderedSubject[]
 
     for (const e of events) {
         let index = -1;
+        let window = windowOf(e);
         switch (e.anchorKind) {
             case 'AGENDA_ITEM': {
                 const oa = e.anchorNonAgendaReason === 'outOfAgenda';
@@ -83,7 +103,9 @@ export function placeEvents<E extends PlaceableEvent>(subjects: OrderedSubject[]
                 const n = decisionOrdinal(e.anchorDecisionNumber);
                 if (n == null) { unplaceable(e, 'decisionNumberNoDigits', e.anchorDecisionNumber ?? ''); continue; }
                 if (!subjects.some(s => decisionOrdinal(s.decisionNumber) != null)) { unplaceable(e, 'noDecisionNumbers'); continue; }
-                index = subjects.findIndex(s => { const o = decisionOrdinal(s.decisionNumber); return o != null && o >= n; });
+                // The decision's own subject first: the discussion order can put a higher number before it.
+                index = subjects.findIndex(s => decisionOrdinal(s.decisionNumber) === n);
+                if (index < 0) index = subjects.findIndex(s => { const o = decisionOrdinal(s.decisionNumber); return o != null && o >= n; });
                 if (index < 0) {
                     // Past every printed decision: "after" that is after the last
                     // subject (no effect), not a data problem. Anything else is.
@@ -91,10 +113,18 @@ export function placeEvents<E extends PlaceableEvent>(subjects: OrderedSubject[]
                     index = subjects.length;
                     break;
                 }
-                index = afterOrAt(index, e.timing);
+                if (decisionOrdinal(subjects[index].decisionNumber) === n) index = afterOrAt(index, e.timing);
+                // No subject has this decision: during it and after it are both before the next one.
+                else window = [BEFORE_ITEM, BEFORE_ITEM];
                 break;
             }
             case 'PHASE': {
+                const inPhase = (s: OrderedSubject) => s.nonAgendaReason === (e.anchorPhase === 'OUT_OF_AGENDA' ? 'outOfAgenda' : 'beforeAgenda');
+                // «After» a phase is after its last subject. Not after the vote that takes an item as urgent: that vote is
+                // before the item's own (Athens nov5_2026, «μετά από την ψηφοφορία του εκτός Η/Δ θέματος που αφορά την
+                // έγκριση του κατεπείγοντος προσήλθε…», and the page counts the member's vote on the item).
+                const lastInPhase = subjects.findLastIndex(inPhase);
+                if (e.timing === 'AFTER' && lastInPhase >= 0 && !/κατεπ[εέ][ιί]γ/i.test(e.rawText)) { index = lastInPhase + 1; break; }
                 if (e.anchorPhase === 'OUT_OF_AGENDA') {
                     index = subjects.findIndex(s => s.nonAgendaReason === 'outOfAgenda');
                     if (index < 0) {
@@ -108,12 +138,14 @@ export function placeEvents<E extends PlaceableEvent>(subjects: OrderedSubject[]
                             source: e.source ?? null, rawText: e.rawText, params: { kind: e.kind } });
                     }
                 } else index = 0;
+                // A phase holds several items, so only an event on one of them can be during an item.
+                window = [BEFORE_ITEM, subjects[index] && inPhase(subjects[index]) ? BEFORE_VOTE : BEFORE_ITEM];
                 break;
             }
             case 'SESSION_START': index = 0; break;
             case 'SESSION_END': index = subjects.length; break;
         }
-        placed.push({ event: e, effectAt: index });
+        placed.push({ event: e, effectAt: index, window });
     }
     return { placed, issues };
 }

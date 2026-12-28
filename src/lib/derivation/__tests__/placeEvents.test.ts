@@ -52,6 +52,25 @@ describe('placeEvents', () => {
         ]);
         expect(placed.map(p => [p.event.id, p.effectAt])).toEqual([['d', 2], ['e', 3], ['f', 3]]);
     });
+    it('after a decision that no subject has is before the next decision, not after it', () => {
+        const { placed } = placeEvents(order, [ev({ anchorKind: 'DECISION_NUMBER', anchorDecisionNumber: '290', timing: 'AFTER' })]);
+        expect(placed.map(p => p.effectAt)).toEqual([3]);
+    });
+    it('a decision number lands on its own subject where a higher number was discussed before it', () => {
+        const moved = [subj('a', 1, null, '31/2026'), subj('b', 9, null, '40/2026'), subj('c', 2, null, '32/2026'), subj('d', 3, null, '33/2026')];
+        const { placed } = placeEvents(moved, [ev({ anchorKind: 'DECISION_NUMBER', anchorDecisionNumber: '32', timing: 'DURING' })]);
+        expect(placed.map(p => p.effectAt)).toEqual([2]);
+    });
+    it('after a phase is after its last subject', () => {
+        const { placed } = placeEvents(order, [ev({ anchorKind: 'PHASE', anchorPhase: 'OUT_OF_AGENDA', timing: 'AFTER', rawText: 'αποχώρησε μετά τα εκτός ημερήσιας διάταξης θέματα' })]);
+        expect(placed.map(p => p.effectAt)).toEqual([1]);
+    });
+    it('after the vote on the urgency of an out-of-agenda item is before the vote on the item', () => {
+        // Athens nov5_2026: the page counts nine FOR votes, and the ninth is this member's.
+        const { placed } = placeEvents(order, [ev({ kind: 'ARRIVAL', anchorKind: 'PHASE', anchorPhase: 'OUT_OF_AGENDA', timing: 'AFTER',
+            rawText: 'μετά από την ψηφοφορία του εκτός Η/Δ θέματος που αφορά την έγκριση του κατεπείγοντος προσήλθε' })]);
+        expect(placed.map(p => p.effectAt)).toEqual([0]);
+    });
     it('after the last printed decision is after the last subject, not unplaceable', () => {
         const { placed, issues } = placeEvents(order, [
             ev({ id: 'd', anchorKind: 'DECISION_NUMBER', anchorDecisionNumber: '304', timing: 'AFTER' }),
