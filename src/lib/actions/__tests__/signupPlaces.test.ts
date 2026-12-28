@@ -112,9 +112,9 @@ describe('getNearbySubjects', () => {
         expect(mockNearPoint).not.toHaveBeenCalled();
     });
 
-    it('refuses coordinates that are not a point on Earth', async () => {
-        await expect(getNearbySubjects({ cityId: 'thira', lng: 250, lat: 36.41 })).rejects.toThrow();
-        await expect(getNearbySubjects({ cityId: '', lng: 25.43, lat: 36.41 })).rejects.toThrow();
+    // A throw alerts the team, and only a script sends these.
+    it.each([[{ cityId: 'thira', lng: 250, lat: 36.41 }], [{ cityId: '', lng: 25.43, lat: 36.41 }], [undefined]])('answers nothing for the malformed input %j', async (input) => {
+        await expect(getNearbySubjects(input as never)).resolves.toEqual({ subjects: [], since: null, beyondPeriod: false });
         expect(mockNearPoint).not.toHaveBeenCalled();
     });
 });
@@ -123,6 +123,12 @@ describe('reverseGeocodePlace', () => {
     it('refuses an unknown city before it loads a boundary', async () => {
         expect(await reverseGeocodePlace({ cityId: 'made-up', lng: 25.43, lat: 36.41 })).toEqual({ ok: false, reason: 'outside' });
         expect(mockCityGeometry).not.toHaveBeenCalled();
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it.each([[{ cityId: 'thira', lng: 25.43, lat: 999 }], [{ cityId: 7, lng: 25.43, lat: 36.41 }], [undefined]])('refuses the malformed input %j without a throw', async (input) => {
+        await expect(reverseGeocodePlace(input as never)).resolves.toEqual({ ok: false, reason: 'outside' });
+        expect(mockCities).not.toHaveBeenCalled();
         expect(fetchMock).not.toHaveBeenCalled();
     });
 

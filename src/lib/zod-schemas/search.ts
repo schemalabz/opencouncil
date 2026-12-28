@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { latitude, longitude } from './primitives';
-import { isoUtcDateTime } from './dates';
+import { isIsoDateOrDateTime, isoUtcDateTime } from './dates';
 import { administrativeBodyTypeSchema, TIER_SCOPE_RULE, tierScopeSchema } from './administrativeBody';
 import type { Location } from '@/lib/search/types';
 import { jsonPageFields, MAX_LIST_LIMIT } from './listQuery';
@@ -29,6 +29,41 @@ export const MAX_SEARCH_QUERY_LENGTH = 1000;
  * person types a few words. It bounds the text that reaches the model.
  */
 export const MAX_EXTRACTION_QUERY_LENGTH = 300;
+
+/** Elasticsearch refuses a page that ends past this many results (index.max_result_window). */
+export const MAX_RESULT_WINDOW = 10_000;
+
+const actionIds = z.array(z.string()).optional();
+const actionDate = z.string().refine(isIsoDateOrDateTime);
+const actionDateRange = z.object({ start: actionDate, end: actionDate }).optional();
+
+/**
+ * The request of the search() Server Action. The caller is a browser, or a
+ * script that sends anything. A `query` or a `config.size` of another type is
+ * read as absent. search() bounds the size, and the end of the page.
+ */
+export const searchActionRequestSchema = z.object({
+    query: z.string().optional().catch(undefined),
+    cityIds: actionIds,
+    personIds: actionIds,
+    partyIds: actionIds,
+    tier: tierScopeSchema.optional(),
+    administrativeBodyIds: actionIds,
+    administrativeBodyTypes: z.array(administrativeBodyTypeSchema).optional(),
+    topicIds: actionIds,
+    dateRange: actionDateRange,
+    fallbackDateRange: actionDateRange,
+    location: searchLocationSchema.optional(),
+    config: z.object({
+        enableSemanticSearch: z.boolean().optional(),
+        extractFilters: z.boolean().optional(),
+        semanticMinScore: z.number().min(0).max(1).optional(),
+        enableHighlights: z.boolean().optional(),
+        size: z.union([z.number(), z.string()]).optional().catch(undefined),
+        from: z.number().int().min(0).optional(),
+        detailed: z.boolean().optional(),
+    }).optional(),
+});
 
 // Strict at every level: a key the API does not take is a 400. Stripped
 // silently, a filter under an old name (`adminBodyTypes`) or a point spelled
