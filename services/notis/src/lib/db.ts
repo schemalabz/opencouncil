@@ -1,3 +1,4 @@
+import { prismaPg, TRANSACTION_OPTIONS } from "@opencouncil/db/adapter";
 import { withErrorsWithoutArguments } from "@opencouncil/ui/lib/prisma-errors";
 import { PrismaClient } from "../../generated/client";
 import { env } from "@/env.mjs";
@@ -27,7 +28,8 @@ export function notisDb(): PrismaClient {
   // text of a message: see withErrorsWithoutArguments.
   globalForDb.notisDb ??= withErrorsWithoutArguments(
     new PrismaClient({
-      datasourceUrl: env.NOTIS_DATABASE_URL,
+      adapter: prismaPg(env.NOTIS_DATABASE_URL),
+      transactionOptions: TRANSACTION_OPTIONS,
       log: [{ emit: "event", level: "error" }, { emit: "stdout", level: "warn" }],
     }),
   );

@@ -13,7 +13,8 @@
  *   3. Imports all offers from the CSV
  */
 
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { createPrismaClient } from "@/lib/db/createPrismaClient";
 import fs from "fs";
 import path from "path";
 import {
@@ -26,7 +27,7 @@ import {
   toStringOrNull,
 } from "./lib/csv";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient(process.env.DATABASE_URL);
 
 // ---------------------------------------------------------------------------
 // Main

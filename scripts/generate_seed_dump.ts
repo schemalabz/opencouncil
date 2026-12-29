@@ -1,6 +1,7 @@
 #!/usr/bin/env tsx
 
 import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '@/lib/db/createPrismaClient';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as dotenv from 'dotenv';
@@ -62,9 +63,7 @@ async function main() {
 
   try {
     // Create a Prisma client to connect to the source database
-    const prisma = new PrismaClient({
-      datasourceUrl: args.source,
-    });
+    const prisma = createPrismaClient(args.source);
 
     console.log('Processing pairs:', args.pairs.join(', '));
     const extractedData = await extractDataForPairs(prisma, args.pairs);

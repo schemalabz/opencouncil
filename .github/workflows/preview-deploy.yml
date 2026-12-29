@@ -101,10 +101,10 @@ jobs:
         id: check-notis
         run: |
           set -euo pipefail
-          # Deploy a paired notis preview only when the PR touches notis (or
-          # carries the preview-notis label) — resource policy lives here in
-          # CI, not in the preview module.
-          CHANGED_NOTIS=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | grep '^services/notis/\|^packages/ui/' || true)
+          # Deploy a paired notis preview only when the PR touches notis or a
+          # workspace package that notis runs (or carries the preview-notis
+          # label) — resource policy lives here in CI, not in the preview module.
+          CHANGED_NOTIS=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | grep '^services/notis/\|^packages/ui/\|^packages/db/' || true)
           HAS_LABEL="${{ contains(github.event.pull_request.labels.*.name, 'preview-notis') }}"
           if [ -n "$CHANGED_NOTIS" ] || [ "$HAS_LABEL" = "true" ]; then
             echo "deploy-notis=true" >> $GITHUB_OUTPUT

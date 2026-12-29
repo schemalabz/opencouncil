@@ -11,12 +11,13 @@
  */
 import React from "react";
 import { renderToFile } from "@react-pdf/renderer";
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { createPrismaClient } from "@/lib/db/createPrismaClient";
 import { OfferPdfDocument } from "@/components/offer-letter/offer-pdf";
 import { offerTimeZone } from "@/lib/offers/contractView";
 
 async function main() {
-    const prisma = new PrismaClient();
+    const prisma = createPrismaClient(process.env.DATABASE_URL);
     const offerId = process.argv[2];
     const out = process.argv[3] || "offer-test.pdf";
 

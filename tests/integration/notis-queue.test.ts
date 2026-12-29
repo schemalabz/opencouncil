@@ -4,7 +4,8 @@ import path from 'path'
 import prisma from '@/lib/db/prisma'
 import { createSiblingDatabase } from '../helpers/test-db'
 import { splitSqlStatements } from '../helpers/sql'
-import type { PrismaClient as NotisPrismaClient } from '../../services/notis/generated/client'
+import { PrismaClient as NotisPrismaClient } from '../../services/notis/generated/client'
+import { prismaPg } from '@opencouncil/db/adapter'
 import {
     MAX_ATTEMPTS,
     STALE_CLAIM_MS,
@@ -58,17 +59,27 @@ async function createSubscription(id: string): Promise<string> {
     return row.id
 }
 
+/** Resolves when a query of this database waits for a lock of another transaction. */
+async function waitForBlockedQuery(): Promise<void> {
+    for (let attempt = 0; attempt < 100; attempt++) {
+        const [{ blocked }] = await notisDb.$queryRaw<Array<{ blocked: boolean }>>`
+            SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+            ) AS blocked`
+        if (blocked) return
+        await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    throw new Error('No query waited for a lock')
+}
+
 const EVENT = { type: 'user_message', at: '2026-08-16T10:00:00.000Z', text: 'γεια' }
 
 // Both describe blocks use notisDb, so its setup runs at file level.
 beforeAll(async () => {
     const notisUrl = await createSiblingDatabase('notis')
 
-    // Import after the setup file has set this file's DATABASE_URL. The
-    // generated client dotenv-loads services/notis/.env on require, and the
-    // existing env vars must win.
-    const { PrismaClient } = await import('../../services/notis/generated/client')
-    notisDb = new PrismaClient({ datasources: { db: { url: notisUrl } } })
+    notisDb = new NotisPrismaClient({ adapter: prismaPg(notisUrl) })
 
     await applyNotisMigrations(notisDb)
     // The follow-up migration must be idempotent — prod applies it once,
@@ -249,6 +260,30 @@ describe('notis wake queue (live lane)', () => {
                 `UPDATE "NotisWakeQueue" SET status = 'running' WHERE id = '${second!.id}'`,
             ),
         ).rejects.toThrow(/23505|already exists/i)
+    })
+
+    test('a claim that loses the race for one subscription serves the next one', async () => {
+        const contested = await createSubscription('s10')
+        const other = await createSubscription('s11')
+        const taken = await enqueueLiveWake(notisDb, { subscriptionId: contested, event: EVENT })
+        const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000)
+        await enqueueBatchWake(notisDb, { subscriptionId: contested, event: EVENT, runAfter: minutesAgo(2) })
+        const free = await enqueueBatchWake(notisDb, { subscriptionId: other, event: EVENT, runAfter: minutesAgo(1) })
+
+        // The claim cannot see the other worker's `running` before its commit,
+        // so it takes the second row of the same subscription and waits on the
+        // index. The commit then turns that wait into the unique violation.
+        let claim: ReturnType<typeof claimNext> | undefined
+        await notisDb.$transaction(async (otherWorker) => {
+            await otherWorker.$executeRaw`
+                UPDATE "NotisWakeQueue" SET status = 'running', "claimedAt" = now() WHERE id = ${taken}`
+            claim = claimNext(notisDb)
+            // Handled below. Without this, a rejection before the commit ends the process.
+            claim.catch(() => undefined)
+            await waitForBlockedQuery()
+        })
+
+        expect((await claim)?.id).toBe(free.id)
     })
 
     test('the inbound migration created the unique index on birdMessageId', async () => {

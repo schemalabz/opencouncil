@@ -146,7 +146,7 @@ describe('users db layer - normalization and duplicate handling', () => {
 
     it('tells a duplicate grant apart from a duplicate email', async () => {
       mockCreate.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-        code: 'P2002', clientVersion: 'test', meta: { modelName: 'User', target: ['userId', 'role', 'cityId'] },
+        code: 'P2002', clientVersion: 'test', meta: { modelName: 'User', target: ['Administers_active_city_key'] },
       }));
 
       await expect(

@@ -5,12 +5,9 @@
     # Version pinning is handled by flake.lock (single source of truth).
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
-    # The previous nixos-24.11 pin, kept for the two things that must not move
+    # The previous nixos-24.11 pin, kept for the one thing that must not move
     # with the channel. Dependabot must not advance it (see dependabot.yml):
     #
-    #   prisma-engines / prisma  5.22.0 — must correspond to `prisma` and
-    #     `@prisma/client` 5.22.x in package.json. Current nixpkgs carries only
-    #     6.x/7.x. Bump only together with a Prisma upgrade.
     #   postgresql_16 + postgis  3.3.5 — matches production. PostGIS 3.3.5
     #     cannot build against the current channel's GEOS 3.14, whose configure
     #     no longer installs geos-config. Postgres comes from here too, because
@@ -26,14 +23,6 @@
         "x86_64-darwin"
         "aarch64-darwin"
       ];
-
-      # nixpkgs removed the `nodePackages` set and moved the Prisma CLI to a
-      # top-level `prisma` attribute. Both it and prisma-engines come from the
-      # pinned rev instead — see the nixpkgs-pinned comment above.
-      prismaOverlay = prismaPkgs: _final: _prev: {
-        inherit (prismaPkgs) prisma-engines;
-        prisma = prismaPkgs.nodePackages.prisma;
-      };
 
       # package.json's engines.node is the single source of truth for the Node
       # major: DO App Platform's Node buildpack selects the production runtime
@@ -129,14 +118,8 @@
 
       forAllSystems =
         f: nixpkgs.lib.genAttrs systems (system:
-          let
-            prismaPkgs = import nixpkgs-pinned { inherit system; };
-          in
           f system
-            (assertNodeSatisfiesEngines (import nixpkgs {
-              inherit system;
-              overlays = [ (prismaOverlay prismaPkgs) ];
-            }))
+            (assertNodeSatisfiesEngines (import nixpkgs { inherit system; }))
             # Same channel as `pkgs` above, instantiated a second time only to
             # allow the one unfree package we use. Call sites still receive it
             # as a third `pkgs-unstable` argument.
@@ -171,12 +154,15 @@
         (pinnedFor pkgs).postgresql_16.withPackages (_: [ (mkPostgis335 pkgs) ]);
 
       # Shared Prisma environment setup (used by devShell, builds, and preview module)
-      # Returns a string of export statements for shell scripts
+      # Returns a string of export statements for shell scripts.
+      # Prisma 7 has no query engine: the client runs a WebAssembly query
+      # compiler over the pg driver adapter. Only the CLI's migrate and db
+      # commands still run a native binary, the schema engine. The binary that
+      # Prisma downloads does not run on NixOS, so nixpkgs supplies it.
+      # nixpkgs can trail npm by a patch release; the schema engine protocol
+      # does not change within a minor release.
       mkPrismaEnv = pkgs: ''
-        export PRISMA_QUERY_ENGINE_LIBRARY="${pkgs.prisma-engines}/lib/libquery_engine.node"
         export PRISMA_SCHEMA_ENGINE_BINARY="${pkgs.prisma-engines}/bin/schema-engine"
-        export PRISMA_QUERY_ENGINE_BINARY="${pkgs.prisma-engines}/bin/query-engine"
-        export PRISMA_FMT_BINARY="${pkgs.prisma-engines}/bin/prisma-fmt"
       '';
 
       # Shared OpenSSL environment setup (used by devShell and preview module)
@@ -740,7 +726,9 @@ USAGE
               echo "Database: ''${db_url%%@*}@***" # Hide credentials in output
 
               cd "$repo_root"
-              export DATABASE_URL="$db_url"
+              # Both: prisma.config.ts prefers DIRECT_URL, and a dev shell exports
+              # the one of .env, which can name another database.
+              export DATABASE_URL="$db_url" DIRECT_URL="$db_url"
               exec npx prisma studio --port "$studio_port"
             '';
           };
@@ -1521,14 +1509,12 @@ EOF
                     $out/.next/server/app/en/about.html $out/.next/server/app/en/about.rsc \
                     $out/.next/server/app/en/about.meta
 
-              # Copy Prisma schema for migrations
+              # Copy Prisma schema and config for migrations. The preview's
+              # createHook runs `prisma migrate deploy` in $out, and the CLI
+              # reads the connection from prisma.config.ts.
               mkdir -p $out/prisma
               cp -r prisma/* $out/prisma/ || true
-
-              # Copy Prisma query engine for runtime use on NixOS.
-              # During build, prisma generate uses the engine via env vars,
-              # but at runtime the client needs it in a known location.
-              cp ${pkgs.prisma-engines}/lib/libquery_engine.node $out/prisma/
+              cp prisma.config.ts $out/
 
               ln -s ${seed} $out/seed
               ln -s ${seed-bundle} $out/seed-bundle
@@ -1583,7 +1569,6 @@ EOF
                 fi
               done
 
-              export PRISMA_QUERY_ENGINE_LIBRARY="$WORK_DIR/prisma/libquery_engine.node"
               cd "$WORK_DIR"
               exec ${pkgs.nodejs}/bin/node server.js
               STARTEOF
@@ -1687,9 +1672,16 @@ EOF
 
               # Static + public assets live next to the workspace's server.js
               cp -r services/notis/.next/static $out/services/notis/.next/static
-              # Prisma schema + migrations: the preview createHook runs
-              # notis's migrations from the deployed closure.
+              # Prisma schema + migrations: the preview host runs notis's
+              # migrations from the deployed closure, with the command of the
+              # flake revision that it pins and with its own Prisma 5. That CLI
+              # reads the URL from the schema, where Prisma 7 refuses it. So only
+              # this copy has the line.
               cp -r services/notis/prisma $out/services/notis/prisma
+              chmod u+w $out/services/notis/prisma/schema.prisma
+              substituteInPlace $out/services/notis/prisma/schema.prisma \
+                --replace-fail 'provider = "postgresql"' 'provider = "postgresql"
+              url = env("NOTIS_DATABASE_URL")'
               # Next's monorepo standalone output does NOT include public/ —
               # copy it in (the target dir does not pre-exist).
               if [ -d services/notis/public ]; then
@@ -1722,9 +1714,6 @@ EOF
                 name="\$(basename "\$item")"
                 [ "\$name" = cache ] || ln -sfn "\$item" "\$RUN/services/notis/.next/\$name"
               done
-              # Prisma looks for the engine by its platform file name, which the
-              # Nix engine does not use. Both generated clients carry the same one.
-              export PRISMA_QUERY_ENGINE_LIBRARY="\$APP/generated/client/libquery_engine.node"
               cd "\$RUN/services/notis"
               exec ${pkgs.nodejs}/bin/node server.js
               EOF
@@ -1767,6 +1756,7 @@ EOF
                  packages/seed-pipeline/config/expected-counts.sql packages/seed-pipeline/config/measure-tasks.sql $out/lib/
               cp prisma/schema.prisma $out/prisma/
               cp -r prisma/migrations $out/prisma/migrations
+              cp prisma.config.ts $out/
             '';
           };
 
@@ -1816,10 +1806,11 @@ EOF
             installPhase = ''
               mkdir -p $out/lib/node_modules/@prisma $out/lib/node_modules/.prisma $out/prisma
               cp dist/seed.cjs packages/seed-pipeline/config/tables.json $out/lib/
-              cp -r node_modules/@prisma/client $out/lib/node_modules/@prisma/
+              cp -r node_modules/@prisma/client node_modules/@prisma/client-runtime-utils $out/lib/node_modules/@prisma/
               cp -r node_modules/.prisma/client $out/lib/node_modules/.prisma/
               cp prisma/schema.prisma $out/prisma/
               cp -r prisma/migrations $out/prisma/migrations
+              cp prisma.config.ts $out/
             '';
           };
 

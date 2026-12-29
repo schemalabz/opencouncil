@@ -9,7 +9,8 @@
  * Defaults: the most recent signed offer for chania, writing ./td-test.docx.
  * The financial/technical docs use sample project parameters.
  */
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { createPrismaClient } from "@/lib/db/createPrismaClient";
 import { Packer } from "docx";
 import { writeFileSync } from "fs";
 import { buildTechnicalDescriptionDoc } from "@/components/offer-letter/docx/TechnicalDescriptionDocx";
@@ -19,7 +20,7 @@ import { deriveOfferCpv } from "@/lib/offers/display";
 import { offerTimeZone } from "@/lib/offers/contractView";
 
 async function main() {
-    const prisma = new PrismaClient();
+    const prisma = createPrismaClient(process.env.DATABASE_URL);
     const offerId = process.argv[2];
     const out = process.argv[3] || "td-test.docx";
     const kind = process.argv[4] || "description";

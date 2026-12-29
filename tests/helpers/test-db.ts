@@ -61,8 +61,8 @@ export async function startTestServer(): Promise<void> {
     // The workers inherit this environment. A dev shell can export the
     // DATABASE_URL of .env, which may name a real database. Until
     // ensureTestDb() sets the file's own URL, a Prisma call must fail. Do not
-    // delete the variable instead: the generated Prisma client then loads
-    // .env itself.
+    // delete the variable instead: a script that loads dotenv would then read
+    // .env.
     process.env.DATABASE_URL = 'postgresql://unset.invalid/ensure-test-db-not-called'
     process.env.DIRECT_URL = process.env.DATABASE_URL
 
@@ -72,7 +72,7 @@ export async function startTestServer(): Promise<void> {
         try {
             prismaSchemaCommand(externalUrl, ['migrate', 'deploy'])
         } catch {
-            prismaSchemaCommand(externalUrl, ['db', 'push', '--skip-generate'])
+            prismaSchemaCommand(externalUrl, ['db', 'push'])
         }
         return
     }
@@ -111,7 +111,7 @@ export async function startTestServer(): Promise<void> {
     // which schema.prisma declares. --force-reset re-creates the
     // public schema without the default PUBLIC grant, so the notis views
     // test still fails when a migration forgets to grant notis_reader.
-    prismaSchemaCommand(`${templateUrl}?schema=public`, ['db', 'push', '--force-reset', '--skip-generate'])
+    prismaSchemaCommand(`${templateUrl}?schema=public`, ['db', 'push', '--force-reset'])
 
     await withClient(serverUrl, async (client) => {
         // A role belongs to the server, not to a database. The notis views

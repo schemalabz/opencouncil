@@ -1,4 +1,5 @@
 import type { NotisWakeQueue, Prisma, PrismaClient } from "../../generated/client";
+import { isUniqueViolation } from "@opencouncil/db/errors";
 
 /**
  * The wake queue's state machine, DB-injected and dependency-free (relative
@@ -224,12 +225,6 @@ export async function enqueueBatchWake(
   );
 }
 
-/** A unique violation (Postgres 23505) surfaced through Prisma — raw
- *  queries carry it in meta.code, client calls as PrismaClientKnownRequestError P2002. */
-export function isUniqueViolation(error: unknown): boolean {
-  const err = error as { meta?: { code?: unknown }; code?: unknown } | undefined;
-  return err?.meta?.code === "23505" || err?.code === "P2002";
-}
 
 /**
  * Claim the next due item across both lanes, live first (reply latency

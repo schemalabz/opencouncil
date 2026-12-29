@@ -248,6 +248,29 @@ describe('createNotificationsForMeeting - end-to-end', () => {
         expect(page?.subjects.map(({ subject }) => subject.name)).toEqual(expected)
     })
 
+    test('a second call for the same meeting creates nothing and does not throw', async () => {
+        const city = await createCity({ id: 'again', supportsNotifications: true })
+        const meeting = await createMeeting(city.id, { id: 'again_m' })
+        await createSubject(meeting.id, city.id, { id: 'again_s', name: 'High' })
+        await prisma.subject.update({ where: { id: 'again_s' }, data: { topicImportance: 'high' } })
+        for (const email of ['first@again.example.com', 'second@again.example.com']) {
+            const reader = await createUser(email)
+            await createNotificationPreference({ userId: reader.id, cityId: city.id })
+        }
+        const stored = () => prisma.notification.findMany({
+            where: { cityId: city.id, meetingId: meeting.id },
+            include: { subjects: true, deliveries: true },
+            orderBy: { id: 'asc' },
+        })
+
+        expect((await createNotificationsForMeeting(city.id, meeting.id, 'beforeMeeting')).notificationsCreated).toBe(2)
+        const afterFirst = await stored()
+
+        expect(await createNotificationsForMeeting(city.id, meeting.id, 'beforeMeeting'))
+            .toEqual({ notificationsCreated: 0, subjectsTotal: 0, notificationIds: [] })
+        expect(await stored()).toEqual(afterFirst)
+    })
+
     test("respects the preference's notifyByEmail and the person's notifyByPhone", async () => {
         const city = await createCity({ id: 'c4', name_municipality: 'X', name_municipality_en: 'X', supportsNotifications: true })
         const body = await createAdministrativeBody(city.id)

@@ -18,10 +18,11 @@
  *   npx tsx scripts/export-matching-eval.ts --body <administrativeBodyId>
  *   npx tsx scripts/export-matching-eval.ts --body <id> --out /tmp/eval.json
  */
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { createPrismaClient } from "@/lib/db/createPrismaClient";
 import fs from "fs";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient(process.env.DATABASE_URL);
 
 function parseArgs() {
     const argv = process.argv.slice(2);

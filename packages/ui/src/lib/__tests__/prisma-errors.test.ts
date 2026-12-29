@@ -137,9 +137,38 @@ describe('prismaMessageSummary', () => {
         );
     });
 
-    it('masks an address that a reason line quotes', () => {
-        const message = `\nInvalid \`prisma.$queryRaw()\` invocation:\n\n\nRaw query failed. Code: \`22P02\`. Message: \`ERROR: invalid input syntax for type integer: "${CANARY_EMAIL}"\``;
-        expect(prismaMessageSummary(message)).toContain('invalid input syntax for type integer: "[email]"');
+    it.each([
+        // As Prisma 7.10.1 writes them (Postgres 16): $queryRaw, a call of a model with its own code, and one without.
+        ['a failed cast', `Raw query failed. Code: \`22P02\`. Message: \`invalid input syntax for type integer: "${CANARY_NAME}"\``,
+            'Raw query failed. Code: `22P02`. Message: `invalid input syntax for type integer: [removed]'],
+        ['an input that holds a quote and a line break', `Raw query failed. Code: \`22P02\`. Message: \`invalid input syntax for type uuid: "x" y\n  ${CANARY_NAME}\n${CANARY_TEXT}"\``,
+            'Raw query failed. Code: `22P02`. Message: `invalid input syntax for type uuid: [removed]'],
+        ['a number out of range', 'Raw query failed. Code: `22003`. Message: `value "306900000001" is out of range for type integer`',
+            'Raw query failed. Code: `22003`. Message: `value [removed]'],
+        ['a text search query', `Raw query failed. Code: \`42601\`. Message: \`syntax error in tsquery: "${CANARY_NAME}"\``,
+            'Raw query failed. Code: `42601`. Message: `syntax error in tsquery: [removed]'],
+        ['a code of Prisma for an input', `Invalid input value: invalid input syntax for type integer: "${CANARY_NAME}"`,
+            'Invalid input value: invalid input syntax for type integer: [removed]'],
+        ['a code of Prisma for a number', 'Value out of range for the type: value "306900000001" is out of range for type integer',
+            'Value out of range for the type: value [removed]'],
+        ['a database error without a code of Prisma', `Database error. Code: \`22007\`. Message: \`invalid input syntax for type date: "${CANARY_NAME}"\``,
+            'Database error. Code: `22007`. Message: `invalid input syntax for type date: [removed]'],
+        // As Prisma 5.22 wrote it.
+        ['the severity before the message', `Raw query failed. Code: \`22P02\`. Message: \`ERROR: invalid input syntax for type integer: "${CANARY_EMAIL}"\``,
+            'Raw query failed. Code: `22P02`. Message: `ERROR: invalid input syntax for type integer: [removed]'],
+    ])('removes the input that Postgres quotes, and keeps the code and the reason: %s', (_name, reason, expected) => {
+        expect(prismaMessageSummary(`\nInvalid \`prisma.$queryRaw()\` invocation:\n\n\n${reason}`))
+            .toBe(`Invalid \`prisma.$queryRaw()\` invocation: ${expected}`);
+    });
+
+    it('keeps the names of a table, a column and a constraint', () => {
+        const reason = 'Raw query failed. Code: `23502`. Message: `null value in column "name" of relation "User" violates not-null constraint`';
+        expect(prismaMessageSummary(`\nInvalid \`prisma.$executeRaw()\` invocation:\n\n\n${reason}`)).toContain(reason);
+    });
+
+    it('masks an address in a reason line of any other form', () => {
+        expect(prismaMessageSummary(`\nInvalid \`prisma.$queryRaw()\` invocation:\n\n\nNot a known reason: ${CANARY_EMAIL}`))
+            .toBe('Invalid `prisma.$queryRaw()` invocation: Not a known reason: [email]');
     });
 });
 
@@ -197,6 +226,35 @@ describe('withoutArguments', () => {
         expect(fieldValue.meta).toEqual({});
     });
 
+    it('keeps the code and the constraint of a driver adapter error, and drops the values that it quotes', () => {
+        // Messages and shapes as Prisma 7.10.1 writes them through @prisma/adapter-pg (Postgres 16).
+        const adapterError = (call: string, reason: string, code: string, cause: Record<string, unknown>, modelName?: string) =>
+            new Prisma.PrismaClientKnownRequestError(`\nInvalid \`prisma.${call}()\` invocation:\n\n\n${reason}`, {
+                code,
+                clientVersion: '7.10.1',
+                meta: { ...(modelName ? { modelName } : {}), driverAdapterError: { name: 'DriverAdapterError', cause } },
+            });
+        const checkMessage = 'new row for relation "chk" violates check constraint "short_name"';
+        const castMessage = `invalid input syntax for type integer: "${CANARY_NAME}"`;
+        const unique = adapterError('user.create', 'Unique constraint failed on the constraint: `User_email_key`', 'P2002',
+            { originalCode: '23505', kind: 'UniqueConstraintViolation', constraint: { index: 'User_email_key' }, table: 'User' }, 'User');
+        const check = adapterError('$executeRaw', `Raw query failed. Code: \`23514\`. Message: \`${checkMessage}\``, 'P2010',
+            { originalCode: '23514', originalMessage: checkMessage, kind: 'postgres', message: checkMessage, detail: `Failing row contains (c1, ${CANARY_NAME}).` });
+        const cast = adapterError('$queryRaw', `Raw query failed. Code: \`22P02\`. Message: \`${castMessage}\``, 'P2010',
+            { originalCode: '22P02', originalMessage: castMessage, kind: 'InvalidInputValue', message: castMessage });
+
+        for (const error of [unique, check, cast]) {
+            withoutArguments(error);
+            expect(inspect(error, { depth: Infinity })).not.toContain(CANARY_NAME);
+        }
+
+        expect(check.message).toContain(checkMessage);
+        expect(cast.message).toBe('Invalid `prisma.$queryRaw()` invocation: Raw query failed. Code: `22P02`. Message: `invalid input syntax for type integer: [removed]');
+        expect(unique.meta).toEqual({ modelName: 'User', target: ['User_email_key'] });
+        expect(check.meta).toEqual({ code: '23514' });
+        expect(cast.meta).toEqual({ code: '22P02' });
+    });
+
     it('rewrites an error of another generated client, whose classes are copies', () => {
         // Notis generates its own client: its error classes have the same names, not the same identity.
         class PrismaClientValidationError extends Error {
@@ -218,8 +276,20 @@ describe('withoutArguments', () => {
 });
 
 describe('withErrorsWithoutArguments', () => {
-    type ErrorListener = (event: { message: string }) => void;
-    type Extension = { query: { $allOperations(input: { args: unknown; query: (args: unknown) => Promise<unknown> }): Promise<unknown> } };
+    type ErrorListener = (event: { message: string; target: string }) => void;
+    type Operation = { model?: string; operation: string; args: unknown; query: (args: unknown) => Promise<unknown> };
+    type Extension = { query: { $allOperations(input: Operation): Promise<unknown> } };
+
+    /** The listener and the extension that withErrorsWithoutArguments gives to a client. */
+    function captured() {
+        let onError: ErrorListener | undefined;
+        let extension: Extension | undefined;
+        withErrorsWithoutArguments({
+            $on: (_event: 'error', listener: ErrorListener) => { onError = listener; },
+            $extends: (given: Extension) => { extension = given; return {}; },
+        });
+        return { onError: onError!, extension: extension! };
+    }
 
     it("logs a summary of Prisma's error event and rewrites each error that a query throws", async () => {
         let onError: ErrorListener | undefined;
@@ -233,13 +303,13 @@ describe('withErrorsWithoutArguments', () => {
 
         expect(withErrorsWithoutArguments(client)).toBe(extended);
 
-        onError!({ message: VALIDATION_MINIMAL });
+        onError!({ message: VALIDATION_MINIMAL, target: 'user.create' });
         expect(logged).toHaveBeenCalledTimes(1);
         expect(String(logged.mock.calls[0][0])).toMatch(/^prisma:error Invalid `prisma\.user\.create\(\)` invocation/);
         expect(String(logged.mock.calls[0][0])).not.toContain(CANARY_EMAIL);
 
         const error = new Prisma.PrismaClientValidationError(VALIDATION_MINIMAL, { clientVersion: '5.22.0' });
-        await expect(extension!.query.$allOperations({ args: {}, query: async () => { throw error; } })).rejects.toBe(error);
+        await expect(extension!.query.$allOperations({ model: 'User', operation: 'create', args: {}, query: async () => { throw error; } })).rejects.toBe(error);
         expect(error.message).not.toContain(CANARY_EMAIL);
         logged.mockRestore();
     });
@@ -253,12 +323,59 @@ describe('withErrorsWithoutArguments', () => {
         const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
 
         withErrorsWithoutArguments(client);
-        onError!({ message: RAW_NOT_NULL });
+        onError!({ message: RAW_NOT_NULL, target: '$executeRaw' });
 
         expect(logged).toHaveBeenCalledTimes(1);
         const line = String(logged.mock.calls[0][0]);
         expect(line).toMatch(/^prisma:error Invalid `prisma\.\$executeRaw\(\)` invocation: Raw query failed\. Code: `23502`\./);
         for (const canary of CANARIES) expect(line).not.toContain(canary);
         logged.mockRestore();
+    });
+
+    // The texts of pg 8 and pg-pool 3, which have no code.
+    it.each([
+        ['timeout exceeded when trying to connect', true],
+        ['Connection terminated due to connection timeout', true],
+        ['timeout expired', true],
+        ['Query read timeout', false],
+        ['Connection terminated unexpectedly', false],
+        ['Connection terminated', false],
+        ['Client has encountered a connection error and is not queryable', false],
+        ['Client was closed and is not queryable', false],
+    ])('names the call of an error of the driver: %s', async (text, noConnection) => {
+        const { onError, extension } = captured();
+        const thrown = new Error(text);
+        const failed = (model: string | undefined, operation: string) => extension.query
+            .$allOperations({ model, operation, args: { where: { email: CANARY_EMAIL } }, query: async () => { throw thrown; } })
+            .then(() => null, (caught: unknown) => caught as Error);
+
+        const ofModel = await failed('NotificationPreference', 'findMany');
+        const ofRaw = await failed(undefined, '$executeRaw');
+
+        expect(ofModel!.message).toContain('`prisma.notificationPreference.findMany()` failed: ');
+        expect(ofRaw!.message).toContain('`prisma.$executeRaw()` failed: ');
+        for (const error of [ofModel, ofRaw]) {
+            expect(error!.message).toContain(text);
+            expect(error!.message.includes('The connection pool can be full, or the database can be unreachable.')).toBe(noConnection);
+            expect(error!.cause).toBe(thrown);
+            expect(inspect(error, { depth: Infinity })).not.toContain(CANARY_EMAIL);
+        }
+        // Prisma can throw one error to several calls.
+        expect(thrown.message).toBe(text);
+
+        const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+        onError({ message: text, target: 'notificationPreference.findMany' });
+        expect(logged.mock.calls).toEqual([[`prisma:error ${ofModel!.message}`]]);
+        logged.mockRestore();
+    });
+
+    it('leaves an error of the driver adapter as it is, with the cause that serializable.ts reads', async () => {
+        const { extension } = captured();
+        const cause = { originalCode: '40001', kind: 'TransactionWriteConflict' };
+        const conflict = Object.assign(new Error('TransactionWriteConflict'), { name: 'DriverAdapterError', cause });
+
+        await expect(extension.query.$allOperations({ model: 'User', operation: 'update', args: {}, query: async () => { throw conflict; } }))
+            .rejects.toBe(conflict);
+        expect(conflict.cause).toBe(cause);
     });
 });

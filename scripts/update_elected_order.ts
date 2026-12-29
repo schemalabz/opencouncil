@@ -27,7 +27,7 @@
  * Members that can't be matched to election candidates (replacements not in the
  * original election) are placed at the end.
  */
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '@/lib/db/createPrismaClient';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
@@ -37,7 +37,7 @@ import { normalizeGreekName, tokenSortKeys, matchByName, MatchCandidate, DbMembe
 
 dotenv.config();
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient(process.env.DATABASE_URL);
 
 // Resolve the election data directory: local sibling clone or GitHub raw URL
 const LOCAL_DATA_DIR = path.resolve(__dirname, '../../greek-municipal-elections/data/2023');
@@ -400,7 +400,9 @@ async function main() {
                     where: { id: roleId },
                     data: { electedOrder },
                 })
-            )
+            ),
+            // One round trip for each role: a remote database can need more than the default 5 seconds.
+            { timeout: 60_000 },
         );
 
         console.log(`\nWritten ${rankings.length} elected orders to database.`);

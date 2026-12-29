@@ -21,6 +21,7 @@
  */
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '@/lib/db/createPrismaClient';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { listTestUsers, type TestUserState } from '@/lib/db/testUsers';
@@ -63,7 +64,7 @@ function putFixtures(db: PrismaClient): Promise<TestUserState[]> {
 }
 
 async function withPrisma<T>(url: string, fn: (db: PrismaClient) => Promise<T>): Promise<T> {
-    const db = new PrismaClient({ datasourceUrl: url });
+    const db = createPrismaClient(url);
     try {
         return await fn(db);
     } finally {

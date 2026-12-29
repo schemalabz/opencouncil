@@ -19,7 +19,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("MAIN_DATABASE_URL")
 }
 
 model NotisUserRow {

@@ -1,16 +1,6 @@
 import { Client } from 'pg';
+import { libpqCompatibleUrl } from '@opencouncil/db/connection-url';
 import { type CatalogFk, type PgSyncObjects, PGSYNC_TRIGGER_FUNCTION, PGSYNC_VIEW, quoteIdent } from './normalize';
-
-/**
- * node-postgres reads `sslmode=require` as verify-full, so it refuses a managed
- * cluster whose certificate a private CA signed, as DigitalOcean's are. psql and
- * Prisma, which carry the restore, read it as libpq does: encrypt, but do not
- * verify the certificate. `uselibpqcompat` gives node-postgres the same reading;
- * `verify-full` still verifies.
- */
-export function libpqCompatibleUrl(url: string): string {
-    return /[?&]sslmode=/.test(url) && !/[?&]uselibpqcompat=/.test(url) ? `${url}&uselibpqcompat=true` : url;
-}
 
 /** Open a connection to `url`, run `fn`, and close the connection in every case. */
 export async function withClient<T>(url: string, fn: (client: Client) => Promise<T>): Promise<T> {

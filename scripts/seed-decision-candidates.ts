@@ -24,7 +24,7 @@
  *   npx tsx scripts/seed-decision-candidates.ts --city athens --meeting feb11_2026
  *   npx tsx scripts/seed-decision-candidates.ts --city athens --meeting feb11_2026 --clear
  */
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "@/lib/db/createPrismaClient";
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
 import { localCalendarDate } from "@/lib/formatters/time";
@@ -35,7 +35,7 @@ import { assertLocalDatabase } from "./lib/local-database";
 // script will ever touch.
 const LOCAL_DB_URL = "postgresql://opencouncil@127.0.0.1:5432/opencouncil";
 
-const prisma = new PrismaClient({ datasourceUrl: LOCAL_DB_URL });
+const prisma = createPrismaClient(LOCAL_DB_URL);
 
 function idFor(cityId: string, meetingId: string, slug: string): string {
     return `seed-decision-candidate-${cityId}-${meetingId}-${slug}`;

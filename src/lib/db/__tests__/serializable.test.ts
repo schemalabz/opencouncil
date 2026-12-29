@@ -28,6 +28,17 @@ describe('serializableOnce', () => {
         expect(mockTransaction).toHaveBeenCalledTimes(2);
     });
 
+    it('retries once after a conflict that Postgres reports at COMMIT', async () => {
+        // As Prisma 7.10 throws it: the error of the driver adapter, without a code.
+        const atCommit = Object.assign(new Error('TransactionWriteConflict'), {
+            name: 'DriverAdapterError',
+            cause: { kind: 'TransactionWriteConflict', originalCode: '40001' },
+        });
+        mockTransaction.mockRejectedValueOnce(atCommit).mockResolvedValueOnce('done');
+        expect(await serializableOnce(work, () => 'conflict')).toBe('done');
+        expect(mockTransaction).toHaveBeenCalledTimes(2);
+    });
+
     it('answers a unique conflict with onUniqueConflict, on the first attempt or on the retry', async () => {
         mockTransaction.mockRejectedValueOnce(failure('P2002'));
         expect(await serializableOnce(work, () => 'conflict')).toBe('conflict');

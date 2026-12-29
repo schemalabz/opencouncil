@@ -33,6 +33,13 @@ describe('schemaDrift', () => {
         expect(await schemaDrift(url, schemaPath)).toBeNull()
     }, 300_000)
 
+    // Other tables have a column with the same declaration.
+    test('names a table that lost a column', async () => {
+        await sql(url, 'ALTER TABLE "Party" DROP COLUMN "name_en"')
+        expect(await schemaDrift(url, schemaPath)).toMatch(/"Party" DROP COLUMN "name_en"/)
+        await sql(url, 'ALTER TABLE "Party" ADD COLUMN "name_en" TEXT NOT NULL')
+    }, 300_000)
+
     test('names a composite key declared in another column order', async () => {
         await sql(url, `ALTER TABLE "SpeakerSegment" DROP CONSTRAINT "SpeakerSegment_meetingId_cityId_fkey";
             ALTER TABLE "SpeakerSegment" ADD CONSTRAINT "SpeakerSegment_meetingId_cityId_fkey" FOREIGN KEY ("cityId", "meetingId") REFERENCES "CouncilMeeting"("cityId", id) ON UPDATE CASCADE ON DELETE CASCADE;`)

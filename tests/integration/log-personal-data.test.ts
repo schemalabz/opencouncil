@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { format } from 'node:util'
 import { Prisma, PrismaClient } from '@prisma/client'
+import { prismaPg } from '@opencouncil/db/adapter'
 import prisma from '@/lib/db/prisma'
 import { saveNotificationPreferences } from '@/lib/db/notifications'
 import { sendMagicLink } from '@/lib/auth/magicLink'
@@ -91,14 +92,14 @@ describe('the console holds no personal data of a reader', () => {
     test('a failed write, in Prisma\'s own error log and in the log of a route', async () => {
         // A wrong type makes Prisma reject the call before it reaches the
         // database, as a validation error that carries the call with its
-        // arguments, in every error format of Prisma 5.
+        // arguments, in every error format of Prisma.
         const failedCreate = (client: PrismaClient) => client.user
             .create({ data: { email: CANARY.email, name: 42 as unknown as string } })
             .then(() => null, (caught: unknown) => caught)
 
         // The control: a plain client's error carries the address. Without this,
         // a Prisma that stopped printing arguments would make the case pass empty.
-        const plain = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL })
+        const plain = new PrismaClient({ adapter: prismaPg(process.env.DATABASE_URL) })
         try {
             expect(format(await failedCreate(plain))).toContain(CANARY.email)
         } finally {

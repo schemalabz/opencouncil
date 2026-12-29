@@ -32,12 +32,12 @@ import Anthropic from '@anthropic-ai/sdk'
 import dotenv from 'dotenv'
 import yargs from 'yargs'
 import { hideBin } from 'yargs/helpers'
-import { PrismaClient } from '@prisma/client'
+import { createPrismaClient } from '@/lib/db/createPrismaClient'
 import { matchByName, DbMember } from './lib/greek-name-matching'
 
 dotenv.config()
 
-const prisma = new PrismaClient()
+const prisma = createPrismaClient(process.env.DATABASE_URL)
 
 // ---------------------------------------------------------------------------
 // Diavgeia API helpers

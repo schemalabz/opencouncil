@@ -13,7 +13,8 @@
  * confirmed it — for a record the maintainer re-reviewed.
  */
 import fs from 'fs';
-import { PrismaClient } from '@prisma/client';
+import 'dotenv/config';
+import { createPrismaClient } from '@/lib/db/createPrismaClient';
 import { importBodyConventions, type BodyConventionsRecord } from '@/lib/db/bodyConventionsImport';
 
 function replaceKeysFromArgv(argv: string[]): Set<string> {
@@ -25,7 +26,7 @@ function replaceKeysFromArgv(argv: string[]): Set<string> {
 }
 
 async function main() {
-    const prisma = new PrismaClient();
+    const prisma = createPrismaClient(process.env.DATABASE_URL);
     const { bodies } = JSON.parse(fs.readFileSync('fixtures/body-conventions.json', 'utf-8')) as { bodies: BodyConventionsRecord[] };
     const replace = replaceKeysFromArgv(process.argv.slice(2));
     const r = await importBodyConventions(bodies, prisma, { replace });

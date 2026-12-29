@@ -82,7 +82,6 @@ To run any command inside the Docker container with the proper environment, use 
 # Prisma commands
 ./exec.sh npx prisma generate
 ./exec.sh npx prisma migrate dev
-./exec.sh npx prisma studio
 
 # TypeScript scripts
 ./exec.sh npx tsx scripts/find_duplicate_subjects.ts --city chania
@@ -155,7 +154,7 @@ The system automatically manages database connection strings based on whether yo
    DATABASE_URL="postgresql://user:password@remote-host:5432/dbname?sslmode=require"
    DIRECT_URL="postgresql://user:password@remote-host:5432/dbname?sslmode=require"
    ```
-   These connection strings are used by the application to connect to the database. They must match each other as they are both used by Prisma (as defined in `schema.prisma`).
+   The application connects with `DATABASE_URL`. The Prisma CLI (migrations, Studio) connects with `DIRECT_URL`, and with `DATABASE_URL` when `DIRECT_URL` is not set (see `prisma.config.ts`). Both must lead to the same database.
 
 When using a local database (`--local-db`), the system automatically overrides these URLs with:
 ```
@@ -175,20 +174,19 @@ For local development, both URLs typically point to the same database. In produc
 
 ## Prisma Operations
 
-For Prisma-specific operations, you can use `exec.sh`:
+**Prisma Studio** runs in the development container from its start. Open the "Prisma Studio" address that `./run.sh` prints under "Port configuration" (`http://localhost:5555` by default). Do not start Studio with `exec.sh`: that second Studio listens only inside the container.
+
+For other Prisma operations, you can use `exec.sh`:
 
 ```bash
 # Generate Prisma client
 ./exec.sh npx prisma generate
 
-# Run migrations
+# Run migrations. This does not generate the client: run `prisma generate` after it.
 ./exec.sh npx prisma migrate dev
 
 # Deploy migrations
 ./exec.sh npx prisma migrate deploy
-
-# Open Prisma Studio
-./exec.sh npx prisma studio
 
 # Push schema to database
 ./exec.sh npx prisma db push
@@ -197,7 +195,7 @@ For Prisma-specific operations, you can use `exec.sh`:
 # db is the compose database service, so the seed tools may write to it.
 ./exec.sh sh -c 'npm run db:deploy:seed -- --db "postgresql://$DATABASE_USER:$DATABASE_PASSWORD@db:$DB_PORT/$DATABASE_NAME" --trust-host db'
 
-# Reset database (WARNING: destructive!)
+# Reset database (WARNING: destructive!). This does not seed: run the seed command above after it.
 ./exec.sh npx prisma migrate reset
 ```
 

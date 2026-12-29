@@ -12,6 +12,13 @@ updates:
       - "dependencies"
     # Group low-risk updates into single PRs to reduce noise.
     groups:
+      # The Prisma packages must have the same version, so they move in one PR.
+      # A dependency joins the first group that matches it, so this group stays
+      # before the two general ones.
+      prisma:
+        patterns:
+          - "prisma"
+          - "@prisma/*"
       # All patch/minor production dependency bumps together.
       production-minor-patch:
         dependency-type: "production"
@@ -33,6 +40,14 @@ updates:
       # whenever it differs from the Node we run. Move this deliberately,
       # together with engines.node and the nixpkgs input.
       - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Prisma 8 is a different product, and `latest` on npm is 8 for prisma but
+      # 7 for @prisma/client. Dependabot would offer prisma 8 alone, while these
+      # packages must have the same version. A person starts that move, for all
+      # the packages together.
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
         update-types: ["version-update:semver-major"]
 
   # GitHub Actions used in workflows
@@ -63,10 +78,9 @@ updates:
       - "dependencies"
       - "nix"
     ignore:
-      # nixpkgs-pinned is pinned to one rev on purpose. It supplies
-      # prisma-engines 5.22.0 (must match package.json) and the PostGIS 3.3.5
-      # Postgres stack (PostGIS 3.3.5 cannot build against current GEOS).
-      # Dependabot's Nix support does no version comparison — it moves an input
-      # to the newest upstream commit — so left alone it would silently swap
-      # both. Bump it only alongside the matching upgrade. See flake.nix.
+      # nixpkgs-pinned is pinned to one rev on purpose. It supplies the
+      # PostGIS 3.3.5 Postgres stack (PostGIS 3.3.5 cannot build against
+      # current GEOS). Dependabot's Nix support does no version comparison — it
+      # moves an input to the newest upstream commit — so left alone it would
+      # silently swap it. Bump it only alongside a PostGIS upgrade. See flake.nix.
       - dependency-name: "nixpkgs-pinned"
