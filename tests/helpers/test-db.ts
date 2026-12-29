@@ -245,6 +245,8 @@ export async function resetDatabase(prisma: { $executeRawUnsafe: (q: string) => 
       -- VerificationToken has no FK to User, so the CASCADE above never reaches
       -- it the way it reaches Account and Session.
       "VerificationToken",
+      -- Offer.cityId has no foreign key either.
+      "Offer",
       "AdministrativeBody",
       "City",
       "Location"

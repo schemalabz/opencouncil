@@ -116,8 +116,12 @@ function registerContractAdminTools(server: McpServer) {
                 + 'the hours of the meetings in it at the prices of the contract, minus the discount. `usage` counts '
                 + 'the meetings of the primary bodies of the city. `byMonth` gives, for each calendar month that has '
                 + 'a meeting, the meetings, the hours and the amount of the use alone (no fixed price). The default '
-                + 'period is the period of the contract; for an invoice, pass the half-year or the year that it '
-                + 'covers. Amounts are in EUR without VAT. A period that has not ended counts its months in full.',
+                + 'period is the period of the contract, without its extension; for an invoice, pass the half-year or '
+                + 'the year that it covers. The tool refuses a period with days outside the contract, or with days '
+                + 'of a second signed contract of the city. The days of an extension are days of the contract, up to '
+                + 'the day before a renewal starts. For a period that crosses into a renewal, call once for each '
+                + 'contract. The error gives the first and the last day of each contract. Amounts are in EUR without '
+                + 'VAT. A period that has not ended counts its months in full.',
             inputSchema: contractUsageToolInput,
         },
         (args, ctx: ServerContext) => run(() => mcpGetContractUsage(identityFromContext(ctx), args))

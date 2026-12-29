@@ -954,6 +954,8 @@
         "contractReference": "Αριθμός Σύμβασης",
         "contractReferencePlaceholder": "π.χ. 25SYMV01234567",
         "period": "Περίοδος",
+        "contract": "Σύμβαση {adam}",
+        "contractWithoutAdam": "Σύμβαση χωρίς ΑΔΑΜ",
         "halfYear": "{number}ο εξάμηνο",
         "months": "{count} μήνες",
         "generating": "Δημιουργία...",

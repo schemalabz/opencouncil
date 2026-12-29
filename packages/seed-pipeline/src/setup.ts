@@ -22,11 +22,16 @@ async function hasMigrationsTable(databaseUrl: string): Promise<boolean> {
         (await client.query<{ present: boolean }>(`SELECT to_regclass('public._prisma_migrations') IS NOT NULL AS present`)).rows[0].present);
 }
 
-/** The fixtures add the Serbian review city (demo) and the review region (pending), so their meetings do not count. */
-async function countSupportedMeetings(databaseUrl: string): Promise<number> {
+/**
+ * The meetings that only the artifact brings. The meetings of the fixtures do
+ * not count: those of the Serbian review city (demo) and of the review region
+ * (pending) by the status of the city, and those of the offers fixture because
+ * nobody released them. The artifact holds released meetings only.
+ */
+async function countArtifactMeetings(databaseUrl: string): Promise<number> {
     return withClient(databaseUrl, async (client) =>
         (await client.query<{ n: number }>(
-            `SELECT count(*)::int AS n FROM "CouncilMeeting" m JOIN "City" c ON c.id = m."cityId" WHERE c.status = 'supported'`,
+            `SELECT count(*)::int AS n FROM "CouncilMeeting" m JOIN "City" c ON c.id = m."cityId" WHERE c.status = 'supported' AND m.released`,
         )).rows[0].n);
 }
 
@@ -35,7 +40,7 @@ async function countSupportedMeetings(databaseUrl: string): Promise<number> {
  * own), behind `npm run db:deploy:seed`.
  *
  * A database with migrations keeps its data and gets the new migrations. When it
- * has no meetings in a supported city (for example a database that `prisma migrate` made, or one that
+ * has no released meetings in a supported city (for example a database that `prisma migrate` made, or one that
  * the old seed filled with cities only), the run says how to load the artifact:
  * `reset` replaces data, so setup does not run it on its own. An empty database
  * gets the published seed artifact, which is the only source of development
@@ -53,8 +58,8 @@ export async function setupDatabase(o: SetupOptions): Promise<SetupOutcome> {
         // A reset whose migration failed left the private rows in seed_keep.
         const kept = await carryKeptRows(o.databaseUrl);
         if (kept) o.log(describeKeptRows(kept));
-        if ((await countSupportedMeetings(o.databaseUrl)) === 0) {
-            o.log('this database has migrations but no meetings in a supported city: `npm run seed -- reset` replaces it with the seed artifact');
+        if ((await countArtifactMeetings(o.databaseUrl)) === 0) {
+            o.log('this database has migrations but no released meetings in a supported city: `npm run seed -- reset` replaces it with the seed artifact');
         }
         return { how: 'migrated' };
     }

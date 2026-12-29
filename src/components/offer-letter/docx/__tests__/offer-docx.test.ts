@@ -5,9 +5,10 @@ import { buildTechnicalDescriptionDoc } from '../TechnicalDescriptionDocx';
 import { buildFinancialOfferDoc } from '../FinancialOfferDocx';
 import { buildTechnicalOfferDoc } from '../TechnicalOfferDocx';
 import { CONTENT_WIDTH, FONT, PAGE_MARGIN, PAGE_WIDTH } from '../shared';
+import { makeOffer } from '../../../../../tests/helpers/builders';
 import { docxPart } from '../../../../../tests/helpers/docx';
 
-const offer = {
+const offer = makeOffer({
     id: 'offer1',
     cityId: 'chania',
     type: 'pilot',
@@ -25,7 +26,7 @@ const offer = {
     equipmentRentalName: 'Εξοπλισμός',
     equipmentRentalDescription: 'Κάμερες και μικρόφωνα',
     physicalPresenceHours: 150,
-} as unknown as Offer;
+});
 
 const params = {
     projectName: 'ΜΑΓΝΗΤΟΣΚΟΠΗΣΗ ΚΑΙ ΚΑΤΑΧΩΡΗΣΗ',
@@ -176,7 +177,7 @@ describe('technical description text', () => {
 
 describe('one-hour minimum charge of physical presence', () => {
     const term = 'Ελάχιστη χρέωση μίας ώρας ανά συνεδρίαση';
-    const withMinimum = { ...offer, physicalPresenceMinimumCharge: true } as Offer;
+    const withMinimum = { ...offer, physicalPresenceMinimumCharge: true };
 
     it.each(documents.map(([name]) => name))('%s states the term when the offer has it', async name => {
         const builders: Record<string, (o: Offer) => Document | Promise<Document>> = {
@@ -190,7 +191,7 @@ describe('one-hour minimum charge of physical presence', () => {
     });
 
     it('does not state the term without physical presence', async () => {
-        const noPresence = { ...withMinimum, physicalPresenceHours: null } as Offer;
+        const noPresence = { ...withMinimum, physicalPresenceHours: null };
 
         expect((await parts(buildTechnicalDescriptionDoc(noPresence))).document).not.toContain(term);
     });

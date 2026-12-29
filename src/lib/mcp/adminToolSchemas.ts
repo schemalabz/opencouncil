@@ -256,7 +256,7 @@ export const contractUsageToolInput = z.object({
     from: z.iso.date().optional()
         .meta({ description: 'First day of the period, YYYY-MM-DD. Default: the first day of the contract' }),
     to: z.iso.date().optional()
-        .meta({ description: 'Last day of the period, YYYY-MM-DD. Default: the last day of the contract' }),
+        .meta({ description: 'Last day of the period, YYYY-MM-DD. Default: the endDate of the contract, without its extension' }),
 });
 export type ContractUsageToolArgs = z.output<typeof contractUsageToolInput>;
 

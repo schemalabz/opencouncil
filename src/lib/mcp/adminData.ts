@@ -64,11 +64,11 @@ import { getRecentAdaLookups } from '@/lib/db/adaLookups';
 import { getMeetingDecisionsView } from '@/lib/db/meetingDecisionsView';
 import { getHeldDecision, linkCandidate, resetReading, saveDecision, unlinkDecision, type HeldDecision } from '@/lib/db/decisionLinks';
 import { dismissCandidate, undismissCandidate } from '@/lib/db/decisionCandidates';
-import { formatInTimeZone } from 'date-fns-tz';
 import { getContract, getContractCities, getContracts } from '@/lib/db/contracts';
 import { createOfferDirect, getOfferResponder, getOfferTerms, getOfferTermsList, updateOfferDirect, type OfferTerms } from '@/lib/db/offerTerms';
 import { getReportMeetings } from '@/lib/db/reportMeetings';
 import { contractPeriod, describeContract, describeContractUsage, describeOffer, offerTimeZone } from '@/lib/offers/contractView';
+import { findReportContract, getReportContracts } from '@/lib/offers/state';
 import { changedOfferTerms, OfferTermsError, resolveOfferTerms, type OfferTermsData, type OfferTermsInput } from '@/lib/offers/offerWrite';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 import { readingStatesFacts, type Issue } from '@/lib/derivation';
@@ -967,7 +967,9 @@ export async function mcpListContracts(identity: McpIdentity) {
 
 /**
  * The real use of one contract in a period, priced as the progress report
- * prices it: the same meetings (getReportMeetings) and the same functions.
+ * prices it: the same meetings (getReportMeetings), the same functions, and the
+ * same match of a period to a contract (findReportContract). A period that the
+ * match does not give to this contract has no amount.
  */
 export async function mcpGetContractUsage(identity: McpIdentity, args: ContractUsageToolArgs) {
     await requireSuperadmin(identity);
@@ -980,6 +982,17 @@ export async function mcpGetContractUsage(identity: McpIdentity, args: ContractU
     const period = { from: args.from ?? whole.from, to: args.to ?? whole.to };
     // A period of one day is valid: `to` is the last day of the period, not the day after it.
     if (period.from > period.to) throw new BadRequestError(`The period ends before it starts: ${period.from} to ${period.to}.`);
+
+    const cityContracts = getReportContracts(await getContracts(city.id), city.timezone);
+    const match = findReportContract(cityContracts, period).contract;
+    if (match?.offer.id !== contract.id) {
+        const contractDays = cityContracts.map(({ offer, startDay, lastDay }) => `${offer.id} from ${startDay} to ${lastDay}`);
+        throw new BadRequestError(
+            `Contract ${contract.id} has no amount for the period ${period.from} to ${period.to}: the period has days outside `
+            + 'the contract, or days of a second signed contract. Call once for each contract, with days of that contract only. '
+            + `The signed contracts of the city: ${contractDays.join('; ')}.`,
+        );
+    }
 
     return describeContractUsage(contract, city, period, await getReportMeetings(city, period.from, period.to));
 }
@@ -1078,7 +1091,7 @@ export async function mcpUpdateOffer(identity: McpIdentity, args: UpdateOfferToo
         ? (await getContractCities([current.cityId])).get(current.cityId)
         : city;
     const [storedZone, zone] = [offerTimeZone(storedCity), offerTimeZone(city)];
-    const storedDay = (date: Date | null) => date && formatInTimeZone(date, storedZone, 'yyyy-MM-dd');
+    const storedDay = (date: Date | null) => date && localCalendarDate(date, storedZone);
     const input: OfferTermsInput = storedZone === zone ? terms : {
         startDate: storedDay(current.startDate) ?? undefined,
         endDate: storedDay(current.endDate) ?? undefined,

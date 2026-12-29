@@ -1,6 +1,52 @@
+import type { Offer } from '@prisma/client'
 import { Subject, ProcessAgendaResult, SummarizeResult, PollDecisionsResult, PollDecisionsMatch, DocumentRollCall, ExtractedDecisionData } from '@/lib/apiTypes'
 import { PersonWithRelations } from '@/lib/db/people'
 import { Transcript } from '@/lib/db/transcript'
+import { dayBounds } from '@/lib/dates/dayBounds'
+
+/** The days of an offer, as `YYYY-MM-DD` in the zone of its city. */
+type OfferDayOverrides = { startDay?: string; endDay?: string; extendedUntilDay?: string; timeZone?: string }
+
+/**
+ * A full `Offer` row: a signed contract for the year 2026, at round prices.
+ * Name only the terms that the test is about. The day overrides store the
+ * local midnight of the city, as the offer form does.
+ */
+export function makeOffer({ startDay = '2026-01-01', endDay = '2026-12-31', extendedUntilDay, timeZone = 'Europe/Athens', ...overrides }: Partial<Offer> & OfferDayOverrides = {}): Offer {
+    const midnight = (day: string) => dayBounds(day, timeZone).start
+    const startDate = overrides.startDate ?? midnight(startDay)
+    return {
+        id: 'offer1',
+        createdAt: startDate,
+        updatedAt: startDate,
+        type: 'pilot',
+        version: 3,
+        startDate,
+        endDate: midnight(endDay),
+        recipientName: 'Δήμο Δείγματος',
+        platformPrice: 100,
+        ingestionPerHourPrice: 10,
+        hoursToIngest: 100,
+        discountPercentage: 0,
+        meetingsToIngest: null,
+        hoursToGuarantee: null,
+        cityId: 'testcity',
+        correctnessGuarantee: false,
+        equipmentRentalPrice: null,
+        equipmentRentalName: null,
+        equipmentRentalDescription: null,
+        physicalPresenceHours: null,
+        physicalPresenceMinimumCharge: false,
+        respondToEmail: 'contact@example.com',
+        respondToPhone: '2100000000',
+        respondToName: 'Υπεύθυνος Επικοινωνίας',
+        agreed: true,
+        adam: null,
+        extendedUntil: extendedUntilDay ? midnight(extendedUntilDay) : null,
+        extensionAdam: null,
+        ...overrides,
+    }
+}
 
 export function makeSubject(overrides: Partial<Subject> & { name: string; agendaItemIndex: Subject['agendaItemIndex'] }): Subject {
     return {

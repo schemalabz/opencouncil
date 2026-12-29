@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withUserAuthorizedToEdit } from '@/lib/auth';
-import { handleApiError } from '@/lib/api/errors';
+import { BadRequestError, handleApiError } from '@/lib/api/errors';
 import prisma from '@/lib/db/prisma';
 import { getReportMeetings } from '@/lib/db/reportMeetings';
 import { renderReportDocx } from '@/lib/export/report-docx';
-import { getReportContract } from '@/lib/offers/state';
+import { findReportContract, getReportContracts } from '@/lib/offers/state';
 import { dayBounds } from '@/lib/dates/dayBounds';
+import { vmsg } from '@/lib/zod-schemas/messages';
 import { reportRequestSchema } from '@/lib/zod-schemas/report';
 
 export async function POST(request: NextRequest) {
@@ -23,13 +24,12 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'City not found' }, { status: 404 });
         }
 
-        // The same contract the report form was prefilled from, so the prices
-        // match the period and the contract reference the form sent.
-        const offer = getReportContract(await prisma.offer.findMany({ where: { cityId } }));
-
-        if (!offer) {
-            return NextResponse.json({ error: 'No offer found for this city' }, { status: 404 });
-        }
+        const offers = await prisma.offer.findMany({ where: { cityId } });
+        const { contract, problem } = findReportContract(
+            getReportContracts(offers, city.timezone),
+            { from: startDate, to: endDate },
+        );
+        if (problem) throw new BadRequestError(vmsg(problem));
 
         // The period label and the month count of the document read these in
         // the server's zone, so they stay UTC days.
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
 
         const blob = await renderReportDocx({
             city,
-            offer,
+            offer: contract.offer,
             meetings: reportMeetings,
             startDate: startDateUTC,
             endDate: endDateUTC,

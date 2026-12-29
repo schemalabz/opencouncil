@@ -31,16 +31,16 @@ afterAll(() => {
 // The old seed left databases with migrations and cities but no meetings.
 describe('seed setup on a database with migrations', () => {
     // One meeting per city status: 'supported' for an artifact city, 'demo' for the Serbian fixture.
-    async function setUp(name: string, meetingCityStatuses: string[]): Promise<string[]> {
+    async function setUp(name: string, meetingCityStatuses: string[], released = true): Promise<string[]> {
         const url = await createSiblingDatabase(name)
-        const schemaPath = schemaWith(root, 'CREATE TABLE "City" (id text PRIMARY KEY, status text NOT NULL);\nCREATE TABLE "CouncilMeeting" (id text PRIMARY KEY, "cityId" text NOT NULL REFERENCES "City");\n')
+        const schemaPath = schemaWith(root, 'CREATE TABLE "City" (id text PRIMARY KEY, status text NOT NULL);\nCREATE TABLE "CouncilMeeting" (id text PRIMARY KEY, "cityId" text NOT NULL REFERENCES "City", released boolean NOT NULL);\n')
         await prismaMigrate(url, schemaPath, ['deploy'])
         const client = new Client({ connectionString: url })
         await client.connect()
         try {
             for (const [i, status] of meetingCityStatuses.entries()) {
                 await client.query(`INSERT INTO "City" VALUES ($1, $2)`, [`c${i}`, status])
-                await client.query(`INSERT INTO "CouncilMeeting" VALUES ($1, $2)`, [`m${i}`, `c${i}`])
+                await client.query(`INSERT INTO "CouncilMeeting" VALUES ($1, $2, $3)`, [`m${i}`, `c${i}`, released])
             }
         } finally {
             await client.end()
@@ -52,15 +52,20 @@ describe('seed setup on a database with migrations', () => {
     }
 
     test('with no meetings, keeps the database and says how to load the artifact', async () => {
-        expect((await setUp('seed_setup_no_meetings', [])).join('\n')).toMatch(/no meetings in a supported city: `npm run seed -- reset`/)
+        expect((await setUp('seed_setup_no_meetings', [])).join('\n')).toMatch(/no released meetings in a supported city: `npm run seed -- reset`/)
     }, 120_000)
 
     // The old seed and every setup add the Serbian review meeting, in a demo city.
     test('with only the Serbian review meeting, still says how to load the artifact', async () => {
-        expect((await setUp('seed_setup_demo_only', ['demo'])).join('\n')).toMatch(/no meetings in a supported city/)
+        expect((await setUp('seed_setup_demo_only', ['demo'])).join('\n')).toMatch(/no released meetings in a supported city/)
     }, 120_000)
 
-    test('with a meeting in a supported city, says nothing about the artifact', async () => {
+    // The customers of the offers fixture are supported, and their meetings are not released.
+    test('with only the meetings of the offers fixture, still says how to load the artifact', async () => {
+        expect((await setUp('seed_setup_unreleased', ['supported'], false)).join('\n')).toMatch(/no released meetings in a supported city/)
+    }, 120_000)
+
+    test('with a released meeting in a supported city, says nothing about the artifact', async () => {
         expect(await setUp('seed_setup_meetings', ['supported', 'demo'])).toEqual([])
     }, 120_000)
 })

@@ -1,6 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
 // No `server-only`: `npm run seed` imports this module through tsx, outside Next.js.
 
+export const SERBIAN_FIXTURE_CITY_ID = 'beograd';
+
 /**
  * Serbian review fixture: a small Belgrade dataset for exercising the serbia
  * realm (Cyrillic/Latin transliteration, sr / sr-Latn locales, realm-scoped
@@ -29,7 +31,7 @@ export async function ensureSerbianFixture(db: PrismaClient, log: (line: string)
         realm: 'serbia' as const,
         population: 1197714,
     }
-    await db.city.upsert({ where: { id: 'beograd' }, update: city, create: { id: 'beograd', ...city } })
+    await db.city.upsert({ where: { id: SERBIAN_FIXTURE_CITY_ID }, update: city, create: { id: SERBIAN_FIXTURE_CITY_ID, ...city } })
 
     const body = {
         name: 'Скупштина града Београда',

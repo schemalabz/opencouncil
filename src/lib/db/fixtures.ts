@@ -3,6 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 import { ensureTestUsers, type TestUserState } from '@/lib/db/testUsers';
 import { ensureSerbianFixture } from '@/lib/db/serbianFixture';
 import { ensureRegionFixture } from '@/lib/db/regionFixture';
+import { ensureOffersFixture } from '@/lib/db/offersFixture';
 
 /**
  * The one list of fixtures: the data that a check needs and that the seed
@@ -15,5 +16,6 @@ import { ensureRegionFixture } from '@/lib/db/regionFixture';
 export async function ensureFixtures(db: PrismaClient, log: (line: string) => void = () => {}): Promise<TestUserState[]> {
     await ensureSerbianFixture(db, log);
     await ensureRegionFixture(db, log);
+    await ensureOffersFixture(db, log);
     return ensureTestUsers(db);
 }
