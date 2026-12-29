@@ -118,10 +118,34 @@ export function proposedOfficialNameEn(authorityType: AuthorityType, latinName: 
     return `${OFFICIAL_NAME[authorityType].en} ${latinName}`;
 }
 
+/** The name of an authority inside a Greek sentence. */
+export interface AuthorityNameForms {
+    accusative: string;
+    genitive: string;
+    feminine: boolean;
+}
+
+function nameForms({ accusative, genitive, feminine }: typeof OFFICIAL_NAME[AuthorityType], place: string): AuthorityNameForms {
+    return { accusative: `${accusative} ${place}`, genitive: `${genitive} ${place}`, feminine };
+}
+
+/**
+ * The forms of a name that opens with the word of its kind, in the nominative
+ * («Δήμος Αθηναίων») or in the accusative («Δήμο Αθηναίων»). Only that word
+ * changes: the place after it is in the genitive already. Null for a name that
+ * opens with no such word.
+ */
+function openingWordForms(name: string): AuthorityNameForms | null {
+    for (const kind of Object.values(OFFICIAL_NAME)) {
+        const word = [kind.own, kind.accusative].find(form => name.startsWith(`${form} `));
+        if (word) return nameForms(kind, name.slice(word.length + 1));
+    }
+    return null;
+}
+
 /**
  * The official name (`City.name_municipality`) inside a Greek sentence:
- * «Δήμος Αθηναίων» gives «Δήμο Αθηναίων» and «Δήμου Αθηναίων». Only the word
- * of the kind changes: the place after it is in the genitive already.
+ * «Δήμος Αθηναίων» gives «Δήμο Αθηναίων» and «Δήμου Αθηναίων».
  *
  * The word that opens the name gives the kind. `authorityType` gives it for a
  * name that has no such word («Χαλανδρίου»), and the forms then add the word.
@@ -129,12 +153,15 @@ export function proposedOfficialNameEn(authorityType: AuthorityType, latinName: 
  * The caller writes the article for `feminine`, because the texts differ
  * («για το Δήμο», «στον Δήμο»).
  */
-export function officialNameForms(
-    officialName: string,
-    authorityType: AuthorityType,
-): { accusative: string; genitive: string; feminine: boolean } {
-    const named = Object.values(OFFICIAL_NAME).find(({ own }) => officialName.startsWith(`${own} `));
-    const { accusative, genitive, feminine } = named ?? OFFICIAL_NAME[authorityType];
-    const place = named ? officialName.slice(named.own.length + 1) : officialName;
-    return { accusative: `${accusative} ${place}`, genitive: `${genitive} ${place}`, feminine };
+export function officialNameForms(officialName: string, authorityType: AuthorityType): AuthorityNameForms {
+    return openingWordForms(officialName) ?? nameForms(OFFICIAL_NAME[authorityType], officialName);
+}
+
+/**
+ * The recipient of an offer (`Offer.recipientName`) inside a Greek sentence. A
+ * person types this name, in the nominative or in the accusative, and it can be
+ * a name of another kind («Σύνδεσμος Δήμων»): that name stays as it is.
+ */
+export function recipientNameForms(recipientName: string): AuthorityNameForms {
+    return openingWordForms(recipientName) ?? { accusative: recipientName, genitive: recipientName, feminine: false };
 }

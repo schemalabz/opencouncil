@@ -1,7 +1,7 @@
 import { AdministrativeBodyType, AuthorityType } from '@prisma/client';
 import {
     authorityAllowsBodyType, authorityHasDocument, authorityKey, authorityMeetingKindNeedsReview,
-    authorityRequiresMeetingBody, isRegion, officialNameForms,
+    authorityRequiresMeetingBody, isRegion, officialNameForms, recipientNameForms,
     proposedOfficialName, proposedOfficialNameEn, REGION_BODY_TYPES,
 } from '../authority';
 
@@ -104,5 +104,19 @@ describe('the official name inside a Greek sentence', () => {
     it('follows the word of the name when the kind of the row disagrees', () => {
         expect(officialNameForms('Περιφέρεια Θεσσαλίας', 'municipality'))
             .toEqual({ feminine: true, accusative: 'Περιφέρεια Θεσσαλίας', genitive: 'Περιφέρειας Θεσσαλίας' });
+    });
+});
+
+describe('the recipient of an offer inside a Greek sentence', () => {
+    it.each([
+        ['Δήμος Δείγματος', { feminine: false, accusative: 'Δήμο Δείγματος', genitive: 'Δήμου Δείγματος' }],
+        ['Δήμο Δείγματος', { feminine: false, accusative: 'Δήμο Δείγματος', genitive: 'Δήμου Δείγματος' }],
+        ['Περιφέρεια Θεσσαλίας', { feminine: true, accusative: 'Περιφέρεια Θεσσαλίας', genitive: 'Περιφέρειας Θεσσαλίας' }],
+    ])('reads the nominative and the accusative: %s', (recipientName, forms) => {
+        expect(recipientNameForms(recipientName)).toEqual(forms);
+    });
+
+    it.each(['Σύνδεσμος Δήμων', 'Δήμοςχωρίς κενό', 'City of Sample'])('keeps a name of another kind: %s', recipientName => {
+        expect(recipientNameForms(recipientName)).toEqual({ feminine: false, accusative: recipientName, genitive: recipientName });
     });
 });

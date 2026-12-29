@@ -1824,7 +1824,7 @@ describe('the offer tools', () => {
         const { offer: created } = await mcpCreateOffer(SUPERADMIN_TOKEN, terms);
         expect(getOfferResponder).toHaveBeenCalledWith('bot');
         expect(createOfferDirect).toHaveBeenCalledWith(expect.objectContaining({
-            cityId: 'sample-city', recipientName: 'Δήμος Δείγματος',
+            cityId: 'sample-city', recipientName: 'Δήμο Δείγματος',
             startDate: new Date('2026-12-31T22:00:00Z'), endDate: new Date('2027-12-30T22:00:00Z'),
             respondToName: 'Sample Person', respondToEmail: 'person@example.com', respondToPhone: '+302100000000',
         }));

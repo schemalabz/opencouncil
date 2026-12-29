@@ -196,3 +196,16 @@ describe('one-hour minimum charge of physical presence', () => {
         expect((await parts(buildTechnicalDescriptionDoc(noPresence))).document).not.toContain(term);
     });
 });
+
+describe('the recipient of the offer', () => {
+    it.each([
+        ['Δήμο Δείγματος', 'προς το Δήμο Δείγματος για το έργο', 'Υπηρεσιών του Δήμου Δείγματος.'],
+        ['Δήμος Δείγματος', 'προς το Δήμο Δείγματος για το έργο', 'Υπηρεσιών του Δήμου Δείγματος.'],
+        ['Περιφέρεια Δείγματος', 'προς την Περιφέρεια Δείγματος για το έργο', 'Υπηρεσιών της Περιφέρειας Δείγματος.'],
+    ])('reads correctly after the articles: %s', async (recipientName, accusative, genitive) => {
+        const { document } = await parts(await buildFinancialOfferDoc(makeOffer({ ...offer, recipientName }), params));
+        const text = document.replace(/<[^>]+>/g, '');
+        expect(text).toContain(accusative);
+        expect(text).toContain(genitive);
+    });
+});

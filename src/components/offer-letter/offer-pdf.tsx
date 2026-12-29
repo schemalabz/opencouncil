@@ -210,7 +210,7 @@ export function OfferPdfDocument({
                             marginTop: 2,
                         }}
                     >
-                        {offer.recipientName}
+                        {G.recipientAcc}
                     </Text>
                     <Text style={{ ...T.micro, marginTop: 8 }}>
                         {greekUpper(fmtDate(offer.createdAt))}
