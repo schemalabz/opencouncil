@@ -92,8 +92,8 @@ export type ReportContractMatch<T> =
  * contracts has no answer. A city without contracts has no answer for any
  * period. The date on which someone makes the report has no effect.
  *
- * The contracts come from `getReportContracts`. The report form and the report
- * API both use this function.
+ * The contracts come from `getReportContracts`. The report form, the report API
+ * and the MCP tool `get_contract_usage` use this function.
  */
 export function findReportContract<T extends ContractDays>(contracts: T[], period: { from: string; to: string }): ReportContractMatch<T> {
     if (contracts.length === 0) return { problem: 'reportCityNoContract' };

@@ -1658,12 +1658,20 @@ describe('the contract tools', () => {
         equipmentRentalPrice: null, equipmentRentalName: null, physicalPresenceHours: null, physicalPresenceMinimumCharge: false,
         agreed: false, adam: '26SYMV000000001', extendedUntil: null, extensionAdam: null,
     };
+    const renewal: Contract = {
+        ...contract, id: 'c2', adam: '27SYMV000000002', platformPrice: 500,
+        startDate: new Date('2026-12-31T22:00:00Z'), endDate: new Date('2027-12-30T22:00:00Z'),
+    };
+
+    function holdContracts(...contracts: Contract[]) {
+        (getContracts as jest.Mock).mockImplementation(async (cityId?: string) => contracts.filter(c => !cityId || c.cityId === cityId));
+        (getContract as jest.Mock).mockImplementation(async (id: string) => contracts.find(c => c.id === id) ?? null);
+    }
 
     beforeEach(() => {
         jest.clearAllMocks();
         asSuperadmin();
-        (getContracts as jest.Mock).mockResolvedValue([contract]);
-        (getContract as jest.Mock).mockResolvedValue(contract);
+        holdContracts(contract);
         (getContractCities as jest.Mock).mockResolvedValue(new Map([[city.id, city]]));
         (getReportMeetings as jest.Mock).mockResolvedValue([
             { id: 'm1', cityId: city.id, name: 'Δημοτικό Συμβούλιο', dateTime: new Date('2026-02-10T16:00:00Z'), durationMs: 2 * 60 * 60 * 1000, operatorName: null },
@@ -1707,6 +1715,58 @@ describe('the contract tools', () => {
         const usage = await mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2026-02-10', to: '2026-02-10' });
         expect(getReportMeetings).toHaveBeenCalledWith(city, '2026-02-10', '2026-02-10');
         expect(usage).toMatchObject({ period: { months: 0 }, usage: { meetings: 1, hours: 2 }, amount: { platform: 0, total: 18 } });
+    });
+
+    it.each([
+        ['that runs into the renewal', '2026-07-01', '2027-06-30'],
+        ['that starts before the contract', '2025-12-31', '2026-06-30'],
+        ['of the renewal, under the id of the old contract', '2027-01-01', '2027-06-30'],
+        ['of one day of the renewal, under the id of the old contract', '2027-01-01', '2027-01-01'],
+        ['that runs past every contract', '2027-07-01', '2028-01-01'],
+    ])('refuses a period %s, and names the days of the contract', async (_case, from, to) => {
+        holdContracts(contract, renewal);
+        const refusal = await mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from, to }).catch(error => error);
+        expect(refusal).toBeInstanceOf(BadRequestError);
+        expect(refusal.message).toContain('c1 from 2026-01-01 to 2026-12-31');
+        expect(getReportMeetings).not.toHaveBeenCalled();
+    });
+
+    it('accepts the periods of a contract that has a renewal: a half-year, one day, and no period', async () => {
+        holdContracts(contract, renewal);
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2026-07-01', to: '2026-12-31' }))
+            .resolves.toMatchObject({ contractId: 'c1', amount: { platform: 1800 } });
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2026-12-31', to: '2026-12-31' }))
+            .resolves.toMatchObject({ contractId: 'c1', amount: { platform: 0 } });
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1' }))
+            .resolves.toMatchObject({ contractId: 'c1', period: { from: '2026-01-01', to: '2026-12-31' }, amount: { platform: 3600 } });
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c2', from: '2027-01-01', to: '2027-06-30' }))
+            .resolves.toMatchObject({ contractId: 'c2', amount: { platform: 3000 } });
+    });
+
+    it('accepts the days of an extension up to the day before the renewal, and prices no extension without a period', async () => {
+        const extended = { ...contract, extendedUntil: new Date('2027-06-29T21:00:00Z') };
+        const lateRenewal = { ...renewal, startDate: new Date('2027-03-31T21:00:00Z') };
+        holdContracts(extended, lateRenewal);
+
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2027-01-01', to: '2027-03-31' }))
+            .resolves.toMatchObject({ contractId: 'c1', period: { months: 3 } });
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1' }))
+            .resolves.toMatchObject({ period: { from: '2026-01-01', to: '2026-12-31', months: 12 } });
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2027-01-01', to: '2027-04-01' }))
+            .rejects.toThrow('c1 from 2026-01-01 to 2027-03-31');
+    });
+
+    it('refuses the days that the terms of two contracts share, and names both contracts', async () => {
+        holdContracts(contract, { ...renewal, startDate: new Date('2026-11-30T22:00:00Z') });
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1' }))
+            .rejects.toThrow(/c1 from 2026-01-01 to 2026-12-31; c2 from 2026-12-01 to 2027-12-31/);
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', to: '2026-11-30' }))
+            .resolves.toMatchObject({ contractId: 'c1' });
+    });
+
+    it('takes no contract of another city into the match', async () => {
+        holdContracts(contract, { ...contract, id: 'other', cityId: 'other-city' });
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1' })).resolves.toMatchObject({ contractId: 'c1' });
     });
 
     it('answers an unknown contract with not found, and a contract with no city with a bad request', async () => {

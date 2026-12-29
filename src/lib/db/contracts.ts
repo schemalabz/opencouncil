@@ -43,10 +43,10 @@ const contractCitySelect = {
 
 export type ContractCity = Prisma.CityGetPayload<{ select: typeof contractCitySelect }>;
 
-/** Every offer that is signed or agreed, oldest period first. */
-export async function getContracts(): Promise<Contract[]> {
+/** Every offer that is signed or agreed, or those of one city, oldest period first. */
+export async function getContracts(cityId?: string): Promise<Contract[]> {
     const offers = await prisma.offer.findMany({
-        where: { OR: [{ agreed: true }, { adam: { not: null } }] },
+        where: { ...(cityId ? { cityId } : {}), OR: [{ agreed: true }, { adam: { not: null } }] },
         select: contractSelect,
         orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
     });

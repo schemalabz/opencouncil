@@ -126,7 +126,7 @@ export function describeOffer(
     };
 }
 
-/** The period of the contract as two calendar days in the zone of its city. */
+/** The period of the contract, without its extension, as two calendar days in the zone of its city. */
 export function contractPeriod(contract: Contract, city: ContractCity): { from: string; to: string } {
     return {
         from: localCalendarDate(contract.startDate, city.timezone),
@@ -138,6 +138,10 @@ export function contractPeriod(contract: Contract, city: ContractCity): { from: 
  * The real use of a contract in a period of calendar days, and the amount it
  * comes to. `amount` is what the progress report of the same period states:
  * both count the months of the period with `monthsBetween` over its UTC days.
+ *
+ * The caller finds the contract of the period with `findReportContract`, as the
+ * report does. That match refuses a period with days outside the contract, or
+ * with days of a second signed contract, and this function does not check it.
  */
 export function describeContractUsage(
     contract: Contract,
