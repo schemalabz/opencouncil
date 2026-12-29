@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { startOfMonth, subMonths, endOfMonth, addMonths, subDays, isSameDay, format, min, parseISO } from 'date-fns';
 import { monthsBetween } from '@/lib/utils';
+import { matchReportPeriod } from '@/lib/offers/reportPeriod';
 import { findReportContract, type ContractDays } from '@/lib/offers/state';
 import { Loader2, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -105,7 +106,7 @@ export function ReportForm({ cities, contracts }: ReportFormProps) {
     const cityContracts = contracts[selectedCityId] ?? [];
     const cityHasNoContract = !!selectedCityId && cityContracts.length === 0;
     const periodProblem = selectedCityId && selectedPeriod?.from && selectedPeriod.to
-        ? findReportContract(cityContracts, periodDays(selectedPeriod)).problem
+        ? matchReportPeriod(cityContracts, periodDays(selectedPeriod)).problem
         : undefined;
     // A city without contracts gets no default period, so its problem must show without one.
     const reportProblem = cityHasNoContract ? 'reportCityNoContract' : periodProblem;

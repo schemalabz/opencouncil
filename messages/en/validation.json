@@ -52,5 +52,6 @@
     "machineAccountLabelInvalid": "The label needs 1 to 100 characters, with at least one Latin letter or digit.",
     "reportCityNoContract": "This municipality has no signed contract, so no report can be made.",
     "reportPeriodNoContract": "No signed contract covers the whole period. Choose a period inside one contract.",
-    "reportPeriodSeveralContracts": "The period has days of more than one contract. Create one report for each contract."
+    "reportPeriodSeveralContracts": "The period has days of more than one contract. Create one report for each contract.",
+    "reportPeriodOneDay": "The period must have at least two days."
 }

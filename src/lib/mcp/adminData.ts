@@ -981,6 +981,18 @@ export async function mcpGetContractUsage(identity: McpIdentity, args: ContractU
 
     const whole = contractPeriod(contract, city);
     const period = { from: args.from ?? whole.from, to: args.to ?? whole.to };
+    if (!args.to && period.from > whole.to) {
+        throw new BadRequestError(
+            `\`to\` defaults to the endDate of the contract, ${whole.to}, and \`from\` is after it: ${period.from}. `
+            + 'Pass `to`, the last day of the period.',
+        );
+    }
+    if (!args.from && period.to < whole.from) {
+        throw new BadRequestError(
+            `\`from\` defaults to the startDate of the contract, ${whole.from}, and \`to\` is before it: ${period.to}. `
+            + 'Pass `from`, the first day of the period.',
+        );
+    }
     // A period of one day is valid: `to` is the last day of the period, not the day after it.
     if (period.from > period.to) throw new BadRequestError(`The period ends before it starts: ${period.from} to ${period.to}.`);
 

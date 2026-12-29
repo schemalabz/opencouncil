@@ -1707,7 +1707,29 @@ describe('the contract tools', () => {
 
     it('refuses a period that ends before it starts', async () => {
         await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2026-07-02', to: '2026-07-01' }))
-            .rejects.toThrow(BadRequestError);
+            .rejects.toThrow(new BadRequestError('The period ends before it starts: 2026-07-02 to 2026-07-01.'));
+        expect(getReportMeetings).not.toHaveBeenCalled();
+    });
+
+    it('asks for `to` when the call gives only a first day after the end of the contract', async () => {
+        holdContracts({ ...contract, extendedUntil: new Date('2027-06-29T21:00:00Z') });
+        const refusal = await mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2027-01-01' }).catch(error => error);
+        expect(refusal).toBeInstanceOf(BadRequestError);
+        expect(refusal.message).toBe(
+            '`to` defaults to the endDate of the contract, 2026-12-31, and `from` is after it: 2027-01-01. Pass `to`, the last day of the period.',
+        );
+        expect(getReportMeetings).not.toHaveBeenCalled();
+
+        await expect(mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', from: '2026-12-31' }))
+            .resolves.toMatchObject({ period: { from: '2026-12-31', to: '2026-12-31' } });
+    });
+
+    it('asks for `from` when the call gives only a last day before the start of the contract', async () => {
+        const refusal = await mcpGetContractUsage(SUPERADMIN_TOKEN, { contractId: 'c1', to: '2025-12-31' }).catch(error => error);
+        expect(refusal).toBeInstanceOf(BadRequestError);
+        expect(refusal.message).toBe(
+            '`from` defaults to the startDate of the contract, 2026-01-01, and `to` is before it: 2025-12-31. Pass `from`, the first day of the period.',
+        );
         expect(getReportMeetings).not.toHaveBeenCalled();
     });
 

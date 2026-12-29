@@ -52,5 +52,6 @@
     "machineAccountLabelInvalid": "Le libellé compte de 1 à 100 caractères, dont au moins une lettre latine ou un chiffre.",
     "reportCityNoContract": "Cette commune n’a pas de contrat signé, aucun rapport ne peut donc être créé.",
     "reportPeriodNoContract": "Aucun contrat signé ne couvre toute la période. Choisissez une période comprise dans un seul contrat.",
-    "reportPeriodSeveralContracts": "La période comprend des jours de plusieurs contrats. Créez un rapport pour chaque contrat."
+    "reportPeriodSeveralContracts": "La période comprend des jours de plusieurs contrats. Créez un rapport pour chaque contrat.",
+    "reportPeriodOneDay": "La période doit comporter au moins deux jours."
 }

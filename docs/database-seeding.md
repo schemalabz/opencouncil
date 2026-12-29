@@ -174,7 +174,7 @@ The review region is a `City` row with `authorityType = region`. It has a region
 
 The region is `pending`. It is not in the sitemap, on the landing map, or in the list of supported cities. Open it by its link: `/seed-thessalia`. Two lists hold a city of any status, so they hold the region too: the city picker of the petition and of the notifications, and `GET /api/cities/all`. `GET /api/cities/at` returns the smallest outline at a point, so it returns the region only where no municipality covers the point. The test accounts get rights in the supported cities only, so use the Super Admin account to edit the region.
 
-The offers fixture has an offer in each state: expired, active, upcoming, pending and superseded, one of them with an extension and one with no city. The comment above `ensureOffersFixture` lists them. Use it to check the offers page, the offer letters, the progress report and the contract tools of the MCP server.
+The offers fixture has an offer in each state: expired, active, upcoming, pending and superseded. One offer has an extension. Another has no city. The comment above `ensureOffersFixture` lists them. Use it to check the offers page, the offer letters, the progress report and the contract tools of the MCP server.
 
 - «Δήμος Νεφελανθίας» (`seed-offers-renewed`) has a contract that ended with last month and a renewal at other prices. Three meetings, which are not released, give the report hours and an operator to charge.
 - «Δήμος Μελιρρόης» (`seed-offers-lapsed`) has a contract whose extension ended, and two renewals that nobody signed.

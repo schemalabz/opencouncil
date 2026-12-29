@@ -60,6 +60,8 @@ async function submittedBody() {
     return JSON.parse(jest.mocked(fetch).mock.calls[0][1]!.body as string);
 }
 
+const oneDay = 'The period must have at least two days.';
+
 describe('ReportForm', () => {
     beforeEach(() => {
         jest.useFakeTimers({ now: new Date('2026-12-26T10:00:00Z'), doNotFake: ['setTimeout', 'setInterval', 'queueMicrotask', 'setImmediate'] });
@@ -134,11 +136,42 @@ describe('ReportForm', () => {
         expect(reference()).toHaveValue('TYPED');
     });
 
+    describe('a period of one day', () => {
+        const expectOnlyReason = (text: string) => expect(screen.getByRole('alert').textContent).toBe(text);
+
+        it('shows its reason as soon as the period is chosen, and loses it with a second day', () => {
+            renderForm();
+            act(() => mockPick({ from: new Date(2026, 10, 30) }));
+            expectOnlyReason(oneDay);
+
+            act(() => mockPick({ from: new Date(2026, 10, 29), to: new Date(2026, 10, 30) }));
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        });
+
+        it('shows its reason for a half-year button with the one day that is left of a contract', () => {
+            const contract = makeOffer({ id: 'half-and-a-day', adam: '25SYMV1', startDay: '2026-01-01', endDay: '2026-07-01' });
+            renderForm({ renewed: contractsOf(contract), none: [] });
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+            fireEvent.click(halfYear('Contract 25SYMV1', 2));
+            expect(period()).toBe('2026-07-01..2026-07-01');
+            expect(reference()).toHaveValue('25SYMV1');
+            expectOnlyReason(oneDay);
+        });
+
+        it('keeps the text about the contract when no contract covers the day', () => {
+            renderForm();
+            act(() => mockPick({ from: new Date(2025, 10, 1) }));
+            expectOnlyReason(validation.reportPeriodNoContract);
+        });
+    });
+
     describe('a city with no signed contract', () => {
         const noContract = 'This municipality has no signed contract, so no report can be made.';
         const expectOnlyNoContract = () => {
             expect(screen.getByRole('alert')).toHaveTextContent(noContract);
             expect(screen.queryByText(validation.reportPeriodNoContract)).not.toBeInTheDocument();
+            expect(screen.queryByText(oneDay)).not.toBeInTheDocument();
         };
 
         it('says so when it is the first city', () => {
@@ -158,6 +191,13 @@ describe('ReportForm', () => {
 
             selectCity('Renewed');
             expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        });
+
+        it('keeps its own text for a period of one day', () => {
+            renderForm(undefined, 'None');
+            act(() => mockPick({ from: new Date(2026, 10, 30) }));
+            expect(period()).toBe('2026-11-30..2026-11-30');
+            expectOnlyNoContract();
         });
 
         it('does not ask for a period after a submit', async () => {
