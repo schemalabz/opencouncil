@@ -57,6 +57,7 @@ import { meetingDisplayName, meetingLabel } from '@/lib/meetingName';
 import { setMeetingReleaseDirect } from '@/lib/db/meetings';
 import { getReleaseOutlook } from '@/lib/notifications/meetingNotifications';
 import { getCityTimezone } from '@/lib/db/cityTimezone';
+import { recipientNameForms } from '@/lib/utils/authority';
 import { parseBoundaryInput } from '@/lib/utils/geojson';
 import { isNewsPhase } from '@/lib/notifications/freshness';
 import { projectCityProfile } from './data';
@@ -1044,7 +1045,7 @@ export async function mcpCreateOffer(identity: McpIdentity, args: CreateOfferToo
     await requireSuperadmin(identity);
     const { respondToName, respondToEmail, respondToPhone, ...terms } = args;
     const city = await offerCity(terms.cityId ?? null);
-    const data = resolveTerms(null, { ...terms, recipientName: terms.recipientName ?? city?.name_municipality }, offerTimeZone(city));
+    const data = resolveTerms(null, { ...terms, recipientName: terms.recipientName ?? (city && recipientNameForms(city.name_municipality).accusative) }, offerTimeZone(city));
 
     const contactGiven = respondToName && respondToEmail && respondToPhone;
     // The letter is public: the account of a program is not a contact for a municipality.

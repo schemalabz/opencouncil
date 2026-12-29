@@ -14,6 +14,7 @@ import {
     type OfferTotals,
 } from '@/lib/pricing';
 import { formatCurrency } from '@/lib/utils';
+import { recipientNameForms } from '@/lib/utils/authority';
 
 // ─── Grammar ────────────────────────────────────────────────────────────────
 
@@ -33,10 +34,15 @@ export type OfferGrammar = {
     demonym: string;
     /** "δημοτικού" / "περιφερειακού" */
     bodyAdj: string;
+    /** "Δήμο Χανίων" / "Περιφέρεια Αττικής", after an article in the accusative */
+    recipientAcc: string;
+    /** "Δήμου Χανίων" / "Περιφέρειας Αττικής" */
+    recipientGen: string;
 };
 
 export function offerGrammar(offer: Offer): OfferGrammar {
     const isRegion = offer.recipientName.startsWith('Περιφέρεια');
+    const { accusative: recipientAcc, genitive: recipientGen } = recipientNameForms(offer.recipientName);
     return isRegion
         ? {
               isRegion,
@@ -47,6 +53,8 @@ export function offerGrammar(offer: Offer): OfferGrammar {
               possessivePronoun: 'της',
               demonym: 'πολίτες',
               bodyAdj: 'περιφερειακού',
+              recipientAcc,
+              recipientGen,
           }
         : {
               isRegion,
@@ -57,6 +65,8 @@ export function offerGrammar(offer: Offer): OfferGrammar {
               possessivePronoun: 'του',
               demonym: 'δημότες',
               bodyAdj: 'δημοτικού',
+              recipientAcc,
+              recipientGen,
           };
 }
 
@@ -277,7 +287,7 @@ export function getOfferCostBreakdown(offer: Offer): OfferCostBreakdown {
         lines,
         subtotal: formatCurrency(totals.subtotal),
         discountLabel: hasDiscount
-            ? `Έκπτωση για ${G.accusative} ${offer.recipientName} (${offer.discountPercentage}%)`
+            ? `Έκπτωση για ${G.accusative} ${G.recipientAcc} (${offer.discountPercentage}%)`
             : null,
         discountAmount: hasDiscount ? formatCurrency(totals.discount) : null,
         total: formatCurrency(totals.total),

@@ -70,7 +70,7 @@ export default function OfferLetter({ offer }: { offer: Offer }) {
                         Ενημέρωση για οικονομική προσφορά για {G.articleAcc}
                     </p>
                     <h1 className="text-4xl sm:text-5xl sm:leading-none tracking-tight text-orange leading-tight">
-                        {offer.recipientName}
+                        {G.recipientAcc}
                     </h1>
                     <div className="flex items-center gap-3">
                         <p className="text-xs text-neutral-500 uppercase tracking-wider">

@@ -16,6 +16,7 @@ import type { AdministrativeBodyType } from "@prisma/client";
 import { ASSET_BASE, BrandLockup, C, greekUpper, LucideIcon, QRCode } from "@/components/pdf/shared";
 import type { ICON_PATHS } from "@/components/pdf/shared";
 import { bodyTypesPhrase, BROCHURE_TEAM } from "@/lib/brochure";
+import { officialNameForms } from "@/lib/utils/authority";
 
 export interface BrochureCity {
     id: string;
@@ -52,9 +53,11 @@ export interface BrochureData {
     partners: Array<{ name: string; logo: string }>;
 }
 
-// "Δήμος Αργιθέας" → "στον Δήμο Αργιθέας"
-function municipalityAccusative(nameMunicipality: string): string {
-    return nameMunicipality.replace(/^Δήμος /, "Δήμο ");
+// "Δήμος Αργιθέας" → "στον Δήμο Αργιθέας", "Περιφέρεια Κρήτης" → "στην Περιφέρεια Κρήτης".
+// The brochure addresses municipalities, so a name with no word of its kind reads as one.
+function atAuthority(nameMunicipality: string): string {
+    const { accusative, feminine } = officialNameForms(nameMunicipality, "municipality");
+    return `${feminine ? "στην" : "στον"} ${accusative}`;
 }
 
 /**
@@ -542,8 +545,8 @@ function BackPanel({ data }: { data: BrochureData }) {
 
             {data.city?.adam && (
                 <Text style={{ fontSize: 8, color: C.body, lineHeight: 1.5, marginBottom: 10 }}>
-                    Το OpenCouncil λειτουργεί στον{" "}
-                    {municipalityAccusative(data.city.nameMunicipality)} με σύμβαση με ΑΔΑΜ{" "}
+                    Το OpenCouncil λειτουργεί{" "}
+                    {atAuthority(data.city.nameMunicipality)} με σύμβαση με ΑΔΑΜ{" "}
                     {data.city.adam}. Ο τρόπος τιμολόγησης είναι δημόσια διαθέσιμος στο
                     opencouncil.gr/about.
                 </Text>
@@ -610,7 +613,7 @@ function FrontPanel({ data }: { data: BrochureData }) {
                             Το OpenCouncil
                         </Text>
                         <Text style={{ fontSize: 22, fontWeight: 700, color: C.accent, lineHeight: 1.2 }}>
-                            στον {municipalityAccusative(data.city.nameMunicipality)}
+                            {atAuthority(data.city.nameMunicipality)}
                         </Text>
                     </>
                 ) : (

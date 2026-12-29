@@ -6,9 +6,10 @@ import type { AdministrativeBodyType, AuthorityType, DocumentKind } from '@prism
  * (περιφέρεια). The two share every table, so the kind is a column of the row.
  *
  * The rules of the data are functions in this file: which bodies an authority
- * has, and the official name that the city form proposes. The texts that
- * differ stay next to their readers: the `.municipality`/`.region` message
- * pairs read through {@link authorityKey}, the body type labels in
+ * has, the official name that the city form proposes, and the forms of that
+ * name inside a sentence. The texts that differ stay next to their readers:
+ * the `.municipality`/`.region` message pairs read through
+ * {@link authorityKey}, the body type labels in
  * src/lib/utils/administrativeBodies.ts, and the role titles in
  * src/lib/utils/roles.ts (CITY_HEAD_TITLE, INDEPENDENT_MEMBER_LABEL,
  * DEPUTY_HEAD_TITLES).
@@ -98,10 +99,10 @@ export function authorityMeetingKindNeedsReview(city: { authorityType: Authority
     return isRegion(city);
 }
 
-/** The word that opens the official name of each kind of authority. */
-const OFFICIAL_NAME: Record<AuthorityType, { own: string; en: string }> = {
-    municipality: { own: 'Δήμος', en: 'Municipality of' },
-    region: { own: 'Περιφέρεια', en: 'Region of' },
+/** The word that opens the official name of each kind of authority, with its forms in Greek. */
+const OFFICIAL_NAME: Record<AuthorityType, { own: string; accusative: string; genitive: string; feminine: boolean; en: string }> = {
+    municipality: { own: 'Δήμος', accusative: 'Δήμο', genitive: 'Δήμου', feminine: false, en: 'Municipality of' },
+    region: { own: 'Περιφέρεια', accusative: 'Περιφέρεια', genitive: 'Περιφέρειας', feminine: true, en: 'Region of' },
 };
 
 /**
@@ -115,4 +116,52 @@ export function proposedOfficialName(authorityType: AuthorityType, name: string)
 
 export function proposedOfficialNameEn(authorityType: AuthorityType, latinName: string): string {
     return `${OFFICIAL_NAME[authorityType].en} ${latinName}`;
+}
+
+/** The name of an authority inside a Greek sentence. */
+export interface AuthorityNameForms {
+    accusative: string;
+    genitive: string;
+    feminine: boolean;
+}
+
+function nameForms({ accusative, genitive, feminine }: typeof OFFICIAL_NAME[AuthorityType], place: string): AuthorityNameForms {
+    return { accusative: `${accusative} ${place}`, genitive: `${genitive} ${place}`, feminine };
+}
+
+/**
+ * The forms of a name that opens with the word of its kind, in the nominative
+ * («Δήμος Αθηναίων») or in the accusative («Δήμο Αθηναίων»). Only that word
+ * changes: the place after it is in the genitive already. Null for a name that
+ * opens with no such word.
+ */
+function openingWordForms(name: string): AuthorityNameForms | null {
+    for (const kind of Object.values(OFFICIAL_NAME)) {
+        const word = [kind.own, kind.accusative].find(form => name.startsWith(`${form} `));
+        if (word) return nameForms(kind, name.slice(word.length + 1));
+    }
+    return null;
+}
+
+/**
+ * The official name (`City.name_municipality`) inside a Greek sentence:
+ * «Δήμος Αθηναίων» gives «Δήμο Αθηναίων» and «Δήμου Αθηναίων».
+ *
+ * The word that opens the name gives the kind. `authorityType` gives it for a
+ * name that has no such word («Χαλανδρίου»), and the forms then add the word.
+ *
+ * The caller writes the article for `feminine`, because the texts differ
+ * («για το Δήμο», «στον Δήμο»).
+ */
+export function officialNameForms(officialName: string, authorityType: AuthorityType): AuthorityNameForms {
+    return openingWordForms(officialName) ?? nameForms(OFFICIAL_NAME[authorityType], officialName);
+}
+
+/**
+ * The recipient of an offer (`Offer.recipientName`) inside a Greek sentence. A
+ * person types this name, in the nominative or in the accusative, and it can be
+ * a name of another kind («Σύνδεσμος Δήμων»): that name stays as it is.
+ */
+export function recipientNameForms(recipientName: string): AuthorityNameForms {
+    return openingWordForms(recipientName) ?? { accusative: recipientName, genitive: recipientName, feminine: false };
 }

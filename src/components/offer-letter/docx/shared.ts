@@ -211,14 +211,6 @@ export type ProcurementDocParams = {
     cpv: string;
 };
 
-/** "Δήμο Χανίων" → "Δήμου Χανίων", "Περιφέρεια Αττικής" → "Περιφέρειας Αττικής" */
-export function recipientGenitive(recipientName: string): string {
-    if (recipientName.startsWith("Δήμο ")) return recipientName.replace(/^Δήμο /, "Δήμου ");
-    if (recipientName.startsWith("Περιφέρεια "))
-        return recipientName.replace(/^Περιφέρεια /, "Περιφέρειας ");
-    return recipientName;
-}
-
 /**
  * The intro block common to Οικονομική and Τεχνική Προσφορά: the centered
  * bold summary (εταιρεία → δήμος → έργο → CPV → μελέτη), the company
@@ -230,7 +222,6 @@ export function buildProcurementIntro(
     docKindLabel: "οικονομική" | "τεχνική"
 ): Paragraph[] {
     const G = offerGrammar(offer);
-    const genitive = recipientGenitive(offer.recipientName);
 
     return [
         new Paragraph({
@@ -246,7 +237,7 @@ export function buildProcurementIntro(
                 }),
                 new TextRun({ text: ` προς ${G.accusative} `, size: SIZE.BODY, italics: true }),
                 new TextRun({
-                    text: offer.recipientName,
+                    text: G.recipientAcc,
                     size: SIZE.BODY,
                     bold: true,
                     italics: true,
@@ -273,7 +264,7 @@ export function buildProcurementIntro(
             ],
         }),
         body(
-            `Η OpenCouncil Μονοπρόσωπη Ι.Κ.Ε. (Αριθμός ΓΕΜΗ: 180529301000, ΑΦΜ: 802666391, Έδρα: Λαλέχου 1, Νέο Ψυχικό 15451) υποβάλλει την παρούσα ${docKindLabel} προσφορά στη Διεύθυνση Οικονομικών Υπηρεσιών του ${genitive}.`
+            `Η OpenCouncil Μονοπρόσωπη Ι.Κ.Ε. (Αριθμός ΓΕΜΗ: 180529301000, ΑΦΜ: 802666391, Έδρα: Λαλέχου 1, Νέο Ψυχικό 15451) υποβάλλει την παρούσα ${docKindLabel} προσφορά στη Διεύθυνση Οικονομικών Υπηρεσιών ${G.possessivePronoun} ${G.recipientGen}.`
         ),
         body(
             `Η προσφορά αφορά τη σύναψη σύμβασης για την «${params.projectName}» και αποτελεί απάντηση στην πρόσκληση ${G.possessive === "της περιφέρειας" ? "της περιφέρειας" : "του δήμου"} με Αριθμό Πρωτοκόλλου ${params.protocolNumber}.`

@@ -277,7 +277,7 @@ const offerDayRule = 'YYYY-MM-DD, a calendar day in the time zone of the city (E
  */
 const offerTermsShape = {
     cityId: z.string().min(1).nullable().meta({ description: 'The city of the offer, from list_cities. null: an offer for no city on the site' }),
-    recipientName: offerForm.recipientName.meta({ description: 'The name that the offer letter addresses, for example "Δήμος Δείγματος". Default on a new offer: the official name of the city' }),
+    recipientName: offerForm.recipientName.meta({ description: 'The name that the offer letter addresses, in the accusative, for example "Δήμο Δείγματος". Default on a new offer: the official name of the city' }),
     type: z.string().min(1).meta({ description: 'Default on a new offer: pilot' }),
     startDate: z.iso.date().meta({ description: `First day of the period, ${offerDayRule}` }),
     endDate: z.iso.date().meta({ description: `Last day of the period, ${offerDayRule}` }),
