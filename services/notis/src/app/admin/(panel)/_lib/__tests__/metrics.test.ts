@@ -1,15 +1,13 @@
 import { fmtPct, fmtTimeAgo } from "../format";
+import { deltaFor, pctChange, pointsChange } from "../delta";
 import {
   athensBucketKey,
   athensBucketStart,
   boundaryIndexOf,
-  deltaFor,
   fillSeries,
   listBuckets,
   periodBounds,
   parseRange,
-  pctChange,
-  pointsChange,
   replierRate,
 } from "../metrics";
 
