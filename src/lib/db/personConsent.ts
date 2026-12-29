@@ -100,8 +100,9 @@ export async function setVoicePrintConsent(personId: string, consent: boolean): 
 }
 
 /**
- * Record, as an admin of the person's city, a consent that the person gave
- * on paper, or withdraw the one in force on the person's request. The
+ * Record, as a superadmin or an admin of the realm of the person's city, a
+ * consent that the person gave on paper, or withdraw the one in force on the
+ * person's request. An admin of the city alone has no part in it. The
  * person does not need an account. A grant replaces a consent given in the
  * app with the recorded one, so the box locks; a recorded one stays as it
  * is, so the original time stands. A withdrawal closes the open period,
@@ -113,15 +114,15 @@ export async function recordVoicePrintConsent(personId: string, consent: boolean
     if (!user) throw new UnauthorizedError("Not signed in");
     const person = await prisma.person.findUnique({
         where: { id: personId },
-        select: { cityId: true, roles: { select: { administrativeBody: { select: { type: true } } } } },
+        select: { city: { select: { realm: true } }, roles: { select: { administrativeBody: { select: { type: true } } } } },
     });
     if (!person) throw new NotFoundError("Person not found");
-    if (!(await hasRight("admin", { cityId: person.cityId }))) {
-        throw new ForbiddenError("Only an admin of the city can record a voiceprint consent");
+    if (!(await hasRight("admin", { realm: person.city.realm }))) {
+        throw new ForbiddenError("Only a superadmin or an admin of the realm can record a voiceprint consent");
     }
 
     // A person whose every role is on a youth council consents from their own account (#829).
-    // A withdrawal on their request stays open to the admin of the city.
+    // A withdrawal on their request stays open to the same admins.
     if (consent && youthCouncilOnly(person.roles)) {
         throw new ForbiddenError("This person consents to a voiceprint from their own account only");
     }

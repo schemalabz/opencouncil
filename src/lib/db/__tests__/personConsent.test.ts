@@ -53,6 +53,9 @@ const delegate = { id: 'assistant', isSuperAdmin: false, administers: [{ personI
 const superadmin = { id: 'admin-1', isSuperAdmin: true, administers: [] };
 // An admin of the person's city, and of nothing else.
 const cityAdmin = { id: 'clerk', isSuperAdmin: false, administers: [{ cityId: 'city-1' }] };
+// An admin of the realm of the person's city, and of another realm.
+const realmAdmin = { id: 'realm-admin', isSuperAdmin: false, administers: [{ realm: 'greece' }] };
+const otherRealmAdmin = { id: 'other-realm-admin', isSuperAdmin: false, administers: [{ realm: 'france' }] };
 const open = (source: 'PERSON' | 'ADMIN', givenAt = claimedAt) => ({ id: 'consent-1', source, givenAt });
 const closed = { where: { id: 'consent-1' }, data: { withdrawnAt: expect.any(Date) } };
 const created = (userId: string, source?: 'ADMIN') => ({ data: { personId: 'person-1', userId, ...(source ? { source } : {}) } });
@@ -63,11 +66,11 @@ beforeEach(() => {
     mockTransaction.mockImplementation(async (fn: (client: typeof tx) => unknown) => fn(tx));
     mockDeleteVoiceDataWithoutConsent.mockResolvedValue([]);
     // A person of the municipality's own roster: a council seat.
-    mockPersonFindUnique.mockResolvedValue({ cityId: 'city-1', ...councillorRoles });
-    // The `admin` right on city-1: a superadmin, or a grant on the city.
-    mockHasRight.mockImplementation(async (_right: string, scope: { cityId?: string }) => {
+    mockPersonFindUnique.mockResolvedValue({ city: { realm: 'greece' }, ...councillorRoles });
+    // The `admin` right on the realm: a superadmin, or a grant on the realm.
+    mockHasRight.mockImplementation(async (_right: string, scope: { realm?: string }) => {
         const user = await mockGetCurrentUser();
-        return user?.isSuperAdmin === true || user?.administers.some((g: { cityId?: string }) => g.cityId === scope.cityId) === true;
+        return user?.isSuperAdmin === true || user?.administers.some((g: { realm?: string }) => g.realm !== undefined && g.realm === scope.realm) === true;
     });
     txAdministers.mockResolvedValue({ id: 'row-1' });
     txFindFirst.mockResolvedValue(null);
@@ -213,14 +216,14 @@ describe('setVoicePrintConsent', () => {
 describe('recordVoicePrintConsent', () => {
     it('refuses to record a consent for a person whose every role is on a youth council (#829)', async () => {
         mockGetCurrentUser.mockResolvedValue(superadmin);
-        mockPersonFindUnique.mockResolvedValue({ cityId: 'city-1', ...youthOnlyRoles });
+        mockPersonFindUnique.mockResolvedValue({ city: { realm: 'greece' }, ...youthOnlyRoles });
         await expect(recordVoicePrintConsent('person-1', true)).rejects.toThrow('own account');
         expect(mockTransaction).not.toHaveBeenCalled();
     });
 
     it('still withdraws the consent of such a person on their request', async () => {
         mockGetCurrentUser.mockResolvedValue(superadmin);
-        mockPersonFindUnique.mockResolvedValue({ cityId: 'city-1', ...youthOnlyRoles });
+        mockPersonFindUnique.mockResolvedValue({ city: { realm: 'greece' }, ...youthOnlyRoles });
         txFindFirst.mockResolvedValue(open('PERSON'));
         await recordVoicePrintConsent('person-1', false);
         expect(txUpdate).toHaveBeenCalledWith(closed);
@@ -281,16 +284,19 @@ describe('recordVoicePrintConsent', () => {
         expect(mockDeleteVoiceDataWithoutConsent).not.toHaveBeenCalled();
     });
 
-    it('opens an ADMIN period under an admin of the city of the person', async () => {
-        mockGetCurrentUser.mockResolvedValue(cityAdmin);
+    it('opens an ADMIN period under an admin of the realm of the city', async () => {
+        mockGetCurrentUser.mockResolvedValue(realmAdmin);
         await recordVoicePrintConsent('person-1', true);
-        expect(mockHasRight).toHaveBeenCalledWith('admin', { cityId: 'city-1' });
-        expect(txCreate).toHaveBeenCalledWith(created('clerk', 'ADMIN'));
+        expect(mockHasRight).toHaveBeenCalledWith('admin', { realm: 'greece' });
+        expect(txCreate).toHaveBeenCalledWith(created('realm-admin', 'ADMIN'));
     });
 
-    it('refuses anybody who does not administer the city, the account of the person included', async () => {
-        mockGetCurrentUser.mockResolvedValue(owner);
-        await expect(recordVoicePrintConsent('person-1', true)).rejects.toThrow(/admin of the city/);
+    it('refuses anybody who does not administer the realm, the city admin and the account of the person included', async () => {
+        for (const user of [cityAdmin, otherRealmAdmin, owner]) {
+            mockGetCurrentUser.mockResolvedValue(user);
+            await expect(recordVoicePrintConsent('person-1', true)).rejects.toThrow(/admin of the realm/);
+            await expect(recordVoicePrintConsent('person-1', false)).rejects.toThrow(/admin of the realm/);
+        }
         mockGetCurrentUser.mockResolvedValue(null);
         await expect(recordVoicePrintConsent('person-1', true)).rejects.toThrow(/signed in/);
         expect(mockTransaction).not.toHaveBeenCalled();

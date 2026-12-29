@@ -124,7 +124,7 @@ A body admin can also do these things:
 A person whose every role is on a youth council consents to a voiceprint from
 their own account only (#829). The rule reads the body type, not the tier: a
 youth council can have members under 18. `youthCouncilOnly` in
-`src/lib/utils/youthCouncil.ts` names the rule. Neither an admin of the city nor
+`src/lib/utils/youthCouncil.ts` names the rule. Neither an admin of the realm nor
 a superadmin can record a consent for them. No voiceprint task starts for them
 without their own consent. The consent counts only from the account that claimed
 their page: a delegate that a superadmin added cannot give it, and a consent from
@@ -281,11 +281,12 @@ A consent comes from one of two sources:
   code has the consent box on `/profile`. An account that a superadmin gave the
   person to edits the page of the person, and has no consent box. The consent is
   a first-person statement, and the claim is what makes the account the person.
-- **The person, on paper.** An `admin` of the city of the person records that
-  consent. The box on `/profile` is then locked, and the person withdraws the
+- **The person, on paper.** A superadmin or an `admin` of the realm of the city
+  records that consent, on `/admin/people`. An `admin` of the city alone cannot
+  record it. The box on `/profile` is then locked, and the person withdraws the
   consent by email. The section "What a body admin can do" gives the exception:
   a person whose every role is on a youth council consents in the app only.
 
-An `admin` of the city can also withdraw a consent when the person asks for it. A
+The same admins can also withdraw a consent when the person asks for it. A
 withdrawal deletes the voiceprints and the voice clips of the person.
 `src/lib/db/personConsent.ts` holds these rules.
