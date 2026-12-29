@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { CityCombobox } from '../CityCombobox';
+import { CityCombobox, type CityOption } from '../CityCombobox';
 
 // jsdom lacks the pointer-capture APIs Radix Popover reaches for. The rest
 // of what it needs (ResizeObserver, scrollIntoView) comes from jest.setup.js.
@@ -89,5 +89,30 @@ describe('CityCombobox with a "no city" row', () => {
         const list = openAndSearch('');
         fireEvent.click(within(list).getByText('Αθήνα'));
         expect(onChange).toHaveBeenCalledWith('athens');
+    });
+});
+
+describe('CityCombobox with the look of the caller', () => {
+    const counts: Record<string, number> = { athens: 3, chania: 1 };
+    const Trigger = ({ item, placeholder }: { item: CityOption | null; placeholder: string }) => (
+        <button type="button" role="combobox" aria-expanded={false} aria-controls="list">{item?.city ? `chosen ${item.label}` : placeholder}</button>
+    );
+    const props = {
+        cities, nullOption: 'All cities', placeholder: 'City', TriggerComponent: Trigger, onChange: () => {},
+        renderOption: ({ city, label }: CityOption) => <b>{`${label}: ${city ? counts[city.id] : 4}`}</b>,
+    };
+
+    it('renders each row, also the "no city" row, and still searches the names', () => {
+        render(<CityCombobox {...props} value={null} />);
+        expect(within(openAndSearch('')).getAllByRole('option').map((row) => row.textContent)).toEqual(['All cities: 4', 'Αθήνα: 3', 'Χανιά: 1']);
+        fireEvent.change(screen.getByPlaceholderText('Search cities...'), { target: { value: 'chania' } });
+        expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual(['Χανιά: 1']);
+    });
+
+    it('tells the button whether a city is chosen', () => {
+        const { rerender } = render(<CityCombobox {...props} value={null} />);
+        expect(screen.getByRole('combobox')).toHaveTextContent(/^City$/);
+        rerender(<CityCombobox {...props} value="chania" />);
+        expect(screen.getByRole('combobox')).toHaveTextContent('chosen Χανιά');
     });
 });

@@ -225,11 +225,15 @@ this rule, and `/api/admin/grants` refuses the rest.
 The city page has a Team tab for every account that holds `admin` on the
 city, on one of its bodies, or above. An admin of the city sees the grants on
 the city and on its bodies, its parties and its people. An admin of a body sees
-the grants on the bodies that they administer. Each row shows the role and the
-scope. The tab lists the invites under the members, and a switch shows the
-history. The tab has one dialog: an email, a role, and a scope the account can
-grant. An account that administers one body only chooses no kind of scope: the
+the grants on the bodies that they administer. The members, the invites and the
+history each have a list of their own. The tab has one dialog: an email, a role,
+and a scope the account can grant. An account that administers one body only chooses no kind of scope: the
 dialog picks that body.
+
+Each list names a person once, with every role they hold in it. Both pages filter
+the lists by name, email or scope and by role. `/admin/team` also filters by city:
+the city itself, and its bodies, parties and people. The number beside a choice of
+a menu is the number of people that the choice shows in the open list.
 
 The page `/admin/team` lists the same rows for every realm the account
 administers, and for every realm when it is a superadmin. Both pages show a

@@ -9,7 +9,7 @@
  * the real prefix rules of `@/i18n/config`: the double of `usePathname` removes
  * one prefix, and the double of `Link` adds one back.
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 const mockState = { pathname: '/nis/parties/p1', search: '', locale: 'el' };
 
@@ -119,5 +119,38 @@ describe('Tabs selection', () => {
 
         expect(screen.queryByText('people-content')).toBeNull();
         expect(screen.getByRole('link', { name: 'People' })).toHaveAttribute('data-state', 'inactive');
+    });
+});
+
+describe('Tabs in local mode', () => {
+    const localTabs = (props: { value?: string; onValueChange?: (value: string) => void }) => (
+        <Tabs local defaultValue="people" {...props}>
+            <TabsList>
+                <TabsTrigger value="people">People</TabsTrigger>
+                <TabsTrigger value="contributions">Contributions</TabsTrigger>
+            </TabsList>
+            <TabsContent value="people">people-content</TabsContent>
+            <TabsContent value="contributions">contributions-content</TabsContent>
+        </Tabs>
+    );
+
+    test('holds the selected tab itself when the parent gives none', () => {
+        render(localTabs({}));
+        fireEvent.click(screen.getByRole('button', { name: 'Contributions' }));
+
+        expect(screen.getByText('contributions-content')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Contributions' })).toHaveAttribute('aria-current', 'true');
+    });
+
+    test('follows the value of the parent, and reports a choice to it', () => {
+        const onValueChange = jest.fn();
+        const { rerender } = render(localTabs({ value: 'people', onValueChange }));
+        fireEvent.click(screen.getByRole('button', { name: 'Contributions' }));
+        expect(onValueChange).toHaveBeenCalledWith('contributions');
+        expect(screen.getByText('people-content')).toBeInTheDocument();
+
+        rerender(localTabs({ value: 'contributions', onValueChange }));
+        expect(screen.getByText('contributions-content')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Contributions' })).toHaveAttribute('aria-current', 'true');
     });
 });

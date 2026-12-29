@@ -35,7 +35,7 @@ export default async function TeamPage(props: { params: Promise<{ cityId: string
             scopes={scopes}
             superadmin={user.isSuperAdmin}
             viewerId={user.id}
-            city={{ id: city.id, name: getLocalizedName(city, locale) }}
+            city={{ id: city.id, name: getLocalizedName(city, locale), authorityType: city.authorityType }}
         />
     );
 }

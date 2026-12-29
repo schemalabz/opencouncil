@@ -63,6 +63,21 @@ export function realmOfGrant(row: {
     return row.realm ?? row.city?.realm ?? row.administrativeBody?.city.realm ?? row.party?.city.realm ?? row.person?.city.realm ?? null;
 }
 
+export type GrantCity = { id: string; name: string };
+type ScopeInCity = { cityId: string; city: { name: string } } | null;
+
+/** The city a grant sits in: its own, or the city of its body, party or person. A realm grant sits in none. */
+export function cityOfGrant(row: {
+    city: GrantCity | null;
+    administrativeBody: ScopeInCity;
+    party: ScopeInCity;
+    person: ScopeInCity;
+}): GrantCity | null {
+    if (row.city) return row.city;
+    const inside = row.administrativeBody ?? row.party ?? row.person;
+    return inside ? { id: inside.cityId, name: inside.city.name } : null;
+}
+
 type InviteRealmRow = Parameters<typeof realmOfGrant>[0] & { createdAt: Date; acceptedAt: Date | null };
 
 /**

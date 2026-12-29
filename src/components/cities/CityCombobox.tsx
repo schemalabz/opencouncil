@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Combobox from "@/components/Combobox";
 
 /**
@@ -14,10 +15,13 @@ export type CityComboboxOption = {
     name_municipality_en?: string | null;
 };
 
-/** The id of the "no city" row. A cuid never holds a null byte. */
-const NO_CITY = "\u0000no-city";
+/** A row of the list. The `nullOption` row holds no city. */
+export type CityOption<T extends CityComboboxOption = CityComboboxOption> = { city: T | null; label: string };
 
-type Option = { id: string; label: string; search: string };
+type Option<T extends CityComboboxOption> = CityOption<T> & { search: string; content?: ReactNode };
+
+// Combobox compares its parts by reference: the row stays outside the render.
+const CustomRow = ({ item }: { item: { content?: ReactNode } }) => <>{item.content}</>;
 
 type CommonProps<T extends CityComboboxOption> = {
     cities: T[];
@@ -29,6 +33,15 @@ type CommonProps<T extends CityComboboxOption> = {
     emptyMessage?: string;
     /** Defaults to `city.name`. */
     getLabel?: (city: T) => string;
+    /** What a row shows instead of its label. */
+    renderOption?: (option: CityOption<T>) => ReactNode;
+    /**
+     * The button instead of the default one. Declare it outside the render.
+     * While no city is selected, `item` is the `nullOption` row, or `null` without one.
+     */
+    TriggerComponent?: (props: { item: CityOption<T> | null; placeholder: string; isOpen: boolean }) => ReactNode;
+    /** Where the list sits when `className` makes it wider than the button. */
+    align?: "start" | "center" | "end";
     disabled?: boolean;
     loading?: boolean;
     id?: string;
@@ -68,6 +81,9 @@ export function CityCombobox<T extends CityComboboxOption>(props: CityComboboxPr
         searchPlaceholder = "Search cities...",
         emptyMessage = "No city found.",
         getLabel,
+        renderOption,
+        TriggerComponent,
+        align,
         disabled,
         loading,
         id,
@@ -76,21 +92,17 @@ export function CityCombobox<T extends CityComboboxOption>(props: CityComboboxPr
 
     const placeholder = props.placeholder ?? nullOption ?? "Select a city";
 
-    const options: Option[] = cities.map((city) => ({
-        id: city.id,
-        label: getLabel ? getLabel(city) : city.name,
-        search: searchText(city),
-    }));
-    if (nullOption !== undefined) {
-        options.unshift({ id: NO_CITY, label: nullOption, search: nullOption });
-    }
+    const toOption = (city: T | null, label: string, search: string): Option<T> => ({
+        city, label, search, content: renderOption?.({ city, label }),
+    });
+    const options = cities.map((city) => toOption(city, getLabel ? getLabel(city) : city.name, searchText(city)));
+    if (nullOption !== undefined) options.unshift(toOption(null, nullOption, nullOption));
 
     // Combobox compares by reference, so the selected item must be the array's own object.
-    const selectedId = value ?? (nullOption !== undefined ? NO_CITY : null);
-    const selected = options.find((option) => option.id === selectedId) ?? null;
+    const selected = options.find((option) => (option.city?.id ?? null) === value) ?? null;
 
     return (
-        <Combobox<Option>
+        <Combobox<Option<T>>
             id={id}
             items={options}
             value={selected}
@@ -98,17 +110,17 @@ export function CityCombobox<T extends CityComboboxOption>(props: CityComboboxPr
                 // Combobox reports null when the selected row is picked again.
                 // Nothing changes then: the `nullOption` row selects no city.
                 if (!option) return;
-                if (option.id === NO_CITY) {
-                    if (props.nullOption !== undefined) props.onChange(null);
-                    return;
-                }
-                props.onChange(option.id);
+                if (option.city) props.onChange(option.city.id);
+                else if (props.nullOption !== undefined) props.onChange(null);
             }}
             placeholder={placeholder}
             searchPlaceholder={searchPlaceholder}
             emptyMessage={emptyMessage}
             getItemLabel={(option) => option.label}
             getItemValue={(option) => option.search}
+            ItemComponent={renderOption && CustomRow}
+            TriggerComponent={TriggerComponent}
+            align={align}
             disabled={disabled}
             loading={loading}
             className={className}
