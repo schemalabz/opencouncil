@@ -26,8 +26,7 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /**
  * The zone that holds the days of an offer: the zone of its city. An offer
- * with no city on the site reads in DEFAULT_TIMEZONE, the zone of the
- * administrators who save such offers with the offer form.
+ * with no city on the site uses DEFAULT_TIMEZONE.
  */
 export function offerTimeZone(city: Pick<ContractCity, 'timezone'> | undefined): string {
     return city?.timezone ?? DEFAULT_TIMEZONE;
@@ -53,7 +52,7 @@ function amountView(pricing: UsagePricing) {
 export function describeContract(contract: Contract, city: ContractCity | undefined, now: Date = new Date()) {
     const timeZone = offerTimeZone(city);
     const version = contract.version || 1;
-    const totals = calculateOfferTotals(contract);
+    const totals = calculateOfferTotals({ ...contract, timeZone });
     const correctness = contract.correctnessGuarantee ? getCorrectnessPricing(version) : null;
     const presence = offerHasPhysicalPresence(contract);
 
@@ -62,7 +61,7 @@ export function describeContract(contract: Contract, city: ContractCity | undefi
         cityId: contract.cityId,
         city: city?.name_municipality ?? null,
         type: contract.type,
-        state: getOfferState(contract, now),
+        state: getOfferState({ ...contract, timeZone }, now),
         agreed: contract.agreed,
         adam: contract.adam || null,
         extensionAdam: contract.extensionAdam || null,
@@ -110,9 +109,10 @@ export function describeOffer(
     now: Date = new Date(),
 ) {
     const superseder = offer.cityId ? getSupersedingOffer(offer, cityOffers) : null;
+    const contractView = describeContract(offer, city, now);
     return {
-        ...describeContract(offer, city, now),
-        state: superseder ? 'superseded' as const : getOfferState(offer, now),
+        ...contractView,
+        state: superseder ? 'superseded' as const : contractView.state,
         supersededBy: superseder?.id ?? null,
         signed: isSigned(offer),
         recipientName: offer.recipientName,

@@ -12,7 +12,6 @@
  * (scripts/tests via renderToFile) — asset URLs resolve accordingly.
  */
 import { Document, Page, View, Text, Image, Link } from "@react-pdf/renderer";
-import type { Offer } from "@prisma/client";
 import {
     offerGrammar,
     offerHasEquipment,
@@ -22,7 +21,8 @@ import {
     getOfferCostBreakdown,
 } from "@/lib/offers/display";
 import { ASSET_BASE, BrandLockup, C, greekUpper, LucideIcon, QRCode } from "@/components/pdf/shared";
-import { formatDate } from "@/lib/formatters/time";
+import { DEFAULT_TIMEZONE, formatDate } from "@/lib/formatters/time";
+import type { OfferInZone } from "@/lib/offers/state";
 
 const MARGIN_X = 48;
 
@@ -34,7 +34,7 @@ const fmtEur = (n: number) =>
         minimumFractionDigits: 2,
     }).format(n);
 
-const fmtDate = (d: Date) => formatDate(d);
+const fmtDate = (d: Date, timeZone: string) => formatDate(d, timeZone);
 
 // ─── Text styles (fontSize + lineHeight always paired) ──────────────────────
 const T = {
@@ -175,7 +175,7 @@ export function OfferPdfDocument({
     offer,
     baseUrl,
 }: {
-    offer: Offer;
+    offer: OfferInZone;
     baseUrl: string;
 }) {
     const breakdown = getOfferCostBreakdown(offer);
@@ -213,7 +213,7 @@ export function OfferPdfDocument({
                         {G.recipientAcc}
                     </Text>
                     <Text style={{ ...T.micro, marginTop: 8 }}>
-                        {greekUpper(fmtDate(offer.createdAt))}
+                        {greekUpper(fmtDate(offer.createdAt, DEFAULT_TIMEZONE))}
                     </Text>
                     <Text style={{ ...T.para, marginTop: 10, maxWidth: 400 }}>
                         Για την πλατφόρμα OpenCouncil και τη ψηφιοποίηση των δημόσιων
@@ -251,7 +251,7 @@ export function OfferPdfDocument({
                             {totals.months} μήνες
                         </Text>
                         <Text style={{ ...T.small, marginTop: 1 }}>
-                            {fmtDate(offer.startDate)} — {fmtDate(offer.endDate)}
+                            {fmtDate(offer.startDate, offer.timeZone)} — {fmtDate(offer.endDate, offer.timeZone)}
                         </Text>
                     </View>
                 </View>
@@ -306,7 +306,7 @@ export function OfferPdfDocument({
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                                 <LucideIcon name="receipt" size={9} color={C.light} />
                                 <Text style={{ fontSize: 9, color: C.body }}>
-                                    {i + 1}η δόση · {fmtDate(p.dueDate)}
+                                    {i + 1}η δόση · {fmtDate(p.dueDate, offer.timeZone)}
                                 </Text>
                             </View>
                             <Text style={{ fontSize: 9, color: C.ink, fontWeight: 500 }}>

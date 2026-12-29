@@ -1,7 +1,8 @@
 import type { Offer } from '@prisma/client';
 import { calculateOfferTotals } from '@/lib/pricing';
-import { annualizeOffer, findReportContract, getOfferState, getReportContracts, periodsOverlap } from '@/lib/offers/state';
+import { annualizeOffer, categorizeCities, findReportContract, getOfferState, getReportContracts, periodsOverlap } from '@/lib/offers/state';
 import { makeOffer } from '../../../../tests/helpers/builders';
+import { MACHINE_ZONES, onMachineIn } from '../../../../tests/helpers/machineZone';
 
 describe('the contract of a report period', () => {
     const TIME_ZONE = 'Europe/Athens';
@@ -101,15 +102,21 @@ describe('the contract of a report period', () => {
         });
     });
 
-    // The stored date is the local midnight: the day before, in UTC, for Athens.
-    it.each(['Europe/Athens', 'Europe/Paris', 'America/Toronto'])('reads the days in the zone of the city: %s', (timeZone) => {
+    // The stored date is the local midnight: the day before, in UTC, for Athens. For Tokyo it is the day before in Athens too.
+    it.each(['Europe/Athens', 'Europe/Paris', 'America/Toronto', 'Asia/Tokyo'])('reads the days in the zone of the city: %s', (timeZone) => {
         const offer = makeOffer({ id: 'any', startDay: '2025-12-04', endDay: '2026-06-30', timeZone });
         expect(daysOf([offer], timeZone)).toEqual({ any: ['2025-12-04', '2026-06-30'] });
+
+        const extended = makeOffer({ id: 'any', startDay: '2025-12-04', endDay: '2026-06-30', extendedUntilDay: '2026-12-31', timeZone });
+        expect(daysOf([extended], timeZone)).toEqual({ any: ['2025-12-04', '2026-12-31'] });
+
+        const fromTheLastDay = makeOffer({ id: 'next', startDay: '2026-06-30', endDay: '2027-06-29', timeZone });
+        expect(daysOf([extended, fromTheLastDay], timeZone).any).toEqual(['2025-12-04', '2026-06-30']);
     });
 });
 
 describe('contract extension', () => {
-    const base = makeOffer({ startDay: '2025-10-15', endDay: '2026-10-14' });
+    const base = { ...makeOffer({ startDay: '2025-10-15', endDay: '2026-10-14' }), timeZone: 'Europe/Athens' };
     const extended = { ...base, extendedUntil: new Date('2026-12-14') };
     const afterEnd = new Date('2026-11-18T12:00:00Z');
 
@@ -138,5 +145,42 @@ describe('contract extension', () => {
         expect(calculateOfferTotals(pricedExtended).total).toBe(1300);
         expect(annualizeOffer(priced)).toBeCloseTo(1300);
         expect(annualizeOffer(pricedExtended)).toBeCloseTo((1300 / 14) * 12);
+    });
+});
+
+describe.each(MACHINE_ZONES)('the state of a contract on a machine in %s', (machineZone) => {
+    onMachineIn(machineZone);
+
+    describe.each([
+        // In Athens and Toronto, the last day of each contract is the day of a change of the clocks: it has 25 hours, then 23.
+        { timeZone: 'Europe/Athens', startDay: '2025-10-27', endDay: '2026-10-25', start: '2025-10-26T22:00:00Z', end: '2026-10-25T22:00:00Z' },
+        { timeZone: 'Europe/Athens', startDay: '2025-07-01', endDay: '2026-03-29', start: '2025-06-30T21:00:00Z', end: '2026-03-29T21:00:00Z' },
+        { timeZone: 'America/Toronto', startDay: '2025-11-03', endDay: '2026-11-01', start: '2025-11-03T05:00:00Z', end: '2026-11-02T05:00:00Z' },
+        { timeZone: 'America/Toronto', startDay: '2025-07-01', endDay: '2026-03-08', start: '2025-07-01T04:00:00Z', end: '2026-03-09T04:00:00Z' },
+        // Tokyo does not change its clocks. Its midnight is the day before in Athens.
+        { timeZone: 'Asia/Tokyo', startDay: '2025-07-01', endDay: '2026-06-30', start: '2025-06-30T15:00:00Z', end: '2026-06-30T15:00:00Z' },
+    ])('$startDay to $endDay in $timeZone', ({ timeZone, startDay, endDay, start, end }) => {
+        const beforeMidnight = (instant: string) => new Date(new Date(instant).getTime() - 1);
+
+        it.each([
+            ['the term', { endDay }],
+            ['an extension', { endDay: '2026-01-31', extendedUntilDay: endDay }],
+        ])('is active from the first to the last instant of its days, with the end of %s', (_name, days) => {
+            const contract = { ...makeOffer({ startDay, ...days, timeZone }), timeZone };
+            expect(getOfferState(contract, beforeMidnight(start))).toBe('upcoming');
+            expect(getOfferState(contract, new Date(start))).toBe('active');
+            expect(getOfferState(contract, beforeMidnight(end))).toBe('active');
+            expect(getOfferState(contract, new Date(end))).toBe('expired');
+        });
+    });
+
+    it('decides the group of a city on the last day of its contract', () => {
+        const contract = { ...makeOffer({ endDay: '2026-12-31' }), timeZone: 'Europe/Athens' };
+        const groupsAt = (now: string) => {
+            const { active, expired } = categorizeCities([contract], new Date(now));
+            return { active: active.length, expired: expired.length };
+        };
+        expect(groupsAt('2026-12-31T21:59:59Z')).toEqual({ active: 1, expired: 0 });
+        expect(groupsAt('2026-12-31T22:00:00Z')).toEqual({ active: 0, expired: 1 });
     });
 });

@@ -16,6 +16,7 @@ import { BrochurePdf } from "@/components/brochure/brochure-pdf";
 import { coveredBodyTypesByCity, toBrochurePartners } from "@/lib/brochure";
 import { getCityCoverage } from "@/lib/db/coverage";
 import { CUSTOMER_CITY_WHERE } from "@/lib/cityStatus";
+import { getOfferState } from "@/lib/offers/state";
 
 // Same queries as getAboutPageStats() in src/lib/db/cities.ts, on a plain
 // PrismaClient — the lib module drags in Next.js-only imports under tsx.
@@ -61,25 +62,17 @@ async function main() {
     if (cityId) {
         const record = await prisma.city.findUnique({
             where: { id: cityId },
-            select: { id: true, name_municipality: true },
+            select: { id: true, name_municipality: true, timezone: true },
         });
         if (!record) throw new Error(`City not found: ${cityId}`);
 
-        // ΑΔΑΜ of the contract currently in effect, if any (endDate is stored
-        // at midnight — the contract still runs on its final day).
-        const now = new Date();
-        const startOfToday = new Date(now);
-        startOfToday.setHours(0, 0, 0, 0);
-        const contract = await prisma.offer.findFirst({
-            where: {
-                cityId,
-                adam: { not: null },
-                startDate: { lte: now },
-                endDate: { gte: startOfToday },
-            },
+        // ΑΔΑΜ of the contract currently in effect, if any, as on the brochure page.
+        const contracts = await prisma.offer.findMany({
+            where: { cityId, adam: { not: null } },
             orderBy: { startDate: "desc" },
-            select: { adam: true },
         });
+        const contract = contracts.find(offer =>
+            offer.adam && getOfferState({ ...offer, timeZone: record.timezone }) === "active");
 
         // Same coverage source as /explain — body types with released meetings.
         const coverage = coveredBodyTypesByCity(await getCityCoverage("greece"));

@@ -16,6 +16,7 @@ import { buildTechnicalDescriptionDoc } from "@/components/offer-letter/docx/Tec
 import { buildFinancialOfferDoc } from "@/components/offer-letter/docx/FinancialOfferDocx";
 import { buildTechnicalOfferDoc } from "@/components/offer-letter/docx/TechnicalOfferDocx";
 import { deriveOfferCpv } from "@/lib/offers/display";
+import { offerTimeZone } from "@/lib/offers/contractView";
 
 async function main() {
     const prisma = new PrismaClient();
@@ -23,13 +24,17 @@ async function main() {
     const out = process.argv[3] || "td-test.docx";
     const kind = process.argv[4] || "description";
 
-    const offer = offerId
+    const stored = offerId
         ? await prisma.offer.findUnique({ where: { id: offerId } })
         : await prisma.offer.findFirst({
               where: { cityId: "chania", agreed: true },
               orderBy: { createdAt: "desc" },
           });
-    if (!offer) throw new Error("No offer found");
+    if (!stored) throw new Error("No offer found");
+    const city = stored.cityId
+        ? await prisma.city.findUnique({ where: { id: stored.cityId }, select: { timezone: true } })
+        : null;
+    const offer = { ...stored, timeZone: offerTimeZone(city ?? undefined) };
 
     const params = {
         projectName:

@@ -40,6 +40,7 @@
     "discountPercentageRange": "Discount percentage must be between 0 and 100.",
     "startDateRequired": "Start date is required.",
     "endDateRequired": "End date is required.",
+    "invalidDate": "Enter a valid date.",
     "respondToNameMin2": "Respond to name must be at least 2 characters.",
     "invalidPhoneNumber": "Please enter a valid phone number.",
     "cityRequired": "Select a city",

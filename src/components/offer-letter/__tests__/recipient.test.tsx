@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
+import type { OfferInZone } from '@/lib/offers/state';
 import { makeOffer } from '../../../../tests/helpers/builders';
 import OfferLetter from '../offer-letter';
 import { OfferPdfDocument } from '../offer-pdf';
@@ -16,8 +17,8 @@ jest.mock('@react-pdf/renderer', () => {
 });
 
 const readers = [
-    ['the page', (offer: ReturnType<typeof makeOffer>) => <OfferLetter offer={offer} />],
-    ['the PDF', (offer: ReturnType<typeof makeOffer>) => <OfferPdfDocument offer={offer} baseUrl="https://example.com" />],
+    ['the page', (offer: OfferInZone) => <OfferLetter offer={offer} />],
+    ['the PDF', (offer: OfferInZone) => <OfferPdfDocument offer={offer} baseUrl="https://example.com" />],
 ] as const;
 
 describe.each(readers)('the recipient on %s of an offer letter', (_name, render) => {
@@ -26,7 +27,7 @@ describe.each(readers)('the recipient on %s of an offer letter', (_name, render)
         ['Δήμο Δείγματος', 'για τον Δήμο Δείγματος'],
         ['Περιφέρεια Δείγματος', 'για την Περιφέρεια Δείγματος'],
     ])('reads correctly after its article: %s', (recipientName, sentence) => {
-        const text = renderToString(render(makeOffer({ recipientName })))
+        const text = renderToString(render({ ...makeOffer({ recipientName }), timeZone: 'Europe/Athens' }))
             .replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
         expect(text).toContain(`Ενημέρωση για οικονομική προσφορά ${sentence}`);
     });

@@ -1,6 +1,5 @@
 "use client";
 import { useState, useMemo } from "react";
-import { addDays, parseISO } from "date-fns";
 import { useTranslations } from "next-intl";
 import {
     ChevronRight,
@@ -26,13 +25,13 @@ import {
     SheetTitle,
     SheetTrigger,
 } from "@/components/ui/sheet";
-import { Offer } from "@prisma/client";
 import OfferForm from "./offer-form";
 import { getOffers, updateOffer } from "@/lib/db/offers";
 import { ADAM_REGEX, ADAM_FORMAT_MESSAGE } from "@/lib/zod-schemas/offer";
-import { dayInputValue } from "@/lib/utils/rosterDates";
+import { pickedOfferDate } from "@/lib/offers/offerWrite";
+import { shiftDay } from "@/lib/dates/dayBounds";
 import { calculateOfferTotals, formatCurrency } from "@/lib/utils";
-import { formatDate } from "@/lib/formatters/time";
+import { formatDate, localCalendarDate } from "@/lib/formatters/time";
 import {
     categorizeCities,
     calculateARR,
@@ -43,6 +42,7 @@ import {
     isSigned,
     type CityGroup as CityGroupType,
     type OfferDisplayState,
+    type OfferInZone,
 } from "@/lib/offers/state";
 import { AdminPage, AdminPageHeader, AdminSection, StatusDot, type StatusTone } from "@/components/admin/AdminPage";
 import { StatsCard } from "@/components/ui/stats-card";
@@ -100,7 +100,7 @@ function SignedBadge() {
 // ExtendPopover — record a contract extension on a signed offer
 // ---------------------------------------------------------------------------
 
-function ExtendPopover({ offer, onChanged }: { offer: Offer; onChanged: () => void }) {
+function ExtendPopover({ offer, onChanged }: { offer: OfferInZone; onChanged: () => void }) {
     const [open, setOpen] = useState(false);
     const [day, setDay] = useState("");
     const [adam, setAdam] = useState("");
@@ -112,7 +112,7 @@ function ExtendPopover({ offer, onChanged }: { offer: Offer; onChanged: () => vo
     // and a cancelled edit here must not stay.
     const onOpenChange = (next: boolean) => {
         if (next) {
-            setDay(offer.extendedUntil ? dayInputValue(offer.extendedUntil) : "");
+            setDay(offer.extendedUntil ? localCalendarDate(offer.extendedUntil, offer.timeZone) : "");
             setAdam(offer.extensionAdam ?? "");
             setFailed(false);
         }
@@ -124,7 +124,7 @@ function ExtendPopover({ offer, onChanged }: { offer: Offer; onChanged: () => vo
         setSaving(true);
         try {
             await updateOffer(offer.id, {
-                extendedUntil: parseISO(day),
+                extendedUntil: pickedOfferDate(day, offer.timeZone, { date: offer.extendedUntil, timeZone: offer.timeZone }),
                 extensionAdam: adam || null,
             });
             setOpen(false);
@@ -152,7 +152,7 @@ function ExtendPopover({ offer, onChanged }: { offer: Offer; onChanged: () => vo
                             id={`extend-day-${offer.id}`}
                             type="date"
                             required
-                            min={dayInputValue(addDays(offer.endDate, 1))}
+                            min={shiftDay(localCalendarDate(offer.endDate, offer.timeZone), 1)}
                             value={day}
                             onChange={(e) => setDay(e.target.value)}
                         />
@@ -195,9 +195,9 @@ function OfferLine({
     onChanged,
     actions,
 }: {
-    offer: Offer;
+    offer: OfferInZone;
     /** All offers of the same city — used to detect superseded pendings. */
-    cityOffers?: Offer[];
+    cityOffers?: OfferInZone[];
     editable: boolean;
     onChanged: () => void;
     /** Extra row-level actions (e.g. Renew on the current offer). */
@@ -227,10 +227,10 @@ function OfferLine({
                 {showMissingAdamWarning && <MissingAdamBadge />}
                 <DiscountBadge discount={offer.discountPercentage} />
                 <span className="text-xs text-muted-foreground">
-                    {formatDate(offer.startDate)} →{" "}
-                    {formatDate(offer.endDate)}
+                    {formatDate(offer.startDate, offer.timeZone)} →{" "}
+                    {formatDate(offer.endDate, offer.timeZone)}
                     {offer.extendedUntil && offer.extendedUntil > offer.endDate &&
-                        ` (extended to ${formatDate(offer.extendedUntil)})`}
+                        ` (extended to ${formatDate(offer.extendedUntil, offer.timeZone)})`}
                 </span>
             </div>
             <div className="flex items-center gap-3">
@@ -421,8 +421,8 @@ function Section({
 // Main component
 // ---------------------------------------------------------------------------
 
-export default function Offers({ initialOffers }: { initialOffers: Offer[] }) {
-    const [offers, setOffers] = useState<Offer[]>(initialOffers);
+export default function Offers({ initialOffers }: { initialOffers: OfferInZone[] }) {
+    const [offers, setOffers] = useState<OfferInZone[]>(initialOffers);
     const [createOpen, setCreateOpen] = useState(false);
 
     const refresh = async () => {

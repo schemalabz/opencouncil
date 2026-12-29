@@ -1034,9 +1034,9 @@ async function offerCity(cityId: string | null) {
     return city;
 }
 
-function resolveTerms(current: OfferTermsData | null, input: OfferTermsInput, timeZone: string): OfferTermsData {
+function resolveTerms(current: OfferTermsData | null, input: OfferTermsInput, timeZone: string, storedZone?: string): OfferTermsData {
     try {
-        return resolveOfferTerms(current, input, timeZone);
+        return resolveOfferTerms(current, input, timeZone, storedZone);
     } catch (error) {
         if (error instanceof OfferTermsError) throw new BadRequestError(error.message);
         throw error;
@@ -1095,23 +1095,11 @@ export async function mcpUpdateOffer(identity: McpIdentity, args: UpdateOfferToo
     const current = await getOfferTerms(offerId);
     if (!current) throw new NotFoundError('Offer not found. Read list_offers for the ids.');
 
+    // The stored dates are days in the zone of the stored city, or in the Greek zone when there is none.
+    const storedCity = current.cityId ? (await getContractCities([current.cityId])).get(current.cityId) : undefined;
     // Only a city that the call names must exist: an old offer can name a city that the site no longer has.
-    const city = terms.cityId !== undefined
-        ? await offerCity(terms.cityId)
-        : current.cityId ? (await getContractCities([current.cityId])).get(current.cityId) : undefined;
-    // The stored dates are days in the zone of the old city. A move to a city in another zone keeps the days.
-    const storedCity = terms.cityId !== undefined && current.cityId
-        ? (await getContractCities([current.cityId])).get(current.cityId)
-        : city;
-    const [storedZone, zone] = [offerTimeZone(storedCity), offerTimeZone(city)];
-    const storedDay = (date: Date | null) => date && localCalendarDate(date, storedZone);
-    const input: OfferTermsInput = storedZone === zone ? terms : {
-        startDate: storedDay(current.startDate) ?? undefined,
-        endDate: storedDay(current.endDate) ?? undefined,
-        extendedUntil: storedDay(current.extendedUntil),
-        ...terms,
-    };
-    const changes = changedOfferTerms(current, resolveTerms(current, input, zone));
+    const city = terms.cityId !== undefined ? await offerCity(terms.cityId) : storedCity;
+    const changes = changedOfferTerms(current, resolveTerms(current, terms, offerTimeZone(city), offerTimeZone(storedCity)));
     const contact = Object.fromEntries(
         Object.entries({ respondToName, respondToEmail, respondToPhone }).filter(([, value]) => value !== undefined));
     const changed = [...Object.keys(changes), ...Object.keys(contact)];

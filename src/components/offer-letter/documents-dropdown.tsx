@@ -10,7 +10,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ChevronDown, FileText, Loader2 } from "lucide-react";
-import type { Offer } from "@prisma/client";
+import type { OfferInZone } from "@/lib/offers/state";
 import { deriveOfferCpv } from "@/lib/offers/display";
 import { DocumentParamsDialog } from "./document-params-dialog";
 import type { ProcurementDocParams } from "./docx/shared";
@@ -28,7 +28,7 @@ const PARAMS_DOC_TITLES: Record<ParamsDocKind, string> = {
  * Procurement documents first ask for project parameters via a dialog; the
  * entered values persist so the next document opens prefilled.
  */
-export function DocumentsDropdown({ offer }: { offer: Offer }) {
+export function DocumentsDropdown({ offer }: { offer: OfferInZone }) {
     const [busy, setBusy] = useState<string | null>(null);
     const [paramsDoc, setParamsDoc] = useState<ParamsDocKind | null>(null);
     const [savedParams, setSavedParams] = useState<ProcurementDocParams | null>(null);

@@ -1,5 +1,4 @@
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
-import { isCalendarDay } from '@/lib/zod-schemas/dates';
 
 /**
  * One end of a date range as a caller wrote it. A calendar day has no instant
@@ -28,7 +27,7 @@ export function zonedInstant(day: string, time: string, timeZone: string): Date 
 }
 
 /** The calendar day (`YYYY-MM-DD`) that is `days` after `day`. A calendar day has no zone, so UTC counts it. */
-function shiftDay(day: string, days: number): string {
+export function shiftDay(day: string, days: number): string {
     return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
@@ -61,18 +60,5 @@ export function resolveDateRange({ from, to }: DateRangeBounds, timeZone: string
     return {
         from: from && (from.kind === 'day' ? dayBounds(from.day, timeZone).start : from.at),
         to: to && (to.kind === 'day' ? dayBounds(to.day, timeZone).end : to.at),
-    };
-}
-
-/**
- * A range of ISO strings, with each calendar day read in `timeZone`: a day as
- * the start begins at the start of that day, and a day as the end runs to the
- * end of that day. A date-time passes unchanged, because its reader decides
- * its zone.
- */
-export function dayRangeToInstants(range: { start: string; end: string }, timeZone: string): { start: string; end: string } {
-    return {
-        start: isCalendarDay(range.start) ? dayBounds(range.start, timeZone).start.toISOString() : range.start,
-        end: isCalendarDay(range.end) ? dayBounds(range.end, timeZone).end.toISOString() : range.end,
     };
 }

@@ -8,7 +8,7 @@ import { ensureOffersFixture, LAPSED_CITY_ID, RENEWED_CITY_ID } from '@/lib/db/o
 import { getContract, getContractCities } from '@/lib/db/contracts'
 import { ensureSerbianFixture } from '@/lib/db/serbianFixture'
 import { getReportMeetings } from '@/lib/db/reportMeetings'
-import { contractPeriod, describeContractUsage } from '@/lib/offers/contractView'
+import { contractPeriod, describeContractUsage, offerTimeZone } from '@/lib/offers/contractView'
 import { getDisplayState } from '@/lib/offers/state'
 import { dayBounds } from '@/lib/dates/dayBounds'
 import { formatCurrency } from '@/lib/utils'
@@ -18,7 +18,9 @@ import { docxPart } from '../helpers/docx'
 
 /** The state of each offer on a day, as the offers page shows it. */
 async function statesOn(now: Date): Promise<Record<string, string>> {
-    const offers = await prisma.offer.findMany()
+    const stored = await prisma.offer.findMany()
+    const cities = await getContractCities(stored.flatMap(offer => offer.cityId ?? []))
+    const offers = stored.map(offer => ({ ...offer, timeZone: offerTimeZone(cities.get(offer.cityId ?? '')) }))
     const siblings = (offer: Offer) => offer.cityId ? offers.filter(o => o.cityId === offer.cityId) : [offer]
     return Object.fromEntries(offers.map(offer => [offer.id, getDisplayState(offer, siblings(offer), now)]))
 }
