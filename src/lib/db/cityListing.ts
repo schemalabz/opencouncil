@@ -37,6 +37,9 @@ export const CITY_COUNT_SELECT = {
 };
 
 export const CITY_ORDER_BY = [
+    // municipalities first, then regions, by AuthorityType declaration order (#994):
+    // a picker and a list show the municipalities before the regions
+    { authorityType: 'asc' as const },
     // supported > demo > pending, by CityStatus declaration order
     { status: 'desc' as const },
     { name: 'asc' as const },

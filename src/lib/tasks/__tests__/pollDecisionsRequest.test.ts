@@ -69,7 +69,7 @@ function meetingWith(subjects: SubjectRow[], decisionConventions: unknown = null
         scheduleStatus: 'scheduled',
         kind: 'ordinary',
         continuationOf: null,
-        city: { diavgeiaUid: 'uid-1', timezone: 'Europe/Athens' },
+        city: { diavgeiaUid: 'uid-1', authorityType: 'municipality', timezone: 'Europe/Athens' },
         administrativeBody: { id: 'body-1', name: 'Δημοτικό Συμβούλιο', diavgeiaUnitIds: [], decisionConventions },
         subjects: subjects.map(s => ({ ...s, discussedIn: null, decision: null })),
     };
@@ -118,6 +118,13 @@ describe('pollDecisionsForMeeting — subject text sent to the matcher', () => {
         }]);
 
         expect(sent[0].name).toBe('Αποζημίωση ακινήτου Κόκκινο Μετόχι');
+    });
+
+    it('says which kind of authority the organisation is', async () => {
+        const meeting = meetingWith([{ id: 's1', name: 'Θέμα', agendaItemTitle: null, agendaItemIndex: 1, nonAgendaReason: null }]);
+        mockCouncilMeetingFindUnique.mockResolvedValue({ ...meeting, city: { ...meeting.city, authorityType: 'region' } });
+        await pollDecisionsForMeeting(CITY_ID, MEETING_ID);
+        expect(mockStartTask.mock.calls[0][1]).toMatchObject({ authorityType: 'region' });
     });
 
     it('lists the people of the meeting date, not of today', async () => {

@@ -8,6 +8,7 @@ import { EXPLAIN_LNGLAT, MARKER_Z, flyToMunicipality } from '@/lib/landing/landi
 import type { ClickedMunicipality, LandingMapCity, LandingSubject } from '@/lib/landing/landingData';
 import type { PetitionBucket } from '@/lib/landing/petitions';
 import { isPointInGeometry } from '@/lib/geo';
+import { isRegion } from '@/lib/utils/authority';
 import { DesktopSubjectTooltip, ExplainTooltip, MunicipalityTooltip } from '../mapMarkers';
 import type { CityAtPoint } from "@/lib/db/cities";
 import { isPublic } from "@/lib/cityStatus";
@@ -259,8 +260,12 @@ export function useMapPopups({
             closeExplainPopupRef.current?.();
             setExplainOpen(false);
             const seq = ++mapClickSeq.current;
+            // A click selects a δήμος, never a region: a region covers its municipalities, and a
+            // point of a region outside every covered δήμος must still find the δήμος to petition for.
             const covered =
-                mapCitiesRef.current.find((c) => c.geometry != null && isPointInGeometry([lng, lat], c.geometry)) ?? null;
+                mapCitiesRef.current.find(
+                    (c) => !isRegion(c) && c.geometry != null && isPointInGeometry([lng, lat], c.geometry),
+                ) ?? null;
             onMunicipalityClickRef.current(covered);
             if (covered) {
                 setClickedMunicipality(null);

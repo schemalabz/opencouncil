@@ -5,6 +5,7 @@ import { ArrowRight, ChevronDown, ChevronUp, X, HelpCircle, Loader2, LocateFixed
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
+import { partitionByAuthority } from '@/lib/utils/authority';
 import { ListHeader, RankedListHint } from './conceptShared';
 import { landingSearchHref, SearchErrorPill, SearchResultsCard } from './searchSummary';
 import { type LandingListCity, type LandingPetitionedCity, type UpcomingMeeting } from '@/lib/landing/landingData';
@@ -470,6 +471,20 @@ function MobileMunicipalityStrip({
         return () => cancelAnimationFrame(raf);
     }, [selectedCityId, cities.length]);
 
+    const t = useTranslations('landingV2');
+    const { municipalities, regions } = partitionByAuthority(cities);
+    const card = (c: LandingListCity) => (
+        <MunicipalityCard
+            key={c.id}
+            city={c}
+            subjectCount={subjectCountByCity[c.id] ?? 0}
+            next={upcoming.find((m) => m.cityId === c.id)}
+            selected={selectedCityId === c.id}
+            onShowOnMap={onShowOnMap}
+            variant="strip"
+        />
+    );
+
     // No early return on an empty `cities`: the petitioned leaderboard and the petition CTA must
     // render regardless — in a young deployment they may be the only content this strip has.
     return (
@@ -482,17 +497,18 @@ function MobileMunicipalityStrip({
             className="flex h-[148px] items-stretch gap-3 overflow-x-auto px-3 py-1 [&::-webkit-scrollbar]:hidden"
             style={{ scrollbarWidth: 'none' }}
         >
-            {cities.map((c) => (
-                <MunicipalityCard
-                    key={c.id}
-                    city={c}
-                    subjectCount={subjectCountByCity[c.id] ?? 0}
-                    next={upcoming.find((m) => m.cityId === c.id)}
-                    selected={selectedCityId === c.id}
-                    onShowOnMap={onShowOnMap}
-                    variant="strip"
-                />
-            ))}
+            {municipalities.map(card)}
+            {/* the regions follow the δήμοι as a group; its title reads upwards, as a divider of the strip */}
+            {regions.length > 0 && (
+                <>
+                    <div className="flex shrink-0 items-center justify-center">
+                        <span className="rotate-180 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground [writing-mode:vertical-rl]">
+                            {t('municipality.regionsTitle')}
+                        </span>
+                    </div>
+                    {regions.map(card)}
+                </>
+            )}
             {/* petitioned-δήμοι leaderboard — one card holding the whole ranking + the tail line.
                 Shown even with no ranked rows: the below-threshold tail may be the only signal. */}
             {(petitionedCities.length > 0 || petitionedBelowThreshold > 0) && (

@@ -10,6 +10,9 @@ import { ArrowRight, Landmark, X } from 'lucide-react';
 type TFn = (key: string, values?: Record<string, string | number>) => string;
 import type { LandingGeneralCity, LandingSubject, MunicipalitySubjectCount } from '@/lib/landing/landingData';
 import { MARKER_Z, pinHighlight, stylePin, type SubjectPin } from '@/lib/landing/landingCore';
+import { REGION_ACCENT } from '@/components/map/cityBoundary';
+import { isRegion } from '@/lib/utils/authority';
+import type { AuthorityType } from '@prisma/client';
 import { createPinIcon, loadPinIconNode } from '@/lib/landing/pinIcon';
 import { PETITION_BLUE, petitionFill, type PetitionBucket } from '@/lib/landing/petitions';
 import { SubjectCard } from './SubjectCard';
@@ -530,6 +533,10 @@ export function createMunicipalityCountMarker(
     logo.style.width = `${MUNICIPALITY_DONUT_LOGO_SIZE}px`;
     logo.style.height = `${MUNICIPALITY_DONUT_LOGO_SIZE}px`;
     logo.style.boxShadow = '0 0 0 1px #fff, 0 1px 3px rgba(0,0,0,0.25)';
+    // A region has a ring in its own colour: at the zoom where the donuts replace the pins, the
+    // ring is the only sign that this one is a region. The ring is a border, so it is inside the
+    // logo box and the white ring. A ring outside the white ring would cover the topic arc.
+    if (isRegion(muni)) logo.style.border = `2px solid ${REGION_ACCENT}`;
     if (muni.logoImage) {
         const img = document.createElement('img');
         img.src = muni.logoImage;
@@ -576,7 +583,8 @@ export const MUNICIPALITY_VIEW_MARKER_RING_SPREAD = 4;
 
 /**
  * A Δήμοι-view bubble: the municipality's logo (or its initial) in a white disc. A cooperating
- * δήμος gets a plain white ring; a petition-layer δήμος gets a ring on the petition ramp —
+ * δήμος gets a plain white ring; a cooperating region gets the same ring in the region colour;
+ * a petition-layer δήμος gets a ring on the petition ramp —
  * deeper blue, more petitions — while its boundary carries the matching fill (see
  * useMapFeatures). No counts and no topic ring: this view is about the δήμοι themselves.
  * Packs with the same bubble-cluster logic as the count donuts (see packedMarkerShell).
@@ -589,6 +597,8 @@ export function createMunicipalityViewMarker(
         lng: number;
         lat: number;
         logoImage?: string | null;
+        /** set for cooperating authorities — a region has a ring in the region colour */
+        authorityType?: AuthorityType;
         /** set for petition-layer markers — colours the ring by distribution intensity */
         petition?: { intensity: number } | null;
     },
@@ -616,8 +626,11 @@ export function createMunicipalityViewMarker(
         el.style.opacity = '0.65';
         el.style.boxShadow = `0 0 0 3px ${petitionFill(muni.petition.intensity).background}, 0 1px 3px rgba(0,0,0,0.2)`;
     } else {
-        // Cooperating δήμοι carry the brand: an orange ring inside the white halo.
-        el.style.boxShadow = '0 0 0 2px hsl(var(--orange)), 0 0 0 4px #fff, 0 1px 4px rgba(0,0,0,0.3)';
+        // Cooperating δήμοι carry the brand: an orange ring inside the white halo. A region has
+        // the colour of its outline instead. The two rings have the same width (see
+        // MUNICIPALITY_VIEW_MARKER_RING_SPREAD).
+        const ring = muni.authorityType === 'region' ? REGION_ACCENT : 'hsl(var(--orange))';
+        el.style.boxShadow = `0 0 0 2px ${ring}, 0 0 0 4px #fff, 0 1px 4px rgba(0,0,0,0.3)`;
     }
 
     if (muni.logoImage) {
@@ -642,7 +655,8 @@ export function createMunicipalityViewMarker(
 }
 
 /** A city-hall marker for a municipality's non-located subjects: the δήμος logo (or a slate
- *  Landmark when there's no logo) with a count badge. Clicking it runs `onClick`. */
+ *  Landmark when there's no logo) with a count badge. The marker of a region has the region
+ *  colour on its border and its badge. Clicking it runs `onClick`. */
 export function createGeneralCityMarker(
     map: MapboxMap,
     city: LandingGeneralCity,
@@ -656,6 +670,11 @@ export function createGeneralCityMarker(
     el.type = 'button';
     el.setAttribute('aria-label', t('general.cityAria', { name: city.nameMunicipality, count: city.subjects.length }));
     el.className = `flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-white shadow-md transition-transform hover:scale-110 ${logo ? 'bg-white' : 'bg-[#5b6b8c] text-white'}`;
+    const region = isRegion(city);
+    if (region) {
+        el.style.borderColor = REGION_ACCENT;
+        if (!logo) el.style.backgroundColor = REGION_ACCENT;
+    }
     rootEl.appendChild(el);
     const root = createRoot(el);
     root.render(
@@ -671,6 +690,7 @@ export function createGeneralCityMarker(
     badge.textContent = String(city.subjects.length);
     badge.className =
         'pointer-events-none absolute -right-2 -top-2 z-1 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-[#5b6b8c] px-1 text-[10px] font-bold leading-none text-white shadow-sm';
+    if (region) badge.style.backgroundColor = REGION_ACCENT;
     rootEl.appendChild(badge);
 
     el.addEventListener('click', (e) => {

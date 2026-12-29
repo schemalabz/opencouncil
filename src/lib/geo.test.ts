@@ -1,4 +1,4 @@
-import { distanceToGeometry, haversineDistance, isInSupportedMunicipality } from './geo';
+import { distanceToGeometry, haversineDistance, isInSupportedMunicipality, isPointInGeometry, smoothAreaCorners } from './geo';
 
 describe('isInSupportedMunicipality', () => {
     // The function only needs each δήμος's `geometry`; build minimal shapes rather than full cities.
@@ -155,5 +155,48 @@ describe('distanceToGeometry', () => {
     it('is infinite for an unsupported type', () => {
         const unknown = { type: 'Unknown', coordinates: [] } as unknown as GeoJSON.Geometry;
         expect(distanceToGeometry([0, 0], unknown)).toBe(Infinity);
+    });
+});
+
+describe('smoothAreaCorners', () => {
+    const square: GeoJSON.Polygon = {
+        type: 'Polygon',
+        coordinates: [[[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]],
+    };
+
+    it('cuts each corner of a ring in one pass', () => {
+        const smooth = smoothAreaCorners(square, 1) as GeoJSON.Polygon;
+        expect(smooth.coordinates[0]).toEqual([
+            [1, 0], [3, 0], [4, 1], [4, 3], [3, 4], [1, 4], [0, 3], [0, 1], [1, 0],
+        ]);
+    });
+
+    it('doubles the points in each pass and keeps the ring closed', () => {
+        const ring = (smoothAreaCorners(square, 2) as GeoJSON.Polygon).coordinates[0];
+        expect(ring).toHaveLength(17);
+        expect(ring[ring.length - 1]).toEqual(ring[0]);
+    });
+
+    it('keeps the line inside the area', () => {
+        const ring = (smoothAreaCorners(square) as GeoJSON.Polygon).coordinates[0];
+        for (const [x, y] of ring) {
+            expect(x).toBeGreaterThanOrEqual(0);
+            expect(x).toBeLessThanOrEqual(4);
+            expect(y).toBeGreaterThanOrEqual(0);
+            expect(y).toBeLessThanOrEqual(4);
+        }
+        expect(isPointInGeometry([0.1, 0.1], square)).toBe(true);
+        expect(isPointInGeometry([0.1, 0.1], smoothAreaCorners(square))).toBe(false);
+    });
+
+    it('smooths each part of a multi-part area', () => {
+        const multi: GeoJSON.MultiPolygon = { type: 'MultiPolygon', coordinates: [square.coordinates, square.coordinates] };
+        const smooth = smoothAreaCorners(multi, 1) as GeoJSON.MultiPolygon;
+        expect(smooth.coordinates.map((rings) => rings[0].length)).toEqual([9, 9]);
+    });
+
+    it('returns a geometry that is not an area as it is', () => {
+        const line: GeoJSON.LineString = { type: 'LineString', coordinates: [[0, 0], [1, 1]] };
+        expect(smoothAreaCorners(line)).toBe(line);
     });
 });

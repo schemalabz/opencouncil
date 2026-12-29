@@ -36,6 +36,7 @@ import { GET } from '@/app/api/og/route';
 import { getCity } from '@/lib/db/cities';
 import { listPeopleOfCity } from '@/lib/db/people';
 import { getPartiesForCity } from '@/lib/db/parties';
+import { getAllCitiesMinimalCached } from '@/lib/cache/queries';
 
 /** Every string in an element tree, through the props of every element. */
 function textsOf(node: unknown): string[] {
@@ -66,5 +67,26 @@ describe('the OG images of a city read the reader default (#829)', () => {
         const response = await GET(new Request('http://localhost/api/og?cityId=chania&pageType=people'));
         expect(response.status).toBe(200);
         expect(listPeopleOfCity).toHaveBeenCalledWith('chania', { activeRolesOnly: true });
+    });
+});
+
+describe('the OG image of the notifications picker counts municipalities only (#994)', () => {
+    beforeEach(() => {
+        drawn.length = 0;
+        jest.clearAllMocks();
+    });
+
+    it('leaves a region and a city without notifications out of the count', async () => {
+        (getAllCitiesMinimalCached as jest.Mock).mockResolvedValue([
+            { id: 'chania', authorityType: 'municipality', supportsNotifications: true },
+            { id: 'athens', authorityType: 'municipality', supportsNotifications: true },
+            { id: 'zografou', authorityType: 'municipality', supportsNotifications: false },
+            { id: 'attica', authorityType: 'region', supportsNotifications: true },
+        ]);
+
+        const response = await GET(new Request('http://localhost/api/og?pageType=notifications'));
+
+        expect(response.status).toBe(200);
+        expect(textsOf(drawn[0])).toContain('about.municipalities=2');
     });
 });

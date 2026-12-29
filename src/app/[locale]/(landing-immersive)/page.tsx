@@ -92,6 +92,7 @@ export default async function HomePage() {
                     name_municipality: c.name_municipality,
                     logoImage: c.logoImage,
                     status: c.status,
+                    authorityType: c.authorityType,
                     _count: c._count,
                 })),
                 // Serialize the meeting rows to the client wire shape. `new Date(...)` because

@@ -3,6 +3,7 @@ import {
     PIN_WINDOW_PADDING,
     SUBJECT_DOT_EXIT_RATIO,
     SUBJECT_DOT_THRESHOLD,
+    layoutView,
     mapBounds,
     nextDotMode,
     padViewport,
@@ -10,6 +11,7 @@ import {
     pointInWindow,
     selectPinGroups,
     setDateWindowParams,
+    viewAuthorityKinds,
 } from './landingCore';
 import type { LandingSubject } from './landingData';
 
@@ -51,6 +53,59 @@ describe('nextDotMode', () => {
             expect(nextDotMode(n, true)).toBe(true);
             expect(nextDotMode(n, false)).toBe(false);
         }
+    });
+});
+
+describe('layoutView', () => {
+    it('shows the Περιφέρειες tab on desktop when a region is public', () => {
+        expect(layoutView('regions', { isMobile: false, hasRegions: true })).toBe('regions');
+    });
+
+    it('shows the Δήμοι tab in place of the Περιφέρειες tab on mobile', () => {
+        expect(layoutView('regions', { isMobile: true, hasRegions: true })).toBe('municipalities');
+    });
+
+    it('shows the Δήμοι tab in place of the Περιφέρειες tab when no region is public', () => {
+        expect(layoutView('regions', { isMobile: false, hasRegions: false })).toBe('municipalities');
+    });
+
+    it('shows the Θέματα tab in place of the home tab on desktop only', () => {
+        expect(layoutView('home', { isMobile: false, hasRegions: true })).toBe('subjects');
+        expect(layoutView('home', { isMobile: true, hasRegions: true })).toBe('home');
+    });
+
+    it('keeps the other views', () => {
+        expect(layoutView('subjects', { isMobile: true, hasRegions: false })).toBe('subjects');
+        expect(layoutView('municipalities', { isMobile: false, hasRegions: true })).toBe('municipalities');
+    });
+});
+
+describe('viewAuthorityKinds', () => {
+    it('gives each authority tab its own kind where the Περιφέρειες tab exists', () => {
+        expect(viewAuthorityKinds('municipalities', { isMobile: false, hasRegions: true })).toBe('municipalities');
+        expect(viewAuthorityKinds('regions', { isMobile: false, hasRegions: true })).toBe('regions');
+    });
+
+    it('keeps the two kinds together in the Δήμοι tab where no Περιφέρειες tab exists', () => {
+        expect(viewAuthorityKinds('municipalities', { isMobile: true, hasRegions: true })).toBe('all');
+        expect(viewAuthorityKinds('regions', { isMobile: true, hasRegions: true })).toBe('all');
+        expect(viewAuthorityKinds('municipalities', { isMobile: false, hasRegions: false })).toBe('all');
+        expect(viewAuthorityKinds('regions', { isMobile: false, hasRegions: false })).toBe('all');
+    });
+
+    it('keeps the two kinds together in the other views', () => {
+        expect(viewAuthorityKinds('subjects', { isMobile: false, hasRegions: true })).toBe('all');
+        expect(viewAuthorityKinds('home', { isMobile: true, hasRegions: true })).toBe('all');
+    });
+});
+
+describe('parseInitialUrlState — the view', () => {
+    it('restores the Περιφέρειες view from a shared link', () => {
+        expect(parseInitialUrlState('?view=regions').view).toBe('regions');
+    });
+
+    it('falls back to the Θέματα view for an unknown view', () => {
+        expect(parseInitialUrlState('?view=other').view).toBe('subjects');
     });
 });
 

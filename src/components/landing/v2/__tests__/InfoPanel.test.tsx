@@ -53,6 +53,7 @@ const city = (id: string, name: string, councilMeetings = 3): LandingListCity =>
     name_municipality: `Δήμος ${name}`,
     logoImage: null,
     status: 'supported',
+    authorityType: 'municipality',
     _count: { persons: 0, parties: 0, councilMeetings },
 });
 

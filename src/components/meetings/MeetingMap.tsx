@@ -54,6 +54,7 @@ export function MeetingMap() {
                 cityName: city.name,
                 cityTimezone: city.timezone,
                 nameMunicipality: city.name_municipality,
+                authorityType: city.authorityType,
                 logoImage: city.logoImage,
                 councilMeetingId: meeting.id,
                 meetingDate: new Date(meeting.dateTime).toISOString(),

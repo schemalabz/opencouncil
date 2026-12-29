@@ -20,6 +20,17 @@ export async function createCity(data?: Partial<Prisma.CityCreateInput>) {
     })
 }
 
+/**
+ * A rectangle as a city boundary: [west, south, east, north]. Store it with
+ * `updateCityGeometryDirect`.
+ */
+export function boxGeometry([west, south, east, north]: [number, number, number, number]): GeoJSON.Polygon {
+    return {
+        type: 'Polygon',
+        coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]],
+    }
+}
+
 export async function createAdministrativeBody(cityId: string, data?: Partial<Prisma.AdministrativeBodyUncheckedCreateInput>) {
     return prisma.administrativeBody.create({
         data: {

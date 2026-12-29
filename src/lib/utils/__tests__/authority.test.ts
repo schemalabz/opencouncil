@@ -1,7 +1,7 @@
 import { AdministrativeBodyType, AuthorityType } from '@prisma/client';
 import {
     authorityAllowsBodyType, authorityHasDocument, authorityKey, authorityMeetingKindNeedsReview,
-    authorityRequiresMeetingBody, isRegion,
+    authorityRequiresMeetingBody, isRegion, partitionByAuthority,
     proposedOfficialName, proposedOfficialNameEn, REGION_BODY_TYPES,
 } from '../authority';
 
@@ -81,5 +81,19 @@ describe('the official name that the city form proposes (#993)', () => {
         // The form gives the short name, which is in the nominative. A person corrects the case.
         expect(proposedOfficialName('region', 'Θεσσαλία')).toBe('Περιφέρεια Θεσσαλία');
         expect(proposedOfficialNameEn('region', 'Thessaly')).toBe('Region of Thessaly');
+    });
+});
+
+describe('a list that shows the two kinds of authority (#994)', () => {
+    it('puts the municipalities first and keeps the order inside each kind', () => {
+        const list = [
+            { id: 'thessalia', authorityType: AuthorityType.region },
+            { id: 'chania', authorityType: AuthorityType.municipality },
+            { id: 'attica', authorityType: AuthorityType.region },
+            { id: 'athens', authorityType: AuthorityType.municipality },
+        ];
+        const { municipalities, regions } = partitionByAuthority(list);
+        expect(municipalities.map((a) => a.id)).toEqual(['chania', 'athens']);
+        expect(regions.map((a) => a.id)).toEqual(['thessalia', 'attica']);
     });
 });

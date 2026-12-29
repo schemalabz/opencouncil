@@ -132,6 +132,36 @@ describe('createSubjectPin', () => {
 
 // Every layer that shares the map with the pins writes its own band (see MARKER_Z), so DOM order
 // never decides which marker paints on top.
+describe('the markers of a region', () => {
+    const regionSubject = (id: string) => ({ ...subject(id, 'leaf'), authorityType: 'region' as const });
+
+    it('draws the subject of a region as a rounded square, and the subject of a δήμος as a circle', () => {
+        const ofMunicipality = createSubjectPin(map, [subject('m', 'leaf')], opts(false));
+        const ofRegion = createSubjectPin(map, [regionSubject('r')], opts(false));
+        expect(ofMunicipality.el.className).toContain('rounded-full');
+        expect(ofRegion.el.className).toContain('rounded-md');
+        expect(ofRegion.el.className).not.toContain('rounded-full');
+    });
+
+    it('keeps the square shape when the pin of a region is a dot', () => {
+        const pin = createSubjectPin(map, [regionSubject('r')], opts(true));
+        expect(pin.el.className).toContain('rounded-[3px]');
+        expect(pin.el.className).not.toContain('rounded-full');
+    });
+
+    it('colours the city-hall marker of a region, and leaves the marker of a δήμος as it was', async () => {
+        const city = { cityId: 'c', cityName: 'Πόλη', nameMunicipality: 'Δήμος', lng: 23.7, lat: 37.9, subjects: [subject('g', null)] };
+        const made: Record<string, ReturnType<typeof createGeneralCityMarker>> = {};
+        await act(async () => {
+            made.municipality = createGeneralCityMarker(map, { ...city, authorityType: 'municipality' }, jest.fn(), (key: string) => key);
+            made.region = createGeneralCityMarker(map, { ...city, authorityType: 'region' }, jest.fn(), (key: string) => key);
+        });
+        const button = (key: string) => made[key].marker.getElement().querySelector('button')!;
+        expect(button('municipality').style.borderColor).toBe('');
+        expect(button('region').style.borderColor).not.toBe('');
+    });
+});
+
 describe('marker z-index bands', () => {
     it('stacks a pin by its state: plain, hot, selected', () => {
         expect(createSubjectPin(map, [subject('p', 'leaf')], opts(false)).rootEl.style.zIndex).toBe(String(MARKER_Z.pin));
@@ -140,7 +170,7 @@ describe('marker z-index bands', () => {
     });
 
     it('puts the city-hall marker in its own band', async () => {
-        const city = { cityId: 'c', cityName: 'Πόλη', nameMunicipality: 'Δήμος', lng: 23.7, lat: 37.9, subjects: [subject('g', null)] };
+        const city = { cityId: 'c', cityName: 'Πόλη', authorityType: 'municipality' as const, nameMunicipality: 'Δήμος', lng: 23.7, lat: 37.9, subjects: [subject('g', null)] };
         let made: ReturnType<typeof createGeneralCityMarker> | undefined;
         await act(async () => { made = createGeneralCityMarker(map, city, jest.fn(), (key: string) => key); });
         expect(made!.marker.getElement().style.zIndex).toBe(String(MARKER_Z.cityHall));

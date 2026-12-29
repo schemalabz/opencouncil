@@ -21,6 +21,19 @@ export function isRegion(city: { authorityType: AuthorityType } | null | undefin
 }
 
 /**
+ * The authorities of each kind, each list in the order of the input. A list
+ * that shows the two kinds shows the municipalities first, then the regions.
+ */
+export function partitionByAuthority<T extends { authorityType: AuthorityType }>(
+    authorities: readonly T[],
+): { municipalities: T[]; regions: T[] } {
+    return {
+        municipalities: authorities.filter((authority) => !isRegion(authority)),
+        regions: authorities.filter(isRegion),
+    };
+}
+
+/**
  * The variant of a message that names the authority. Greek and Serbian inflect
  * the noun with its article ("για τον δήμο", "για την περιφέρεια"), so each
  * message carries one form for each kind and the city picks one.

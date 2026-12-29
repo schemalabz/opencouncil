@@ -29,6 +29,7 @@ import {
 import type { Topic } from '@prisma/client';
 import { Link } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
+import { authorityKey } from '@/lib/utils/authority';
 import { publicEnv } from '@/lib/publicEnv';
 import { captureLandingAction } from '@/lib/landing/analytics';
 import {
@@ -406,7 +407,7 @@ export function MunicipalityBar({
                     compact ? 'h-9 w-9 rounded-full' : 'h-10 rounded-xl px-4 text-sm',
                 )}
             >
-                {!compact && t('municipality.openPage')}
+                {!compact && t(authorityKey('municipality.openPage', municipality))}
                 <ArrowRight className="h-4 w-4 shrink-0" />
             </span>
         </Link>

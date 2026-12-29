@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { MapFeature } from '@/components/map/map';
-import { cityBoundaryFeature } from '@/components/map/cityBoundary';
+import { cityBoundaryFeature, regionBoundaryFeature } from '@/components/map/cityBoundary';
+import { isRegion } from '@/lib/utils/authority';
 import type { LatLng } from '@/lib/google-maps';
 import { PETITION_BLUE } from '@/lib/landing/petitions';
 import type { ClickedMunicipality, LandingMapCity, LandingPetitionedCity } from '@/lib/landing/landingData';
@@ -16,8 +17,13 @@ type Args = {
     cityGeometries: Record<string, GeoJSON.Geometry>;
     /** an out-of-network municipality the user clicked on the map */
     clickedMunicipality: ClickedMunicipality | null;
-    /** cooperating municipalities (for the orange OC outlines) */
-    mapCities: LandingMapCity[];
+    /**
+     * The authorities whose outline the map draws: municipalities (orange OC outlines) and
+     * regions (dotted ones). The Δήμοι and Περιφέρειες views pass one kind only.
+     */
+    outlineCities: LandingMapCity[];
+    /** the Περιφέρειες view is active → the region outlines are the subject of the map */
+    strongRegionOutlines: boolean;
     /** out-of-network δήμοι with enough petitions — shaded on the Δήμοι view */
     petitionedCities: LandingPetitionedCity[];
     /** the Δήμοι view is active → paint the petitioned boundaries */
@@ -25,7 +31,8 @@ type Args = {
 };
 
 /**
- * The `<Map>` feature layer: orange outlines for OC municipalities, a blue-gray overlay for
+ * The `<Map>` feature layer: orange outlines for OC municipalities, dotted outlines for OC regions
+ * (the base map draws those under every other feature), a blue-gray overlay for
  * the filtered δήμος, a gray shade for a clicked out-of-network one, the petition-blue shades
  * on the Δήμοι view, and the geolocation / searched-address dots. Subject pins are imperative
  * HTML markers, not part of this layer.
@@ -36,17 +43,23 @@ export function useMapFeatures({
     filterCityId,
     cityGeometries,
     clickedMunicipality,
-    mapCities,
+    outlineCities,
+    strongRegionOutlines,
     petitionedCities,
     showPetitioned,
 }: Args): MapFeature[] {
     return useMemo(() => {
         const list: MapFeature[] = [];
-        // Outlines for every OC municipality — non-interactive, hidden once one is filtered.
+        // Outlines for every OC municipality and region — non-interactive, hidden once one is filtered.
         if (!filterCityId) {
-            for (const c of mapCities) {
+            for (const c of outlineCities) {
                 if (!c.geometry) continue;
-                list.push(cityBoundaryFeature(`__oc-border__${c.id}`, c.geometry));
+                const id = `__oc-border__${c.id}`;
+                list.push(
+                    isRegion(c)
+                        ? regionBoundaryFeature(id, c.geometry, { strong: strongRegionOutlines })
+                        : cityBoundaryFeature(id, c.geometry),
+                );
             }
         }
         const cityGeom = filterCityId ? cityGeometries[filterCityId] : null;
@@ -133,5 +146,5 @@ export function useMapFeatures({
             });
         }
         return list;
-    }, [geo, addressPoint, filterCityId, cityGeometries, clickedMunicipality, mapCities, petitionedCities, showPetitioned]);
+    }, [geo, addressPoint, filterCityId, cityGeometries, clickedMunicipality, outlineCities, strongRegionOutlines, petitionedCities, showPetitioned]);
 }

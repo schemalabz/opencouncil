@@ -6,11 +6,12 @@ import { useLocale, useTranslations } from 'next-intl';
 import { ListHeader, RankedListHint, ZoomGroup } from './conceptShared';
 import { type LayoutProps, type LandingView } from '@/lib/landing/landingCore';
 import { matchesMunicipalityName } from '@/lib/landing/landingData';
+import { partitionByAuthority } from '@/lib/utils/authority';
 import { CategoryFilterBar, DateRangePill, FewResultsHint, MapStyleToggle, MunicipalityBar } from './controls';
 import { landingSearchHref, SearchChip, SearchErrorPill, SearchResultsFooter } from './searchSummary';
 import { DesktopSearch } from './SearchPanel';
 import { CoLocatedBox, GeneralSubjectsBox } from './mapMarkers';
-import { MunicipalitiesList, MunicipalitySearch } from './MunicipalitiesList';
+import { MunicipalitiesList, MunicipalitySearch, RegionsList } from './MunicipalitiesList';
 import { LandingAside } from './LandingAside';
 import { SubjectList } from './SubjectList';
 import { InfoPanel } from './InfoPanel';
@@ -79,12 +80,17 @@ export function DesktopLayout({
     // below-threshold count cannot match a name, so it is hidden while a search is active.
     const [municipalityQuery, setMunicipalityQuery] = useState('');
     const municipalityFilter = municipalityQuery.trim();
-    const shownCities = municipalityFilter
-        ? cities.filter((c) => matchesMunicipalityName(municipalityFilter, c.name, c.name_municipality, c.name_en))
-        : cities;
+    // The regions have a tab of their own (Περιφέρειες), so the Δήμοι tab lists the δήμοι only.
+    const { municipalities, regions } = partitionByAuthority(cities);
+    const shownMunicipalities = municipalityFilter
+        ? municipalities.filter((c) => matchesMunicipalityName(municipalityFilter, c.name, c.name_municipality, c.name_en))
+        : municipalities;
     const shownPetitioned = municipalityFilter
         ? petitionedCities.filter((c) => matchesMunicipalityName(municipalityFilter, c.name, c.nameMunicipality))
         : petitionedCities;
+    const selectedCityId = filters.cityIds[0] ?? null;
+    // like picking the δήμος or the region in the filters — filter to it, stay on the tab
+    const showOnMap = (id: string) => setFilters({ ...filters, cityIds: selectedCityId === id ? [] : [id] });
 
     // A rail nav click selects the view and (re)opens the panel; re-clicking the active tab
     // collapses it (but not when coming from the info drawer — then it just opens the tab).
@@ -93,7 +99,7 @@ export function DesktopLayout({
             setPanelOpen(false);
             return;
         }
-        if (v === 'municipalities') clearSelection();
+        if (v === 'municipalities' || v === 'regions') clearSelection();
         setView(v); // also closes the info drawer (see trackedSetView)
         setPanelOpen(true);
     };
@@ -128,14 +134,14 @@ export function DesktopLayout({
             <aside
                 className="absolute bottom-4 left-4 top-4 z-7 flex overflow-hidden rounded-2xl border border-black/40 bg-muted shadow-2xl ring-1 ring-black/5"
             >
-                <LandingAside view={view} onSelect={selectView} infoOpen={infoOpen} onToggleInfo={onToggleInfo} infoHint={infoHint} realm={realm} />
+                <LandingAside view={view} onSelect={selectView} showRegions={regions.length > 0} infoOpen={infoOpen} onToggleInfo={onToggleInfo} infoHint={infoHint} realm={realm} />
 
                 {/* collapsible list column — the info drawer reuses it (over the current map) */}
                 {(panelOpen || infoOpen) && (
                     <div className="flex w-[400px] flex-col">
                         <ListHeader
-                            title={infoOpen ? t('info.title') : view === 'home' ? 'OpenCouncil' : view === 'subjects' ? t('nav.subjects') : t('nav.municipalities')}
-                            count={infoOpen ? undefined : view === 'subjects' ? count : view === 'municipalities' ? shownCities.length : undefined}
+                            title={infoOpen ? t('info.title') : view === 'home' ? 'OpenCouncil' : view === 'subjects' ? t('nav.subjects') : view === 'regions' ? t('nav.regions') : t('nav.municipalities')}
+                            count={infoOpen ? undefined : view === 'subjects' ? count : view === 'municipalities' ? shownMunicipalities.length : view === 'regions' ? regions.length : undefined}
                             className="bg-card"
                             trailing={
                                 <button
@@ -178,18 +184,25 @@ export function DesktopLayout({
                     ) : view === 'municipalities' ? (
                         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-muted/50 mb-3 px-4 py-4">
                             <MunicipalitiesList
-                                cities={shownCities}
+                                cities={shownMunicipalities}
                                 subjectCountByCity={subjectCountByCity}
                                 upcoming={upcoming}
-                                selectedCityId={filters.cityIds[0] ?? null}
-                                // like picking the δήμος in the filters — filter to it, stay on Δήμοι
-                                onShowOnMap={(id) =>
-                                    setFilters({ ...filters, cityIds: filters.cityIds[0] === id ? [] : [id] })
-                                }
+                                selectedCityId={selectedCityId}
+                                onShowOnMap={showOnMap}
                                 petitionedCities={shownPetitioned}
                                 petitionedBelowThreshold={municipalityFilter ? 0 : petitionedBelowThreshold}
                                 onOpenPetitioned={onOpenPetitioned}
-                                noMatch={!!municipalityFilter && shownCities.length === 0 && shownPetitioned.length === 0}
+                                noMatch={!!municipalityFilter && shownMunicipalities.length === 0 && shownPetitioned.length === 0}
+                            />
+                        </div>
+                    ) : view === 'regions' ? (
+                        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-muted/50 mb-3 px-4 py-4">
+                            <RegionsList
+                                cities={regions}
+                                subjectCountByCity={subjectCountByCity}
+                                upcoming={upcoming}
+                                selectedCityId={selectedCityId}
+                                onShowOnMap={showOnMap}
                             />
                         </div>
                     ) : (

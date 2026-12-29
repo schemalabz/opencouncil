@@ -326,6 +326,44 @@ export function distanceToGeometry(point: [number, number], geometry: GeoJSON.Ge
     }
 }
 
+/** One pass of Chaikin corner cutting on a closed ring: each corner becomes two shallower ones. */
+function cutRingCorners(ring: GeoJSON.Position[]): GeoJSON.Position[] {
+    const points = ring.slice(0, -1);
+    if (points.length < 3) return ring;
+    const cut: GeoJSON.Position[] = [];
+    points.forEach(([x, y], i) => {
+        const [nx, ny] = points[(i + 1) % points.length];
+        cut.push([0.75 * x + 0.25 * nx, 0.75 * y + 0.25 * ny], [0.25 * x + 0.75 * nx, 0.25 * y + 0.75 * ny]);
+    });
+    cut.push(cut[0]);
+    return cut;
+}
+
+function smoothRings(rings: GeoJSON.Position[][], passes: number): GeoJSON.Position[][] {
+    return rings.map((ring) => {
+        let smooth = ring;
+        for (let pass = 0; pass < passes; pass++) smooth = cutRingCorners(smooth);
+        // 6 decimals are 0.1 m. The full float is twice the text when the map source is serialized.
+        return smooth === ring ? ring : smooth.map(([x, y]) => [Math.round(x * 1e6) / 1e6, Math.round(y * 1e6) / 1e6]);
+    });
+}
+
+/**
+ * An area with round corners, for drawing only. Each pass doubles the number of points and moves
+ * the line inside each corner, so the result is not the real boundary: do not use it for a
+ * containment or distance check. A geometry that is not an area comes back as it is.
+ */
+export function smoothAreaCorners(geometry: GeoJSON.Geometry, passes = 2): GeoJSON.Geometry {
+    switch (geometry.type) {
+        case 'Polygon':
+            return { ...geometry, coordinates: smoothRings(geometry.coordinates, passes) };
+        case 'MultiPolygon':
+            return { ...geometry, coordinates: geometry.coordinates.map((rings) => smoothRings(rings, passes)) };
+        default:
+            return geometry;
+    }
+}
+
 /**
  * Whether a [lng, lat] centre falls inside any of the given δήμος boundaries — i.e. sits in a
  * municipality OpenCouncil covers. Takes the geometries structurally (anything with a `geometry`)

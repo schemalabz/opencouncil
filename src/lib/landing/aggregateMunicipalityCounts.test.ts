@@ -8,11 +8,19 @@ const subject = (
     lng: number,
     lat: number,
     cityLogo: string | null = null,
-): LandingSubject => ({ cityId, cityName: cityId, nameMunicipality, cityLogo, lng, lat } as unknown as LandingSubject);
+): LandingSubject => ({ cityId, cityName: cityId, authorityType: 'municipality', nameMunicipality, cityLogo, lng, lat } as unknown as LandingSubject);
 
-const general = (cityId: string, nameMunicipality: string, lng: number, lat: number, n: number): LandingGeneralCity => ({
+const general = (
+    cityId: string,
+    nameMunicipality: string,
+    lng: number,
+    lat: number,
+    n: number,
+    authorityType: LandingGeneralCity['authorityType'] = 'municipality',
+): LandingGeneralCity => ({
     cityId,
     cityName: cityId,
+    authorityType,
     nameMunicipality,
     lng,
     lat,
@@ -85,6 +93,18 @@ describe('aggregateMunicipalityCounts', () => {
             [],
         );
         expect(result[0]).toMatchObject({ lng: 15, lat: 30, geometry: null });
+    });
+
+    it('keeps a region apart from the δήμος it covers, and says which one is the region', () => {
+        const result = aggregateMunicipalityCounts(
+            [subject('chania', 'Δήμος Χανίων', 24, 35.5)],
+            [general('kriti', 'Περιφέρεια Κρήτης', 24.8, 35.2, 2, 'region')],
+            [mapCity('chania', 24.02, 35.51)],
+        );
+        expect(result.map((r) => [r.cityId, r.authorityType, r.count]).sort()).toEqual([
+            ['chania', 'municipality', 1],
+            ['kriti', 'region', 2],
+        ]);
     });
 
     it('is empty when there are no subjects', () => {
