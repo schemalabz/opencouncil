@@ -9,7 +9,7 @@
  */
 import { Packer } from "docx";
 import type { Document } from "docx";
-import type { Offer } from "@prisma/client";
+import type { OfferInZone } from "@/lib/offers/state";
 import { downloadBlob } from "@/lib/utils/download";
 import {
     body,
@@ -23,7 +23,7 @@ import {
 import { buildTechnicalSectionChildren } from "./TechnicalDescriptionDocx";
 
 export async function buildTechnicalOfferDoc(
-    offer: Offer,
+    offer: OfferInZone,
     params: ProcurementDocParams
 ): Promise<Document> {
     const logo = await getLogoData();
@@ -45,7 +45,7 @@ export async function buildTechnicalOfferDoc(
 
 /** Generate the document and trigger a browser download. */
 export async function downloadTechnicalOffer(
-    offer: Offer,
+    offer: OfferInZone,
     params: ProcurementDocParams
 ): Promise<void> {
     const doc = await buildTechnicalOfferDoc(offer, params);

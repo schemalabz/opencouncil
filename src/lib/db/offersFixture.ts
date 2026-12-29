@@ -23,7 +23,7 @@ function monthStart(now: Date, months: number, timeZone: string): string {
     return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 10);
 }
 
-/** A stored date of an offer is the midnight of its city, as the MCP offer tools save it. */
+/** A stored date of an offer is the midnight of its city, as every writer of an offer saves it. */
 const midnight = (day: string, timeZone: string) => dayBounds(day, timeZone).start;
 
 /**

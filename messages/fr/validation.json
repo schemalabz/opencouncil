@@ -40,6 +40,7 @@
     "discountPercentageRange": "Le pourcentage de remise doit être compris entre 0 et 100.",
     "startDateRequired": "La date de début est obligatoire.",
     "endDateRequired": "La date de fin est obligatoire.",
+    "invalidDate": "La date n'est pas valide.",
     "respondToNameMin2": "Le nom du contact doit contenir au moins 2 caractères.",
     "invalidPhoneNumber": "Veuillez saisir un numéro de téléphone valide.",
     "cityRequired": "Sélectionnez une commune",

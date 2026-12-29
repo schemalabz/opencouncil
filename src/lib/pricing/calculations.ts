@@ -17,10 +17,13 @@ import {
     CURRENT_OFFER_VERSION
 } from './config';
 import { monthsBetween } from '../utils';
+import { dayBounds, shiftDay } from '@/lib/dates/dayBounds';
+import { localCalendarDate } from '@/lib/formatters/time';
 
 /**
  * The Offer fields pricing actually reads — callers with form values (not a
- * persisted Offer) can satisfy this without casting.
+ * persisted Offer) can satisfy this without casting. `timeZone` is the zone of
+ * the city (`offerTimeZone`): it decides the days of the payment plan.
  */
 export type OfferPricingInput = Pick<
     Offer,
@@ -36,7 +39,7 @@ export type OfferPricingInput = Pick<
     | 'meetingsToIngest'
     | 'equipmentRentalPrice'
     | 'physicalPresenceHours'
->;
+> & { timeZone: string };
 
 export interface OfferTotals {
     months: number;
@@ -97,7 +100,7 @@ export function calculateOfferTotals(offer: OfferPricingInput): OfferTotals {
     const total = subtotal - discount;
 
     // Calculate payment plan
-    const paymentPlan = calculatePaymentPlan(offer.startDate, offer.endDate, total, paymentCount(months, offerVersion));
+    const paymentPlan = calculatePaymentPlan(offer, total, paymentCount(months, offerVersion));
 
     return {
         months,
@@ -141,23 +144,27 @@ export function paymentCount(months: number, version: number): number {
  * equal periods. Each payment is due on the last Friday that is at least
  * `paymentBufferDays` before the end of its period. The amounts are equal to
  * the cent, and the last payment takes the remainder, so that they add up to
- * the total.
+ * the total. A due date is a calendar day in `timeZone`, given as its midnight.
  */
-function calculatePaymentPlan(startDate: Date, endDate: Date, totalAmount: number, payments: number): { dueDate: Date; amount: number }[] {
+function calculatePaymentPlan(
+    { startDate, endDate, timeZone }: Pick<OfferPricingInput, 'startDate' | 'endDate' | 'timeZone'>,
+    totalAmount: number,
+    payments: number,
+): { dueDate: Date; amount: number }[] {
     const start = new Date(startDate).getTime();
     const end = new Date(endDate).getTime();
     const amount = Math.round((totalAmount / payments) * 100) / 100;
 
     return Array.from({ length: payments }, (_, i) => {
         const isLast = i === payments - 1;
-        const dueDate = new Date(isLast ? end : start + ((end - start) * (i + 1)) / payments);
-        dueDate.setDate(dueDate.getDate() - PRICING_CONSTANTS.paymentBufferDays);
-        while (dueDate.getDay() !== 5) { // 5 = Friday
-            dueDate.setDate(dueDate.getDate() - 1);
+        const periodEnd = new Date(isLast ? end : start + ((end - start) * (i + 1)) / payments);
+        let dueDay = shiftDay(localCalendarDate(periodEnd, timeZone), -PRICING_CONSTANTS.paymentBufferDays);
+        while (new Date(dueDay).getUTCDay() !== 5) { // 5 = Friday; a date without a time is read in UTC
+            dueDay = shiftDay(dueDay, -1);
         }
 
         return {
-            dueDate,
+            dueDate: dayBounds(dueDay, timeZone).start,
             amount: isLast ? Math.round((totalAmount - amount * (payments - 1)) * 100) / 100 : amount,
         };
     });

@@ -1,5 +1,7 @@
 import { changedOfferTerms, OfferTermsError, resolveOfferTerms, type OfferTermsData } from '@/lib/offers/offerWrite';
 import { CURRENT_OFFER_VERSION } from '@/lib/pricing/config';
+import { dayBounds } from '@/lib/dates/dayBounds';
+import { makeOffer } from '../../../../tests/helpers/builders';
 
 const ATHENS = 'Europe/Athens';
 
@@ -86,6 +88,68 @@ describe('resolveOfferTerms, for a stored offer', () => {
     it('reports no change when the call repeats the stored terms', () => {
         const next = resolveOfferTerms(stored, { startDate: '2026-01-01', endDate: '2026-12-31', platformPrice: 300 }, ATHENS);
         expect(changedOfferTerms(stored, next)).toEqual({});
+    });
+
+    // Rows that an older form saved: UTC midnights, and the time of the day at which someone saved the offer.
+    const oldRow = (time: string): OfferTermsData => ({
+        ...stored,
+        startDate: new Date(`2026-01-01T${time}Z`),
+        endDate: new Date(`2026-12-31T${time}Z`),
+        extendedUntil: new Date(`2027-03-31T${time}Z`),
+    });
+
+    it.each(['00:00:00', '09:41:12'])('keeps the stored dates of a row at %sZ when the call repeats their days', (time) => {
+        const old = oldRow(time);
+        const next = resolveOfferTerms(old, {
+            startDate: '2026-01-01', endDate: '2026-12-31', extendedUntil: '2027-03-31', adam: '26SYMV000000001',
+        }, ATHENS);
+        expect(changedOfferTerms(old, next)).toEqual({ adam: '26SYMV000000001' });
+    });
+
+    it('stores the midnight of a different day, and keeps the other dates of the row', () => {
+        const old = oldRow('09:41:12');
+        const next = resolveOfferTerms(old, { startDate: '2026-01-02', endDate: '2026-12-31', extendedUntil: '2027-03-31' }, ATHENS);
+        expect(changedOfferTerms(old, next)).toEqual({ startDate: new Date('2026-01-01T22:00:00Z') });
+    });
+
+    it('compares the days of a stored date and of a new date, and not their times', () => {
+        const old = oldRow('09:41:12');
+        const oneDay = resolveOfferTerms(old, { startDate: '2026-01-01', endDate: '2026-01-01' }, ATHENS);
+        expect(changedOfferTerms(old, oneDay)).toEqual({ endDate: new Date('2025-12-31T22:00:00Z') });
+        expect(() => resolveOfferTerms(old, { endDate: '2027-03-31', extendedUntil: '2027-03-31' }, ATHENS))
+            .toThrow('extendedUntil must be after endDate');
+    });
+
+    // Midnight in Tokyo is the day before in Athens.
+    describe('with a city in Tokyo', () => {
+        const TOKYO = 'Asia/Tokyo';
+        const inTokyo = makeOffer({ extendedUntilDay: '2027-03-31', timeZone: TOKYO });
+
+        it('keeps the stored dates of a row at 05:00 in Tokyo when the call repeats their days', () => {
+            const old = {
+                ...inTokyo,
+                startDate: new Date('2025-12-31T20:00:00Z'), endDate: new Date('2026-12-30T20:00:00Z'), extendedUntil: new Date('2027-03-30T20:00:00Z'),
+            };
+            const next = resolveOfferTerms(old, { startDate: '2026-01-01', endDate: '2026-12-31', extendedUntil: '2027-03-31' }, TOKYO);
+            expect(changedOfferTerms(old, next)).toEqual({});
+        });
+
+        it('refuses an extension that ends on the last day of the contract', () => {
+            expect(() => resolveOfferTerms(inTokyo, { extendedUntil: '2026-12-31' }, TOKYO)).toThrow('extendedUntil must be after endDate');
+        });
+
+        it('accepts an extension of one day after a stored end that is not a midnight', () => {
+            // 09:00 on 31 December in Tokyo. The next midnight of Tokyo is on 31 December in Athens.
+            const old = { ...inTokyo, endDate: new Date('2026-12-31T00:00:00Z'), extendedUntil: null };
+            expect(changedOfferTerms(old, resolveOfferTerms(old, { extendedUntil: '2027-01-01' }, TOKYO)))
+                .toEqual({ extendedUntil: dayBounds('2027-01-01', TOKYO).start });
+        });
+
+        it.each([ATHENS, 'America/Toronto'])('keeps the days when the offer moves to a city in %s', (newZone) => {
+            const midnight = (day: string) => dayBounds(day, newZone).start;
+            expect(changedOfferTerms(inTokyo, resolveOfferTerms(inTokyo, {}, newZone, TOKYO)))
+                .toEqual({ startDate: midnight('2026-01-01'), endDate: midnight('2026-12-31'), extendedUntil: midnight('2027-03-31') });
+        });
     });
 
     it('records an extension, and refuses one that ends on the last day of the contract', () => {

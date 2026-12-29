@@ -19,7 +19,7 @@ import {
 
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { calculateOfferTotals } from "@/lib/pricing";
-import { getOfferState, type OfferState } from "@/lib/offers/state";
+import { getOfferState, type OfferInZone, type OfferState } from "@/lib/offers/state";
 import {
     offerGrammar,
     offerHasEquipment,
@@ -33,12 +33,12 @@ import { Button } from "@/components/ui/button";
 import { DownloadPdfButton } from "./download-pdf-button";
 import { DocumentsDropdown } from "./documents-dropdown";
 
-function OfferStatePill({ offer }: { offer: Offer }) {
+function OfferStatePill({ offer }: { offer: OfferInZone }) {
     const state = getOfferState(offer);
     const config: Record<OfferState, { label: string; cls: string }> = {
         active: { label: "Σε ισχύ", cls: "bg-emerald-100 text-emerald-800" },
         upcoming: {
-            label: `Ξεκινά ${formatDate(offer.startDate)}`,
+            label: `Ξεκινά ${formatDate(offer.startDate, offer.timeZone)}`,
             cls: "bg-sky-100 text-sky-800",
         },
         expired: { label: "Έχει λήξει", cls: "bg-gray-200 text-gray-700" },
@@ -52,7 +52,7 @@ function OfferStatePill({ offer }: { offer: Offer }) {
     );
 }
 
-export default function OfferLetter({ offer }: { offer: Offer }) {
+export default function OfferLetter({ offer }: { offer: OfferInZone }) {
     const G = offerGrammar(offer);
 
     const hasEquipment = offerHasEquipment(offer);
@@ -266,7 +266,7 @@ export default function OfferLetter({ offer }: { offer: Offer }) {
 
 // ─── Sub-components ─────────────────────────────────────────────────────────
 
-function ActionBar({ offer }: { offer: Offer }) {
+function ActionBar({ offer }: { offer: OfferInZone }) {
     return (
         <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-sm border-b border-neutral-200">
             <div className="max-w-4xl mx-auto px-4 sm:px-8 py-3 flex items-center justify-between gap-2">
@@ -284,7 +284,7 @@ function ActionBar({ offer }: { offer: Offer }) {
     );
 }
 
-function HeroSummary({ offer }: { offer: Offer }) {
+function HeroSummary({ offer }: { offer: OfferInZone }) {
     const totals = calculateOfferTotals(offer);
     return (
         <div className="rounded-xl border border-neutral-200 bg-white">
@@ -306,7 +306,7 @@ function HeroSummary({ offer }: { offer: Offer }) {
                         {totals.months} μήνες
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                        {formatDate(offer.startDate)} — {formatDate(offer.endDate)}
+                        {formatDate(offer.startDate, offer.timeZone)} — {formatDate(offer.endDate, offer.timeZone)}
                     </p>
                 </div>
             </div>
@@ -341,7 +341,7 @@ function Section({
     );
 }
 
-function CostTable({ offer }: { offer: Offer }) {
+function CostTable({ offer }: { offer: OfferInZone }) {
     // All line items, labels and amounts come from the shared breakdown —
     // the PDF renders the exact same data.
     const b = getOfferCostBreakdown(offer);
@@ -468,7 +468,7 @@ function SummaryRow({
     );
 }
 
-function PaymentPlan({ offer }: { offer: Offer }) {
+function PaymentPlan({ offer }: { offer: OfferInZone }) {
     const t = calculateOfferTotals(offer);
     return (
         <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
@@ -484,7 +484,7 @@ function PaymentPlan({ offer }: { offer: Offer }) {
                         <tr key={i} className="border-t border-neutral-100">
                             <td className="px-5 py-3 inline-flex items-center gap-2">
                                 <Receipt className="w-4 h-4 text-neutral-400" />
-                                {formatDate(p.dueDate)}
+                                {formatDate(p.dueDate, offer.timeZone)}
                             </td>
                             <td className="px-5 py-3 text-right font-medium">
                                 {formatCurrency(p.amount)}

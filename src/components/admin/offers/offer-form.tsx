@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { SheetClose } from "@/components/ui/sheet"
-import { Offer } from '@prisma/client'
 import { Loader2, Check } from "lucide-react"
 import { useTranslations } from 'next-intl'
 import { useToast } from "@/hooks/use-toast"
@@ -37,17 +36,20 @@ import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
 import { offerFormSchema } from '@/lib/zod-schemas/offer'
 import { offerHasEquipment } from '@/lib/offers/display'
-import { effectiveEndDate } from '@/lib/offers/state'
+import { effectiveEndDate, type OfferInZone } from '@/lib/offers/state'
+import { offerTimeZone } from '@/lib/offers/contractView'
+import { pickedOfferDate } from '@/lib/offers/offerWrite'
+import { shiftDay } from '@/lib/dates/dayBounds'
+import { localCalendarDate } from '@/lib/formatters/time'
 import { dayInputValue } from '@/lib/utils/rosterDates'
-import { parseISO } from 'date-fns'
+import { differenceInCalendarDays, parseISO } from 'date-fns'
 import { useSession } from 'next-auth/react'
 
 interface OfferFormProps {
-    offer?: Offer
+    offer?: OfferInZone
     onSuccess?: () => void
-    cityId?: string
     /** Pre-fill values from a previous offer (used for renewals). */
-    renewFrom?: Offer
+    renewFrom?: OfferInZone
 }
 
 /**
@@ -58,8 +60,7 @@ function defaultStartDate(now: Date = new Date()): Date {
     const today = new Date(now)
     today.setHours(0, 0, 0, 0)
     const firstOfNextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1)
-    const daysAway = (firstOfNextMonth.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
-    if (daysAway < 5) {
+    if (differenceInCalendarDays(firstOfNextMonth, today) < 5) {
         return new Date(today.getFullYear(), today.getMonth() + 2, 1)
     }
     return firstOfNextMonth
@@ -121,11 +122,11 @@ function sessionContactValues(session: ReturnType<typeof useSession>['data']) {
     }
 }
 
-export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: OfferFormProps) {
+export default function OfferForm({ offer, onSuccess, renewFrom }: OfferFormProps) {
     const router = useRouter()
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isSuccess, setIsSuccess] = useState(false)
-    const [cities, setCities] = useState<{ id: string, name: string, population: number | null }[]>([])
+    const [cities, setCities] = useState<{ id: string, name: string, population: number | null, timezone: string }[]>([])
     const t = useTranslations('OfferForm')
     const validationMessage = useValidationMessage()
     const { toast } = useToast()
@@ -137,7 +138,7 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
         const loadCities = async () => {
             try {
                 const citiesData = await getCities({ includeNonPublic: true })
-                setCities(citiesData.map(city => ({ id: city.id, name: city.name, population: city.population })))
+                setCities(citiesData.map(city => ({ id: city.id, name: city.name, population: city.population, timezone: city.timezone })))
             } catch (error) {
                 console.error('Failed to load cities:', error)
             }
@@ -146,7 +147,12 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
     }, [])
 
     // Source for pre-filling: existing offer (edit) or renewFrom (renewal create) or empty (fresh create)
-    const source: Partial<Offer> | undefined = offer || renewFrom
+    const source = offer || renewFrom
+
+    // The list of cities loads after the first render, so the city of the source brings its own zone.
+    const zoneOf = (cityId: string | undefined) => source && cityId === source.cityId
+        ? source.timeZone
+        : offerTimeZone(cities.find(city => city.id === cityId))
 
     // An existing offer keeps the pricing version it was priced with — editing
     // it (e.g. to record the ΑΔΑΜ) must not re-price it. Only a new offer,
@@ -156,19 +162,17 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
     // Renewal default dates: start = max(today, prev. effective end + 1 day),
     // end = day before the first anniversary — a 12-month inclusive term,
     // consistent with fresh-offer defaults (e.g. 2027-02-28 → 2028-02-27).
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    const today = localCalendarDate(new Date(), zoneOf(source?.cityId ?? undefined))
     const renewStart = renewFrom
         ? (() => {
-              const dayAfter = new Date(effectiveEndDate(renewFrom))
-              dayAfter.setDate(dayAfter.getDate() + 1)
+              const dayAfter = shiftDay(localCalendarDate(effectiveEndDate(renewFrom), renewFrom.timeZone), 1)
               return dayAfter > today ? dayAfter : today
           })()
         : null
-    const renewEnd = renewStart ? endDateForTerm(renewStart) : null
+    const renewEnd = renewStart ? dayInputValue(endDateForTerm(parseISO(renewStart))) : null
 
     // Defaults for fresh creates only (offer/renewFrom override these)
-    const freshStart = defaultStartDate()
+    const freshStart = defaultStartDate(parseISO(today))
     const freshEnd = endDateForTerm(freshStart)
 
     const contact = sessionContactValues(session)
@@ -182,12 +186,12 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
             hoursToIngest: source?.hoursToIngest || (isFreshCreate ? DEFAULT_HOURS_TO_INGEST : 1),
             discountPercentage: source?.discountPercentage || 0,
             type: source?.type || "pilot",
-            startDate: renewStart || offer?.startDate || (isFreshCreate ? freshStart : new Date()),
-            endDate: renewEnd || offer?.endDate || (isFreshCreate ? freshEnd : new Date()),
+            startDate: renewStart || (offer ? localCalendarDate(offer.startDate, offer.timeZone) : dayInputValue(freshStart)),
+            endDate: renewEnd || (offer ? localCalendarDate(offer.endDate, offer.timeZone) : dayInputValue(freshEnd)),
             respondToName: source?.respondToName || (isFreshCreate ? contact.respondToName : ""),
             respondToEmail: source?.respondToEmail || (isFreshCreate ? contact.respondToEmail : ""),
             respondToPhone: source?.respondToPhone || (isFreshCreate ? contact.respondToPhone : ""),
-            cityId: cityId || source?.cityId || undefined,
+            cityId: source?.cityId || undefined,
             correctnessGuarantee: source?.correctnessGuarantee ?? isFreshCreate,
             meetingsToIngest: source?.meetingsToIngest || 1,
             hoursToGuarantee: source?.hoursToGuarantee || (isFreshCreate ? DEFAULT_HOURS_TO_INGEST : 1),
@@ -200,7 +204,7 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
             physicalPresenceMinimumCharge: source?.physicalPresenceMinimumCharge ?? false,
             agreed: offer?.agreed || false,
             adam: offer?.adam || "",
-            extendedUntil: offer?.extendedUntil ? dayInputValue(offer.extendedUntil) : "",
+            extendedUntil: offer?.extendedUntil ? localCalendarDate(offer.extendedUntil, offer.timeZone) : "",
             extensionAdam: offer?.extensionAdam || "",
         },
     })
@@ -233,10 +237,20 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
     }, [session, isFreshCreate, form])
 
 
+    /** The date to store for a day of the form, in the zone of the chosen city. */
+    const dateToStore = (day: string, cityId: string | undefined, stored: Date | null | undefined) =>
+        pickedOfferDate(day, zoneOf(cityId), offer && stored ? { date: stored, timeZone: offer.timeZone } : undefined)
+
+    const periodToStore = (values: { cityId?: string; startDate: string; endDate: string }) => ({
+        startDate: dateToStore(values.startDate, values.cityId, offer?.startDate),
+        endDate: dateToStore(values.endDate, values.cityId, offer?.endDate),
+    })
+
     const watchedValues = form.watch()
     const { total } = calculateOfferTotals({
-        startDate: watchedValues.startDate,
-        endDate: watchedValues.endDate,
+        // The extension stays out: the total does not use it, and its field can hold text that is not a day.
+        ...periodToStore(watchedValues),
+        timeZone: zoneOf(watchedValues.cityId),
         platformPrice: watchedValues.platformPrice,
         ingestionPerHourPrice: watchedValues.ingestionPerHourPrice,
         hoursToIngest: watchedValues.hoursToIngest,
@@ -264,8 +278,7 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
                 hoursToIngest: values.hoursToIngest,
                 discountPercentage: values.discountPercentage,
                 type: values.type,
-                startDate: values.startDate,
-                endDate: values.endDate,
+                ...periodToStore(values),
                 respondToName: values.respondToName,
                 respondToEmail: values.respondToEmail,
                 respondToPhone: values.respondToPhone,
@@ -286,7 +299,9 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
                     hoursToGuarantee: values.correctnessGuarantee && offer.version !== null && offer.version > 1 ? values.hoursToGuarantee : null,
                     agreed: values.agreed,
                     adam: values.adam || null,
-                    extendedUntil: values.extendedUntil ? parseISO(values.extendedUntil) : null,
+                    extendedUntil: values.extendedUntil
+                        ? dateToStore(values.extendedUntil, values.cityId, offer.extendedUntil)
+                        : null,
                     extensionAdam: values.extensionAdam || null,
                 });
             } else {
@@ -310,8 +325,8 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
             router.refresh()
             form.reset({
                 ...EMPTY_OFFER_DEFAULTS,
-                startDate: new Date(),
-                endDate: new Date(),
+                startDate: today,
+                endDate: today,
             })
             toast({
                 title: t('success'),
@@ -744,11 +759,11 @@ export default function OfferForm({ offer, onSuccess, cityId, renewFrom }: Offer
                             <FormLabel>{t('startDate')} – {t('endDate')}</FormLabel>
                             <FormControl>
                                 <DateRangePicker
-                                    value={{ from: form.watch('startDate'), to: form.watch('endDate') }}
+                                    value={{ from: parseISO(form.watch('startDate')), to: parseISO(form.watch('endDate')) }}
                                     onChange={(range) => {
                                         if (range?.from) {
-                                            form.setValue('startDate', range.from);
-                                            form.setValue('endDate', range.to ?? range.from);
+                                            form.setValue('startDate', dayInputValue(range.from));
+                                            form.setValue('endDate', dayInputValue(range.to ?? range.from));
                                         }
                                     }}
                                     placeholder={t('startDateDescription')}

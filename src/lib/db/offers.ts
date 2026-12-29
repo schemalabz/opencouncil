@@ -3,7 +3,15 @@ import { Offer } from '@prisma/client';
 import prisma from "./prisma";
 import { withUserAuthorizedToEdit } from "../auth";
 import { validateAdam } from "../zod-schemas/offer";
-import { isSigned, getSupersedingOffer } from "../offers/state";
+import { isSigned, getOfferState, getSupersedingOffer, type OfferInZone } from "../offers/state";
+import { offerTimeZone } from "../offers/contractView";
+import { getContractCities, getContracts } from "./contracts";
+
+/** Gives each offer the zone of its city. */
+async function inCityZones<T extends Pick<Offer, 'cityId'>>(offers: T[]): Promise<(T & { timeZone: string })[]> {
+    const cities = await getContractCities([...new Set(offers.flatMap(offer => offer.cityId ?? []))]);
+    return offers.map(offer => ({ ...offer, timeZone: offerTimeZone(cities.get(offer.cityId ?? '')) }));
+}
 
 export async function createOffer(offerData: Omit<Offer, 'id' | 'createdAt' | 'updatedAt'>): Promise<Offer> {
     await withUserAuthorizedToEdit({});
@@ -52,7 +60,7 @@ export type OfferSupersededBy = {
     newId: Offer['id'];
 }
 
-export async function getOffer(id: string): Promise<Offer | OfferSupersededBy | null> {
+export async function getOffer(id: string): Promise<OfferInZone | OfferSupersededBy | null> {
     try {
         const offer = await prisma.offer.findUnique({
             where: { id },
@@ -79,7 +87,8 @@ export async function getOffer(id: string): Promise<Offer | OfferSupersededBy | 
             }
         }
 
-        return offer;
+        const [offerInZone] = await inCityZones([offer]);
+        return offerInZone;
     } catch (error) {
         console.error('Error fetching offer:', error);
         throw new Error('Failed to fetch offer');
@@ -93,40 +102,20 @@ export async function getOffer(id: string): Promise<Offer | OfferSupersededBy | 
  */
 export async function getActiveContractAdamByCity(): Promise<Record<string, string>> {
     const now = new Date();
-    // End dates are stored at midnight — a contract is still in effect on its
-    // final day, so include offers whose endDate is today or later. An
-    // extension keeps the contract in effect after its endDate.
-    const startOfToday = new Date(now);
-    startOfToday.setHours(0, 0, 0, 0);
-
-    const offers = await prisma.offer.findMany({
-        where: {
-            adam: { not: null },
-            cityId: { not: null },
-            startDate: { lte: now },
-            OR: [
-                { endDate: { gte: startOfToday } },
-                { extendedUntil: { gte: startOfToday } },
-            ],
-        },
-        select: { cityId: true, adam: true },
-        orderBy: { startDate: "desc" },
-    });
-
     const adamByCity: Record<string, string> = {};
-    for (const offer of offers) {
-        if (offer.cityId && offer.adam && !(offer.cityId in adamByCity)) {
-            adamByCity[offer.cityId] = offer.adam;
+    // The oldest start comes first, so the newest one stays.
+    for (const contract of await inCityZones(await getContracts())) {
+        if (contract.cityId && contract.adam && getOfferState(contract, now) === 'active') {
+            adamByCity[contract.cityId] = contract.adam;
         }
     }
     return adamByCity;
 }
 
-export async function getOffers(): Promise<Offer[]> {
+export async function getOffers(): Promise<OfferInZone[]> {
     await withUserAuthorizedToEdit({});
     try {
-        const offers = await prisma.offer.findMany();
-        return offers;
+        return await inCityZones(await prisma.offer.findMany());
     } catch (error) {
         console.error('Error fetching offers:', error);
         throw new Error('Failed to fetch offers');

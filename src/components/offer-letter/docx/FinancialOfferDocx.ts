@@ -11,7 +11,7 @@
  */
 import { PageBreak, Packer, Paragraph, TextRun } from "docx";
 import type { Document } from "docx";
-import type { Offer } from "@prisma/client";
+import type { OfferInZone } from "@/lib/offers/state";
 import { downloadBlob } from "@/lib/utils/download";
 import {
     getOfferProcurementLines,
@@ -43,7 +43,7 @@ const FINANCIAL_LABELS: Record<ProcurementLine["key"], string> = {
 };
 
 export async function buildFinancialOfferDoc(
-    offer: Offer,
+    offer: OfferInZone,
     params: ProcurementDocParams
 ): Promise<Document> {
     const logo = await getLogoData();
@@ -108,7 +108,7 @@ export async function buildFinancialOfferDoc(
 
 /** Generate the document and trigger a browser download. */
 export async function downloadFinancialOffer(
-    offer: Offer,
+    offer: OfferInZone,
     params: ProcurementDocParams
 ): Promise<void> {
     const doc = await buildFinancialOfferDoc(offer, params);

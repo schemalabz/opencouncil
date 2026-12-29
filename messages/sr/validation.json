@@ -40,6 +40,7 @@
     "discountPercentageRange": "Проценат попуста мора бити између 0 и 100.",
     "startDateRequired": "Датум почетка је обавезан.",
     "endDateRequired": "Датум завршетка је обавезан.",
+    "invalidDate": "Датум није исправан.",
     "respondToNameMin2": "Име особе за одговоре мора имати најмање 2 знака.",
     "invalidPhoneNumber": "Унесите исправан број телефона.",
     "cityRequired": "Изаберите општину",

@@ -1,14 +1,15 @@
 import { Packer } from 'docx';
 import type { Document } from 'docx';
-import type { Offer } from '@prisma/client';
 import { buildTechnicalDescriptionDoc } from '../TechnicalDescriptionDocx';
 import { buildFinancialOfferDoc } from '../FinancialOfferDocx';
 import { buildTechnicalOfferDoc } from '../TechnicalOfferDocx';
 import { CONTENT_WIDTH, FONT, PAGE_MARGIN, PAGE_WIDTH } from '../shared';
+import type { OfferInZone } from '@/lib/offers/state';
 import { makeOffer } from '../../../../../tests/helpers/builders';
 import { docxPart } from '../../../../../tests/helpers/docx';
+import { MACHINE_ZONES, onMachineIn } from '../../../../../tests/helpers/machineZone';
 
-const offer = makeOffer({
+const offer = { ...makeOffer({
     id: 'offer1',
     cityId: 'chania',
     type: 'pilot',
@@ -26,7 +27,7 @@ const offer = makeOffer({
     equipmentRentalName: 'Εξοπλισμός',
     equipmentRentalDescription: 'Κάμερες και μικρόφωνα',
     physicalPresenceHours: 150,
-});
+}), timeZone: 'Europe/Athens' };
 
 const params = {
     projectName: 'ΜΑΓΝΗΤΟΣΚΟΠΗΣΗ ΚΑΙ ΚΑΤΑΧΩΡΗΣΗ',
@@ -175,12 +176,32 @@ describe('technical description text', () => {
     });
 });
 
+describe.each(MACHINE_ZONES)('the duration in the technical description, on a machine in %s', (machineZone) => {
+    onMachineIn(machineZone);
+    afterEach(() => jest.useRealTimers());
+
+    it.each([
+        ['Europe/Athens', '2026-12-31T21:59:59Z', '2026-12-31T22:00:00Z'],
+        ['America/Toronto', '2027-01-01T04:59:59Z', '2027-01-01T05:00:00Z'],
+        // Midnight in Tokyo is the day before in Athens.
+        ['Asia/Tokyo', '2026-12-31T14:59:59Z', '2026-12-31T15:00:00Z'],
+    ])('names the first and the last day of a city in %s until the contract starts', async (timeZone, beforeStart, start) => {
+        const contract = { ...makeOffer({ startDay: '2027-01-01', endDay: '2027-12-31', timeZone }), timeZone };
+        const textAt = async (now: string) => {
+            jest.useFakeTimers({ now: new Date(now), doNotFake: ['setTimeout', 'setImmediate', 'nextTick', 'queueMicrotask'] });
+            return (await parts(buildTechnicalDescriptionDoc(contract))).document;
+        };
+        expect(await textAt(beforeStart)).toContain('ορίζεται η 1 Ιανουαρίου 2027, και η σύμβαση έχει διάρκεια 12 μηνών (έως 31 Δεκεμβρίου 2027)');
+        expect(await textAt(start)).toContain('ορίζεται η ημέρα υπογραφής της');
+    });
+});
+
 describe('one-hour minimum charge of physical presence', () => {
     const term = 'Ελάχιστη χρέωση μίας ώρας ανά συνεδρίαση';
     const withMinimum = { ...offer, physicalPresenceMinimumCharge: true };
 
     it.each(documents.map(([name]) => name))('%s states the term when the offer has it', async name => {
-        const builders: Record<string, (o: Offer) => Document | Promise<Document>> = {
+        const builders: Record<string, (o: OfferInZone) => Document | Promise<Document>> = {
             'Τεχνική Περιγραφή': o => buildTechnicalDescriptionDoc(o),
             'Οικονομική Προσφορά': o => buildFinancialOfferDoc(o, params),
             'Τεχνική Προσφορά': o => buildTechnicalOfferDoc(o, params),
@@ -203,7 +224,7 @@ describe('the recipient of the offer', () => {
         ['Δήμος Δείγματος', 'προς το Δήμο Δείγματος για το έργο', 'Υπηρεσιών του Δήμου Δείγματος.'],
         ['Περιφέρεια Δείγματος', 'προς την Περιφέρεια Δείγματος για το έργο', 'Υπηρεσιών της Περιφέρειας Δείγματος.'],
     ])('reads correctly after the articles: %s', async (recipientName, accusative, genitive) => {
-        const { document } = await parts(await buildFinancialOfferDoc(makeOffer({ ...offer, recipientName }), params));
+        const { document } = await parts(await buildFinancialOfferDoc({ ...offer, recipientName }, params));
         const text = document.replace(/<[^>]+>/g, '');
         expect(text).toContain(accusative);
         expect(text).toContain(genitive);

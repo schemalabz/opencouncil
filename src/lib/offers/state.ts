@@ -4,6 +4,9 @@ import { localCalendarDate } from '@/lib/formatters/time';
 import { calculateOfferTotals } from '@/lib/pricing';
 import { monthsBetween } from '@/lib/utils';
 
+/** An offer with the zone of its city (`offerTimeZone`), which its days are read in. */
+export type OfferInZone = Offer & { timeZone: string };
+
 export type OfferState = 'pending' | 'active' | 'upcoming' | 'expired';
 
 /** Display-level state: 'superseded' marks a dead pending proposal. */
@@ -32,18 +35,17 @@ export function effectiveEndDate(offer: Pick<Offer, 'endDate' | 'extendedUntil'>
  * - upcoming: signed, startDate in the future
  * - active:   signed, now in [start, effective end]
  * - expired:  signed, effective end date in the past
+ *
+ * The first and the last day are whole calendar days in the zone of the city.
  */
 export function getOfferState(
-    offer: Pick<Offer, 'agreed' | 'adam' | 'startDate' | 'endDate' | 'extendedUntil'>,
+    offer: Pick<OfferInZone, 'agreed' | 'adam' | 'startDate' | 'endDate' | 'extendedUntil' | 'timeZone'>,
     now: Date = new Date(),
 ): OfferState {
     if (!isSigned(offer)) return 'pending';
-    if (now < offer.startDate) return 'upcoming';
-    // End dates are stored at midnight (start of day) — a contract is still in
-    // effect on its final day, so compare against end-of-day.
-    const endOfDay = new Date(effectiveEndDate(offer));
-    endOfDay.setHours(23, 59, 59, 999);
-    if (now > endOfDay) return 'expired';
+    const today = localCalendarDate(now, offer.timeZone);
+    if (today < localCalendarDate(offer.startDate, offer.timeZone)) return 'upcoming';
+    if (today > localCalendarDate(effectiveEndDate(offer), offer.timeZone)) return 'expired';
     return 'active';
 }
 
@@ -171,7 +173,7 @@ export function isSupersededPending(offer: Offer, cityOffers: Offer[]): boolean 
 
 /** Display state: pending offers overlapped by a signed sibling show as superseded. */
 export function getDisplayState(
-    offer: Offer,
+    offer: OfferInZone,
     cityOffers: Offer[],
     now: Date = new Date()
 ): OfferDisplayState {
@@ -183,9 +185,9 @@ export type CityCategory = 'active' | 'upcoming' | 'expired' | 'prospects';
 
 export type CityGroup = {
     cityId: string;
-    offers: Offer[];           // all offers for this city, sorted by createdAt desc
-    primaryOffer: Offer;       // the offer that determines the category
-    pendingRenewals: Offer[];  // pending offers (excluding primary if pending) — for active/expired buckets
+    offers: OfferInZone[];           // all offers for this city, sorted by createdAt desc
+    primaryOffer: OfferInZone;       // the offer that determines the category
+    pendingRenewals: OfferInZone[];  // pending offers (excluding primary if pending) — for active/expired buckets
 };
 
 export type CategorizedOffers = {
@@ -193,7 +195,7 @@ export type CategorizedOffers = {
     upcoming: CityGroup[];
     expired: CityGroup[];
     prospects: CityGroup[];
-    noCity: Offer[];
+    noCity: OfferInZone[];
 };
 
 /**
@@ -202,11 +204,11 @@ export type CategorizedOffers = {
  * with priority: active > upcoming > expired > pending.
  */
 export function categorizeCities(
-    offers: Offer[],
+    offers: OfferInZone[],
     now: Date = new Date()
 ): CategorizedOffers {
-    const byCity = new Map<string, Offer[]>();
-    const noCity: Offer[] = [];
+    const byCity = new Map<string, OfferInZone[]>();
+    const noCity: OfferInZone[] = [];
 
     for (const offer of offers) {
         if (!offer.cityId) {
@@ -240,7 +242,7 @@ export function categorizeCities(
         const pending = states.find((s) => s.state === 'pending');
 
         let category: CityCategory;
-        let primaryOffer: Offer;
+        let primaryOffer: OfferInZone;
         if (active) {
             category = 'active';
             primaryOffer = active.offer;
@@ -300,7 +302,7 @@ export function categorizeCities(
  * An extension adds months but no revenue, so it lowers the yearly rate.
  * Returns 0 for zero-month or zero-total contracts.
  */
-export function annualizeOffer(offer: Offer): number {
+export function annualizeOffer(offer: OfferInZone): number {
     const months = monthsBetween(offer.startDate, effectiveEndDate(offer));
     if (months === 0) return 0;
     const { total } = calculateOfferTotals(offer);
@@ -308,12 +310,12 @@ export function annualizeOffer(offer: Offer): number {
 }
 
 /** Sum of annualized revenue across the given offers. */
-export function calculateARR(offers: Offer[]): number {
+export function calculateARR(offers: OfferInZone[]): number {
     return offers.reduce((sum, offer) => sum + annualizeOffer(offer), 0);
 }
 
 /** Sum of total contract value across the given offers. */
-export function calculateTotalValue(offers: Offer[]): number {
+export function calculateTotalValue(offers: OfferInZone[]): number {
     return offers.reduce((sum, offer) => sum + calculateOfferTotals(offer).total, 0);
 }
 
@@ -322,7 +324,7 @@ export function calculateTotalValue(offers: Offer[]): number {
  * a signed offer covering the same period. Offers without a city can't be
  * superseded (no siblings to compare against).
  */
-export function getLivePendingOffers(offers: Offer[]): Offer[] {
+export function getLivePendingOffers<T extends Offer>(offers: T[]): T[] {
     const byCity = new Map<string, Offer[]>();
     for (const o of offers) {
         if (!o.cityId) continue;

@@ -23,6 +23,7 @@ import {
   matchesEveryTerm,
   relevanceScore
 } from '../utils';
+import { formatWeekday } from '../formatters/time';
 import { calculateOfferTotals } from '../pricing';
 
 // Mock for Greek klitiki library. Do not pass `{ virtual: true }` here: the
@@ -809,6 +810,7 @@ describe('calculateOfferTotals', () => {
       respondToPhone: '+30123456789',
       agreed: false,
       adam: null,
+      timeZone: 'Europe/Athens',
     } as const;
 
     const result = calculateOfferTotals(offer);
@@ -825,8 +827,7 @@ describe('calculateOfferTotals', () => {
     expect(result.paymentPlan[1].amount).toBe(945); // 1890 / 2
 
     // Verify payment dates are Fridays
-    expect(result.paymentPlan[0].dueDate.getDay()).toBe(5);
-    expect(result.paymentPlan[1].dueDate.getDay()).toBe(5);
+    expect(result.paymentPlan.map(p => formatWeekday(p.dueDate, 'Europe/Athens', 'en'))).toEqual(['Friday', 'Friday']);
   });
 
   it('should calculate totals correctly without correctness guarantee', () => {
@@ -856,6 +857,7 @@ describe('calculateOfferTotals', () => {
       respondToPhone: '+30123456789',
       agreed: false,
       adam: null,
+      timeZone: 'Europe/Athens',
     } as const;
 
     const result = calculateOfferTotals(offer);
@@ -893,6 +895,7 @@ describe('calculateOfferTotals', () => {
       respondToPhone: '+30123456789',
       agreed: false,
       adam: null,
+      timeZone: 'Europe/Athens',
     } as const;
 
     const result = calculateOfferTotals(offer);
@@ -934,6 +937,7 @@ describe('calculateOfferTotals', () => {
       respondToPhone: '+30123456789',
       agreed: false,
       adam: null,
+      timeZone: 'Europe/Athens',
     } as const;
 
     expect(calculateOfferTotals({ ...offer, version: 3 }).physicalPresenceTotal).toBe(200); // 8 * 25

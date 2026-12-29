@@ -2,6 +2,8 @@ import type { Contract, ContractCity } from '@/lib/db/contracts';
 import type { OfferTerms } from '@/lib/db/offerTerms';
 import { contractPeriod, describeContract, describeContractUsage, describeOffer } from '@/lib/offers/contractView';
 import type { UsageMeeting } from '@/lib/pricing/usage';
+import { makeOffer } from '../../../../tests/helpers/builders';
+import { MACHINE_ZONES, onMachineIn } from '../../../../tests/helpers/machineZone';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -79,6 +81,31 @@ describe('describeContract', () => {
     it('describes an agreed contract with no ΑΔΑΜ and no city', () => {
         const agreed = describeContract({ ...contract, agreed: true, adam: null, cityId: null }, undefined, new Date('2027-06-01T12:00:00Z'));
         expect(agreed).toMatchObject({ cityId: null, city: null, state: 'expired', agreed: true, adam: null });
+    });
+});
+
+describe.each(MACHINE_ZONES)('the days of a contract, on a machine in %s', (machineZone) => {
+    onMachineIn(machineZone);
+
+    describe.each([
+        ['Europe/Athens', '2026-12-31T21:59:59Z', '2026-12-31T22:00:00Z'],
+        ['America/Toronto', '2027-01-01T04:59:59Z', '2027-01-01T05:00:00Z'],
+        // Midnight in Tokyo is the day before in Athens.
+        ['Asia/Tokyo', '2026-12-31T14:59:59Z', '2026-12-31T15:00:00Z'],
+    ])('for a city in %s', (timezone, lastInstant, nextDay) => {
+        const zonedCity: ContractCity = { ...city, timezone };
+
+        it('decide the state on the last day', () => {
+            const stateAt = (now: string) => describeContract(makeOffer({ timeZone: timezone }), zonedCity, new Date(now)).state;
+            expect(stateAt(lastInstant)).toBe('active');
+            expect(stateAt(nextDay)).toBe('expired');
+        });
+
+        it('are the days of the city', () => {
+            const extended = makeOffer({ extendedUntilDay: '2027-03-31', timeZone: timezone });
+            expect(describeContract(extended, zonedCity)).toMatchObject({ startDate: '2026-01-01', endDate: '2026-12-31', extendedUntil: '2027-03-31' });
+            expect(contractPeriod(extended, zonedCity)).toEqual({ from: '2026-01-01', to: '2026-12-31' });
+        });
     });
 });
 

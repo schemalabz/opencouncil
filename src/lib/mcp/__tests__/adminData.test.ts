@@ -1895,6 +1895,55 @@ describe('the offer tools', () => {
         expect(result.offer).toMatchObject({ startDate: '2026-01-01', endDate: '2026-12-31' });
     });
 
+    it.each([
+        ['names no date', {}],
+        ['repeats the days', { startDate: '2027-01-10', endDate: '2028-01-09', extendedUntil: '2028-03-09' }],
+    ])('stores the midnights of Athens for an offer that moves there from Toronto, when the call %s', async (_case, days) => {
+        const toronto: ContractCity = { id: 'toronto', name_municipality: 'City of Sample', timezone: 'America/Toronto' };
+        (getContractCities as jest.Mock).mockImplementation(async (ids: string[]) => new Map([toronto, city].filter(({ id }) => ids.includes(id)).map(c => [c.id, c])));
+        (getOfferTerms as jest.Mock).mockResolvedValue({
+            ...offer, cityId: 'toronto',
+            startDate: new Date('2027-01-10T05:00:00Z'), endDate: new Date('2028-01-09T05:00:00Z'), extendedUntil: new Date('2028-03-09T05:00:00Z'),
+        });
+        await mcpUpdateOffer(SUPERADMIN_TOKEN, { offerId: 'o1', cityId: city.id, ...days });
+        expect(updateOfferDirect).toHaveBeenCalledWith('o1', {
+            cityId: city.id,
+            startDate: new Date('2027-01-09T22:00:00Z'), endDate: new Date('2028-01-08T22:00:00Z'), extendedUntil: new Date('2028-03-08T22:00:00Z'),
+        });
+    });
+
+    // An offer with no city holds its days in the Greek zone.
+    it.each([
+        ['Europe/Belgrade', { startDate: new Date('2027-12-31T23:00:00Z'), endDate: new Date('2028-12-30T23:00:00Z'), extendedUntil: new Date('2029-03-30T22:00:00Z') }],
+        ['Asia/Tokyo', { startDate: new Date('2027-12-31T15:00:00Z'), endDate: new Date('2028-12-30T15:00:00Z'), extendedUntil: new Date('2029-03-30T15:00:00Z') }],
+        ['Europe/Athens', {}],
+    ])('keeps the days of an offer with no city that goes to a city in %s', async (timezone, dates) => {
+        const target: ContractCity = { id: 'target', name_municipality: 'City of Sample', timezone };
+        (getContractCities as jest.Mock).mockImplementation(async (ids: string[]) => new Map(ids.includes('target') ? [['target', target]] : []));
+        (getOfferTerms as jest.Mock).mockResolvedValue({
+            ...offer, cityId: null,
+            startDate: new Date('2027-12-31T22:00:00Z'), endDate: new Date('2028-12-30T22:00:00Z'), extendedUntil: new Date('2029-03-30T21:00:00Z'),
+        });
+        const result = await mcpUpdateOffer(SUPERADMIN_TOKEN, { offerId: 'o1', cityId: 'target' });
+        expect(updateOfferDirect).toHaveBeenCalledWith('o1', { cityId: 'target', ...dates });
+        expect(result.changed.sort()).toEqual(['cityId', ...Object.keys(dates)].sort());
+    });
+
+    it.each(['00:00:00', '09:41:12'])('changes only the ΑΔΑΜ when a program sends back the days of a row at %sZ', async (time) => {
+        const old = {
+            ...offer,
+            startDate: new Date(`2026-01-01T${time}Z`), endDate: new Date(`2026-12-31T${time}Z`), extendedUntil: new Date(`2027-03-31T${time}Z`),
+        };
+        (getOfferTerms as jest.Mock).mockResolvedValue(old);
+        (getOfferTermsList as jest.Mock).mockResolvedValue([old]);
+        const { offers: [read] } = await mcpListOffers(SUPERADMIN_TOKEN, {});
+        const result = await mcpUpdateOffer(SUPERADMIN_TOKEN, {
+            offerId: 'o1', startDate: read.startDate, endDate: read.endDate, extendedUntil: read.extendedUntil, adam: '26SYMV000000001',
+        });
+        expect(updateOfferDirect).toHaveBeenCalledWith('o1', { adam: '26SYMV000000001' });
+        expect(result.changed).toEqual(['adam']);
+    });
+
     it('refuses a new offer from a machine account that names no contact', async () => {
         await expect(mcpCreateOffer({ userId: 'bot', machineName: 'finance' }, terms)).rejects.toThrow(/machine account/);
         expect(createOfferDirect).not.toHaveBeenCalled();

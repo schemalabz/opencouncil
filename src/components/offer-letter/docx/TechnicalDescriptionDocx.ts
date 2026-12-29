@@ -18,7 +18,7 @@
  * final total match the contracted amount.
  */
 import { Document, PageBreak, Packer, Paragraph, TextRun } from "docx";
-import type { Offer } from "@prisma/client";
+import type { OfferInZone } from "@/lib/offers/state";
 import { downloadBlob } from "@/lib/utils/download";
 import { calculateOfferTotals, getPaymentSchedule } from "@/lib/pricing";
 import {
@@ -30,7 +30,7 @@ import {
     PRESENCE_MINIMUM_CHARGE_TERM,
     type ProcurementLine,
 } from "@/lib/offers/display";
-import { formatDate } from "@/lib/utils";
+import { formatDate, localCalendarDate } from "@/lib/formatters/time";
 import {
     body,
     buildBudgetTable,
@@ -58,12 +58,12 @@ const BUDGET_LABELS: Record<ProcurementLine["key"], string> = {
 
 // ─── Descriptive sections (shared with Τεχνική Προσφορά) ────────────────────
 
-export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
+export function buildTechnicalSectionChildren(offer: OfferInZone): Paragraph[] {
     const totals = calculateOfferTotals(offer);
     const includesLivestreaming = offerHasPhysicalPresence(offer);
     const includesEquipmentRental = offerHasEquipment(offer);
     const includesCorrectness = offer.correctnessGuarantee && totals.hoursToGuarantee > 0;
-    const startInFuture = offer.startDate > new Date();
+    const startInFuture = localCalendarDate(offer.startDate, offer.timeZone) > localCalendarDate(new Date(), offer.timeZone);
 
     return [
         // ── Intro ──
@@ -264,7 +264,7 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
         h2("Διάρκεια"),
         startInFuture
             ? body(
-                  `Ως ημερομηνία έναρξης της σύμβασης ορίζεται η ${formatDate(offer.startDate)}, και η σύμβαση έχει διάρκεια ${totals.months} μηνών (έως ${formatDate(offer.endDate)}). Όλες οι προδιαγραφόμενες υπηρεσίες μπορούν να χρησιμοποιηθούν μέχρι τη λήξη της σύμβασης ή μέχρι εξαντλήσεως τους.`
+                  `Ως ημερομηνία έναρξης της σύμβασης ορίζεται η ${formatDate(offer.startDate, offer.timeZone)}, και η σύμβαση έχει διάρκεια ${totals.months} μηνών (έως ${formatDate(offer.endDate, offer.timeZone)}). Όλες οι προδιαγραφόμενες υπηρεσίες μπορούν να χρησιμοποιηθούν μέχρι τη λήξη της σύμβασης ή μέχρι εξαντλήσεως τους.`
               )
             : body(
                   `Ως ημερομηνία έναρξης της σύμβασης ορίζεται η ημέρα υπογραφής της, και η σύμβαση έχει διάρκεια ${totals.months} μηνών. Όλες οι προδιαγραφόμενες υπηρεσίες μπορούν να χρησιμοποιηθούν μέχρι τη λήξη της σύμβασης ή μέχρι εξαντλήσεως τους.`
@@ -276,7 +276,7 @@ export function buildTechnicalSectionChildren(offer: Offer): Paragraph[] {
  * The payment sentence. It must agree with the payment plan of the offer page,
  * so both come from the schedule of the offer's version (PAYMENT_SCHEDULES).
  */
-function paymentTerm(offer: Offer): string {
+function paymentTerm(offer: OfferInZone): string {
     if (getPaymentSchedule(offer.version || 1) === "halves") {
         return "Η πληρωμή θα γίνει σε δύο ισόποσες δόσεις.";
     }
@@ -287,7 +287,7 @@ function paymentTerm(offer: Offer): string {
 
 // ─── Document ───────────────────────────────────────────────────────────────
 
-export function buildTechnicalDescriptionDoc(offer: Offer): Document {
+export function buildTechnicalDescriptionDoc(offer: OfferInZone): Document {
     const lines = getOfferProcurementLines(offer);
     const { table, totalWithVat } = buildBudgetTable(lines, BUDGET_LABELS, {
         subtotal: calculateOfferTotals(offer).total,
@@ -345,7 +345,7 @@ export function buildTechnicalDescriptionDoc(offer: Offer): Document {
 }
 
 /** Generate the document and trigger a browser download. */
-export async function downloadTechnicalDescription(offer: Offer): Promise<void> {
+export async function downloadTechnicalDescription(offer: OfferInZone): Promise<void> {
     const doc = buildTechnicalDescriptionDoc(offer);
     const blob = await Packer.toBlob(doc);
     downloadBlob(blob, `Τεχνική Περιγραφή - ${offer.recipientName}.docx`);

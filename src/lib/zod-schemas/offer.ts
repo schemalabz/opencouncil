@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { isCalendarDay } from './dates';
 import { vmsg } from './messages';
 
 /**
@@ -55,10 +56,11 @@ export const offerFormSchema = z.object({
         error: vmsg('discountPercentageRange'),
     }),
     type: z.string().default("pilot"),
-    startDate: z.date({
+    /** The days of the period, `yyyy-MM-dd`, in the zone of the city. */
+    startDate: z.iso.date({
         error: vmsg('startDateRequired'),
     }),
-    endDate: z.date({
+    endDate: z.iso.date({
         error: vmsg('endDateRequired'),
     }),
     respondToName: z.string().min(2, {
@@ -84,6 +86,8 @@ export const offerFormSchema = z.object({
     agreed: z.boolean().default(false),
     adam: adamSchema,
     /** Day of the `<input type="date">`, `yyyy-MM-dd`; empty means no extension. */
-    extendedUntil: z.string().optional(),
+    extendedUntil: z.string().optional().refine(day => !day || isCalendarDay(day), {
+        error: vmsg('invalidDate'),
+    }),
     extensionAdam: adamSchema,
 })

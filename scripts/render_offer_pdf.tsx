@@ -13,19 +13,24 @@ import React from "react";
 import { renderToFile } from "@react-pdf/renderer";
 import { PrismaClient } from "@prisma/client";
 import { OfferPdfDocument } from "@/components/offer-letter/offer-pdf";
+import { offerTimeZone } from "@/lib/offers/contractView";
 
 async function main() {
     const prisma = new PrismaClient();
     const offerId = process.argv[2];
     const out = process.argv[3] || "offer-test.pdf";
 
-    const offer = offerId
+    const stored = offerId
         ? await prisma.offer.findUnique({ where: { id: offerId } })
         : await prisma.offer.findFirst({
               where: { cityId: "chania", agreed: true },
               orderBy: { createdAt: "desc" },
           });
-    if (!offer) throw new Error("No offer found");
+    if (!stored) throw new Error("No offer found");
+    const city = stored.cityId
+        ? await prisma.city.findUnique({ where: { id: stored.cityId }, select: { timezone: true } })
+        : null;
+    const offer = { ...stored, timeZone: offerTimeZone(city ?? undefined) };
 
     console.log(`Rendering offer ${offer.id} (${offer.recipientName})`);
     await renderToFile(

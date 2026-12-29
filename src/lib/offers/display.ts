@@ -13,6 +13,7 @@ import {
     getPhysicalPresencePricing,
     type OfferTotals,
 } from '@/lib/pricing';
+import type { OfferInZone } from './state';
 import { formatCurrency } from '@/lib/utils';
 import { recipientNameForms } from '@/lib/utils/authority';
 
@@ -154,7 +155,7 @@ export type ProcurementLine = {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function getOfferProcurementLines(offer: Offer): ProcurementLine[] {
+export function getOfferProcurementLines(offer: OfferInZone): ProcurementLine[] {
     const totals = calculateOfferTotals(offer);
     const factor = 1 - offer.discountPercentage / 100;
     const lines: ProcurementLine[] = [];
@@ -223,7 +224,7 @@ export function deriveOfferCpv(offer: Offer): string {
         : '72252000-6 (Υπηρεσίες ηλεκτρονικής αρχειοθέτησης)';
 }
 
-export function getOfferCostBreakdown(offer: Offer): OfferCostBreakdown {
+export function getOfferCostBreakdown(offer: OfferInZone): OfferCostBreakdown {
     const totals = calculateOfferTotals(offer);
     const G = offerGrammar(offer);
     const lines: OfferCostLine[] = [];

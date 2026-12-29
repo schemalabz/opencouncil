@@ -2,14 +2,14 @@
 import { Button } from "@/components/ui/button";
 import { FileDown, Loader2 } from "lucide-react";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
-import type { Offer } from "@prisma/client";
+import type { OfferInZone } from "@/lib/offers/state";
 
 /** Generates and downloads a PDF for the given offer. */
 export function DownloadPdfButton({
     offer,
     className,
 }: {
-    offer: Offer;
+    offer: OfferInZone;
     className?: string;
 }) {
     const { busy, download } = usePdfDownload();

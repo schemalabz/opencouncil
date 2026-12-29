@@ -1,5 +1,6 @@
 import type { OfferTerms } from '@/lib/db/offerTerms';
 import { dayBounds } from '@/lib/dates/dayBounds';
+import { localCalendarDate } from '@/lib/formatters/time';
 import { CURRENT_OFFER_VERSION, getCorrectnessPricing } from '@/lib/pricing/config';
 
 /**
@@ -59,11 +60,22 @@ const REQUIRED_ON_CREATE = [
 ] as const satisfies readonly (keyof OfferTermsInput)[];
 
 /**
- * A stored date of an offer is the first instant of its day in the zone of
- * the city, as the offer form of an administrator in that zone saves it.
+ * Every writer of an offer stores a new date as the midnight of its day in the
+ * zone of the city: the admin page, the MCP tools and the fixture.
  */
 function dayStart(day: string, timeZone: string): Date {
     return dayBounds(day, timeZone).start;
+}
+
+/**
+ * The date to store for a day that a person picks on the admin page, or that a
+ * program sends. While the day and the zone stay those of the stored date, the
+ * stored date stays: an old row can hold another time of the day than midnight.
+ */
+export function pickedOfferDate(day: string, timeZone: string, stored: { date: Date | null; timeZone: string } | undefined): Date {
+    return stored?.date && stored.timeZone === timeZone && localCalendarDate(stored.date, timeZone) === day
+        ? stored.date
+        : dayStart(day, timeZone);
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -72,16 +84,26 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 const DAY_TERMS = ['startDate', 'endDate', 'extendedUntil'] as const;
 
-/** The input without the terms that repeat the stored value. A day repeats a stored date when it is the same instant. */
-function withoutStoredValues(current: OfferTermsData, input: OfferTermsInput, timeZone: string): OfferTermsInput {
+/** The input without the terms that repeat the stored value. A day repeats a stored date when `pickedOfferDate` keeps that date. */
+function withoutStoredValues(current: OfferTermsData, input: OfferTermsInput, timeZone: string, storedZone: string): OfferTermsInput {
     const isDayTerm = (key: string): key is typeof DAY_TERMS[number] => DAY_TERMS.some(term => term === key);
     return Object.fromEntries(Object.entries(input).filter(([key, value]) => {
         if (value === undefined) return false;
-        const stored = current[key as keyof OfferTermsInput];
-        return isDayTerm(key) && typeof value === 'string'
-            ? !sameValue(stored, dayStart(value, timeZone))
-            : !sameValue(stored, value);
+        if (isDayTerm(key) && typeof value === 'string') {
+            const date = current[key];
+            return !sameValue(date, pickedOfferDate(value, timeZone, { date, timeZone: storedZone }));
+        }
+        return !sameValue(current[key as keyof OfferTermsInput], value);
     }));
+}
+
+/** The days of the stored dates: the input that keeps the days of an offer that moves to a city in another zone. */
+function storedDays(current: OfferTermsData, storedZone: string): OfferTermsInput {
+    return {
+        startDate: localCalendarDate(current.startDate, storedZone),
+        endDate: localCalendarDate(current.endDate, storedZone),
+        extendedUntil: current.extendedUntil && localCalendarDate(current.extendedUntil, storedZone),
+    };
 }
 
 /**
@@ -91,15 +113,21 @@ function withoutStoredValues(current: OfferTermsData, input: OfferTermsInput, ti
  * between two terms applies only when the input sets one of them, so a write
  * to another term of an old offer passes.
  *
- * `timeZone` is the zone of the city of the offer after the write.
+ * `timeZone` is the zone of the city of the offer after the write, and
+ * `storedZone` the zone of its city before the write. The two differ when the
+ * offer moves to a city in another zone: the offer keeps its days, and stores
+ * them as the midnights of the new city.
  */
 export function resolveOfferTerms(
     current: OfferTermsData | null,
     given: OfferTermsInput,
     timeZone: string,
+    storedZone: string = timeZone,
 ): OfferTermsData {
     // A caller often sends back the terms that it read. A term that repeats the stored value sets nothing.
-    const input = current ? withoutStoredValues(current, given, timeZone) : given;
+    const input = current
+        ? withoutStoredValues(current, storedZone === timeZone ? given : { ...storedDays(current, storedZone), ...given }, timeZone, storedZone)
+        : given;
     const sets = (...keys: (keyof OfferTermsInput)[]) => keys.some(key => input[key] !== undefined);
 
     if (!current) {
@@ -117,10 +145,12 @@ export function resolveOfferTerms(
         ? base.extendedUntil ?? null
         : input.extendedUntil === null ? null : dayStart(input.extendedUntil, timeZone);
 
-    if (sets('startDate', 'endDate') && endDate < startDate) {
+    // A date that stays can hold another time of the day than a new date, so the rules compare days.
+    const day = (date: Date) => localCalendarDate(date, timeZone);
+    if (sets('startDate', 'endDate') && day(endDate) < day(startDate)) {
         throw new OfferTermsError('The offer ends before it starts.');
     }
-    if (sets('endDate', 'extendedUntil') && extendedUntil && extendedUntil <= endDate) {
+    if (sets('endDate', 'extendedUntil') && extendedUntil && day(extendedUntil) <= day(endDate)) {
         throw new OfferTermsError('extendedUntil must be after endDate: an extension that ends earlier has no effect.');
     }
 

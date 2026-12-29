@@ -1,12 +1,12 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
-import type { Offer } from '@prisma/client';
 import AddMeetingForm from '@/components/meetings/AddMeetingForm';
 import PartyForm from '@/components/parties/PartyForm';
 import OfferForm from '@/components/admin/offers/offer-form';
 import { ReportForm } from '@/components/admin/reports/ReportForm';
 import { Sheet } from '@/components/ui/sheet';
+import type { OfferInZone } from '@/lib/offers/state';
 import { transliterateCatalog } from '@/lib/serbian/catalog';
 import type { ValidationMessageKey } from '@/lib/zod-schemas/messages';
 import enMain from '../../../messages/en.json';
@@ -117,8 +117,9 @@ describe.each(['el', 'en', 'sr', 'sr-Latn'])('validation messages in %s', (local
             respondToPhone: '+306900000000',
             type: 'pilot',
             version: 4,
-        } satisfies Partial<Offer>;
-        renderIn(locale, <OfferForm offer={offer as Offer} />);
+            timeZone: 'Europe/Athens',
+        } satisfies Partial<OfferInZone>;
+        renderIn(locale, <OfferForm offer={offer as OfferInZone} />);
         submit();
         await expectFieldMessages([customMessage(locale, 'recipientNameMin2'), tooSmallDiscount[locale]]);
     });

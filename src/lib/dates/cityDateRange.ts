@@ -2,7 +2,7 @@ import "server-only";
 import { getCityTimezone } from '@/lib/db/cityTimezone';
 import { DEFAULT_TIMEZONE } from '@/lib/formatters/time';
 import { isCalendarDay } from '@/lib/zod-schemas/dates';
-import { dayRangeToInstants, hasDayBound, resolveDateRange, type DateRangeBounds } from './dayBounds';
+import { dayBounds, hasDayBound, resolveDateRange, type DateRangeBounds } from './dayBounds';
 
 /**
  * A date range of a city's list, with each calendar day read in the city's
@@ -14,6 +14,19 @@ import { dayRangeToInstants, hasDayBound, resolveDateRange, type DateRangeBounds
  */
 export async function resolveCityDateRange(cityId: string, range: DateRangeBounds): Promise<{ from?: Date; to?: Date }> {
     return resolveDateRange(range, hasDayBound(range) ? await getCityTimezone(cityId) : DEFAULT_TIMEZONE);
+}
+
+/**
+ * A range of ISO strings, with each calendar day read in `timeZone`: a day as
+ * the start begins at the start of that day, and a day as the end runs to the
+ * end of that day. A date-time passes unchanged, because its reader decides
+ * its zone.
+ */
+export function dayRangeToInstants(range: { start: string; end: string }, timeZone: string): { start: string; end: string } {
+    return {
+        start: isCalendarDay(range.start) ? dayBounds(range.start, timeZone).start.toISOString() : range.start,
+        end: isCalendarDay(range.end) ? dayBounds(range.end, timeZone).end.toISOString() : range.end,
+    };
 }
 
 /**
