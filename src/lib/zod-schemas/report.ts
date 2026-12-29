@@ -19,14 +19,15 @@ export const reportFormSchema = z.object({
 /**
  * JSON body of POST /api/admin/reports. The form sends the period as two
  * calendar days (YYYY-MM-DD), so that the zone of the browser does not move them.
+ * The route refuses a period of one day (`matchReportPeriod`), as the form does.
  */
 export const reportRequestSchema = z.object({
     ...reportFields,
     startDate: z.iso.date(),
     endDate: z.iso.date(),
-}).refine(({ startDate, endDate }) => startDate < endDate, {
+}).refine(({ startDate, endDate }) => startDate <= endDate, {
     path: ['endDate'],
-    error: 'endDate must be after startDate',
+    error: 'endDate must not be before startDate',
     // Compare only two valid days, so a malformed date reports one issue.
     when: payload => payload.issues.length === 0,
 });

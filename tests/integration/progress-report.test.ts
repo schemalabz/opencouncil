@@ -126,6 +126,28 @@ describe('POST /api/admin/reports', () => {
         await expectRefusal(await requestReport('2025-12-03', '2026-06-03'), 'reportPeriodNoContract')
     })
 
+    it('refuses a period of one day, and takes a period of two', async () => {
+        await prisma.offer.create({ data: ended })
+
+        await expectRefusal(await requestReport('2026-12-03', '2026-12-03'), 'reportPeriodOneDay')
+        expect((await requestReport('2026-12-02', '2026-12-03')).status).toBe(200)
+    })
+
+    it('gives the reason about the contract for a day that no contract covers, as the form does', async () => {
+        await expectRefusal(await requestReport('2026-12-04', '2026-12-04'), 'reportCityNoContract')
+
+        await prisma.offer.create({ data: ended })
+        await expectRefusal(await requestReport('2026-12-04', '2026-12-04'), 'reportPeriodNoContract')
+    })
+
+    it('refuses a period that ends before it starts', async () => {
+        await prisma.offer.create({ data: ended })
+
+        const response = await requestReport('2026-12-03', '2026-12-02')
+        expect(response.status).toBe(400)
+        expect((await response.json()).error).toEqual([expect.objectContaining({ path: ['endDate'], message: 'endDate must not be before startDate' })])
+    })
+
     it('refuses a visitor', async () => {
         __setSessionEmail(null)
 

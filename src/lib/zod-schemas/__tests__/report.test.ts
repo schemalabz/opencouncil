@@ -9,9 +9,13 @@ describe('reportRequestSchema', () => {
         expect(reportRequestSchema.safeParse(body).success).toBe(true);
     });
 
-    it('refuses an end date that is not after the start date', () => {
-        expect(messages({ ...body, endDate: '2026-09-30' })).toEqual(['endDate must be after startDate']);
-        expect(messages({ ...body, endDate: body.startDate })).toEqual(['endDate must be after startDate']);
+    it('refuses an end date before the start date', () => {
+        expect(messages({ ...body, endDate: '2026-09-30' })).toEqual(['endDate must not be before startDate']);
+    });
+
+    // POST /api/admin/reports refuses it, after it looked for the contract of the day.
+    it('takes a period of one day', () => {
+        expect(reportRequestSchema.safeParse({ ...body, endDate: body.startDate }).success).toBe(true);
     });
 
     it.each(['09/10/2026', '2026-10-09T00:00:00Z', '2026-02-31'])(

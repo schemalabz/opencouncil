@@ -4,7 +4,8 @@ import { BadRequestError, handleApiError } from '@/lib/api/errors';
 import prisma from '@/lib/db/prisma';
 import { getReportMeetings } from '@/lib/db/reportMeetings';
 import { renderReportDocx } from '@/lib/export/report-docx';
-import { findReportContract, getReportContracts } from '@/lib/offers/state';
+import { matchReportPeriod } from '@/lib/offers/reportPeriod';
+import { getReportContracts } from '@/lib/offers/state';
 import { dayBounds } from '@/lib/dates/dayBounds';
 import { vmsg } from '@/lib/zod-schemas/messages';
 import { reportRequestSchema } from '@/lib/zod-schemas/report';
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
         }
 
         const offers = await prisma.offer.findMany({ where: { cityId } });
-        const { contract, problem } = findReportContract(
+        const { contract, problem } = matchReportPeriod(
             getReportContracts(offers, city.timezone),
             { from: startDate, to: endDate },
         );
