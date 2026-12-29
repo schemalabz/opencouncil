@@ -110,6 +110,37 @@ describe('handlePollDecisionsResult — decisions list (DecisionCandidate ingest
         expect(unplaced!.councilMeetingId).toBe(meetingId)
     })
 
+    test('a poll that writes for longer than 5 seconds keeps its results', async () => {
+        const subject = await createSubject(meetingId, cityId, { name: 'Subject A', agendaItemIndex: 1 })
+        const slow = await prisma.decisionCandidate.create({
+            data: { cityId, ada: 'ADA-SLOW', pdfUrl: 'https://diavgeia.gov.gr/doc/ADA-SLOW', readStatus: 'unread' },
+        })
+        const task = await createTaskStatus(meetingId, cityId, { type: 'pollDecisions' })
+
+        // A held row stands in for a list of several hundred decisions: both
+        // keep the transaction of the poll open past Prisma's default limit.
+        let rowIsLocked = () => {}
+        const locked = new Promise<void>(resolve => { rowIsLocked = resolve })
+        const holder = prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT 1 AS held FROM "DecisionCandidate" WHERE id = ${slow.id} FOR UPDATE`
+            rowIsLocked()
+            await new Promise(resolve => setTimeout(resolve, 6_000))
+        }, { timeout: 15_000 })
+        await locked
+
+        await handlePollDecisionsResult(task.id, makePollDecisionsResult({
+            matches: [makePollDecisionsMatch({ subjectId: subject.id, ada: 'ADA-1' })],
+            decisions: [
+                makeReadDecision({ ada: 'ADA-SLOW', meetingDate: '2025-01-10' }),
+                makeReadDecision({ ada: 'ADA-1', meetingDate: '2025-01-10', subjectId: subject.id }),
+            ],
+        }))
+        await holder
+
+        expect(await prisma.decision.count({ where: { subjectId: subject.id } })).toBe(1)
+        expect(await prisma.decisionCandidate.count({ where: { cityId, councilMeetingId: meetingId } })).toBe(2)
+    }, 30_000)
+
     test('a decision declaring a neighbouring meeting resolves to that meeting', async () => {
         const task = await createTaskStatus(meetingId, cityId, { type: 'pollDecisions' })
 

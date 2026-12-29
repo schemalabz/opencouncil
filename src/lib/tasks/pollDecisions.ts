@@ -1233,6 +1233,12 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
                 }
             }
         }
+    }, {
+        // The list holds every document of the poll window, up to several hundred,
+        // and each one is written on its own. That overruns Prisma's default
+        // limit of 5 s, and the results of the whole poll roll back.
+        maxWait: 10_000,
+        timeout: 60_000,
     });
 
     // --- Process extraction results (excerpt, attendance, votes) ---
