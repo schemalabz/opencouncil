@@ -35,6 +35,11 @@ export function Tabs(props: {
    */
   local?: boolean;
   /**
+   * The selected tab (local mode only), for a parent that also opens a tab
+   * itself. The parent then holds the state and follows `onValueChange`.
+   */
+  value?: string;
+  /**
    * Called when the user selects a different tab.
    */
   onValueChange?: (value: string) => void;
@@ -45,7 +50,7 @@ export function Tabs(props: {
    */
   values?: readonly string[];
 }) {
-  const { children, className, searchParam = "tab", local, onValueChange, values, ...other } = props;
+  const { children, className, searchParam = "tab", local, value: controlled, onValueChange, values, ...other } = props;
 
   // Local (in-memory) state
   const [localSelected, setLocalSelected] = React.useState(props.defaultValue);
@@ -56,7 +61,7 @@ export function Tabs(props: {
 
   const requested = searchParams.get(searchParam);
   const selected = local
-    ? localSelected
+    ? controlled ?? localSelected
     : requested && (!values || values.includes(requested))
       ? requested
       : props.defaultValue;
@@ -136,6 +141,8 @@ export const TabsTrigger = (props: {
   value: string;
   style?: React.CSSProperties;
   disabled?: boolean;
+  /** The button of the tab (local mode only), for a parent that moves the focus to it. */
+  buttonRef?: React.Ref<HTMLButtonElement>;
 }) => {
   const context = useContext();
   const isActive = context.selected === props.value;
@@ -156,9 +163,11 @@ export const TabsTrigger = (props: {
   if (context.onSelect) {
     return (
       <button
+        ref={props.buttonRef}
         type="button"
         className={cn(triggerClassName, props.className, props.disabled && "pointer-events-none opacity-50 cursor-not-allowed")}
         data-state={isActive ? "active" : "inactive"}
+        aria-current={isActive ? "true" : undefined}
         disabled={props.disabled}
         onClick={() => !props.disabled && context.onSelect!(props.value)}
       >

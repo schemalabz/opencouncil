@@ -43,6 +43,8 @@ type ComboboxProps<T> = {
     /** Forwarded to the default trigger, so a `<Label htmlFor>` can target it. */
     id?: string;
     className?: string;
+    /** Where the list sits when `className` makes it wider than the trigger. */
+    align?: "start" | "center" | "end";
     disabled?: boolean;
     loading?: boolean;
     clearable?: boolean;
@@ -63,6 +65,7 @@ export default function Combobox<T>({
     TriggerComponent,
     id,
     className,
+    align,
     disabled = false,
     loading = false,
     clearable = false,
@@ -289,7 +292,7 @@ export default function Combobox<T>({
             <PopoverTrigger asChild>
                 {trigger}
             </PopoverTrigger>
-            <PopoverContent className={cn("w-(--radix-popover-trigger-width) p-0", className)}>
+            <PopoverContent align={align} className={cn("w-(--radix-popover-trigger-width) p-0", className)}>
                 {renderContent()}
             </PopoverContent>
         </Popover>
