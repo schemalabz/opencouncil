@@ -6,9 +6,10 @@ import type { AdministrativeBodyType, AuthorityType, DocumentKind } from '@prism
  * (περιφέρεια). The two share every table, so the kind is a column of the row.
  *
  * The rules of the data are functions in this file: which bodies an authority
- * has, and the official name that the city form proposes. The texts that
- * differ stay next to their readers: the `.municipality`/`.region` message
- * pairs read through {@link authorityKey}, the body type labels in
+ * has, the official name that the city form proposes, and the forms of that
+ * name inside a sentence. The texts that differ stay next to their readers:
+ * the `.municipality`/`.region` message pairs read through
+ * {@link authorityKey}, the body type labels in
  * src/lib/utils/administrativeBodies.ts, and the role titles in
  * src/lib/utils/roles.ts (CITY_HEAD_TITLE, INDEPENDENT_MEMBER_LABEL,
  * DEPUTY_HEAD_TITLES).
@@ -98,10 +99,10 @@ export function authorityMeetingKindNeedsReview(city: { authorityType: Authority
     return isRegion(city);
 }
 
-/** The word that opens the official name of each kind of authority. */
-const OFFICIAL_NAME: Record<AuthorityType, { own: string; en: string }> = {
-    municipality: { own: 'Δήμος', en: 'Municipality of' },
-    region: { own: 'Περιφέρεια', en: 'Region of' },
+/** The word that opens the official name of each kind of authority, with its forms in Greek. */
+const OFFICIAL_NAME: Record<AuthorityType, { own: string; accusative: string; genitive: string; feminine: boolean; en: string }> = {
+    municipality: { own: 'Δήμος', accusative: 'Δήμο', genitive: 'Δήμου', feminine: false, en: 'Municipality of' },
+    region: { own: 'Περιφέρεια', accusative: 'Περιφέρεια', genitive: 'Περιφέρειας', feminine: true, en: 'Region of' },
 };
 
 /**
@@ -115,4 +116,25 @@ export function proposedOfficialName(authorityType: AuthorityType, name: string)
 
 export function proposedOfficialNameEn(authorityType: AuthorityType, latinName: string): string {
     return `${OFFICIAL_NAME[authorityType].en} ${latinName}`;
+}
+
+/**
+ * The official name (`City.name_municipality`) inside a Greek sentence:
+ * «Δήμος Αθηναίων» gives «Δήμο Αθηναίων» and «Δήμου Αθηναίων». Only the word
+ * of the kind changes: the place after it is in the genitive already.
+ *
+ * The word that opens the name gives the kind. `authorityType` gives it for a
+ * name that has no such word («Χαλανδρίου»), and the forms then add the word.
+ *
+ * The caller writes the article for `feminine`, because the texts differ
+ * («για το Δήμο», «στον Δήμο»).
+ */
+export function officialNameForms(
+    officialName: string,
+    authorityType: AuthorityType,
+): { accusative: string; genitive: string; feminine: boolean } {
+    const named = Object.values(OFFICIAL_NAME).find(({ own }) => officialName.startsWith(`${own} `));
+    const { accusative, genitive, feminine } = named ?? OFFICIAL_NAME[authorityType];
+    const place = named ? officialName.slice(named.own.length + 1) : officialName;
+    return { accusative: `${accusative} ${place}`, genitive: `${genitive} ${place}`, feminine };
 }

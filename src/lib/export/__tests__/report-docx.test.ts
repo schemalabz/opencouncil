@@ -1,5 +1,5 @@
 import { Offer } from '@prisma/client';
-import { renderReportDocx, ReportMeeting } from '../report-docx';
+import { renderReportDocx, ReportData, ReportMeeting } from '../report-docx';
 import { makeOffer } from '../../../../tests/helpers/builders';
 import { docxPart } from '../../../../tests/helpers/docx';
 
@@ -22,12 +22,17 @@ const meetings: ReportMeeting[] = [
     { id: 'oct10_2025', cityId: 'chalandri', name: 'Έκτακτη συνεδρίαση', dateTime: new Date('2025-10-10'), durationMs: 3 * 3600_000, operatorName: null },
 ];
 
+const chalandri: ReportData['city'] = {
+    id: 'chalandri', name: 'Χαλάνδρι', name_municipality: 'Δήμος Χαλανδρίου', authorityType: 'municipality',
+};
+
 async function renderDocumentXml(
     reportOffer: Offer = offer,
-    reportMeetings: ReportMeeting[] = meetings
+    reportMeetings: ReportMeeting[] = meetings,
+    city: ReportData['city'] = chalandri
 ): Promise<string> {
     const blob = await renderReportDocx({
-        city: { id: 'chalandri', name: 'Χαλάνδρι', name_municipality: 'Χαλανδρίου' },
+        city,
         offer: reportOffer,
         meetings: reportMeetings,
         startDate: new Date('2025-08-31'),
@@ -66,6 +71,19 @@ describe('renderReportDocx', () => {
         // 150 contracted hours.
         expect(text).toContain('Φυσική παρουσία25,00 €/ώρα × 2 ώρες με χειριστή50,00 €');
         expect(text).not.toContain('Χρέωση φυσικής παρουσίας');
+    });
+
+    it.each([
+        ['a municipality', 'Δήμος Αθηναίων', 'municipality', 'Για το Δήμο Αθηναίων – ', 'του Δήμου Αθηναίων'],
+        ['a municipality with a name of two places', 'Δήμος Ξυλοκάστρου - Ευρωστίνης', 'municipality', 'Για το Δήμο Ξυλοκάστρου - Ευρωστίνης – ', 'του Δήμου Ξυλοκάστρου - Ευρωστίνης'],
+        ['a region', 'Περιφέρεια Θεσσαλίας', 'region', 'Για την Περιφέρεια Θεσσαλίας – ', 'της Περιφέρειας Θεσσαλίας'],
+        ['a name without the word of its kind', 'Χαλανδρίου', 'municipality', 'Για το Δήμο Χαλανδρίου – ', 'του Δήμου Χαλανδρίου'],
+    ] as const)('names the authority in its two sentences: %s', async (_name, officialName, authorityType, heading, genitive) => {
+        const xml = await renderDocumentXml(offer, meetings, { ...chalandri, name_municipality: officialName, authorityType });
+        const text = xml.replace(/<[^>]+>/g, '');
+
+        expect(text).toContain(`αίτημα πληρωμής${heading}`);
+        expect(text).toContain(`Ψηφιοποιήσαμε 2 συνεδριάσεις ${genitive} συνολικής αθροιστικής διάρκειας 5 ωρών.`);
     });
 
     describe('with the one-hour minimum charge of physical presence', () => {
