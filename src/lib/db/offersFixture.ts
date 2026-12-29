@@ -1,8 +1,8 @@
 import type { Offer, Prisma, PrismaClient } from '@prisma/client';
 import { formatInTimeZone } from 'date-fns-tz';
 import { dayBefore, dayBounds } from '@/lib/dates/dayBounds';
-import { DEFAULT_TIMEZONE } from '@/lib/formatters/time';
 import { defaultTierOf } from '@/lib/utils/bodyTier';
+import { offerTimeZone } from '@/lib/offers/contractView';
 import { CURRENT_OFFER_VERSION } from '@/lib/pricing/config';
 import { REGION_FIXTURE_CITY_ID } from '@/lib/db/regionFixture';
 import { SERBIAN_FIXTURE_CITY_ID } from '@/lib/db/serbianFixture';
@@ -70,12 +70,10 @@ export async function ensureOffersFixture(db: PrismaClient, log: (line: string) 
         await db.city.upsert({ where: { id }, update: city, create: { id, ...city } });
     }
 
-    const zones = new Map((await db.city.findMany({
+    const cityById = new Map((await db.city.findMany({
         where: { id: { in: [RENEWED_CITY_ID, LAPSED_CITY_ID, REGION_FIXTURE_CITY_ID, SERBIAN_FIXTURE_CITY_ID] } },
         select: { id: true, timezone: true },
-    })).map(city => [city.id, city.timezone]));
-    // The rule of `offerTimeZone`, whose module imports `server-only` code.
-    const zoneOf = (cityId: string | null) => (cityId && zones.get(cityId)) || DEFAULT_TIMEZONE;
+    })).map(city => [city.id, city]));
 
     // Every term that an offer below can leave out, so a second run resets each one.
     const terms = {
@@ -107,7 +105,7 @@ export async function ensureOffersFixture(db: PrismaClient, log: (line: string) 
      * unless `createdMonths` says else.
      */
     const year = (cityId: string | null, months: number, createdMonths = months - 1) => {
-        const timeZone = zoneOf(cityId);
+        const timeZone = offerTimeZone(cityById.get(cityId ?? ''));
         return {
             cityId,
             startDate: midnight(monthStart(now, months, timeZone), timeZone),
