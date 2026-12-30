@@ -311,6 +311,15 @@ describe('grants', () => {
             expect((await prisma.role.findMany({ where: { personId: person.id } })).map(role => role.name)).toEqual(['New'])
         })
 
+        it('keeps the roles of one save when several saves of a person arrive at the same time', async () => {
+            const person = await personWithRoles([{ administrativeBodyId: bodyId, name: 'Old' }])
+            await Promise.all(['A', 'B', 'C', 'D'].map(name =>
+                editPerson(person.id, { ...details, name, roles: [{ ...role, administrativeBodyId: bodyId, name }] })
+            ))
+            const saved = await prisma.person.findUniqueOrThrow({ where: { id: person.id }, include: { roles: true } })
+            expect(saved.roles.map(role => role.name)).toEqual([saved.name])
+        })
+
         // An account with a body row and a person row passes the person check.
         // The role gate must still refuse a person with a role outside the body.
         it('does not let a body admin with a person row replace the roles of a councillor', async () => {
