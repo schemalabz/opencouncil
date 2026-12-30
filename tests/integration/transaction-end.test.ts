@@ -70,6 +70,20 @@ describe('the end of a transaction', () => {
         expect(roles.map((role) => role.name)).toEqual(before)
     })
 
+    // Prisma 7 ends an array transaction after 5 s. Prisma 5 let it wait.
+    test('an array transaction waits for a row that is locked for longer than 5 seconds', async () => {
+        const city = await createCity()
+        const person = await createPerson(city.id)
+        const { released } = await lockPerson(databaseUrl, person.id, 7_000)
+        await prisma.$transaction([
+            prisma.person.update({ where: { id: person.id }, data: { name: 'Changed' } }),
+            prisma.role.create({ data: { personId: person.id, cityId: city.id, name: 'New' } }),
+        ])
+        await released
+        const saved = await prisma.person.findUniqueOrThrow({ where: { id: person.id }, include: { roles: true } })
+        expect([saved.name, saved.roles.map((role) => role.name)]).toEqual(['Changed', ['New']])
+    })
+
     test('a write after a query timeout in a transaction is committed', async () => {
         await withPool(databaseUrl, { connection_limit: '1', socket_timeout: '1' }, async (client) => {
             await expect(client.$transaction(async (tx) => {

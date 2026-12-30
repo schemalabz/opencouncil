@@ -284,7 +284,6 @@ export async function handleTranscribeResult(taskId: string, response: Transcrib
         console.log(`Successfully created ${speakerSegmentsData.length} speaker segments with all utterances in ${transactionDuration}s`);
     }, {
         timeout: 10 * 60 * 1000, // Increased timeout due to more complex operations
-        maxWait: 5000, // Maximum time to wait for a connection from the pool (5 seconds)
     });
 
     console.log(`Transaction completed successfully`);

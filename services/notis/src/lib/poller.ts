@@ -935,7 +935,7 @@ async function processMeetingEvents(
             await enqueueBatchWake(tx, { subscriptionId: sub.id, event, runAfter });
           }
         },
-        { timeout: FANOUT_TIMEOUT_MS, maxWait: 10_000 },
+        { timeout: FANOUT_TIMEOUT_MS },
       );
       // Counted after the commit: a rolled-back transaction enqueued nothing.
       result.wakesEnqueued += audience.length;

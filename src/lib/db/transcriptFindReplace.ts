@@ -90,7 +90,6 @@ export async function replaceAllInUtterances(
         }
         return written;
     }, {
-        maxWait: 10_000,
         timeout: 60_000,
     });
 
