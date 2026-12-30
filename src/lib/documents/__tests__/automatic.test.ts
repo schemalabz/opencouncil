@@ -142,7 +142,7 @@ describe('sendDueDocuments', () => {
             mockFindVoteless.mockResolvedValueOnce([unread('a')]);
             fail(error);
             expect(await sendDueDocuments({ now: daysAfter(20) })).toMatchObject({ sent: [{ meetingId: 'ready' }] });
-            expect(mockReportFailure.mock.calls).toEqual([['Held minutes', expect.any(String), error, expect.any(Object)]]);
+            expect(mockReportFailure.mock.calls).toEqual([['infra', 'Held minutes', expect.any(String), error, expect.any(Object)]]);
         });
     });
 

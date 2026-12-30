@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-const mockAlert = jest.fn(async (_: { title: string; description: string }) => {});
-jest.mock('@/lib/discord-core', () => ({ sendAdminAlert: (data: { title: string; description: string }) => mockAlert(data) }));
+const mockAlert = jest.fn(async (_: { category: string; title: string; description: string }) => {});
+jest.mock('@/lib/discord-core', () => ({ sendAdminAlert: (data: { category: string; title: string; description: string }) => mockAlert(data) }));
 const windows = new Set<string>();
 const mockClaimWindow = jest.fn(async (key: string, _ttl: number) => {
     if (windows.has(key)) return false;
@@ -32,6 +32,7 @@ describe('reportUnusualCodeRequest', () => {
         await reportUnusualCodeRequest({ userId: 'u1', phone: '+306900000001', phoneSendCount: 4 });
         expect(mockAlert).toHaveBeenCalledTimes(1);
         expect(mockAlert.mock.calls[0][0].description).toContain('3rd code');
+        expect(mockAlert.mock.calls[0][0].category).toBe('infra');
         // One window per number, keyed by a keyed hash so the number stays out of the cache's logs.
         expect(mockClaimWindow).toHaveBeenCalledWith(expect.stringMatching(/^phone-verification:flood:[0-9a-f]{16}$/), 3600);
         expect(mockClaimWindow.mock.calls[0][0]).not.toContain('6900000001');

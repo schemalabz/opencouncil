@@ -3,7 +3,8 @@
 // heartbeat stops, the worker writes a `[stall]` report: the requests in flight,
 // the CPU time of each thread, and the JavaScript stack of the main thread. It
 // writes the report to stdout, sends it to the logs endpoint of telemetry.cjs, and
-// sends a short alert to DISCORD_WEBHOOK_URL.
+// sends a short alert to DISCORD_WEBHOOK_URL_INFRA, or to DISCORD_WEBHOOK_URL
+// without it.
 //
 // `telemetry.cjs` starts it on the main thread. It is off unless STALL_WATCHDOG=1.
 
@@ -57,7 +58,8 @@ let table = null;
 
 /**
  * Starts the watchdog when STALL_WATCHDOG=1, with STALL_WATCHDOG_THRESHOLD_MS,
- * STALL_WATCHDOG_KILL_AFTER_MS and DISCORD_WEBHOOK_URL. The full report
+ * STALL_WATCHDOG_KILL_AFTER_MS, and the webhook of the `infra` alerts
+ * (src/lib/discord-core.ts): DISCORD_WEBHOOK_URL_INFRA, else DISCORD_WEBHOOK_URL. The full report
  * goes to the logs endpoint of telemetry.cjs when NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN
  * is set.
  *
@@ -70,7 +72,7 @@ function startStallWatchdog() {
         if (!isMainThread) return false;
         const { thresholdMs, thresholdNote } = readThreshold();
         const killAfterMs = Math.max(0, Number(process.env.STALL_WATCHDOG_KILL_AFTER_MS) || 0);
-        const webhookUrl = process.env.DISCORD_WEBHOOK_URL || undefined;
+        const webhookUrl = process.env.DISCORD_WEBHOOK_URL_INFRA || process.env.DISCORD_WEBHOOK_URL || undefined;
 
         const buffer = new SharedArrayBuffer(HEADER_BYTES + SLOT_COUNT * SLOT_BYTES);
         const int32 = new Int32Array(buffer);

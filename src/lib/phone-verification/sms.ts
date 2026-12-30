@@ -32,7 +32,7 @@ const ALERT_KEY = "phone-verification:sms-alert";
 async function alertOperators(error: string): Promise<void> {
     if (!(await claimAlertWindow(ALERT_KEY, ALERT_WINDOW_S))) return;
     // Not awaited, and never with the number: the alert channel is no place for a phone.
-    sendErrorAdminAlert({ source: "Phone verification SMS", error }).catch((e) =>
+    sendErrorAdminAlert({ category: 'infra', source: "Phone verification SMS", error }).catch((e) =>
         console.error("Verification SMS alert failed:", e),
     );
 }

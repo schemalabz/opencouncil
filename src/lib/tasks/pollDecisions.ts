@@ -452,6 +452,7 @@ async function refuseNoPoll(reason: NoPollReason, subjectId: string | null, deta
     if (process.env.NODE_ENV === 'development') return { status: 'refused' };
     if (await claimAlertWindow(`${RATE_LIMIT_KEY_PREFIX}:alert:decision-poll:${reason}`, NO_POLL_ALERT_WINDOW_S)) {
         sendErrorAdminAlert({
+            category: 'infra',
             source: 'Decision poll of a subject',
             error: `${detail}. A request of the "fetch decision" button named a subject that can start no poll, ` +
                 `and got a refusal. Further requests for this reason are not reported for an hour.`,
@@ -717,6 +718,7 @@ export interface PollDecisionsMeetingResult {
     meetingId: string;
     matches: number;
     reassignments: number;
+    /** Claims recorded on a candidate for a person to decide. A dropped claim is only in the server log. */
     conflicts: number;
     extractions: number;
     /** Session candidates left without a subject after this run — the admin triage pile. */
@@ -921,9 +923,12 @@ export async function checkBatchCompletionAndAlert(
  *   record the proposal. On the holder's backing row this is a counter-proposal;
  *   the assignment (decisionId) is not touched.
  * - The document declares a different session → the claim contradicts the
- *   document itself: drop it, the count alone reports it.
+ *   document itself: drop it.
  *
- * A human dismissal always freezes the row.
+ * Only a dismissal (`dismissedAt`) freezes the row: a claim on it is dropped
+ * too. The rejection of a claim on a row with a `decisionId` does not set it,
+ * so a later poll can record that claim again. A dropped claim leaves nothing
+ * for a person to do, so the caller logs it and does not count it as a conflict.
  */
 async function recordConflictClaim(
     tx: Prisma.TransactionClient,
@@ -1049,7 +1054,7 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
                     // The join to the holding Decision is what surfaces the
                     // conflict in the admin views.
                     const outcome = await recordConflictClaim(tx, task.cityId, task.councilMeetingId, polledLocalDate, match);
-                    conflictCount++;
+                    if (outcome === 'recorded') conflictCount++;
                     console.log(`ADA conflict (${outcome}): ${match.ada} already belongs to subject ${existingSubjectId}, claimed by subject ${match.subjectId}`);
                     continue;
                 }
@@ -1102,7 +1107,7 @@ export async function handlePollDecisionsResult(taskId: string, result: PollDeci
                 if (match.ada && (e as { code?: string })?.code === 'P2002') {
                     await tx.$executeRaw`ROLLBACK TO SAVEPOINT match_upsert`;
                     const outcome = await recordConflictClaim(tx, task.cityId, task.councilMeetingId, polledLocalDate, match);
-                    conflictCount++;
+                    if (outcome === 'recorded') conflictCount++;
                     console.log(`ADA conflict (concurrent, ${outcome}): ${match.ada} claimed by subject ${match.subjectId}`);
                     continue;
                 }

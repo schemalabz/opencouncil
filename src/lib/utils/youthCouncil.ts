@@ -17,8 +17,10 @@ export function isYouthCouncil(body: { type: AdministrativeBodyType } | null | u
  * Whether the pipeline of a body's meetings runs without the operators'
  * queues. A youth council brings its own recordings and has no review step:
  * a recording starts the transcription, and the first summary releases the
- * meeting. An operator still asks for the summary, as for every body, and
- * the operators' channel gets every alert of the meeting.
+ * meeting. An operator still asks for the summary, as for every body. No queue
+ * shows them the meeting, so the completed alert of `fixTranscript` arrives in
+ * `todo-alerts`, unless the municipality's minutes start the summary. The other
+ * alerts of the meeting go where those of every body go.
  *
  * The review queue and the upload dashboard leave such a meeting out. Whether
  * a reader sees the transcript before a review is the body's own setting

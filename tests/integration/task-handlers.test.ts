@@ -970,6 +970,89 @@ describe('handlePollDecisionsResult', () => {
         expect(candidates[1].subjectId).toBe(subjectB.id)
     })
 
+    describe('the count of conflicts for the alert', () => {
+        let holder: { id: string }
+        let claimant: { id: string }
+        let log: jest.SpyInstance
+
+        beforeEach(async () => {
+            holder = await createSubject(meetingId1, cityId, { name: 'Holder', agendaItemIndex: 1 })
+            claimant = await createSubject(meetingId2, cityId, { name: 'Claimant', agendaItemIndex: 1 })
+            log = jest.spyOn(console, 'log').mockImplementation(() => {})
+        })
+        afterEach(() => log.mockRestore())
+
+        const holderHasTheDecision = () => prisma.decision.create({
+            data: { subjectId: holder.id, ada: 'ADA-X', pdfUrl: 'https://example.com/x.pdf' },
+        })
+        const candidate = (data: { readStatus: string; dismissedAt?: Date; meetingDate?: Date }) => prisma.decisionCandidate.create({
+            data: { cityId, ada: 'ADA-X', pdfUrl: 'https://example.com/x.pdf', ...data },
+        })
+        async function storedConflicts(matches = [makePollDecisionsMatch({ subjectId: claimant.id, ada: 'ADA-X' })]) {
+            const task = await createTaskStatus(meetingId2, cityId, { type: 'pollDecisions' })
+            await handlePollDecisionsResult(task.id, makePollDecisionsResult({ matches }))
+            const { responseBody } = await prisma.taskStatus.findUniqueOrThrow({ where: { id: task.id } })
+            return JSON.parse(responseBody!)._processedCounts.conflicts
+        }
+        const conflictLogs = () => log.mock.calls.map(([line]) => String(line)).filter(line => line.startsWith('ADA conflict'))
+
+        test('counts a claim that the poll recorded', async () => {
+            await holderHasTheDecision()
+            expect(await storedConflicts()).toBe(1)
+        })
+
+        test('does not count a claim on a document that a person dismissed, and logs it', async () => {
+            await holderHasTheDecision()
+            await candidate({ readStatus: 'ok', dismissedAt: new Date() })
+            expect(await storedConflicts()).toBe(0)
+            expect(conflictLogs()).toEqual([expect.stringContaining('(dropped): ADA-X')])
+        })
+
+        test('does not count a claim that the document contradicts, and logs it', async () => {
+            await holderHasTheDecision()
+            await candidate({ readStatus: 'ok', meetingDate: new Date('1999-01-01T00:00:00Z') })
+            expect(await storedConflicts()).toBe(0)
+            expect(conflictLogs()).toEqual([expect.stringContaining('(dropped): ADA-X')])
+        })
+
+        describe('when another poll links the document after the conflict check', () => {
+            // The insert of the first match links ADA-X to the holder, so the
+            // second match meets it at its own insert and not at the check.
+            beforeEach(async () => {
+                await prisma.$executeRawUnsafe(`
+                    CREATE FUNCTION test_link_ada_x() RETURNS trigger AS $$
+                    BEGIN
+                        INSERT INTO "Decision" (id, "subjectId", ada, "pdfUrl", "updatedAt")
+                        VALUES ('concurrent', '${holder.id}', 'ADA-X', 'https://example.com/x.pdf', now());
+                        RETURN NULL;
+                    END $$ LANGUAGE plpgsql`)
+                await prisma.$executeRawUnsafe(`
+                    CREATE TRIGGER test_link_ada_x AFTER INSERT ON "Decision"
+                    FOR EACH ROW WHEN (NEW.ada = 'ADA-FIRST') EXECUTE FUNCTION test_link_ada_x()`)
+            })
+            afterEach(() => prisma.$executeRawUnsafe('DROP FUNCTION test_link_ada_x() CASCADE'))
+
+            const twoMatches = async () => {
+                const first = await createSubject(meetingId2, cityId, { name: 'First', agendaItemIndex: 2 })
+                return [
+                    makePollDecisionsMatch({ subjectId: first.id, ada: 'ADA-FIRST' }),
+                    makePollDecisionsMatch({ subjectId: claimant.id, ada: 'ADA-X' }),
+                ]
+            }
+
+            test('counts the claim that the poll recorded', async () => {
+                expect(await storedConflicts(await twoMatches())).toBe(1)
+                expect(conflictLogs()).toEqual([expect.stringContaining('(concurrent, recorded): ADA-X')])
+            })
+
+            test('does not count a claim on a dismissed document, and logs it', async () => {
+                await candidate({ readStatus: 'ok', dismissedAt: new Date() })
+                expect(await storedConflicts(await twoMatches())).toBe(0)
+                expect(conflictLogs()).toEqual([expect.stringContaining('(concurrent, dropped): ADA-X')])
+            })
+        })
+    })
+
     test('a decision on the claiming subject makes its old claim a stale non-conflict', async () => {
         const { getConflictingCandidates } = await import('@/lib/db/decisionCandidates')
         // SubjectA owns ADA-X; SubjectB has an unresolved candidate claiming it

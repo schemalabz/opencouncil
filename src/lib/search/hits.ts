@@ -111,6 +111,7 @@ export async function reportOrphanedHits(
     }
 
     await sendErrorAdminAlert({
+        category: 'infra',
         source: params.source,
         error: message,
         context: {

@@ -736,6 +736,7 @@ describe('searchRelatedSubjectsInRealm', () => {
         await expect(searchRelatedSubjectsInRealm(SEED, 'other', 'greece')).rejects.toThrow('Failed to execute search');
 
         expect(sendErrorAdminAlertMock).toHaveBeenCalledWith({
+            category: 'infra',
             source: 'Related subjects',
             error: 'index down',
             context: { query: SEED.name, subjectId: 'seed', cityId: 'athens', scope: 'other' },

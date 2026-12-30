@@ -92,7 +92,8 @@ describe('the stall watchdog, with an endless loop in a request handler', () => 
             STALL_WATCHDOG: '1',
             STALL_WATCHDOG_THRESHOLD_MS: '2000',
             STALL_WATCHDOG_KILL_AFTER_MS: String(KILL_AFTER_MS),
-            DISCORD_WEBHOOK_URL: webhook.url,
+            DISCORD_WEBHOOK_URL: 'https://hooks.example.test/shared',
+            DISCORD_WEBHOOK_URL_INFRA: webhook.url,
         }));
         // A telemetry record of the same process, to compare the resource with.
         await waitFor(() => receiver.exports.some(entry => !isStall(entry)));

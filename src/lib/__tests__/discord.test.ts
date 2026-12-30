@@ -235,35 +235,35 @@ describe('user onboarded alert', () => {
 
 describe('error alert footer', () => {
     it('names the host the failing request arrived on', async () => {
-        await sendErrorAdminAlert({ source: 'App Router render', error: 'boom', host: 'opencouncil.fr' });
+        await sendErrorAdminAlert({ category: 'infra', source: 'App Router render', error: 'boom', host: 'opencouncil.fr' });
         expect(postedEmbed().footer.text).toBe('commit abcdef1 · https://opencouncil.gr · via opencouncil.fr');
     });
 
     it("falls back to the current request's host when the caller passes none", async () => {
         requestHost = 'opencouncil.rs';
-        await sendErrorAdminAlert({ source: 'App Router route', error: 'boom' });
+        await sendErrorAdminAlert({ category: 'infra', source: 'App Router route', error: 'boom' });
         expect(postedEmbed().footer.text).toBe('commit abcdef1 · https://opencouncil.gr · via opencouncil.rs');
     });
 
     it('falls back to the deployment URL outside a request scope', async () => {
-        await sendErrorAdminAlert({ source: 'Search', error: 'boom' });
+        await sendErrorAdminAlert({ category: 'infra', source: 'Search', error: 'boom' });
         expect(postedEmbed().footer.text).toBe('commit abcdef1 · https://opencouncil.gr');
     });
 
     it('never lets a caller-supplied host displace the deployment identity', async () => {
-        await sendErrorAdminAlert({ source: 'App Router render', error: 'boom', host: 'attacker.example' });
+        await sendErrorAdminAlert({ category: 'infra', source: 'App Router render', error: 'boom', host: 'attacker.example' });
         const text = postedEmbed().footer.text;
         expect(text).toContain('https://opencouncil.gr');
         expect(text).toContain('via attacker.example');
     });
 
     it('falls back to the instance for an empty host, rather than dropping it', async () => {
-        await sendErrorAdminAlert({ source: 'Search', error: 'boom', host: '' });
+        await sendErrorAdminAlert({ category: 'infra', source: 'Search', error: 'boom', host: '' });
         expect(postedEmbed().footer.text).toBe('commit abcdef1 · https://opencouncil.gr');
     });
 
     it('caps a caller-supplied host at a hostname length', async () => {
-        await sendErrorAdminAlert({ source: 'Search', error: 'boom', host: 'a'.repeat(400) });
+        await sendErrorAdminAlert({ category: 'infra', source: 'Search', error: 'boom', host: 'a'.repeat(400) });
         const text = postedEmbed().footer.text as string;
         expect(text).toContain(`via ${'a'.repeat(253)}`);
         expect(text).not.toContain('a'.repeat(254));
@@ -271,7 +271,7 @@ describe('error alert footer', () => {
 
     it('keeps the preview PR in the footer', async () => {
         mockEnv.NEXTAUTH_URL = 'https://pr-42.opencouncil.dev';
-        await sendErrorAdminAlert({ source: 'App Router render', error: 'boom', host: 'pr-42.opencouncil.dev' });
+        await sendErrorAdminAlert({ category: 'infra', source: 'App Router render', error: 'boom', host: 'pr-42.opencouncil.dev' });
         // The instance already names this host, so `via` adds nothing.
         expect(postedEmbed().footer.text).toBe('pr-42 · commit abcdef1 · https://pr-42.opencouncil.dev');
     });

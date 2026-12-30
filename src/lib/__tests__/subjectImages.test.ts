@@ -182,7 +182,7 @@ describe('resolveSubjectImage', () => {
                 expect(await resolveSubjectImage('s1')).toEqual(fallbackImage);
                 expect(await resolveSubjectImage('s2')).toEqual(fallbackImage);
                 expect(mockSendErrorAdminAlert).toHaveBeenCalledTimes(1);
-                expect(mockSendErrorAdminAlert).toHaveBeenCalledWith(expect.objectContaining({ error: 'connect ECONNREFUSED', context: { subjectId: 's1' } }));
+                expect(mockSendErrorAdminAlert).toHaveBeenCalledWith(expect.objectContaining({ category: 'infra', error: 'connect ECONNREFUSED', context: { subjectId: 's1' } }));
             });
 
             it('reports the error when production has no image either', async () => {
@@ -289,6 +289,7 @@ describe('generateImageForSubject', () => {
         await expect(generateImageForSubject('s1')).rejects.toThrow('NoSuchBucket');
         expect(mockCache.get('subject-images:store-broken')?.ttl).toBe(600);
         expect(mockSendErrorAdminAlert).toHaveBeenCalledTimes(1);
+        expect(mockSendErrorAdminAlert).toHaveBeenCalledWith(expect.objectContaining({ category: 'infra', error: 'NoSuchBucket' }));
         // The bucket's failure is not the subject's: its failure budget is untouched.
         expect(mockCache.has('subject-images:failed:s1')).toBe(false);
 
@@ -305,6 +306,7 @@ describe('generateImageForSubject', () => {
         expect(mockCache.has('subject-images:failed:s1')).toBe(false);
         expect(mockCache.get('subject-images:quota-exhausted')?.ttl).toBe(3600);
         expect(mockSendErrorAdminAlert).toHaveBeenCalledTimes(1);
+        expect(mockSendErrorAdminAlert).toHaveBeenCalledWith(expect.objectContaining({ category: 'infra', error: expect.stringContaining('429') }));
 
         expect(await generateImageForSubject('s2')).toBe('quota-exhausted');
         expect(mockGenerate).toHaveBeenCalledTimes(1);
@@ -324,6 +326,7 @@ describe('generateImageForSubject', () => {
         mockGenerate.mockRejectedValueOnce(new Error('quota'));
         await expect(generateImageForSubject('s-fail')).rejects.toThrow('quota');
         expect(mockSendErrorAdminAlert).toHaveBeenCalledWith(expect.objectContaining({
+            category: 'infra',
             source: 'subject-images',
             error: 'quota',
             context: { subjectId: 's-fail', attempt: '1' },
@@ -469,6 +472,7 @@ describe('generateImagesForMeeting', () => {
         expect(mockGetSubjectIdsForMeeting).toHaveBeenCalledWith('city', 'meeting');
         expect(mockStore.mock.calls.map((c) => c[0]).sort()).toEqual(['a', 'b', 'd']);
         expect(mockSendErrorAdminAlert).toHaveBeenCalledTimes(1);
+        expect(mockSendErrorAdminAlert).toHaveBeenCalledWith(expect.objectContaining({ category: 'infra', error: 'Subject c not found' }));
     });
 
     it('does nothing without a Gemini key', async () => {
@@ -484,6 +488,7 @@ describe('generateImagesForMeeting', () => {
 
         expect(mockGenerate).not.toHaveBeenCalled();
         expect(mockSendErrorAdminAlert).toHaveBeenCalledWith(expect.objectContaining({
+            category: 'infra',
             source: 'subject-images',
             error: 'db down',
             context: { cityId: 'city', councilMeetingId: 'meeting' },

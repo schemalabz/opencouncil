@@ -23,6 +23,7 @@ import { meetingNameSelect } from '@/lib/db/types';
 import { meetingLabelInCity } from '@/lib/meetingName';
 import { notifySubscribersOfTask } from '@/lib/notifications/meetingNotifications';
 import { isNewsPhase } from '@/lib/notifications/freshness';
+import { pipelineRunsUnattended } from '@/lib/utils/youthCouncil';
 import { CANCELLING_STAGE, CLAIM_REPLAY_AFTER_MS, NOT_CANCELLING_WHERE, RESULT_PERSISTING_STAGE, TASK_RUNNING_WHERE } from './resultStage';
 
 export interface TaskIdempotencyResult {
@@ -95,6 +96,7 @@ const taskStatusWithMeetingInclude = {
     councilMeeting: {
         select: {
             ...meetingNameSelect,
+            administrativeBody: { select: { ...meetingNameSelect.administrativeBody.select, type: true } },
             city: {
                 select: {
                     name_en: true,
@@ -107,6 +109,17 @@ const taskStatusWithMeetingInclude = {
 
 type TaskStatusWithMeeting = Prisma.TaskStatusGetPayload<{ include: typeof taskStatusWithMeetingInclude }>;
 
+/**
+ * The task of a callback, with the URL of the municipality's minutes. The URL
+ * is private. It is not in the include above, because `startTask` returns that
+ * task to its caller.
+ */
+const callbackTaskInclude = {
+    councilMeeting: { select: { ...taskStatusWithMeetingInclude.councilMeeting.select, municipalMinutesUrl: true } },
+} satisfies Prisma.TaskStatusInclude;
+
+type CallbackTask = Prisma.TaskStatusGetPayload<{ include: typeof callbackTaskInclude }>;
+
 /** The task fields that every task admin alert carries. */
 function taskAlertTarget(task: TaskStatusWithMeeting) {
     return {
@@ -117,6 +130,22 @@ function taskAlertTarget(task: TaskStatusWithMeeting) {
         cityId: task.cityId,
         meetingId: task.councilMeetingId,
     };
+}
+
+/**
+ * The admin alert of a completed task. The review queue shows the operators a
+ * meeting with a corrected transcript. A meeting that the queue leaves out has
+ * only this alert to say that a person must start its summary. With the
+ * municipality's minutes the summary starts by itself
+ * (`startMinutesCorrectionIfDue`).
+ */
+function sendTaskCompletedAlert(task: CallbackTask): void {
+    const { administrativeBody, municipalMinutesUrl } = task.councilMeeting;
+    sendTaskAdminAlert({
+        status: 'completed',
+        ...taskAlertTarget(task),
+        nextStepNeedsPerson: task.type === 'fixTranscript' && pipelineRunsUnattended(administrativeBody) && !municipalMinutesUrl,
+    });
 }
 
 export const startTask = async (taskType: MeetingTaskType, requestBody: any, councilMeetingId: string, cityId: string, options: { force?: boolean; silent?: boolean } = {}) => {
@@ -339,7 +368,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
     // Get task details for Discord admin alerts
     const task = await prisma.taskStatus.findUnique({
         where: { id: taskId },
-        include: taskStatusWithMeetingInclude
+        include: callbackTaskInclude
     });
 
     if (!task) {
@@ -403,7 +432,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
 
             // Task succeeded but has no result to process - still send completion admin alert
             if (sendGenericAlerts) {
-                sendTaskAdminAlert({ status: 'completed', ...taskAlertTarget(task) });
+                sendTaskCompletedAlert(task);
             }
         } else {
             const claimed = await prisma.taskStatus.updateMany({
@@ -457,7 +486,7 @@ export const handleTaskUpdate = async <T>(taskId: string, update: TaskUpdate<T>,
 
                 // Send Discord admin alert for successful completion AFTER processing succeeds
                 if (alertMode === 'all') {
-                    sendTaskAdminAlert({ status: 'completed', ...taskAlertTarget(task) });
+                    sendTaskCompletedAlert(task);
                 }
 
                 // Revalidate cache only for successful tasks that affect meeting data
