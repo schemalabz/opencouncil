@@ -9,6 +9,7 @@ const mockPersonFindMany = jest.fn();
 const mockPersonCreate = jest.fn();
 const mockWithUserAuthorizedToEdit = jest.fn();
 const mockGetClaimedPersonIds = jest.fn();
+const mockLockKey = jest.fn();
 
 jest.mock('server-only', () => ({}));
 const tx = {
@@ -29,6 +30,7 @@ jest.mock('../prisma', () => ({
     },
 }));
 jest.mock('@/lib/auth', () => ({ withUserAuthorizedToEdit: (...args: unknown[]) => mockWithUserAuthorizedToEdit(...args) }));
+jest.mock('../advisoryLock', () => ({ lockKey: (...args: unknown[]) => mockLockKey(...args) }));
 jest.mock('../personClaim', () => ({ getClaimedPersonIds: (...args: unknown[]) => mockGetClaimedPersonIds(...args) }));
 jest.mock('@/lib/auth/personClaim', () => ({
     claimExpiry: () => new Date('2026-10-14T12:00:00Z'),

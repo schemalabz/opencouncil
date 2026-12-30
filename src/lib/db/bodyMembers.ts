@@ -5,6 +5,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
+import { lockKey } from "./advisoryLock";
 import { withUserAuthorizedToEdit } from "@/lib/auth";
 import { BadRequestError, ConflictError, NotFoundError } from "@/lib/api/errors";
 import { claimExpiry, claimLastValidDay, personJoinUrl } from "@/lib/auth/personClaim";
@@ -135,6 +136,9 @@ export async function importBodyMembers(
 ): Promise<RosterImportResult> {
     const now = new Date();
     return prisma.$transaction(async (tx) => {
+        // A second import of the body waits here, so it finds the people that the
+        // first one added. Without the lock, both add them.
+        await lockKey(tx, `body-roster:${bodyId}`);
         const start = startDate ?? await lastMembershipEnd(tx, bodyId, now);
         const people = await tx.person.findMany({
             where: { cityId, OR: [{ roles: { none: {} } }, { roles: { some: { administrativeBodyId: bodyId } } }] },
