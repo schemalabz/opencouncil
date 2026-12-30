@@ -39,7 +39,7 @@ nix run .#dev-db-nix        # runs postgres in the FOREGROUND — background it 
 
 - It `exec`s postgres directly, so stopping the background task stops postgres cleanly (single process — the "never kill the background task" rule for `nix run .#dev` does not apply here).
 - `OC_DB_PORT=<port>` overrides the port if 5432 is taken (then also override `PG_URL` for the harness).
-- `nix run .#oc-dev-db-nix-locked` runs the production-matching PostGIS 3.3.5 build. It is a package, not an app, so `.#dev-db-nix-locked` does not exist. `prisma migrate deploy` needs it: migration `20241221130119_` pins PostGIS 3.3.5, and the default build fails it.
+- It runs PostGIS 3.3.5, the version of production and the one that migration `20241221130119_` pins. The first run on a machine compiles that build. A database from `nix run .#dev -- --fast` has a newer PostGIS: open it with `nix run .#oc-dev-db-nix`.
 
 **pgsync image parity with production.** Production runs the image that `opencouncil-tasks/docker/pgsync/` builds: an exact PyPI release plus one upstream fix (see that directory's Dockerfile). The harness uses the same image by default (`PGSYNC_IMAGE`, built on first use). Set `PGSYNC_IMAGE` to compare another one. Do not test with `toluaina1/pgsync:latest`: upstream publishes only that moving tag, and it can carry unreleased code. Check what production runs:
 ```bash
