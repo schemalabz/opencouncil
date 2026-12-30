@@ -260,8 +260,10 @@ describe('handleSummarizeResult — replaces stale data on success', () => {
     await handleSummarizeResult(TASK_ID, EMPTY_RESPONSE);
 
     expect(mockTransaction).toHaveBeenCalled();
-    const [transactionArg] = mockTransaction.mock.calls[0];
+    const [transactionArg, options] = mockTransaction.mock.calls[0];
     expect(transactionArg).toContain(deleteOp);
+    // The default of 5 seconds rolls back the summaries of a long meeting.
+    expect(options).toMatchObject({ timeout: 120_000 });
   });
 });
 

@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import { isUniqueViolation } from "@opencouncil/db/errors";
 import { env } from "@/env.mjs";
 import { alert } from "@/lib/alert";
 import { extractMessageFields } from "@/lib/bird-extract";
@@ -89,10 +90,7 @@ export async function POST(request: Request) {
     // Only a unique-index race on birdMessageId is a concurrent duplicate
     // delivery. Any OTHER P2002 (subscription userId) means a
     // real write was rolled back — 500 so Bird retries it.
-    const code = (error as { code?: string } | undefined)?.code;
-    const target = (error as { meta?: { target?: unknown } } | undefined)?.meta?.target;
-    const targetText = Array.isArray(target) ? target.join(",") : String(target ?? "");
-    if (code === "P2002" && targetText.includes("birdMessageId")) {
+    if (isUniqueViolation(error, ["birdMessageId"])) {
       return NextResponse.json({ ok: true, action: "duplicate" });
     }
     console.error("Bird webhook: handler error", error);

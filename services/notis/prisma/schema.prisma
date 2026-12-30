@@ -10,7 +10,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("NOTIS_DATABASE_URL")
 }
 
 // Two states only, and THIS COLUMN IS THE TRUTH — there is no second copy.

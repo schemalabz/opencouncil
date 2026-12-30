@@ -18,7 +18,7 @@ Run commands (`npm`, `npx`, etc.) directly. Optionally, use `nix develop` for a 
 - `npm test` - Run all tests (Jest + React Testing Library)
 - `npm test -- path/to/file.test.ts` - Run specific test file
 - `npm run test:watch` - Run tests in watch mode
-- `npm run test:integration` - Run integration tests with testcontainers
+- `npm run test:integration` - Run integration tests with testcontainers. An AI agent cannot run it: Prisma refuses the `db push --force-reset` of the test harness in an agent session. Rely on the Integration job in CI, or ask the user to run it
 
 ### Database (Prisma)
 - `npm run prisma:generate` - Generate Prisma Client

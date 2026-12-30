@@ -2,6 +2,7 @@ import "server-only";
 
 import { NotificationPreference, Petition, City, Topic, User, Location, Prisma, Realm } from '@prisma/client';
 import * as z from 'zod';
+import { isUniqueViolation } from '@opencouncil/db/errors';
 import { auth } from "@/auth";
 import { getCurrentUser, hasRight, withRight } from "@/lib/auth";
 import { classifyDeliveries, deliveriesWhereForStatus } from '@/lib/notifications/deliveryStatus';
@@ -1021,7 +1022,7 @@ export async function createNotificationsForMeeting(
                 // views read as "skipped".
             } catch (error: any) {
                 // Handle unique constraint error - notification already exists
-                if (error?.code === 'P2002' && error?.meta?.target?.includes('userId') && error?.meta?.target?.includes('cityId') && error?.meta?.target?.includes('meetingId') && error?.meta?.target?.includes('type')) {
+                if (isUniqueViolation(error, ['userId', 'cityId', 'meetingId', 'type'])) {
                     console.log(`Notification already exists for user ${userId}, city ${cityId}, meeting ${meetingId}, type ${type} - skipping`);
                     continue;
                 }

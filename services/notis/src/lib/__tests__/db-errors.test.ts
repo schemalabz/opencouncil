@@ -1,8 +1,9 @@
 // No database: the datasource is a closed local port, so a valid call fails
 // with "Can't reach database server", which Prisma emits as an error event.
-// `select` with `include` makes the client reject a call before it starts the
-// engine, with an error that prints the whole call.
+// `select` with `include` makes the client reject a call before it opens a
+// connection, with an error that prints the whole call.
 import { format, formatWithOptions } from "node:util";
+import { prismaPg } from "@opencouncil/db/adapter";
 import { PrismaClient } from "../../../generated/client";
 import { PrismaClient as MainViewsClient } from "../../../generated/main-client";
 import { notisDb } from "../db";
@@ -54,10 +55,10 @@ afterEach(() => {
 
 describe("the Notis Prisma clients", () => {
   it("control: a plain generated client prints the arguments of a rejected call", async () => {
-    expect(format(await rejectedSubscriptionCall(new PrismaClient({ datasourceUrl: CLOSED_PORT })))).toContain(
+    expect(format(await rejectedSubscriptionCall(new PrismaClient({ adapter: prismaPg(CLOSED_PORT) })))).toContain(
       CANARY_PHONE,
     );
-    expect(format(await rejectedUserCall(new MainViewsClient({ datasourceUrl: CLOSED_PORT })))).toContain(CANARY_PHONE);
+    expect(format(await rejectedUserCall(new MainViewsClient({ adapter: prismaPg(CLOSED_PORT) })))).toContain(CANARY_PHONE);
   });
 
   it.each([
@@ -81,14 +82,14 @@ describe("the Notis Prisma clients", () => {
 
     const error = await run();
 
-    expect((error as Error).name).toBe("PrismaClientInitializationError");
+    expect((error as { code?: string }).code).toBe("P1001");
     expect(`${format(error)}\n${output()}`).not.toContain(CANARY_PHONE);
     const lines = output()
       .split("\n")
       .filter((line) => line.includes("prisma:error"));
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(
-      /^prisma:error Invalid `[^`]*findMany\(\)` invocation in Can't reach database server at `127\.0\.0\.1:1`/,
+      /^prisma:error Invalid `[^`]*findMany\(\)` invocation in Can't reach database server at 127\.0\.0\.1:1/,
     );
     // Nothing else of Prisma's message: no source location, no code frame.
     expect(output()).not.toMatch(/db-errors\.test\.ts|→/);

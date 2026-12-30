@@ -16,13 +16,12 @@ export const activeGrantWhere = { acceptedAt: { not: null }, revokedAt: null } s
 
 /**
  * Whether a P2002 comes from the `Administers_active_*` indexes: the account
- * already holds the role on the scope. Prisma names the columns of the index,
- * and these always include `userId` and `role`.
+ * already holds the role on the scope. Prisma names the index in `target`.
  */
 export function isDuplicateGrant(error: unknown): boolean {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) return false;
     const target = error.meta?.target;
-    return Array.isArray(target) && target.includes('userId') && target.includes('role');
+    return Array.isArray(target) && target.some((index) => String(index).startsWith('Administers_active_'));
 }
 
 export const DUPLICATE_GRANT_MESSAGE = 'An account cannot hold the same role on the same scope two times.';

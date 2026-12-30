@@ -205,8 +205,19 @@ export function psql(url: string, sql: string, opts: RunOptions = {}): Promise<R
 }
 
 /**
- * Run a Prisma CLI command against a URL. Prisma prefers DIRECT_URL when it is
- * set, and the shell's .env can set it to another database, so both point here.
+ * The Prisma config that belongs to a schema. It sits in the directory above
+ * prisma/schema.prisma, in the repository and in the Nix bundle alike. The CLI
+ * reads the database URL from it, and only looks for it in the working
+ * directory unless it is named.
+ */
+export function prismaConfigPath(schemaPath: string): string {
+    return path.join(path.dirname(schemaPath), '..', 'prisma.config.ts');
+}
+
+/**
+ * Run a Prisma CLI command against a URL. prisma.config.ts prefers DIRECT_URL
+ * when it is set, and the shell's .env can set it to another database, so both
+ * point here.
  */
 export function prisma(url: string, args: string[], opts: RunOptions = {}): Promise<RunResult> {
     return run('prisma', args, { ...opts, env: { DATABASE_URL: url, DIRECT_URL: url, ...opts.env } });
@@ -214,7 +225,7 @@ export function prisma(url: string, args: string[], opts: RunOptions = {}): Prom
 
 /** Run `prisma migrate <args>` against a URL. */
 export function prismaMigrate(url: string, schemaPath: string, args: string[], opts: RunOptions = {}): Promise<RunResult> {
-    return prisma(url, ['migrate', ...args, '--schema', schemaPath], { ...opts, env: { SKIP_ENV_VALIDATION: '1', ...opts.env } });
+    return prisma(url, ['migrate', ...args, '--config', prismaConfigPath(schemaPath), '--schema', schemaPath], { ...opts, env: { SKIP_ENV_VALIDATION: '1', ...opts.env } });
 }
 
 /** Run one query and return its single text value. */

@@ -133,9 +133,9 @@ export async function handleSummarizeResult(taskId: string, response: SummarizeR
     }
 
     // Execute all operations in a single transaction
-    // Note: Array-based $transaction doesn't support timeout in Prisma 5
-    // With batching, this should complete quickly (< 10 seconds)
-    await prisma.$transaction(operations);
+    // A long meeting has thousands of operations, and Prisma rolls a transaction
+    // back after 5 seconds by default.
+    await prisma.$transaction(operations, { maxWait: 10_000, timeout: 120_000 });
 
     // Save subjects: matches by the id the task hands back, then name, then agenda
     // position, so existing IDs survive (avoids ES orphans). The discussion tags go in

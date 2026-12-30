@@ -9,11 +9,14 @@ import { deployMigrations } from '@opencouncil/seed-pipeline/restore'
 import { setupDatabase } from '@opencouncil/seed-pipeline/setup'
 
 // The test image's PostGIS cannot run the migrations of prisma/ (they pin 3.3.5), so
-// each case uses a schema of its own with one migration.
+// each case uses a schema of its own with one migration. As in the repository,
+// prisma.config.ts sits above the directory of the schema.
 function schemaWith(root: string, migrationSql: string): string {
-    const dir = fs.mkdtempSync(path.join(root, 'schema-'))
-    fs.writeFileSync(path.join(dir, 'schema.prisma'), 'datasource db {\n  provider = "postgresql"\n  url      = env("DATABASE_URL")\n}\n')
+    const caseDir = fs.mkdtempSync(path.join(root, 'schema-'))
+    const dir = path.join(caseDir, 'prisma')
     fs.mkdirSync(path.join(dir, 'migrations', '20990101000000_only'), { recursive: true })
+    fs.copyFileSync('prisma.config.ts', path.join(caseDir, 'prisma.config.ts'))
+    fs.writeFileSync(path.join(dir, 'schema.prisma'), 'datasource db {\n  provider = "postgresql"\n}\n')
     fs.writeFileSync(path.join(dir, 'migrations', 'migration_lock.toml'), 'provider = "postgresql"\n')
     fs.writeFileSync(path.join(dir, 'migrations', '20990101000000_only', 'migration.sql'), migrationSql)
     return path.join(dir, 'schema.prisma')

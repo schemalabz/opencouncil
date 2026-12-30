@@ -37,17 +37,19 @@ export async function runNodeInstrumentation() {
   // Prisma boot probe.
   //
   // We've seen DO Apps instances come up with no logs and 100% CPU until
-  // manually restarted. The most plausible cause is the Prisma query engine
-  // hanging on the first DB connection (DNS / IPv6 / TLS race against the
-  // managed Postgres). Without an explicit probe, the hang only surfaces on
-  // the first incoming request and never produces a useful log line, because
-  // the engine doesn't log connection attempts and the process never gets
-  // back to the event loop to flush anything.
+  // manually restarted. That was with Prisma 5, and the most plausible cause
+  // was its native query engine hanging on the first DB connection (DNS / IPv6
+  // / TLS race against the managed Postgres). Prisma 7 has no such engine:
+  // node-postgres opens the connection, on the event loop. A connection or a
+  // query can still wait on the network, and without an explicit probe that
+  // only surfaces on the first incoming request.
   //
-  // Forcing $connect() at boot with a hard timeout converts that silent
-  // wedge into a fast, loud failure: the process exits non-zero and the
-  // platform restarts the instance instead of leaving it stuck. We skip this
-  // in development so a local DB outage doesn't crash the dev server.
+  // Forcing one query at boot with a hard timeout converts that wait into a
+  // fast, loud failure: the process exits non-zero and the platform restarts
+  // the instance instead of leaving it stuck. The timeout is separate from the
+  // pool's, which `pool_timeout` in the URL can make longer and which does not
+  // limit a query that runs. We skip this in development so a local DB outage
+  // doesn't crash the dev server.
   if (process.env.NODE_ENV === 'development') return;
 
   const TIMEOUT_MS = 15_000;
@@ -55,13 +57,15 @@ export async function runNodeInstrumentation() {
   let timeoutHandle: NodeJS.Timeout | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutHandle = setTimeout(
-      () => reject(new Error(`Prisma $connect timed out after ${TIMEOUT_MS}ms`)),
+      () => reject(new Error(`Prisma boot query timed out after ${TIMEOUT_MS}ms`)),
       TIMEOUT_MS
     );
   });
 
   try {
-    await Promise.race([prisma.$connect(), timeoutPromise]);
+    // A query, not $connect(): with a driver adapter, $connect() opens no
+    // connection and resolves even when the database is unreachable.
+    await Promise.race([prisma.$queryRaw`SELECT 1`, timeoutPromise]);
     console.info('[instrumentation] Prisma connected');
   } catch (error) {
     console.error(

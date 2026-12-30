@@ -1,4 +1,6 @@
-import { Prisma, PrismaClient } from '@prisma/client'
+import { Prisma } from '@prisma/client'
+import 'dotenv/config'
+import { createPrismaClient } from '@/lib/db/createPrismaClient'
 import fs from 'fs'
 import { z } from 'zod'
 import yargs from 'yargs'
@@ -39,7 +41,7 @@ const AdminDataSchema = z.object({
 
 type AdminData = z.infer<typeof AdminDataSchema>
 
-const prisma = new PrismaClient()
+const prisma = createPrismaClient(process.env.DATABASE_URL)
 const BATCH_SIZE = 50
 
 async function enhanceWithAI(features: GeoJSONFeature[]): Promise<AdminData[]> {

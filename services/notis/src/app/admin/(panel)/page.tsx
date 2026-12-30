@@ -12,6 +12,7 @@ import { PageHeader } from "./_components/PageHeader";
 import { TrendColumns, TrendLine, TrendPoint } from "./_components/TrendChart";
 import { UserAvatar } from "./_components/UserAvatar";
 import { CURRENT_PERIOD, PREVIOUS_PERIOD } from "./_lib/chart-colors";
+import { deltaFor } from "./_lib/delta";
 import { fmtInt, fmtPct, fmtTimeAgo } from "./_lib/format";
 import {
   BucketUnit,
@@ -24,7 +25,6 @@ import {
   periodBounds,
   liveData,
   parseRange,
-  deltaFor,
   replierRate,
 } from "./_lib/metrics";
 

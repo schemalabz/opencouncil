@@ -144,7 +144,7 @@ SEED_DATA_PATH=./custom/path/seed_data.json
 
 A fixture is data that a check needs and that the seed artifact cannot carry. The artifact holds the public content of production and no accounts. It has no reader, no petition, and no state that production does not have yet.
 
-`ensureFixtures` in `src/lib/db/fixtures.ts` is the one list of fixtures. `seed setup`, `seed reset`, and `seed fixtures` run it. `seed restore` alone does not. A preview runs `seed setup` when it builds its database, and a staging refresh runs `seed reset`. The legacy `prisma/seed.ts` also runs it, and `prisma migrate reset` runs that script.
+`ensureFixtures` in `src/lib/db/fixtures.ts` is the one list of fixtures. `seed setup`, `seed reset`, and `seed fixtures` run it. `seed restore` alone does not. A preview runs `seed setup` when it builds its database, and a staging refresh runs `seed reset`. The legacy `prisma/seed.ts` also runs it. `npx prisma db seed` runs that script. `prisma migrate reset` does not seed.
 
 When a feature needs such data, its pull request adds a fixture or extends one:
 

@@ -1,4 +1,5 @@
-import { PrismaClient } from '@prisma/client'
+import 'dotenv/config'
+import { createPrismaClient } from '@/lib/db/createPrismaClient'
 import fs from 'fs'
 import path from 'path'
 import yargs from 'yargs'
@@ -24,7 +25,7 @@ type DiavgeiaMunicipality = {
   units: DiavgeiaUnit[]
 }
 
-const prisma = new PrismaClient()
+const prisma = createPrismaClient(process.env.DATABASE_URL)
 
 // Known abbreviations used in Diavgeia unit labels (normalized)
 const ABBREVIATIONS: Record<string, string> = {

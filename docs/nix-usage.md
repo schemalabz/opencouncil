@@ -247,13 +247,13 @@ Only update `flake.lock` intentionally, since it upgrades toolchain versions.
 nix flake lock --update-input nixpkgs
 ```
 
-## Prisma engines must match Prisma JS
+## Prisma schema engine
 
-On NixOS, Prisma engine binaries are typically provided via nixpkgs and wired through environment variables (the dev shell exports `PRISMA_*`).
+The Prisma client has no native engine. It runs a WebAssembly query compiler and connects through `@prisma/adapter-pg` (see `packages/db`). Only the CLI commands that change or inspect a database (`migrate`, `db push`, `db pull`, `studio`) run a native binary, the schema engine. The binary that Prisma downloads does not run on NixOS, so the dev shell exports `PRISMA_SCHEMA_ENGINE_BINARY` from `pkgs.prisma-engines`.
 
-Because of that, it’s important that the nixpkgs-provided Prisma CLI/engines **match** the repo’s `prisma` / `@prisma/client` versions. If they don’t match, you can see confusing runtime or CLI failures.
+nixpkgs can trail npm by a patch release. The schema engine protocol does not change inside a minor release, so a patch difference is safe. Keep the minor versions the same: when you move `prisma` to a new minor release, move the `nixpkgs` input to a revision that has the same minor release of `prisma-engines`.
 
-When upgrading Prisma JS deps, upgrade the nixpkgs pin in `flake.lock` accordingly (or vice-versa).
+The CLI reads the database URL from `prisma.config.ts`: `DIRECT_URL`, then `DATABASE_URL`. That file loads `.env` only when neither variable is set. The dev shell exports `DATABASE_URL` and `DIRECT_URL` from `.env`, so a CLI command in the dev shell uses the `.env` database.
 
 ## Prisma CLI (inside the dev shell)
 

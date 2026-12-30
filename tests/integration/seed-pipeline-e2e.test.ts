@@ -56,7 +56,7 @@ const PGSYNC_DROP = [
 ]
 
 /**
- * A copy of prisma/ with one migration that production has not applied yet. It is
+ * A copy of prisma/ and prisma.config.ts, with one migration that production has not applied yet. It is
  * the SQL that Prisma writes for an `onDelete` change on `Subject.discussedIn`: it
  * drops the self-reference by name and adds it back. The rehearsal must apply it to
  * production's schema, before the normalisation drops that key for Greenmask.
@@ -64,6 +64,7 @@ const PGSYNC_DROP = [
 function schemaWithPendingMigration(root: string): string {
     const dir = path.join(root, 'prisma')
     fs.cpSync('prisma', dir, { recursive: true })
+    fs.copyFileSync('prisma.config.ts', path.join(root, 'prisma.config.ts'))
     const migration = path.join(dir, 'migrations', '29990101000000_pending_self_reference_change')
     fs.mkdirSync(migration)
     fs.writeFileSync(path.join(migration, 'migration.sql'), [

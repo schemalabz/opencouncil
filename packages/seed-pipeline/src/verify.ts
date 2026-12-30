@@ -6,7 +6,7 @@ import { listTables, primaryKeyColumns, tableRowCounts, withClient } from './cat
 import { Manifest, readManifest } from './manifest';
 import { maskingCheckSql } from './masking';
 import { quoteIdent } from './normalize';
-import { logToStderr, prisma, prismaMigrate, redactUrl } from './process';
+import { logToStderr, prisma, prismaConfigPath, prismaMigrate, redactUrl } from './process';
 import { scanDumpDir, ScanReport } from './privacy-scan';
 import { contentTables, loadTablesConfig, privateTables, TablesConfig, TABLES_JSON } from './tables';
 import { withScratchCluster } from './transient-postgres';
@@ -118,6 +118,16 @@ async function subsetFailures(client: Client, manifest: Manifest, actual: Record
  * Returns the failures, and the unpacked dump directory for the privacy scan.
  */
 /**
+ * The SQL that turns schema.prisma into the schema of the database at `url`.
+ * Empty when Prisma finds no difference: it ignores the order of enum values and
+ * a partial index, as `migrate dev` does. An extension is not a part of it.
+ */
+async function schemaDeviation(url: string, schemaPath: string): Promise<string> {
+    const { stdout } = await prisma(url, ['migrate', 'diff', '--from-schema', schemaPath, '--to-config-datasource', '--script', '--config', prismaConfigPath(schemaPath)], { env: { SKIP_ENV_VALIDATION: '1' } });
+    return stdout.split('\n').filter((line) => line.trim() !== '' && !line.startsWith('--') && !line.startsWith('CREATE EXTENSION')).join('\n');
+}
+
+/**
  * The difference between the schema that prisma/migrations builds and the
  * restored database, or null when they match. `prisma migrate status` only
  * compares migration names, so it misses a constraint that the pipeline changed.
@@ -126,6 +136,10 @@ async function subsetFailures(client: Client, manifest: Manifest, actual: Record
  * not to a Prisma shadow database: Prisma resets a shadow database first, and a
  * migration pins PostGIS 3.3.5. Created first without a version, as
  * `nix run .#dev --fast` does, PostGIS here is the one the restored database has.
+ *
+ * Prisma 7 removed `migrate diff --from-url --to-url`, and a config holds one
+ * datasource. So Prisma compares each database with schema.prisma, and the two
+ * match when they differ from it in the same way.
  */
 export async function schemaDrift(url: string, schemaPath: string): Promise<string | null> {
     const reference = new URL(url);
@@ -135,11 +149,9 @@ export async function schemaDrift(url: string, schemaPath: string): Promise<stri
     try {
         await withClient(reference.toString(), (client) => client.query('CREATE EXTENSION IF NOT EXISTS postgis'));
         await prismaMigrate(reference.toString(), schemaPath, ['deploy']);
-        const diff = await prisma(url, ['migrate', 'diff', '--from-url', reference.toString(), '--to-url', url, '--exit-code'], { allowFailure: true, env: { SKIP_ENV_VALIDATION: '1' } });
-        // --exit-code: 0 means no difference, 2 a difference, anything else an error.
-        if (diff.code === 0) return null;
-        if (diff.code === 2) return diff.stdout.trim();
-        throw new Error(`prisma migrate diff failed with exit ${diff.code}:\n${diff.stderr}`);
+        const [expected, restored] = await Promise.all([schemaDeviation(reference.toString(), schemaPath), schemaDeviation(url, schemaPath)]);
+        if (expected === restored) return null;
+        return `from schema.prisma to the migrations:\n${expected || '(no difference)'}\nfrom schema.prisma to the restored database:\n${restored || '(no difference)'}`;
     } finally {
         await withClient(url, (client) => client.query(`DROP DATABASE IF EXISTS ${quoteIdent(referenceName)}`));
     }
@@ -156,7 +168,7 @@ async function checkArtifact(kind: ArtifactKind, o: { url: string; outDir: strin
     const restoreDir = path.join(o.workDir, kind);
     o.log(`restoring the ${kind} artifact into ${redactUrl(o.url)}`);
     const dumpDir = await restoreArtifact({ tarPath: path.join(o.outDir, o.manifest.files[kind].name), databaseUrl: o.url, schemaPath: o.schemaPath, workDir: restoreDir });
-    // Prisma 5.22 returns "Database schema is up to date!" on stdout, and exits
+    // Prisma (5.22 and 7.10) returns "Database schema is up to date!" on stdout, and exits
     // non-zero on every other state. `allowFailure` keeps that output readable.
     // Prisma writes the reason of an unclean state to stderr. Report both streams.
     const status = await prismaMigrate(o.url, o.schemaPath, ['status'], { allowFailure: true });

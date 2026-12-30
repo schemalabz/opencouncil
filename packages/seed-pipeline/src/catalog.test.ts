@@ -1,7 +1,7 @@
-import type { Client } from 'pg';
-import { parse } from 'pg-connection-string';
-import { libpqCompatibleUrl, listForeignKeys, type RawFkRow, unindexedForeignKeys } from './catalog';
+import { Client } from 'pg';
+import { listForeignKeys, type RawFkRow, unindexedForeignKeys, withClient } from './catalog';
 import type { CatalogFk } from './normalize';
+import { parseLocalTarget } from './target-guard';
 
 /** A minimal stand-in for `pg.Client`, exposing only the `query` method `listForeignKeys` calls. */
 function fakeClient(rows: RawFkRow[]): Client {
@@ -59,15 +59,32 @@ describe('unindexedForeignKeys', () => {
     });
 });
 
-// psql and Prisma read sslmode=require as libpq does; node-postgres must too, or the carry of a staging refresh fails after the commit.
-describe('libpqCompatibleUrl', () => {
-    test('sslmode=require encrypts without verifying the certificate, as libpq does', () => {
-        const ssl = parse(libpqCompatibleUrl('postgresql://u:p@db.example:25060/staging?sslmode=require')).ssl;
-        expect(ssl).toEqual(expect.objectContaining({ rejectUnauthorized: false }));
+describe('withClient', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    /** Where and how the driver connects for `url`. */
+    async function connection(url: string) {
+        jest.spyOn(Client.prototype, 'connect').mockImplementation(async () => {});
+        jest.spyOn(Client.prototype, 'end').mockImplementation(async () => {});
+        return withClient(url, async ({ host, port, user, database, ssl }) => ({ host, port, user, database, ssl }));
+    }
+
+    // psql and Prisma read these URLs in the same way, and they carry the rest of a restore.
+    test.each([
+        ['sslmode=require', 'postgresql://u:p@db.example:25060/staging?sslmode=require'],
+        ['a DigitalOcean host without sslmode', 'postgresql://u:p@main-do-user-1.b.db.ondigitalocean.com:25060/staging'],
+    ])('%s encrypts without verifying the certificate', async (_case, url) => {
+        expect((await connection(url)).ssl).toEqual({ rejectUnauthorized: false });
     });
 
-    test('verify-full still verifies, and a URL without sslmode is unchanged', () => {
-        expect(parse(libpqCompatibleUrl('postgresql://u:p@db.example:25060/staging?sslmode=verify-full')).ssl).toEqual({});
-        expect(libpqCompatibleUrl('postgresql://dev@localhost:5432/opencouncil?host=/tmp/x')).toBe('postgresql://dev@localhost:5432/opencouncil?host=/tmp/x');
+    test.each([
+        ['postgresql://seed@127.0.0.1:54390/db', '127.0.0.1', 54390],
+        ['postgresql://seed@[::1]:5432/db', '::1', 5432],
+        ['postgresql://seed@localhost:5432/db?host=/tmp/oc-pg-abc', '/tmp/oc-pg-abc', 5432],
+        ['postgresql://seed@localhost:5432/db?sslmode=disable', 'localhost', 5432],
+        ['postgresql://seed@localhost:5433/db?host=/tmp/oc-pg-abc&sslmode=disable', '/tmp/oc-pg-abc', 5433],
+    ])('connects to the local target %s without TLS', async (url, host, port) => {
+        expect(parseLocalTarget(url)).toMatchObject({ host, port });
+        expect(await connection(url)).toEqual({ host, port, user: 'seed', database: 'db', ssl: false });
     });
 });

@@ -20,13 +20,14 @@
  * Rows whose city isn't in the DB are reported but skipped.
  */
 
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { createPrismaClient } from "@/lib/db/createPrismaClient";
 import fs from "fs";
 import path from "path";
 import { parseCsvFile } from "./lib/csv";
 import { buildSortKey, normalizeGreekName } from "./lib/greek-name-matching";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient(process.env.DATABASE_URL);
 
 /** Normalized token set of a municipality name, without the "δήμος" prefix. */
 function nameTokens(name: string): Set<string> {

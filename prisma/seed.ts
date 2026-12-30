@@ -1,4 +1,6 @@
-import { PrismaClient, type CityStatus, type DocumentKind, type Prisma } from '@prisma/client'
+import type { CityStatus, DocumentKind, Prisma } from '@prisma/client'
+import 'dotenv/config'
+import { createPrismaClient } from '@/lib/db/createPrismaClient'
 import * as fs from 'fs'
 import * as path from 'path'
 import { env } from '@/env.mjs'
@@ -9,7 +11,7 @@ import { ensureFixtures } from "@/lib/db/fixtures"
 import { defaultTierOf } from "@/lib/utils/bodyTier"
 import bodyConventions from "../fixtures/body-conventions.json"
 
-const prisma = new PrismaClient()
+const prisma = createPrismaClient(process.env.DATABASE_URL)
 
 // Track seeding counts for summary
 const globalStats: Record<string, number> = {}
@@ -205,9 +207,10 @@ async function seedVoicePrints(persons: any[]) {
  */
 async function main() {
   try {
-    // Verify Prisma client is in sync with schema
+    // A query, not $connect(): with a driver adapter, $connect() opens no
+    // connection and resolves even when the database is unreachable.
     console.log('Checking Prisma client connection...')
-    await prisma.$connect()
+    await prisma.$queryRaw`SELECT 1`
     console.log('Successfully connected to the database.')
 
     // Get seed data, either from local file or by downloading it
@@ -282,8 +285,8 @@ async function main() {
 /**
  * Timestamp of the newest local Prisma migration (directories are named
  * `YYYYMMDDHHMMSS_name`, stamped in UTC), or null if none can be determined.
- * Resolved from the working directory: `prisma db seed` and `prisma migrate
- * reset` run this script from the project root.
+ * Resolved from the working directory: `prisma db seed` runs this script from
+ * the project root.
  */
 function latestMigrationDate(): Date | null {
   const migrationsDir = path.resolve(process.cwd(), 'prisma', 'migrations')

@@ -4,6 +4,7 @@ import type {
   PrismaClient as MainViewsClient,
 } from "../../generated/main-client";
 import type { Prisma, PrismaClient } from "../../generated/client";
+import { isUniqueViolation } from "@opencouncil/db/errors";
 import { normalizeMobilePhone } from "@opencouncil/ui/lib/phone";
 // What is news: one rule for WhatsApp here and for the app's email notifications.
 import {
@@ -32,7 +33,7 @@ import { toCityPreferences, followedBodyIds } from "./fanout";
 import { hasMainDb, mainDb } from "./main-db";
 import { normalizePhone } from "./phone";
 import { deliverPendingMessage } from "./queue";
-import { enqueueBatchWake, isUniqueViolation } from "./queue-core";
+import { enqueueBatchWake } from "./queue-core";
 import { markUnsubscribed, recordSystemDecision } from "./subscription";
 import {
   POLLER_STATUS_KEY,

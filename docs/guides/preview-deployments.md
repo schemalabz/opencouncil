@@ -39,7 +39,7 @@ The `opencouncil-prod` package in `flake.nix` uses `buildNpmPackage` with these 
 - **npm dependencies via `importNpmLock`**: Each package is fetched using the integrity hashes already in `package-lock.json`, so lockfile changes (including dependabot bumps) need no manual hash update.
 - **`--ignore-scripts` during install**: The `canvas` npm package requires native libraries (cairo, pango, libjpeg, giflib, librsvg, pixman). Scripts are skipped during the dependency fetch phase, then `npm rebuild canvas` runs in `preBuild` with all native deps available.
 - **`SKIP_ENV_VALIDATION=1`**: The app uses `@t3-oss/env-nextjs` which validates env vars at build time. Since secrets aren't available in the Nix sandbox, this flag (checked via `skipValidation` in `src/env.mjs`) skips validation during build.
-- **Prisma**: Engines are provided by `pkgs.prisma-engines`. `npx prisma generate` runs in `preBuild`.
+- **Prisma**: `npx prisma generate` runs in `preBuild`. The client needs no native engine: it connects through `@prisma/adapter-pg`. Only `prisma migrate deploy` in the createHook runs a native binary, the schema engine from `pkgs.prisma-engines`. It reads the database URL from the `prisma.config.ts` that the build copies into `$out`. The Notis preview differs: the host migrates its database with the Prisma of the host, and with the command of the flake revision that the host pins. That Prisma is 5.22, so the build adds the `url` line to the schema that it copies.
 - **Output**: Next.js standalone build at `$out/` with `server.js`, `.next/static`, `public/`, and `prisma/`.
 
 ## Droplet Setup
@@ -279,8 +279,8 @@ On the host, `sudo pr-previews-storage list` shows the buckets with their sizes.
 
 ## Paired Notis Previews
 
-A PR that touches `services/notis/` or `packages/ui/` (or carries the
-`preview-notis` label) also gets a notis preview in the same workflow run:
+A PR that touches `services/notis/`, `packages/ui/` or `packages/db/` (or
+carries the `preview-notis` label) also gets a notis preview in the same workflow run:
 
 - The URL is `https://notis-pr-N.opencouncil.dev` (port 20000+N).
 - CI builds it from `.#notis-prod`. The `start.sh` entrypoint pins Node 24

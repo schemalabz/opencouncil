@@ -39,7 +39,14 @@ module.exports = {
     // --experimental-vm-modules. Transforming gaxios turns that import() into a
     // require(). node-fetch and its dependencies are ESM-only. gaxios can sit
     // under googleapis-common, so that prefix is allowed too.
-    transformIgnorePatterns: ['/node_modules/(?!(googleapis-common/node_modules/)?(@auth/prisma-adapter|intl-messageformat|icu-minify|@formatjs|@schummar|gaxios|node-fetch|fetch-blob|formdata-polyfill|data-uri-to-buffer|node-domexception)/)'],
+    //
+    // The generated Notis clients are CommonJS already. ts-jest breaks the
+    // constructors of their minified error classes, so a unique violation
+    // becomes a ReferenceError.
+    transformIgnorePatterns: [
+        '/node_modules/(?!(googleapis-common/node_modules/)?(@auth/prisma-adapter|intl-messageformat|icu-minify|@formatjs|@schummar|gaxios|node-fetch|fetch-blob|formdata-polyfill|data-uri-to-buffer|node-domexception)/)',
+        '/services/notis/generated/',
+    ],
     transform: {
         '^.+\\.(ts|tsx)$': ['ts-jest', {
             tsconfig: 'tsconfig.json',

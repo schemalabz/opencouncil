@@ -164,7 +164,7 @@ When the preview is created, the `opencouncil-preview-create` script detects thi
 
   How to read a report:
   - A stack: the main thread runs JavaScript. The top frames name the function.
-  - No stack, and a thread with CPU time: the time is in native code. The thread name tells where: `MainThread` (a synchronous native call, the garbage collector), `tokio-runtime-w` (the Prisma engine), `libuv-worker` (the thread pool), `libvips worker` (images).
+  - No stack, and a thread with CPU time: the time is in native code. The thread name tells where: `MainThread` (a synchronous native call, the garbage collector), `libuv-worker` (the thread pool), `libvips worker` (images). Prisma 7 has no thread of its own: its query compiler is WebAssembly and runs in `MainThread`. A report from a release with Prisma 5 can also show `tokio-runtime-w`, which is the native query engine of Prisma 5.
   - No report, while App Platform shows 100% CPU: the worker did not run, or its output did not leave the instance.
 
   In PostHog: `SELECT timestamp, body FROM logs WHERE body LIKE '[stall]%' ORDER BY timestamp`.

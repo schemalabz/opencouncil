@@ -14,6 +14,7 @@ RUN apk add --no-cache openssl openssl-dev postgresql16-client tar zstd
 # Workspace member manifests must be present before npm install, or npm
 # resolves the workspace-shaped lockfile against missing directories.
 COPY package*.json .npmrc ./
+COPY packages/db/package.json packages/db/
 COPY packages/seed-pipeline/package.json packages/seed-pipeline/
 COPY packages/subject-images/package.json packages/subject-images/
 COPY packages/ui/package.json packages/ui/

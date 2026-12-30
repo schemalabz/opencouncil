@@ -1,6 +1,6 @@
 import fs from 'fs';
 import csv from 'csv-parser';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '@/lib/db/createPrismaClient';
 import dotenv from 'dotenv';
 import path from 'path';
 import yargs from 'yargs';
@@ -8,7 +8,7 @@ import { hideBin } from 'yargs/helpers';
 
 dotenv.config();
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient(process.env.DATABASE_URL);
 
 async function processCSV(filePath: string, cityId: string, dryRun: boolean) {
     const results: any[] = [];

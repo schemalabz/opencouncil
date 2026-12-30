@@ -59,7 +59,7 @@ const nextConfig = {
         // where the storage of `nix run .#dev` is.
         dangerouslyAllowLocalIP: ownStorage?.hostname === 'localhost',
     },
-    transpilePackages: ['@opencouncil/ui', '@opencouncil/subject-images'],
+    transpilePackages: ['@opencouncil/ui', '@opencouncil/subject-images', '@opencouncil/db'],
     turbopack: {
         resolveAlias: {
             // swagger-ui-react reaches apidom through swagger-client's ESM

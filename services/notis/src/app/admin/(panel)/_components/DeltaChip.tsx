@@ -1,4 +1,4 @@
-import { type Delta, deltaFor } from "../_lib/metrics";
+import { type Delta, deltaFor } from "../_lib/delta";
 
 /**
  * Change versus the previous period. `invert` flips the coloring for

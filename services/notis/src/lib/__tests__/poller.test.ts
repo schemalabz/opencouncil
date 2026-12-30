@@ -287,6 +287,26 @@ describe("enrollment", () => {
     expect([...db.store.subscriptions.values()].map((s) => s.origin)).toEqual(["signup", "signup", "signup"]);
   });
 
+  it("leaves a reader that another tick enrolled first to that tick, and enrolls the next one", async () => {
+    const db = makeFakeDb({ settings: [{ key: PROACTIVE_PAUSED_KEY, value: false }] });
+    const bird = new FakeBird();
+    const main = makeFakeMain({
+      targets: [
+        target("reader-a", "athens", { phone: "+306900000011" }),
+        target("reader-b", "athens", { phone: "+306900000012" }),
+      ],
+    });
+    // The other tick commits between this tick's read and its create.
+    jest
+      .spyOn(db.notisSubscription, "create")
+      .mockRejectedValueOnce(Object.assign(new Error("unique userId"), { code: "P2002" }));
+
+    const result = await runPollerTick({ db, main, bird, alert: async () => {}, now });
+
+    expect(result.enrolled).toBe(1);
+    expect(bird.created.map((c) => c.phone)).toEqual(["+306900000012"]);
+  });
+
   it("holds a +1 number while the intro shell is marketing, and says so once", async () => {
     const db = makeFakeDb({ settings: [{ key: PROACTIVE_PAUSED_KEY, value: false }] });
     const bird = new FakeBird();

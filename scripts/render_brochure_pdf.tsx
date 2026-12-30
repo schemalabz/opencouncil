@@ -12,14 +12,16 @@
 import React from "react";
 import { renderToFile } from "@react-pdf/renderer";
 import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { createPrismaClient } from "@/lib/db/createPrismaClient";
 import { BrochurePdf } from "@/components/brochure/brochure-pdf";
 import { coveredBodyTypesByCity, toBrochurePartners } from "@/lib/brochure";
 import { getCityCoverage } from "@/lib/db/coverage";
 import { CUSTOMER_CITY_WHERE } from "@/lib/cityStatus";
 import { getOfferState } from "@/lib/offers/state";
 
-// Same queries as getAboutPageStats() in src/lib/db/cities.ts, on a plain
-// PrismaClient — the lib module drags in Next.js-only imports under tsx.
+// Same queries as getAboutPageStats() in src/lib/db/cities.ts, on a client
+// of its own — the lib module drags in Next.js-only imports under tsx.
 async function fetchStats(prisma: PrismaClient) {
     const [municipalityCount, subjectCount, meetingDurations] = await Promise.all([
         prisma.city.count({ where: CUSTOMER_CITY_WHERE }),
@@ -46,7 +48,7 @@ async function main() {
     const out = process.argv[2] || "brochure-test.pdf";
     const cityId = process.argv[3];
 
-    const prisma = new PrismaClient();
+    const prisma = createPrismaClient(process.env.DATABASE_URL);
     const stats = await fetchStats(prisma);
     console.log("Stats:", stats);
 

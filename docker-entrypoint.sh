@@ -62,7 +62,16 @@ else
     echo "🗄️  Database running on port $DB_PORT"
   fi
   echo "✨ Starting Prisma Studio on port $PRISMA_PORT..."
-  npx prisma studio --port $PRISMA_PORT &
+  # Studio listens only on 127.0.0.1 of the container, where the published port does
+  # not arrive. A forwarder takes the published port, so Studio needs another one.
+  # The container has no browser: without "--browser none" Studio stops when it opens one.
+  # The only thing that Studio writes to stdout is its address inside the container.
+  STUDIO_PORT=15555
+  while [ "$STUDIO_PORT" = "$PRISMA_PORT" ] || [ "$STUDIO_PORT" = "$APP_PORT" ]; do
+    STUDIO_PORT=$((STUDIO_PORT + 1))
+  done
+  npx prisma studio --port $STUDIO_PORT --browser none > /dev/null &
+  node --import tsx scripts/docker-studio-forwarder.ts $PRISMA_PORT $STUDIO_PORT &
   echo "🔄 Starting development server on port $APP_PORT with hot reload..."
   npx next dev --turbo -p $APP_PORT
 fi

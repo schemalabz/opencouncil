@@ -3,3 +3,5 @@ node_modules
 **/node_modules
 .next
 services/*/.next
+# Development only. The development container reads it from the mounted checkout.
+scripts/docker-studio-forwarder.ts
