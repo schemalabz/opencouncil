@@ -228,8 +228,7 @@ function writePopulation(validatedData: CityPopulationData, images: StoredImages
     }, {
         // A full council (a large city can have 60+ members, each with several
         // roles) is hundreds of sequential inserts; against a remote DB that
-        // overruns Prisma's default 5s interactive-transaction timeout.
-        maxWait: 10_000,
+        // overruns the default limit (TRANSACTION_OPTIONS).
         timeout: 60_000,
     });
 }

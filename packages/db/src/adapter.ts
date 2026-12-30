@@ -14,9 +14,15 @@ const DEFAULT_POOL_TIMEOUT_SECONDS = 10;
  * The transaction options of every Prisma client. `maxWait` is the wait of a
  * transaction for a connection. Prisma 5 gave an array transaction the pool wait
  * of any other query. Prisma 7 gives it `maxWait`, with a default of 2 seconds,
- * so a pool that is full for a moment would fail it. An option of the call wins.
+ * so a pool that is full for a moment would fail it.
+ *
+ * `timeout` is the time from the start to the COMMIT. Prisma 5 gave an array
+ * transaction no limit. Prisma 7 gives it 5 seconds, so a save that waits for a
+ * locked row fails. A large decision poll can hold its rows for longer than that.
+ *
+ * An option of the call wins.
  */
-export const TRANSACTION_OPTIONS = { maxWait: DEFAULT_POOL_TIMEOUT_SECONDS * 1000 };
+export const TRANSACTION_OPTIONS = { maxWait: DEFAULT_POOL_TIMEOUT_SECONDS * 1000, timeout: 30_000 };
 
 // Prisma 5's default connection_limit, but Prisma 5 counted CPU cores and this
 // counts threads: with 2 threads for each core, the pool is larger than before.
