@@ -12,6 +12,7 @@ import { acceptPendingGrants, lockAccountGrants } from '@/lib/db/grantLifecycle'
 import { sendInviteEmail } from '@/lib/auth/invite'
 import { PENDING_GRANT_DAYS } from '@/lib/auth/rights'
 import { editPerson } from '@/lib/db/people'
+import { importBodyMembers, requireBody } from '@/lib/db/bodyMembers'
 import { GET as listMeetings } from '@/app/api/cities/[cityId]/meetings/route'
 import { NextRequest } from 'next/server'
 import { ensureTestDb, resetDatabase } from '../helpers/test-db'
@@ -309,6 +310,24 @@ describe('grants', () => {
             const person = await personWithRoles([{ administrativeBodyId: bodyId, name: 'Old' }])
             await editPerson(person.id, { ...details, roles: [{ ...role, administrativeBodyId: bodyId, name: 'New' }] })
             expect((await prisma.role.findMany({ where: { personId: person.id } })).map(role => role.name)).toEqual(['New'])
+        })
+
+        it('keeps the roles of one save when several saves of a person arrive at the same time', async () => {
+            const person = await personWithRoles([{ administrativeBodyId: bodyId, name: 'Old' }])
+            await Promise.all(['A', 'B', 'C', 'D'].map(name =>
+                editPerson(person.id, { ...details, name, roles: [{ ...role, administrativeBodyId: bodyId, name }] })
+            ))
+            const saved = await prisma.person.findUniqueOrThrow({ where: { id: person.id }, include: { roles: true } })
+            expect(saved.roles.map(role => role.name)).toEqual([saved.name])
+        })
+
+        it('adds each member once when the same list is imported several times at the same time', async () => {
+            const body = await requireBody(CITY, bodyId)
+            const entries = ['Anna', 'Nikos'].map(name => ({ name, name_en: name, name_short: name, name_short_en: name, roleName: null, roleName_en: null, isHead: false }))
+            const results = await Promise.all([1, 2, 3, 4].map(() => importBodyMembers(body, entries)))
+            expect(results.reduce((sum, result) => sum + result.created, 0)).toBe(2)
+            const members = await prisma.person.findMany({ where: { cityId: CITY }, include: { roles: true }, orderBy: { name: 'asc' } })
+            expect(members.map(member => [member.name, member.roles.length])).toEqual([['Anna', 1], ['Nikos', 1]])
         })
 
         // An account with a body row and a person row passes the person check.

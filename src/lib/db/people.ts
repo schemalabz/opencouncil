@@ -47,6 +47,21 @@ export async function deletePerson(id: string, cityId: string): Promise<void> {
     }
 }
 
+/** The columns of a role that the person form sends. */
+function roleFields(role: PersonRoleOutput) {
+    return {
+        cityId: role.cityId,
+        partyId: role.partyId,
+        administrativeBodyId: role.administrativeBodyId,
+        name: role.name,
+        name_en: role.name_en,
+        isHead: role.isHead,
+        startDate: role.startDate,
+        endDate: role.endDate,
+        electedOrder: role.electedOrder,
+    };
+}
+
 export async function createPerson(data: {
     cityId: string;
     name: string;
@@ -70,17 +85,7 @@ export async function createPerson(data: {
                 image: data.image,
                 profileUrl: data.profileUrl,
                 roles: {
-                    create: data.roles.map(role => ({
-                        cityId: role.cityId,
-                        partyId: role.partyId,
-                        administrativeBodyId: role.administrativeBodyId,
-                        name: role.name,
-                        name_en: role.name_en,
-                        isHead: role.isHead,
-                        startDate: role.startDate,
-                        endDate: role.endDate,
-                        electedOrder: role.electedOrder
-                    }))
+                    create: data.roles.map(roleFields)
                 }
             },
             include: {
@@ -141,14 +146,9 @@ export async function editPerson(id: string, data: {
     const roles = data.roles;
     try {
         const updatedPerson = await prisma.$transaction(async (tx) => {
-            // The roles are replaced as a set: delete them all, then create the new ones.
-            if (roles) {
-                await tx.role.deleteMany({
-                    where: { personId: id }
-                });
-            }
-
-            return await tx.person.update({
+            // First, because it locks the row of the person. A second save waits here,
+            // so its delete sees the roles that the first one created.
+            await tx.person.update({
                 where: { id },
                 data: {
                     name: data.name,
@@ -157,22 +157,21 @@ export async function editPerson(id: string, data: {
                     name_short_en: data.name_short_en,
                     ...(data.image !== undefined && { image: data.image }),
                     profileUrl: data.profileUrl,
-                    ...(roles && {
-                        roles: {
-                            create: roles.map(role => ({
-                                cityId: role.cityId,
-                                partyId: role.partyId,
-                                administrativeBodyId: role.administrativeBodyId,
-                                name: role.name,
-                                name_en: role.name_en,
-                                isHead: role.isHead,
-                                startDate: role.startDate,
-                                endDate: role.endDate,
-                                electedOrder: role.electedOrder
-                            }))
-                        }
-                    }),
                 },
+            });
+
+            // The roles are replaced as a set: delete them all, then create the new ones.
+            if (roles) {
+                await tx.role.deleteMany({
+                    where: { personId: id }
+                });
+                await tx.role.createMany({
+                    data: roles.map(role => ({ personId: id, ...roleFields(role) }))
+                });
+            }
+
+            return await tx.person.findUniqueOrThrow({
+                where: { id },
                 include: {
                     roles: roleWithRelationsInclude
                 }
