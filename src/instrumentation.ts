@@ -41,6 +41,7 @@ export const onRequestError: Instrumentation.onRequestError = async (
   // import in discord-core costs one alert rather than every proxied request.
   const { sendErrorAdminAlert } = await import('@/lib/discord-core');
   await sendErrorAdminAlert({
+    category: 'infra',
     source: `${context.routerKind} ${context.routeType}`,
     error: err.stack ?? err.message ?? String(error),
     host: Array.isArray(host) ? host[0] : host,

@@ -3,8 +3,11 @@
  * cannot load the ESM-only @t3-oss/env-nextjs, and every other test mocks
  * env.mjs, so this imports it in a child Node process, as next.config.mjs does.
  */
+jest.mock('@/env.mjs', () => ({ env: {} }));
+
 import { spawnSync } from 'child_process';
 import path from 'path';
+import { ALERT_WEBHOOKS } from '@/lib/discord-core';
 
 const root = path.resolve(__dirname, '../..');
 
@@ -27,17 +30,21 @@ const required: Record<string, string> = {
     NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN: 'm',
 };
 
-/** Loads src/env.mjs with exactly these variables and prints the values that the tests read; `client` loads it as the browser bundle would. */
-function loadEnv(extra: Record<string, string>, { client = false } = {}) {
+/**
+ * Loads src/env.mjs with exactly these variables and prints the values that the tests read, `read` as `variables`;
+ * `client` loads it as the browser bundle would.
+ */
+function loadEnv(extra: Record<string, string>, { client = false, read = [] }: { client?: boolean; read?: string[] } = {}) {
     const script = `${client ? 'globalThis.window = {};' : ''} const { env } = await import('./src/env.mjs');`
-        + ` ${client ? '' : 'console.log(JSON.stringify({ fallback: env.SUBJECT_IMAGES_FALLBACK_PREFIX ?? null, pathStyle: env.DO_SPACES_PATH_STYLE }));'}`;
+        + ` ${client ? '' : 'console.log(JSON.stringify({ fallback: env.SUBJECT_IMAGES_FALLBACK_PREFIX ?? null, pathStyle: env.DO_SPACES_PATH_STYLE,'
+            + ` variables: Object.fromEntries(${JSON.stringify(read)}.map((name) => [name, env[name]])) }));`}`;
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
         cwd: root,
         // NODE_ENV as `next start` sets it; each case names its DEPLOYMENT_ENV.
         env: { PATH: process.env.PATH ?? '', NODE_ENV: 'production', ...required, ...extra },
         encoding: 'utf8',
     });
-    const values: { fallback?: string | null; pathStyle?: unknown } = result.status === 0 && !client ? JSON.parse(result.stdout.trim().split('\n').pop() ?? '{}') : {};
+    const values: { fallback?: string | null; pathStyle?: unknown; variables?: Record<string, unknown> } = result.status === 0 && !client ? JSON.parse(result.stdout.trim().split('\n').pop() ?? '{}') : {};
     return { ok: result.status === 0, stderr: result.stderr, ...values };
 }
 
@@ -99,5 +106,16 @@ describe('src/env.mjs: DO_SPACES_PATH_STYLE', () => {
         const { ok, stderr } = loadEnv({ DEPLOYMENT_ENV: 'staging', ...keys, DO_SPACES_PATH_STYLE: '1' });
         expect(ok).toBe(false);
         expect(stderr).toContain("DO_SPACES_PATH_STYLE: Must be 'true' or 'false'");
+    });
+});
+
+describe('src/env.mjs: the webhooks of the admin alerts', () => {
+    // A variable that env.mjs drops or mixes up is silent in production: its
+    // alerts go to another channel. The list decides which variables count.
+    const names = ['DISCORD_WEBHOOK_URL', ...Object.values(ALERT_WEBHOOKS)];
+    const webhooks = Object.fromEntries(names.map((name) => [name, `https://discord.test/${name}`]));
+
+    it('gives each variable its own value', () => {
+        expect(loadEnv({ DEPLOYMENT_ENV: 'production', ...keys, ...webhooks }, { read: names })).toMatchObject({ ok: true, variables: webhooks });
     });
 });

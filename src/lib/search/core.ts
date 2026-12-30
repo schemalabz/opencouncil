@@ -129,7 +129,7 @@ function failSearch(error: unknown, source: string, context: SearchFailureContex
     logEssential(`${source} Session Failed`, { error: errorMessage, ...loggedContext, queryLength: query?.length, hasLocation: location !== undefined });
 
     // Notify team via Discord (fire-and-forget)
-    sendErrorAdminAlert({ source, error: errorMessage, context }).catch(() => {});
+    sendErrorAdminAlert({ category: 'infra', source, error: errorMessage, context }).catch(() => {});
 
     throw new Error('Failed to execute search');
 }

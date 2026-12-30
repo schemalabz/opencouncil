@@ -178,7 +178,7 @@ export async function handleSummarizeResult(taskId: string, response: SummarizeR
             await setMeetingReleaseDirect(councilMeeting.cityId, councilMeeting.id, true);
             console.log(`Released ${councilMeeting.cityId}/${councilMeeting.id} after its summary (unattended pipeline)`);
         } catch (error) {
-            reportFailure('Unattended release', `Failed to release ${councilMeeting.cityId}/${councilMeeting.id} after its summary`, error, { cityId: councilMeeting.cityId, meetingId: councilMeeting.id });
+            reportFailure('todo', 'Unattended release', `Failed to release ${councilMeeting.cityId}/${councilMeeting.id} after its summary`, error, { cityId: councilMeeting.cityId, meetingId: councilMeeting.id });
         }
     }
 

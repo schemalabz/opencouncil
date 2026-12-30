@@ -46,7 +46,7 @@ export function blastRadiusExceeded(subscriptions: number, missing: number): boo
   return missing > Math.max(1, Math.floor(subscriptions * 0.01));
 }
 
-const alert = (message: string) => sendAlert("janitor", message, "🧹");
+const alert = (message: string) => sendAlert("infra", "janitor", message, "🧹");
 
 export async function runJanitor(): Promise<JanitorResult> {
   if (!hasNotisDb() || !hasMainDb()) {

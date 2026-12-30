@@ -184,6 +184,7 @@ async function reportFailures(failures: ClipFailure[], context: string): Promise
     if (failures.length === 0) return;
     console.error(`Voice data not fully deleted (${context}):`, failures);
     await sendErrorAdminAlert({
+        category: 'infra',
         source: "Voiceprint deletion",
         error: `${failures.length} item(s) not deleted. The dry run of npm run voiceprints:delete-without-consent lists what is left.`,
         context: { context, first: `${failures[0].item}: ${failures[0].error}` },

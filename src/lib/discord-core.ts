@@ -28,6 +28,32 @@ export interface DiscordEmbed {
     };
 }
 
+/**
+ * The categories of an alert, each with the variable that holds the webhook of
+ * its Discord channel. A category is what the reader must do, not the part of
+ * the app that sends the alert. To add one, add a line here, and add its
+ * variable to the schema and to `runtimeEnv` in `env.mjs`. The variable is
+ * `DISCORD_WEBHOOK_URL_` and the name of the category in capitals. The tests
+ * read this list. See docs/admin-alerts.md.
+ */
+export const ALERT_WEBHOOKS = {
+    /** The system is broken or close to a limit: a developer looks at it. */
+    infra: 'DISCORD_WEBHOOK_URL_INFRA',
+    /**
+     * One item waits for a person: there is something to do or to look at now.
+     * An alert that asks nothing of anyone never goes here, or the team stops
+     * reading the channel. An alert that asks only for some results chooses its
+     * category from the result.
+     */
+    todo: 'DISCORD_WEBHOOK_URL_TODO',
+    /** A routine step of a meeting ran. Nobody has to act. */
+    tasks: 'DISCORD_WEBHOOK_URL_TASKS',
+    /** People and accounts: who joined, asked for a city, or left. */
+    growth: 'DISCORD_WEBHOOK_URL_GROWTH',
+} as const satisfies Record<string, keyof typeof env>;
+
+export type AlertCategory = keyof typeof ALERT_WEBHOOKS;
+
 interface DiscordWebhookPayload {
     content?: string;
     embeds?: DiscordEmbed[];
@@ -42,17 +68,19 @@ interface DiscordWebhookPayload {
 const WEBHOOK_TIMEOUT_MS = 4000;
 
 /**
- * Send a message to Discord via webhook
+ * Send a message to the Discord channel of its category. A category with no
+ * webhook of its own uses DISCORD_WEBHOOK_URL.
  */
-async function sendDiscordMessage(payload: DiscordWebhookPayload): Promise<void> {
+async function sendDiscordMessage(category: AlertCategory, payload: DiscordWebhookPayload): Promise<void> {
+    const webhookUrl = env[ALERT_WEBHOOKS[category]] || env.DISCORD_WEBHOOK_URL;
     // Skip if webhook URL is not configured
-    if (!env.DISCORD_WEBHOOK_URL) {
+    if (!webhookUrl) {
         console.log('Discord webhook URL not configured, skipping admin alert');
         return;
     }
 
     try {
-        const response = await fetch(env.DISCORD_WEBHOOK_URL, {
+        const response = await fetch(webhookUrl, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -112,7 +140,8 @@ async function currentRequestHost(): Promise<string | undefined> {
 /**
  * Thin wrapper around sendDiscordMessage that adds the embed boilerplate.
  */
-export async function sendAdminAlert({ host, ...embed }: {
+export async function sendAdminAlert({ category, host, ...embed }: {
+    category: AlertCategory;
     title: string;
     description: string;
     color: number;
@@ -120,7 +149,7 @@ export async function sendAdminAlert({ host, ...embed }: {
     footer?: DiscordEmbed['footer'];
     host?: string;
 }): Promise<void> {
-    await sendDiscordMessage({
+    await sendDiscordMessage(category, {
         embeds: [{
             ...embed,
             footer: embed.footer ?? buildIdentityFooter(host),
@@ -160,6 +189,7 @@ export function linesToFieldValues(lines: string[], limit = DISCORD_FIELD_LIMIT)
  * scope has gone.
  */
 export async function sendErrorAdminAlert(data: {
+    category: AlertCategory;
     source: string;
     error: string;
     context?: Record<string, string | undefined>;
@@ -176,6 +206,7 @@ export async function sendErrorAdminAlert(data: {
         : [];
 
     await sendAdminAlert({
+        category: data.category,
         title: `🚨 Error - ${data.source}`,
         description: truncateField(data.error),
         color: 0xff0000,

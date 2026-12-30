@@ -45,7 +45,7 @@ function unattendedTranscriptionStart(meeting: CouncilMeetingWithAdminBody, now:
     if (streamMayRun) return null;
     return async () => {
         await requestTranscribeInternal(url, meeting.id, meeting.cityId).catch((error: unknown) =>
-            reportFailure('Unattended transcription', `Did not start the transcription of ${meeting.cityId}/${meeting.id}`, error, { cityId: meeting.cityId, meetingId: meeting.id }));
+            reportFailure('todo', 'Unattended transcription', `Did not start the transcription of ${meeting.cityId}/${meeting.id}`, error, { cityId: meeting.cityId, meetingId: meeting.id }));
     };
 }
 
@@ -92,7 +92,7 @@ function runAfterResponse(cityId: string, meetingId: string, agendaText: string 
     after(async () => {
         if (agendaText) {
             await processAgendaText(cityId, meetingId, agendaText).catch((error: unknown) =>
-                reportFailure('Pasted agenda', `Failed to extract the pasted agenda of ${cityId}/${meetingId}`, error, { cityId, meetingId }));
+                reportFailure('todo', 'Pasted agenda', `Failed to extract the pasted agenda of ${cityId}/${meetingId}`, error, { cityId, meetingId }));
         }
         if (startTranscription) await startTranscription();
     });

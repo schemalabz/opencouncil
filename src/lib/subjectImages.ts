@@ -159,7 +159,7 @@ export function listSubjectsWithImages(): Promise<Set<string>> {
  */
 export async function reportLookupFailure(subjectId: string, error: unknown): Promise<void> {
     if (await claimAlertWindow(LOOKUP_ALERT_KEY, LOOKUP_ALERT_TTL_S)) {
-        reportFailure('subject-images', `Subject image lookup failed for ${subjectId}`, error, { subjectId });
+        reportFailure('infra', 'subject-images', `Subject image lookup failed for ${subjectId}`, error, { subjectId });
     } else {
         console.error(`Subject image lookup failed for ${subjectId}:`, error);
     }
@@ -209,7 +209,7 @@ async function recordFailure(subjectId: string, error: unknown): Promise<void> {
     const message = gaveUp
         ? `Subject image generation failed for ${subjectId}; giving up after ${count} attempts`
         : `Subject image generation failed for ${subjectId} (attempt ${count} of ${GIVE_UP_AFTER})`;
-    reportFailure('subject-images', message, error, { subjectId, attempt: String(count) });
+    reportFailure('infra', 'subject-images', message, error, { subjectId, attempt: String(count) });
 }
 
 /** Draw and store one subject; `before` is the object that was there when the run was claimed. */
@@ -218,7 +218,7 @@ async function generateAndStore(subjectId: string, apiKey: string, before: Resol
     if (!subject) {
         // Alerted, not counted: the subject is gone, not refused.
         const error = new Error(`Subject ${subjectId} not found`);
-        reportFailure('subject-images', `Subject image generation failed for ${subjectId}`, error, { subjectId });
+        reportFailure('infra', 'subject-images', `Subject image generation failed for ${subjectId}`, error, { subjectId });
         throw error;
     }
 
@@ -240,7 +240,7 @@ async function generateAndStore(subjectId: string, apiKey: string, before: Resol
             const first = !(await quotaPaused());
             if (isCacheConfigured()) await cacheSetJSON(QUOTA_KEY, { at: Date.now() }, QUOTA_PAUSE_S);
             else quotaPausedUntil = Date.now() + QUOTA_PAUSE_S * 1000;
-            if (first) reportFailure('subject-images', `Subject image generation paused for ${QUOTA_PAUSE_S / 60} minutes: Gemini quota exhausted (at ${subjectId})`, error, { subjectId });
+            if (first) reportFailure('infra', 'subject-images', `Subject image generation paused for ${QUOTA_PAUSE_S / 60} minutes: Gemini quota exhausted (at ${subjectId})`, error, { subjectId });
             throw error;
         }
         // The failure budget counts the model's refusals, which are about the
@@ -263,7 +263,7 @@ async function generateAndStore(subjectId: string, apiKey: string, before: Resol
         // so this is where it shows; pausing here keeps a misconfiguration
         // at one billed call and one alert instead of one per subject.
         await cacheSetJSON(STORE_BROKEN_KEY, { at: Date.now() }, STORE_BROKEN_TTL_S);
-        reportFailure('subject-images', `Subject image store failed for ${subjectId}`, error, { subjectId });
+        reportFailure('infra', 'subject-images', `Subject image store failed for ${subjectId}`, error, { subjectId });
         throw error;
     }
     await cacheDelete(failureKey(subjectId));
@@ -352,7 +352,7 @@ export async function generateImagesForMeeting(cityId: string, councilMeetingId:
     try {
         queue = await getSubjectIdsForMeeting(cityId, councilMeetingId);
     } catch (error) {
-        reportFailure('subject-images', `Subject lookup for images failed for meeting ${councilMeetingId}`, error, { cityId, councilMeetingId });
+        reportFailure('infra', 'subject-images', `Subject lookup for images failed for meeting ${councilMeetingId}`, error, { cityId, councilMeetingId });
         return;
     }
 

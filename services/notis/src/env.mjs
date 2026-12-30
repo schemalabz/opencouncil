@@ -27,6 +27,9 @@ export const env = createEnv({
     // Webhook (e.g. Discord) for operational alarms — janitor refusals and
     // failures. Optional: without it alarms only reach the logs.
     NOTIS_ALERT_WEBHOOK_URL: z.url().optional(),
+    // Webhook for what waits for a person, such as a support request.
+    // Without it these lines go to NOTIS_ALERT_WEBHOOK_URL.
+    NOTIS_ALERT_WEBHOOK_URL_TODO: z.url().optional(),
     // The public URL of this service. The support-request line on the alert
     // webhook links to the admin conversation under it. Staging must set its
     // own, like OPENCOUNCIL_BASE_URL and NOTIS_MCP_URL.
@@ -76,6 +79,7 @@ export const env = createEnv({
     MAIN_SESSION_COOKIE_NAME: process.env.MAIN_SESSION_COOKIE_NAME,
     NOTIS_SERVICE_TOKEN: process.env.NOTIS_SERVICE_TOKEN,
     NOTIS_ALERT_WEBHOOK_URL: process.env.NOTIS_ALERT_WEBHOOK_URL,
+    NOTIS_ALERT_WEBHOOK_URL_TODO: process.env.NOTIS_ALERT_WEBHOOK_URL_TODO,
     NOTIS_PUBLIC_URL: process.env.NOTIS_PUBLIC_URL,
     BIRD_API_KEY: process.env.BIRD_API_KEY,
     BIRD_WORKSPACE_ID: process.env.BIRD_WORKSPACE_ID,

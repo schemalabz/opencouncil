@@ -26,6 +26,7 @@ describe('onRequestError', () => {
         expect(logged).toContain('[onRequestError] route /api/join/[token] (GET /api/join/[redacted]):');
         expect(logged).toContain('Error: claim lookup failed');
         expect(mockSendErrorAdminAlert).toHaveBeenCalledWith(expect.objectContaining({
+            category: 'infra',
             context: expect.objectContaining({ url: 'GET /api/join/[redacted]', route: '/api/join/[token]' }),
         }));
         for (const canary of [CANARY_ADDRESS, encodeURIComponent(CANARY_ADDRESS), CANARY_TOKEN]) {

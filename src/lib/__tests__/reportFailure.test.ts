@@ -16,15 +16,15 @@ beforeEach(() => {
 describe('reportFailure', () => {
     it('alerts the operators with the source, the message of the error and the context', () => {
         mockSendErrorAdminAlert.mockResolvedValue(undefined);
-        reportFailure('Unattended release', 'Failed to release chania/m1', new Error('database down'), { cityId: 'chania', meetingId: 'm1' });
-        expect(mockSendErrorAdminAlert).toHaveBeenCalledWith({ source: 'Unattended release', error: 'database down', context: { cityId: 'chania', meetingId: 'm1' } });
+        reportFailure('todo', 'Unattended release', 'Failed to release chania/m1', new Error('database down'), { cityId: 'chania', meetingId: 'm1' });
+        expect(mockSendErrorAdminAlert).toHaveBeenCalledWith({ category: 'todo', source: 'Unattended release', error: 'database down', context: { cityId: 'chania', meetingId: 'm1' } });
     });
 
     it('keeps the failure of the alert inside: the caller goes on, and nothing is left unhandled', async () => {
         const unhandled = jest.fn();
         process.on('unhandledRejection', unhandled);
         mockSendErrorAdminAlert.mockRejectedValue(new Error('Discord down'));
-        expect(() => reportFailure('Pasted agenda', 'Failed', 'not an Error', { cityId: 'chania' })).not.toThrow();
+        expect(() => reportFailure('todo', 'Pasted agenda', 'Failed', 'not an Error', { cityId: 'chania' })).not.toThrow();
         await new Promise(resolve => setImmediate(resolve));
         process.off('unhandledRejection', unhandled);
         expect(unhandled).not.toHaveBeenCalled();

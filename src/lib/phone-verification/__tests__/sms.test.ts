@@ -1,7 +1,7 @@
 const mockEnv: Record<string, string | undefined> = {};
 jest.mock('@/env.mjs', () => ({ env: mockEnv }));
-const mockAlert = jest.fn(async (_: { source: string; error: string }) => {});
-jest.mock('@/lib/discord-core', () => ({ sendErrorAdminAlert: (data: { source: string; error: string }) => mockAlert(data) }));
+const mockAlert = jest.fn(async (_: { category: string; source: string; error: string }) => {});
+jest.mock('@/lib/discord-core', () => ({ sendErrorAdminAlert: (data: { category: string; source: string; error: string }) => mockAlert(data) }));
 let mockWindowOpen = true;
 const mockClaimWindow = jest.fn(async (_key: string, _ttl: number) => mockWindowOpen);
 jest.mock('@/lib/cache/alertWindow', () => ({ claimAlertWindow: (key: string, ttl: number) => mockClaimWindow(key, ttl) }));
@@ -90,6 +90,7 @@ describe('verification SMS', () => {
         await sendVerificationSms('+306900000001', '482913', 'el');
         expect(mockAlert).toHaveBeenCalledTimes(1);
         expect(mockAlert.mock.calls[0][0].source).toBe('Phone verification SMS');
+        expect(mockAlert.mock.calls[0][0].category).toBe('infra');
         expect(JSON.stringify(mockAlert.mock.calls)).not.toContain('6900000001');
         expect(mockClaimWindow).toHaveBeenLastCalledWith('phone-verification:sms-alert', 600);
 

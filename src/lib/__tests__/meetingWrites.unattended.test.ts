@@ -115,6 +115,7 @@ describe('createMeetingWithEffects', () => {
         await expect(createMeetingWithEffects('chania', { date: PAST, youtubeUrl: 'https://youtu.be/x', administrativeBodyId: 'youth' })).resolves.toBeDefined();
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(mockReportFailure).toHaveBeenCalledWith(
+            'todo',
             'Unattended transcription', 'Did not start the transcription of chania/oct9_2026', expect.any(Error), { cityId: 'chania', meetingId: 'oct9_2026' },
         );
     });

@@ -87,6 +87,7 @@ describe('reportOrphanedHits', () => {
         await reportOrphanedHits({ orphanedIds: ['x', 'y'], query: 'ποδηλατόδρομοι', index: 'subjects', source: 'Search' });
         expect(alert).toHaveBeenCalledTimes(1);
         expect(alert.mock.calls[0][0].source).toBe('Search');
+        expect(alert.mock.calls[0][0].category).toBe('infra');
         expect(alert.mock.calls[0][0].context?.orphanedSubjectIds).toBe('x, y');
     });
 

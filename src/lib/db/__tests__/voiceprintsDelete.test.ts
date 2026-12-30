@@ -218,6 +218,7 @@ describe('deleteVoiceDataWithoutConsent', () => {
         await expect(deleteVoiceDataWithoutConsent({ personId: 'p1' }, 'test')).resolves.toEqual([{ item: 'townhalls-gr/voiceprints/', error: 'AccessDenied' }]);
         expect(mockVoicePrintDeleteMany).toHaveBeenCalledTimes(1);
         expect(mockSendErrorAdminAlert).toHaveBeenCalledTimes(1);
+        expect(mockSendErrorAdminAlert.mock.calls[0][0].category).toBe('infra');
     });
 
     it('outside production, deletes the rows and lists no bucket, so it raises no alert for clips it would keep', async () => {

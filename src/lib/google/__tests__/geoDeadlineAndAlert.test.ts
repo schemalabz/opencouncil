@@ -63,5 +63,6 @@ describe('the outage alert', () => {
         await geocode({ address: 'Πατησίων 102' });
 
         expect(mockAlert).toHaveBeenCalledTimes(1);
+        expect(mockAlert.mock.calls[0][0].category).toBe('infra');
     });
 });

@@ -1,24 +1,83 @@
 # Discord Admin Alerts Setup
 
-OpenCouncil sends real-time admin alerts to Discord for key events:
+OpenCouncil sends admin alerts to Discord. Each alert has a category, and each category has its own channel.
 
-- 🆕 **New meeting added** - With link to view meeting
-- ▶️ **Task started/completed/failed** - With links to admin panel
-- 📋 **pollDecisions batch** - Batch started + aggregated completion summary (replaces per-task alerts)
-- ✅ **Human review completed** - With review statistics (edits, time, efficiency)
-- ✨ **User onboarded** - Via notification preferences, petition, the profile form, or admin invite. When the user has signed in, the alert says whether a Google account is linked.
-- 📝 **New petition** - When submitted for a municipality
-- 🔔 **Citizen notification signup** - When users sign up for citizen notifications
-- 🗑️ **Account deleted** - An account that held roles deleted itself, or a superadmin deleted it. The alert lists each role and its scope. It names no person.
-- 📬 **Notifications created** - Summary when notifications are created for a meeting
-- 📤 **Notifications sent** - Summary of delivery results (emails, messages, failures)
-- **Server stalled** - When `STALL_WATCHDOG=1` and the main thread of an instance stops (see `docs/infrastructure.md`, "Logs"). The stalled instance itself sends this alert, from `stall-watchdog-worker.cjs`.
+## Categories
+
+The category says what the reader must do. It does not say which part of the system sends the alert.
+
+| Category | Channel | An alert belongs here when |
+|---|---|---|
+| `infra` | `infra-alerts` | The system is broken or close to a limit. A developer looks at it. |
+| `todo` | `todo-alerts` | One item waits for a person: there is something to do or to look at now. |
+| `tasks` | `tasks-alerts` | A routine step of a meeting ran. Nobody has to act. |
+| `growth` | `growth-alerts` | A person joined, asked for a city, or left. |
+
+**The rule of `todo`.** Every message in `todo-alerts` asks a person to act. Before you give an alert this category, name the action. If there is no action, use a different category. If only some results need an action, choose the category from the result: a failed task is `todo`, and a completed task is `tasks`, unless the meeting then waits for a person and no queue shows it. One message that asks for nothing teaches the team to ignore the channel. The channel does not show when an item is done, so check the item itself before you act.
+
+### Every alert
+
+| Alert | Category | The action, for `todo` |
+|---|---|---|
+| Request error, search failure, hits that the database does not have | `infra` | |
+| Google Places outage | `infra` | |
+| Subject image failure | `infra` | |
+| Voiceprint deletion failure | `infra` | |
+| Failure of the daily report of the held minutes ("Error - Held minutes") | `infra` | |
+| Phone verification: SMS failure, unusual code request | `infra` | |
+| Rate limits: cap reached, half of a budget used, limiter degraded | `infra` | |
+| "Fetch decision" for a subject that can start no poll | `infra` | |
+| Server stalled (`STALL_WATCHDOG=1`, sent by `stall-watchdog-worker.cjs`) | `infra` | |
+| Notis alarms (webhook, compaction, janitor, poller, queue) | `infra` | |
+| PGSync and database WAL (task server scripts) | `infra` | |
+| LLM quality checks (PostHog destination of the task server) | `infra` | |
+| Task failed | `todo` | The system can try again by itself first, so look at the meeting before you act. Then start the task again or correct its input |
+| Calendar sync failed (`calendarSync`, which is not a task) | `todo` | Read the error. Then create, correct or delete the event by hand |
+| `fixTranscript` completed for a youth council meeting without the municipality's minutes: no review queue shows it | `todo` | Start the summary |
+| Transcription, pasted agenda or release that did not run by itself | `todo` | Do the step from the admin page |
+| Livestream transcription keeps failing: the automatic attempts are used up | `todo` | Fix the cause. Then start the transcription again from the admin page |
+| Livestream matcher keeps failing | `todo` | Set the video of the meeting from the admin page if the cause is not fixed in time |
+| Livestream needs manual handling: one video for more than one meeting, or more than one meeting on the day | `todo` | Wait for the last stream to end, and cut a shared video. Then start each transcription from the admin page |
+| Agenda needs a look | `todo` | Decide each point that the message lists under "To decide" |
+| Notifications not created | `todo` | Create them from the admin page |
+| Notifications created, pending approval | `todo` | Approve them |
+| Notifications sent, with a failed send | `todo` | Release them again, or check the address |
+| Document send failed | `todo` | The system can try again by itself first, so look at the meeting before you act. Check first if the email went out, and repeat the send only when it did not |
+| Document sent with subjects that have no decision | `todo` | Look for the missing decisions |
+| Minutes held for our reading | `todo` | Poll the meeting again |
+| `pollDecisions` batch with a failed dispatch or poll, a document without a subject, a conflict, or a linked decision that was not read | `todo` | Open the decisions page of the meeting. For a conflict, open `/admin/decisions`. After a failed dispatch or poll, open the admin page of the meeting. The message comes again with each poll while an item is open. A claim that you reject can come back when the document is linked to a different subject |
+| Notis support request: opened, updated, withdrawn | `todo` | Answer the reader. A withdrawal closes the earlier message |
+| Meeting added | `tasks` | |
+| Task started, every other task completed | `tasks` | |
+| Livestream matched | `tasks` | |
+| Human review completed | `tasks` | |
+| Document sent, complete | `tasks` | |
+| Notifications created and sent at once; notifications sent with no failure | `tasks` | |
+| Every other `pollDecisions` batch message, also with subjects that have no decision yet | `tasks` | |
+| Notification signup | `growth` | |
+| Petition | `growth` | |
+| User onboarded | `growth` | |
+| Person claimed | `growth` | |
+| Account deleted (an account that held roles) | `growth` | |
+
+A subject with no decision is not an action: most of them wait for the municipality to publish.
+
+### Add or move an alert
+
+- **A new alert** calls `sendAdminAlert`, `sendErrorAdminAlert` or `reportFailure` with a `category`. Without one, it does not compile. A new function in `src/lib/discord.ts` also needs its line in `src/lib/__tests__/alertCategories.test.ts`. Add the alert to the table above.
+- **To move an alert**, change its `category`, its line in the test and its row above.
+- **A new Notis alarm** calls `alert()` (`services/notis/src/lib/alert.ts`) with a category as the first argument. Without one, it does not compile. Five files name their sender once, with one category for all the alarms that use it: `queue.ts`, `poller.ts`, `compaction.ts`, `janitor.ts` and `bird/handlers.ts`. A new alarm there gets that category, so read the rule of `todo` before you use the sender of the file. A new file with a default sender also needs its case in `services/notis/src/lib/__tests__/alert-categories.test.ts`.
+- **To move one Notis alarm of such a file**, call `sendAlert` directly at that alarm: `sendAlert("todo", scope, message, emoji)`. Use the scope and the emoji of the sender of the file. Leave that sender as it is, or all its alarms move. Keep the name `sendAlert`, because the lint rule for personal data checks it. Then add a row to the table above. A test that passes a fake `alert` does not see this alarm. A function of `queue.ts` that takes `alert` as a parameter also runs for the poller and the Bird webhook: a direct call there gives every caller the same scope and emoji.
+- **A new category** is one line in `ALERT_WEBHOOKS` (`src/lib/discord-core.ts`) and two lines in `src/env.mjs`: one in the schema (`server`) and one in `runtimeEnv`. The variable is `DISCORD_WEBHOOK_URL_` and the name of the category in capitals. The tests read the list, so the category itself needs no edit of a test. Then create the webhook and set the variable. Until the variable is set, the alerts go to `DISCORD_WEBHOOK_URL`.
+- **A new category in Notis** is one line in `ALERT_WEBHOOKS` (`services/notis/src/lib/alert.ts`) and two lines in `services/notis/src/env.mjs`: one in the schema (`server`) and one in `runtimeEnv`. Add the variable to the test mock of the variables (`services/notis/tests/mocks/env.ts`). Add its row to the settings page (`services/notis/src/app/admin/(panel)/settings/page.tsx`). Until the variable is set, the alerts go to `NOTIS_ALERT_WEBHOOK_URL`.
 
 *Note: Reviewer names/emails are included in review completion alerts for accountability.*
 
 ## Quick Setup
 
-### 1. Create Discord Webhook
+### 1. Create Discord Webhooks
+
+Do this for each channel:
 
 1. Open your Discord server → Right-click channel → **Edit Channel**
 2. Go to **Integrations** → **Webhooks** → **New Webhook**
@@ -29,11 +88,27 @@ The URL looks like: `https://discord.com/api/webhooks/123.../AbCd...`
 
 ### 2. Add to Environment Variables
 
-Add to your `.env` file:
+One webhook is enough. Every category without a webhook of its own uses it:
 
 ```bash
 DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN"
 ```
+
+Staging and previews set only this one, so all their alerts stay in `dev-opencouncil-alerts`. Production sets one for each category:
+
+| Where | Variable | Channel |
+|---|---|---|
+| App | `DISCORD_WEBHOOK_URL_INFRA` | `infra-alerts` |
+| App | `DISCORD_WEBHOOK_URL_TODO` | `todo-alerts` |
+| App | `DISCORD_WEBHOOK_URL_TASKS` | `tasks-alerts` |
+| App | `DISCORD_WEBHOOK_URL_GROWTH` | `growth-alerts` |
+| App | `DISCORD_WEBHOOK_URL` (a category with no webhook) | `infra-alerts` |
+| Notis | `NOTIS_ALERT_WEBHOOK_URL` | `infra-alerts` |
+| Notis | `NOTIS_ALERT_WEBHOOK_URL_TODO` | `todo-alerts` |
+| Task server scripts | `ALERT_WEBHOOK_URL` | `infra-alerts` |
+| Task server, `eval sync` | `DISCORD_ALERT_WEBHOOK` | `infra-alerts` |
+
+After a change of `DISCORD_ALERT_WEBHOOK`, run `eval sync --apply` in `opencouncil-tasks`: PostHog holds a copy of the URL.
 
 ⚠️ **Keep this URL secret!** Anyone with it can send messages to your channel.
 
@@ -128,7 +203,9 @@ Details:
 Admin Panel: athens/jan15_2025 | thessaloniki/feb10_2025
 ```
 
-Color coding: green (all succeeded), orange (conflicts found, or linked decisions that were not read), red (failures).
+Color coding: red (a poll failed), orange (a document without a subject, a conflict, or a linked decision that was not read), green (everything else). An orange or red message goes to `todo`, and a green message goes to `tasks`.
+
+A conflict is a claim that the poll recorded for a person to decide. The poll drops a claim on a document that a person dismissed, or on a document that states a different session. The message does not count a dropped claim. The server log names it.
 
 «Linked, not read» counts the linked decisions of the polled meetings that have no reading after the poll. The PDF download or the reader failed. The cron polls these meetings again. Bodies with no conventions record do not count.
 
@@ -252,7 +329,7 @@ The SMS code for phone verification has its own exact window in the database and
 3. Check application logs for errors
 4. Test manually: `curl -X POST "YOUR_WEBHOOK_URL" -H "Content-Type: application/json" -d '{"content": "Admin Alert Test"}'`
 
-**Rate limits:** 30 requests/minute per webhook. OpenCouncil admin alerts stay well within this.
+**Rate limits:** 30 requests/minute per webhook, so each category has its own limit. OpenCouncil admin alerts stay well within this.
 
 ## Security Notes
 
@@ -262,6 +339,6 @@ The SMS code for phone verification has its own exact window in the database and
 
 ## Customization
 
-To disable: Remove `DISCORD_WEBHOOK_URL` from `.env`
+To disable: Remove `DISCORD_WEBHOOK_URL` and every `DISCORD_WEBHOOK_URL_*` from `.env`
 
 To customize: Edit `/src/lib/discord.ts` - all admin alert functions are non-blocking.

@@ -248,6 +248,7 @@ describe('requestPollDecisionForSubject', () => {
             await expect(requestPollDecisionForSubject('subject-1', CLIENT)).resolves.toEqual({ status: 'refused' });
             expect(mockErrorAlert).toHaveBeenCalledTimes(1);
             expect(mockErrorAlert.mock.calls[0][0].error).toMatch(message);
+            expect(mockErrorAlert.mock.calls[0][0].category).toBe('infra');
             expect(mockTaskStatusFindFirst).not.toHaveBeenCalled();
             expect(mockClientClaim).not.toHaveBeenCalled();
             expect(mockBudget).not.toHaveBeenCalled();

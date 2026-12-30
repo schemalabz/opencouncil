@@ -199,7 +199,7 @@ OpenCouncil uses a **decoupled async job processing system**:
 - `registry.ts` - Task type to result handler map
 - `tasks.ts` - Task orchestration
 
-**Discord Integration**: Admin alerts for task events via `DISCORD_WEBHOOK_URL`
+**Discord Integration**: Every admin alert names a category, and each category has its own channel. `todo` is only for an alert that asks a person to act. See `docs/admin-alerts.md` before you add or change an alert.
 
 ### Search System
 

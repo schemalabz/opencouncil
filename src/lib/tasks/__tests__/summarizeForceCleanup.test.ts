@@ -299,6 +299,7 @@ describe('handleSummarizeResult — releases the meeting of a body with no opera
     await expect(handleSummarizeResult(TASK_ID, EMPTY_RESPONSE)).resolves.toBeUndefined();
 
     expect(mockReportFailure).toHaveBeenCalledWith(
+      'todo',
       'Unattended release', `Failed to release ${CITY_ID}/${MEETING_ID} after its summary`, expect.any(Error), { cityId: CITY_ID, meetingId: MEETING_ID },
     );
   });

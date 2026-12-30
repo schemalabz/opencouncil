@@ -184,8 +184,13 @@ export const env = createEnv({
     BIRD_WORKSPACE_ID: z.string().optional(),
     BIRD_SMS_CHANNEL_ID: z.string().optional(),
 
-    // Discord Admin Alerts
+    // Discord Admin Alerts. One webhook for each category of alert
+    // (docs/admin-alerts.md); a category without one uses DISCORD_WEBHOOK_URL.
     DISCORD_WEBHOOK_URL: z.url().optional(),
+    DISCORD_WEBHOOK_URL_INFRA: z.url().optional(),
+    DISCORD_WEBHOOK_URL_TODO: z.url().optional(),
+    DISCORD_WEBHOOK_URL_TASKS: z.url().optional(),
+    DISCORD_WEBHOOK_URL_GROWTH: z.url().optional(),
 
     // Google Calendar Integration (OAuth 2.0)
     GOOGLE_CALENDAR_CLIENT_ID: z.string().optional(),
@@ -267,6 +272,10 @@ export const env = createEnv({
     BIRD_WORKSPACE_ID: process.env.BIRD_WORKSPACE_ID,
     BIRD_SMS_CHANNEL_ID: process.env.BIRD_SMS_CHANNEL_ID,
     DISCORD_WEBHOOK_URL: process.env.DISCORD_WEBHOOK_URL,
+    DISCORD_WEBHOOK_URL_INFRA: process.env.DISCORD_WEBHOOK_URL_INFRA,
+    DISCORD_WEBHOOK_URL_TODO: process.env.DISCORD_WEBHOOK_URL_TODO,
+    DISCORD_WEBHOOK_URL_TASKS: process.env.DISCORD_WEBHOOK_URL_TASKS,
+    DISCORD_WEBHOOK_URL_GROWTH: process.env.DISCORD_WEBHOOK_URL_GROWTH,
     GOOGLE_CALENDAR_CLIENT_ID: process.env.GOOGLE_CALENDAR_CLIENT_ID,
     GOOGLE_CALENDAR_CLIENT_SECRET: process.env.GOOGLE_CALENDAR_CLIENT_SECRET,
     GOOGLE_CALENDAR_REFRESH_TOKEN: process.env.GOOGLE_CALENDAR_REFRESH_TOKEN,

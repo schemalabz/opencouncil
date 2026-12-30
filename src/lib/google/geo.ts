@@ -82,6 +82,7 @@ async function alertOnPlacesOutage(
     if (!(await claimAlertWindow(`google-places:outage:${operation}:${status}`, OUTAGE_ALERT_WINDOW_S))) return;
 
     await sendErrorAdminAlert({
+        category: 'infra',
         source: 'Google Places',
         error: message,
         context: { operation, status },

@@ -45,6 +45,7 @@ describe("claimAllowance with Valkey", () => {
         expect(mockClaimAlertWindow).toHaveBeenCalledWith(`${RATE_LIMIT_KEY_PREFIX}:alert:magic-link:address`, 3600);
         expect(mockAlert).toHaveBeenCalledTimes(1);
         expect(mockAlert.mock.calls[0][0].title).toContain("magic-link");
+        expect(mockAlert.mock.calls[0][0].category).toBe("infra");
 
         mockClaimAlertWindow.mockResolvedValue(false);
         expect((await claimAllowance("magic-link", [cap])).ok).toBe(false);
@@ -67,6 +68,7 @@ describe("claimAllowance with Valkey", () => {
         await flush();
         expect(mockClaimAlertWindow).toHaveBeenCalledWith(`${RATE_LIMIT_KEY_PREFIX}:alert:degraded`, 600);
         expect(mockAlert.mock.calls[0][0].title).toContain("degraded");
+        expect(mockAlert.mock.calls[0][0].category).toBe("infra");
     });
 
     it("still refuses on the caps Valkey did count", async () => {
@@ -166,6 +168,7 @@ describe("the alert at half of a budget", () => {
             await flush();
 
             const [alert] = mockAlert.mock.calls.map(([sent]) => sent);
+            expect(alert.category).toBe("infra");
             expect(alert.title).toContain("search-geocode");
             expect(alert.description).toContain("5 of 10 in an hour");
             expect(alert.description).toContain("past 10");

@@ -59,6 +59,7 @@ export async function sendMeetingCreatedAdminAlert(data: {
     const meetingPageUrl = await meetingUrl(data);
 
     await sendAdminAlert({
+        category: 'tasks',
         title: `🆕 ${data.cityId}: ${data.meetingId}`,
         description: `Scheduled for ${formatWeekday(data.meetingDate)}, ${formatDateTime(data.meetingDate)}`,
         color: 0x00ff00, // Green
@@ -107,12 +108,15 @@ export async function sendTaskAdminAlert(data: {
     error?: string;
     /** What the task's result held, shown after the meeting. */
     details?: { name: string; value: string; inline?: boolean }[];
+    /** The meeting now waits for a person to start its next step. A failed task always asks for a person. */
+    nextStepNeedsPerson?: boolean;
 }): Promise<void> {
     const config = TASK_STATUS_CONFIG[data.status];
 
     const meetingAdminUrl = await meetingUrl(data, '/admin');
 
     await sendAdminAlert({
+        category: data.status === 'failed' || data.nextStepNeedsPerson ? 'todo' : 'tasks',
         title: `${config.emoji} ${data.taskType} - ${data.cityId}`,
         description: `${config.prefix}: ${data.meetingId}`,
         color: config.color,
@@ -189,6 +193,7 @@ export async function sendUserOnboardedAdminAlert(data: {
         : '✨ User Onboarded';
 
     await sendAdminAlert({
+        category: 'growth',
         title,
         description: `A user has completed onboarding.`,
         color: 0x9b59b6, // Purple
@@ -225,6 +230,7 @@ export async function sendPersonClaimedAdminAlert(data: {
     personName: string;
 }): Promise<void> {
     await sendAdminAlert({
+        category: 'growth',
         title: `🪪 Person Claimed - ${data.cityId}`,
         description: `A councillor linked their account through a claim QR. Review the link under ${env.NEXTAUTH_URL}/admin/users.`,
         color: 0x1abc9c, // Teal
@@ -257,6 +263,7 @@ export async function sendAccountDeletedAdminAlert(data: {
     const messages = Math.ceil(roles.length / ROLE_FIELDS_PER_ALERT);
     for (let i = 0; i < messages; i++) {
         await sendAdminAlert({
+            category: 'growth',
             title: messages > 1 ? `🗑️ Account Deleted (${i + 1}/${messages})` : '🗑️ Account Deleted',
             description: data.deletedBy === 'self'
                 ? 'An account that held roles deleted itself. Its roles went with it.'
@@ -284,6 +291,7 @@ export async function sendPetitionReceivedAdminAlert(data: {
     isCitizen: boolean;
 }): Promise<void> {
     await sendAdminAlert({
+        category: 'growth',
         title: `📝 New Petition Received - ${data.cityId}`,
         description: `A petition has been submitted for a municipality.`,
         color: 0xf39c12, // Orange
@@ -320,6 +328,7 @@ export async function sendNotificationSignupAdminAlert(data: {
     topicCount: number;
 }): Promise<void> {
     await sendAdminAlert({
+        category: 'growth',
         title: `🔔 New Notification Signup - ${data.cityId}`,
         description: `A user has signed up for notifications.`,
         color: 0x3498db, // Light blue
@@ -364,6 +373,7 @@ export async function sendNotificationsCreatedAdminAlert(data: {
     const meetingPageUrl = await meetingUrl(data);
 
     await sendAdminAlert({
+        category: data.autoSend ? 'tasks' : 'todo',
         title: `📬 Notifications Created - ${data.cityId}`,
         description: `${data.notificationsCreated} ${data.notificationType} notifications created for ${data.meetingId}`,
         color: 0x9b59b6, // Purple
@@ -423,6 +433,7 @@ export async function sendNotificationsFailedAdminAlert(data: {
     const meetingAdminUrl = await meetingUrl(data, '/admin');
 
     await sendAdminAlert({
+        category: 'todo',
         title: `❌ Notifications Not Created - ${data.cityId}`,
         description: `${data.notificationType} notifications for ${data.meetingId} failed. Create them from the admin panel.`,
         color: 0xe74c3c, // Red
@@ -466,6 +477,7 @@ export async function sendNotificationsSentAdminAlert(data: {
     const meetingPageUrl = await meetingUrl(data);
 
     await sendAdminAlert({
+        category: data.failed > 0 ? 'todo' : 'tasks',
         title: `📤 Notifications Sent - ${data.cityId}`,
         description: `Delivery batch completed for ${data.notificationCount} notifications for ${data.meetingId}`,
         color,
@@ -630,6 +642,7 @@ export async function sendHumanReviewCompletedAdminAlert(data: {
     );
 
     await sendAdminAlert({
+        category: 'tasks',
         title: `✅ Human Review Completed - ${data.cityId}`,
         description: `${data.meetingId}`,
         color: 0x2ecc71, // Green
@@ -657,6 +670,7 @@ export async function sendDocumentSentAdminAlert(data: {
     const incomplete = data.missingSubjects > 0;
 
     await sendAdminAlert({
+        category: incomplete ? 'todo' : 'tasks',
         title: `📧 ${name} Sent${incomplete ? ' (incomplete)' : ''} - ${data.cityId}`,
         description: `${name} email sent for ${data.meetingId} (trigger: ${data.trigger})`,
         color: incomplete ? 0xf39c12 : 0x2ecc71, // Orange when incomplete, green otherwise
@@ -736,6 +750,7 @@ export async function sendPollDecisionsBatchStartedAlert(data: {
     }
 
     await sendAdminAlert({
+        category: data.errors.length > 0 ? 'todo' : 'tasks',
         title: `▶️ pollDecisions cron: ${data.dispatchedCount} tasks dispatched`,
         description: data.errors.length > 0
             ? `${data.errors.length} dispatch error(s)`
@@ -764,13 +779,16 @@ export async function sendPollDecisionsBatchCompletedAlert(data: {
     meetingBreakdown: PollDecisionsMeetingResult[];
 }): Promise<void> {
     const hasFailures = data.failedCount > 0;
-    // Check per-meeting breakdown for any conflicts
-    const hasConflicts = data.meetingBreakdown.some(m => m.conflicts > 0);
 
-    const color = hasFailures ? 0xff0000 : hasConflicts || data.totalUnread > 0 ? 0xf39c12 : 0x00ff00;
+    // The channel and the colour both read this. A subject without a decision
+    // is not in it: most of them wait for the municipality to publish, and
+    // there is nothing to do until then.
+    const needsPerson = hasFailures || data.totalUnplaced > 0 || data.totalConflicts > 0 || data.totalUnread > 0;
+    const color = hasFailures ? 0xff0000 : needsPerson ? 0xf39c12 : 0x00ff00;
 
-    // Human work left behind by this batch: candidates without a subject,
-    // subjects without a decision, and ADA collisions.
+    // What this batch leaves open: candidates without a subject, subjects
+    // without a decision, and ADA collisions. Not all of it is work for a
+    // person (see needsPerson).
     const needsReview = data.totalUnplaced + data.totalUnmatchedSubjects + data.totalConflicts;
 
     const parts: string[] = [];
@@ -870,6 +888,7 @@ export async function sendPollDecisionsBatchCompletedAlert(data: {
     }
 
     await sendAdminAlert({
+        category: needsPerson ? 'todo' : 'tasks',
         title,
         description: `${data.succeededCount + data.failedCount} task(s) completed`,
         color,
@@ -891,6 +910,7 @@ export async function sendMinutesHeldForReadingAlert(meetings: Array<{ cityId: s
         `[${m.cityId}/${m.meetingId}](${await meetingUrl(m, '/decisions')}) — ${m.unread} not read`));
     if (meetings.length > lines.length) lines.push(`…and ${meetings.length - lines.length} more`);
     await sendAdminAlert({
+        category: 'todo',
         title: `⏳ Minutes held: ${meetings.length} meeting(s) wait for us to read a decision`,
         description: 'The minutes are overdue. The decisions are linked, but we did not read them. Poll the meeting again. The municipality is not told.',
         color: 0xf39c12, // Orange
@@ -911,6 +931,7 @@ export async function sendDocumentSendFailedAdminAlert(data: {
     const name = DOCUMENT_NAMES[data.document].en;
 
     await sendAdminAlert({
+        category: 'todo',
         title: `❌ ${name} Send Failed - ${data.cityId}`,
         description: `Failed to send the ${name.toLowerCase()} for ${data.meetingId}`,
         color: 0xff0000, // Red
@@ -951,6 +972,7 @@ export async function sendLivestreamMatchedAlert(data: {
     const meetingAdminUrl = await meetingUrl(data, '/admin');
 
     await sendAdminAlert({
+        category: 'tasks',
         title: `🎥 Livestream auto-matched - ${data.cityId}`,
         description: `Transcription triggered for ${data.meetingId}`,
         color: 0x2ecc71, // Green
@@ -1012,6 +1034,7 @@ export async function sendLivestreamRetriesExhaustedAlert(data: {
         : 'No error text recorded.';
 
     await sendAdminAlert({
+        category: 'todo',
         title: `\u{1F6D1} Livestream transcription keeps failing - ${data.cityId}`,
         description:
             `Gave up on ${data.meetingId} after ${data.attempts} automatic attempts. ` +
@@ -1092,6 +1115,7 @@ export async function sendLivestreamMatcherFailingAlert(meetings: LivestreamMatc
     }
 
     await sendAdminAlert({
+        category: 'todo',
         title: `\u{1F6A8} Livestream matcher keeps failing - ${meetings.length === 1 ? meetings[0].cityId : `${meetings.length} meetings`}`,
         description:
             `The poller could not list the YouTube channel, or get an answer from the matcher, several polls in a row, ` +
@@ -1123,6 +1147,7 @@ export async function sendLivestreamMultipleMeetingsAlert(data: {
     }));
 
     await sendAdminAlert({
+        category: 'todo',
         title: `⚠️ Livestream needs manual handling - ${data.cityId}`,
         description: data.meetings.length > 1
             ? `This body has ${data.meetings.length} meetings on one day. One video often holds all of them, so the poller does not start a transcription on such a day. ` +
@@ -1175,6 +1200,7 @@ export async function sendAgendaReadingAlert(data: {
     const meetingAdminUrl = await meetingUrl(data, '/admin');
 
     await sendAdminAlert({
+        category: 'todo',
         title: `⚠️ The agenda needs a look - ${data.cityId}`,
         description: `processAgenda read the agenda of ${data.meetingId}; nothing was overwritten`,
         color: 0xf39c12, // Yellow/orange
