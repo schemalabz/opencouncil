@@ -83,7 +83,7 @@ export interface PollerDeps {
   ) => Promise<{ brief: EditorialBrief; costUsd: number }>;
 }
 
-const defaultAlert = (message: string) => sendAlert("poller", message, "📡");
+const defaultAlert = (message: string) => sendAlert("infra", "poller", message, "📡");
 
 export interface PollerResult {
   ran: boolean;

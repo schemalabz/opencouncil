@@ -211,11 +211,11 @@ export function isUnprompted(events: WakeEvent[]): boolean {
 }
 
 function resolveAlert(overrides: DrainDeps) {
-  return overrides.alert ?? ((message: string) => sendAlert("queue", message));
+  return overrides.alert ?? ((message: string) => sendAlert("infra", "queue", message));
 }
 
 function resolveNotify(overrides: DrainDeps) {
-  return overrides.notify ?? ((message: string) => sendNotify("support", message));
+  return overrides.notify ?? ((message: string) => sendNotify("todo", "support", message));
 }
 
 /**

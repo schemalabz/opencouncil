@@ -139,7 +139,7 @@ export async function maybeCompact(
   sub: Pick<NotisSubscription, "id" | "status" | "memory" | "memoryThrough">,
   overrides: CompactionDeps = {},
 ): Promise<CompactionResult> {
-  const alert = overrides.alert ?? ((m: string) => sendAlert("compaction", m));
+  const alert = overrides.alert ?? ((m: string) => sendAlert("infra", "compaction", m));
   const now = overrides.now ?? (() => new Date());
 
   try {

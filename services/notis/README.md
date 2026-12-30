@@ -58,8 +58,8 @@ stateless playground-only mode:
   delete when too many subscriptions look orphaned, and that refusal is
   permanent until a person clears the backlog — this webhook is how anyone
   learns it happened. Without it the refusal reaches the logs and nobody
-  else. Support requests post to the same webhook; see
-  [Support requests](#support-requests).
+  else. Support requests post to `NOTIS_ALERT_WEBHOOK_URL_TODO`, or to this
+  webhook without it; see [Support requests](#support-requests).
 
   The role can `SELECT` the five views and nothing else.
 
@@ -125,7 +125,7 @@ The app spec lives in the DO dashboard, not the repo. The Notis component:
 | Env (secret, run+build) | `ANTHROPIC_API_KEY`, `NOTIS_DATABASE_URL`, `MAIN_DATABASE_URL`, `NOTIS_SERVICE_TOKEN` (see [Subscriptions API](#subscriptions-api-service-token)) |
 | Env (build-time, plain) | `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` (public token; baked at build — without it the wizard's map/address search degrades to text chips) |
 | Env (optional) | `NOTIS_MCP_URL` (defaults to `https://opencouncil.gr/mcp`), `OPENCOUNCIL_BASE_URL`, `NOTIS_PUBLIC_URL` (defaults to `https://notis.opencouncil.gr`), `MAIN_SESSION_COOKIE_NAME`, `BIRD_API_KEY`, `BIRD_WORKSPACE_ID`, `BIRD_WHATSAPP_CHANNEL_ID`, `BIRD_SMS_CHANNEL_ID`, `BIRD_WEBHOOK_SECRET`, the `BIRD_WHATSAPP_TEMPLATE_*` project ids (see [Bird](#bird-whatsapp)) |
-| Env (operational, set it) | `NOTIS_ALERT_WEBHOOK_URL` — Discord webhook for janitor refusals, queue give-ups, poller failures and support requests; without it those lines only reach the logs |
+| Env (operational, set it) | `NOTIS_ALERT_WEBHOOK_URL` — Discord webhook for janitor refusals, queue give-ups, and poller failures; without it those lines only reach the logs. `NOTIS_ALERT_WEBHOOK_URL_TODO` — webhook for support requests; without it they go to the first one. See `docs/admin-alerts.md` |
 | Env (logs, set it) | `DEPLOYMENT_ENV` — `production` or `staging`. `telemetry.cjs` writes it on every log record as `deployment.environment.name`. Without it the value comes from `NODE_ENV`, which is `production` on both components, so the staging records say `production`. Notis reads it for the logs only |
 
 Same branch wiring as the main component: `production` branch → production,
@@ -228,7 +228,8 @@ the municipality is not a support request.
 - **Prompt:** the user turn shows the open request. After it ends, it shows
   the withdrawn or closed request for 30 days, so the agent knows what
   happened to it.
-- **Alert:** after the commit, one line goes to `NOTIS_ALERT_WEBHOOK_URL`
+- **Alert:** after the commit, one line goes to
+  `NOTIS_ALERT_WEBHOOK_URL_TODO`, or to `NOTIS_ALERT_WEBHOOK_URL` without it,
   with the scope `support`. It names the change and the kind, and links to
   the conversation under `NOTIS_PUBLIC_URL`. It carries no personal data:
   the panel shows the reader, the summary and their words behind the admin

@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     // config failure, not playground mode: 503 makes Bird retry until it is
     // fixed instead of silently discarding inbound traffic (incl. ΣΤΟΠ).
     if (process.env.NODE_ENV === "production") {
-      await alert("webhook", "inbound Bird event with no NOTIS_DATABASE_URL — returning 503");
+      await alert("infra", "webhook", "inbound Bird event with no NOTIS_DATABASE_URL — returning 503");
       return NextResponse.json({ error: "no database" }, { status: 503 });
     }
     return NextResponse.json({ ok: true, ignored: "no database" });

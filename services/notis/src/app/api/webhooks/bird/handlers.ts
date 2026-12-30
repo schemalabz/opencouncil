@@ -34,7 +34,7 @@ export interface HandlerDeps {
 }
 
 const webhookAlert = (alert?: (message: string) => Promise<void>) =>
-  alert ?? ((message: string) => sendAlert("webhook", message));
+  alert ?? ((message: string) => sendAlert("infra", "webhook", message));
 
 export type InboundResult =
   | { action: "ignored"; reason: string }

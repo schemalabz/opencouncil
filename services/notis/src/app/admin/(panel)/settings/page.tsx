@@ -150,6 +150,10 @@ export default async function SettingsPage() {
                 label="NOTIS_ALERT_WEBHOOK_URL"
                 value={<EnvBadge present={Boolean(process.env.NOTIS_ALERT_WEBHOOK_URL)} />}
               />
+              <Row
+                label="NOTIS_ALERT_WEBHOOK_URL_TODO"
+                value={<EnvBadge present={Boolean(process.env.NOTIS_ALERT_WEBHOOK_URL_TODO)} />}
+              />
             </div>
           </section>
 
