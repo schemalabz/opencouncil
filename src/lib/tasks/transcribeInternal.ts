@@ -1,3 +1,4 @@
+import { subYears } from "date-fns";
 import { TranscribeRequest, Voiceprint } from "../apiTypes";
 import { ConflictError, NotFoundError } from "@/lib/api/errors";
 import { startTask } from "./tasks";
@@ -167,6 +168,7 @@ export async function requestTranscribeInternal(youtubeUrl: string, councilMeeti
         cityLanguage: city.language,
         ...(force && { force }),
         ...(fast && { fast }),
+        ...(councilMeeting.dateTime < subYears(new Date(), 1) && { skipMux: true }),
     }
 
     await prisma.councilMeeting.update({

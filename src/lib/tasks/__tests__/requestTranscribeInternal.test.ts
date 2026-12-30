@@ -49,6 +49,25 @@ beforeEach(() => {
 
 const sentVoiceprints = () => mockStartTask.mock.calls[0][1].voiceprints;
 
+describe('transcription Mux uploads', () => {
+    // The year includes February 29, so a fixed 365-day cutoff would be wrong.
+    beforeEach(() => { jest.useFakeTimers().setSystemTime(new Date('2024-06-01T12:00:00Z')); });
+    afterEach(() => { jest.useRealTimers(); });
+
+    it.each([
+        ['2023-06-01T11:59:59.999Z', true],
+        ['2023-06-01T12:00:00Z', false],
+        ['2024-05-01T12:00:00Z', false],
+    ] as const)('only skips Mux for meetings older than one year (%s)', async (date, skip) => {
+        mockMeetingFindUnique.mockResolvedValue({ ...meeting, dateTime: new Date(date) });
+        mockGetConsentedPersonIds.mockResolvedValue(new Set());
+        await requestTranscribeInternal('https://youtu.be/x', 'meeting-1', 'city-1', { force: true });
+        const body = mockStartTask.mock.calls[0][1];
+        if (skip) expect(body.skipMux).toBe(true);
+        else expect(body).not.toHaveProperty('skipMux');
+    });
+});
+
 describe('requestTranscribeInternal and voiceprint consent', () => {
     it('sends only the voiceprints of people whose consent is in force', async () => {
         mockGetConsentedPersonIds.mockResolvedValue(new Set(['anna', 'chara']));
