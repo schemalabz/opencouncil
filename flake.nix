@@ -2089,7 +2089,7 @@ EOF
         };
         dev-db-nix = {
           type = "app";
-          program = "${self.packages.${system}.oc-dev-db-nix}/bin/oc-dev-db-nix";
+          program = "${self.packages.${system}.oc-dev-db-nix-locked}/bin/oc-dev-db-nix-locked";
         };
         dev-db-docker = {
           type = "app";
