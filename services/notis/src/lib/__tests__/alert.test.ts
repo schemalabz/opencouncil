@@ -27,11 +27,20 @@ describe("alert and notify", () => {
     return (JSON.parse(init.body) as { content: string }).content;
   }
 
-  it("notify posts with its own emoji and leaves the logging to the caller", async () => {
+  it("notify posts with its own emoji, and logs the result without the message", async () => {
     await notify("todo", "support", "Νέο αίτημα.");
     expect(postedContent()).toBe("📮 notis support: Νέο αίτημα.");
-    expect(log).not.toHaveBeenCalled();
+    expect(log.mock.calls).toEqual([["[alert] category=todo kind=notis-support subject=- result=sent"]]);
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it("a refused alert leaves a line with the status", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 429 }));
+    await alert("infra", "queue", "Κάτι χάλασε.");
+    expect(error.mock.calls).toEqual([
+      ["[notis:queue] Κάτι χάλασε."],
+      ["[alert] category=infra kind=notis-queue subject=- result=refused status=429"],
+    ]);
   });
 
   it("lets no mention in the message ping the channel", async () => {
@@ -90,9 +99,10 @@ describe("alert and notify", () => {
     expect(withoutCategory).toHaveLength(3);
   });
 
-  it("posts nothing without a webhook", async () => {
+  it("posts nothing without a webhook, and logs that", async () => {
     mockEnv.NOTIS_ALERT_WEBHOOK_URL = undefined;
     await notify("todo", "support", "Νέο αίτημα.");
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(log.mock.calls).toEqual([["[alert] category=todo kind=notis-support subject=- result=no-webhook"]]);
   });
 });

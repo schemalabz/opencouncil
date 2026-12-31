@@ -1,3 +1,4 @@
+import { postAlert } from "@opencouncil/ui/lib/alert-webhook";
 import { env } from "@/env.mjs";
 
 /** A stalled webhook must never become a stalled caller: the janitor raises
@@ -21,22 +22,23 @@ export type AlertCategory = keyof typeof ALERT_WEBHOOKS;
 
 /** Post one line to the webhook of the category (e.g. Discord), when one is
  *  set. A category with no webhook of its own uses NOTIS_ALERT_WEBHOOK_URL.
+ *  Writes one [alert] line with the result: docs/admin-alerts.md.
  *  Never throws, and never waits longer than WEBHOOK_TIMEOUT_MS. */
 async function post(category: AlertCategory, scope: string, message: string, emoji: string): Promise<void> {
-  const webhookUrl = env[ALERT_WEBHOOKS[category]] || env.NOTIS_ALERT_WEBHOOK_URL;
-  if (!webhookUrl) return;
-  await fetch(webhookUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  await postAlert({
+    // The scope is the only name that an alarm has. The line of alert(), or of
+    // the caller of notify(), comes next to this one and tells the rest.
+    label: { category, kind: `notis-${scope}`, subject: null },
+    webhookUrl: env[ALERT_WEBHOOKS[category]] || env.NOTIS_ALERT_WEBHOOK_URL,
     // An alert can quote text from outside, such as an error message. An
     // «@everyone» in it must not ping the channel, so Discord parses no
     // mention at all.
-    body: JSON.stringify({
+    payload: {
       content: `${emoji} notis ${scope}: ${message}`,
       allowed_mentions: { parse: [] },
-    }),
-    signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
-  }).catch((e) => console.error(`[notis:${scope}] alert webhook failed:`, e));
+    },
+    timeoutMs: WEBHOOK_TIMEOUT_MS,
+  });
 }
 
 /**
@@ -51,8 +53,9 @@ export async function alert(category: AlertCategory, scope: string, message: str
 
 /**
  * Operational news that is not a failure, such as a support request that a
- * reader opened. It goes to the webhook of its category only: the caller
- * writes its own log line. Never throws, the same as alert().
+ * reader opened. It goes to the webhook of its category, and the log gets only
+ * the result of the post: the caller writes the line that says what happened.
+ * Never throws, the same as alert().
  */
 export async function notify(category: AlertCategory, scope: string, message: string, emoji = "📮"): Promise<void> {
   await post(category, scope, message, emoji);
