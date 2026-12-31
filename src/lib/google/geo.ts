@@ -83,6 +83,8 @@ async function alertOnPlacesOutage(
 
     await sendErrorAdminAlert({
         category: 'infra',
+        kind: 'places-outage',
+        subject: `${operation}/${status}`,
         source: 'Google Places',
         error: message,
         context: { operation, status },

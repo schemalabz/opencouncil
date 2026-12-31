@@ -90,7 +90,7 @@ describe('verification SMS', () => {
         await sendVerificationSms('+306900000001', '482913', 'el');
         expect(mockAlert).toHaveBeenCalledTimes(1);
         expect(mockAlert.mock.calls[0][0].source).toBe('Phone verification SMS');
-        expect(mockAlert.mock.calls[0][0].category).toBe('infra');
+        expect(mockAlert.mock.calls[0][0]).toMatchObject({ category: 'infra', kind: 'phone-sms-failed', subject: null });
         expect(JSON.stringify(mockAlert.mock.calls)).not.toContain('6900000001');
         expect(mockClaimWindow).toHaveBeenLastCalledWith('phone-verification:sms-alert', 600);
 

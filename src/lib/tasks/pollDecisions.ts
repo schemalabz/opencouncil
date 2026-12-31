@@ -453,6 +453,8 @@ async function refuseNoPoll(reason: NoPollReason, subjectId: string | null, deta
     if (await claimAlertWindow(`${RATE_LIMIT_KEY_PREFIX}:alert:decision-poll:${reason}`, NO_POLL_ALERT_WINDOW_S)) {
         sendErrorAdminAlert({
             category: 'infra',
+            kind: 'decision-poll-refused',
+            subject: reason,
             source: 'Decision poll of a subject',
             error: `${detail}. A request of the "fetch decision" button named a subject that can start no poll, ` +
                 `and got a refusal. Further requests for this reason are not reported for an hour.`,

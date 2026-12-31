@@ -1,6 +1,7 @@
 import 'server-only';
 import { buildPrompt, generate, listStoredSubjectIds, resolve, store, toWebp, type ResolvedImage } from '@opencouncil/subject-images';
 import { env } from '@/env.mjs';
+import { meetingSubject } from '@/lib/alertSubject';
 import { cacheAcquire, cacheDelete, cacheGetJSON, cacheSetJSON, isCacheConfigured } from '@/lib/cache/valkey';
 import { claimAlertWindow } from '@/lib/cache/alertWindow';
 import { getSubjectIdsForMeeting, getSubjectPromptInput } from '@/lib/db/subject';
@@ -159,7 +160,10 @@ export function listSubjectsWithImages(): Promise<Set<string>> {
  */
 export async function reportLookupFailure(subjectId: string, error: unknown): Promise<void> {
     if (await claimAlertWindow(LOOKUP_ALERT_KEY, LOOKUP_ALERT_TTL_S)) {
-        reportFailure('infra', 'subject-images', `Subject image lookup failed for ${subjectId}`, error, { subjectId });
+        reportFailure({
+            category: 'infra', kind: 'image-lookup-failed', subject: null, source: 'subject-images',
+            message: `Subject image lookup failed for ${subjectId}`, error, context: { subjectId },
+        });
     } else {
         console.error(`Subject image lookup failed for ${subjectId}:`, error);
     }
@@ -209,7 +213,10 @@ async function recordFailure(subjectId: string, error: unknown): Promise<void> {
     const message = gaveUp
         ? `Subject image generation failed for ${subjectId}; giving up after ${count} attempts`
         : `Subject image generation failed for ${subjectId} (attempt ${count} of ${GIVE_UP_AFTER})`;
-    reportFailure('infra', 'subject-images', message, error, { subjectId, attempt: String(count) });
+    reportFailure({
+        category: 'infra', kind: 'image-generation-failed', subject: subjectId, source: 'subject-images',
+        message, error, context: { subjectId, attempt: String(count) },
+    });
 }
 
 /** Draw and store one subject; `before` is the object that was there when the run was claimed. */
@@ -218,7 +225,10 @@ async function generateAndStore(subjectId: string, apiKey: string, before: Resol
     if (!subject) {
         // Alerted, not counted: the subject is gone, not refused.
         const error = new Error(`Subject ${subjectId} not found`);
-        reportFailure('infra', 'subject-images', `Subject image generation failed for ${subjectId}`, error, { subjectId });
+        reportFailure({
+            category: 'infra', kind: 'image-generation-failed', subject: subjectId, source: 'subject-images',
+            message: `Subject image generation failed for ${subjectId}`, error, context: { subjectId },
+        });
         throw error;
     }
 
@@ -240,7 +250,10 @@ async function generateAndStore(subjectId: string, apiKey: string, before: Resol
             const first = !(await quotaPaused());
             if (isCacheConfigured()) await cacheSetJSON(QUOTA_KEY, { at: Date.now() }, QUOTA_PAUSE_S);
             else quotaPausedUntil = Date.now() + QUOTA_PAUSE_S * 1000;
-            if (first) reportFailure('infra', 'subject-images', `Subject image generation paused for ${QUOTA_PAUSE_S / 60} minutes: Gemini quota exhausted (at ${subjectId})`, error, { subjectId });
+            if (first) reportFailure({
+                category: 'infra', kind: 'image-quota-spent', subject: null, source: 'subject-images',
+                message: `Subject image generation paused for ${QUOTA_PAUSE_S / 60} minutes: Gemini quota exhausted (at ${subjectId})`, error, context: { subjectId },
+            });
             throw error;
         }
         // The failure budget counts the model's refusals, which are about the
@@ -263,7 +276,10 @@ async function generateAndStore(subjectId: string, apiKey: string, before: Resol
         // so this is where it shows; pausing here keeps a misconfiguration
         // at one billed call and one alert instead of one per subject.
         await cacheSetJSON(STORE_BROKEN_KEY, { at: Date.now() }, STORE_BROKEN_TTL_S);
-        reportFailure('infra', 'subject-images', `Subject image store failed for ${subjectId}`, error, { subjectId });
+        reportFailure({
+            category: 'infra', kind: 'image-store-failed', subject: null, source: 'subject-images',
+            message: `Subject image store failed for ${subjectId}`, error, context: { subjectId },
+        });
         throw error;
     }
     await cacheDelete(failureKey(subjectId));
@@ -352,7 +368,10 @@ export async function generateImagesForMeeting(cityId: string, councilMeetingId:
     try {
         queue = await getSubjectIdsForMeeting(cityId, councilMeetingId);
     } catch (error) {
-        reportFailure('infra', 'subject-images', `Subject lookup for images failed for meeting ${councilMeetingId}`, error, { cityId, councilMeetingId });
+        reportFailure({
+            category: 'infra', kind: 'image-generation-failed', subject: meetingSubject({ cityId, meetingId: councilMeetingId }), source: 'subject-images',
+            message: `Subject lookup for images failed for meeting ${councilMeetingId}`, error, context: { cityId, councilMeetingId },
+        });
         return;
     }
 

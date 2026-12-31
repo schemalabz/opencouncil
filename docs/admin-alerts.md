@@ -66,7 +66,7 @@ A subject with no decision is not an action: most of them wait for the municipal
 
 ### Add or move an alert
 
-- **A new alert** calls `sendAdminAlert`, `sendErrorAdminAlert` or `reportFailure` with a `category`. Without one, it does not compile. A new function in `src/lib/discord.ts` also needs its line in `src/lib/__tests__/alertCategories.test.ts`. Add the alert to the table above.
+- **A new alert** calls `sendAdminAlert`, `sendErrorAdminAlert` or `reportFailure` with a `category`, a `kind` and a `subject`. Without them, it does not compile. [The log of alerts](#the-log-of-alerts) says how to choose the last two. A new function in `src/lib/discord.ts` also needs its line in `src/lib/__tests__/alertCategories.test.ts`. Add the alert to the table above.
 - **To move an alert**, change its `category`, its line in the test and its row above.
 - **A new Notis alarm** calls `alert()` (`services/notis/src/lib/alert.ts`) with a category as the first argument. Without one, it does not compile. Five files name their sender once, with one category for all the alarms that use it: `queue.ts`, `poller.ts`, `compaction.ts`, `janitor.ts` and `bird/handlers.ts`. A new alarm there gets that category, so read the rule of `todo` before you use the sender of the file. A new file with a default sender also needs its case in `services/notis/src/lib/__tests__/alert-categories.test.ts`.
 - **To move one Notis alarm of such a file**, call `sendAlert` directly at that alarm: `sendAlert("todo", scope, message, emoji)`. Use the scope and the emoji of the sender of the file. Leave that sender as it is, or all its alarms move. Keep the name `sendAlert`, because the lint rule for personal data checks it. Then add a row to the table above. A test that passes a fake `alert` does not see this alarm. A function of `queue.ts` that takes `alert` as a parameter also runs for the poller and the Bird webhook: a direct call there gives every caller the same scope and emoji.
@@ -74,6 +74,71 @@ A subject with no decision is not an action: most of them wait for the municipal
 - **A new category in Notis** is one line in `ALERT_WEBHOOKS` (`services/notis/src/lib/alert.ts`) and two lines in `services/notis/src/env.mjs`: one in the schema (`server`) and one in `runtimeEnv`. Add the variable to the test mock of the variables (`services/notis/tests/mocks/env.ts`). Add its row to the settings page (`services/notis/src/app/admin/(panel)/settings/page.tsx`). Until the variable is set, the alerts go to `NOTIS_ALERT_WEBHOOK_URL`.
 
 *Note: Reviewer names/emails are included in review completion alerts for accountability.*
+
+## The log of alerts
+
+Each alert of the app and of Notis writes one line to the server log, also when Discord does not accept it. A repeat that a window holds back is not an alert, so it writes no such line. The line is in PostHog Logs for 90 days:
+
+```
+[alert] category=todo kind=task-failed subject=rhodes/dec28_2026/transcribe result=sent
+[alert] category=tasks kind=task-started subject=skiathos/may12_2026/summarize result=refused status=429
+```
+
+| Result | Meaning |
+|---|---|
+| `sent` | Discord accepted the alert |
+| `refused status=<HTTP status>` | Discord answered with an error, for example 429 when a channel gets too many messages. The alert is lost |
+| `failed error=<name>` | No answer: a timeout (`TimeoutError`) or no connection (`ECONNREFUSED`). After a timeout, the alert can still be in the channel |
+| `no-webhook` | No webhook is set for the category, and no shared one |
+
+**The kind** says what happened. The list is `AlertKind` in `src/lib/discord-core.ts`. An alert of Notis has the kind `notis-` and its scope, for example `notis-queue`, and no subject.
+
+**The subject** says what it happened to:
+- It is an id: a meeting, a city, a route pattern, a rate limit. It is never a name, an email address, a phone number, or text that a visitor typed. These stay out of the logs, also when the alert itself shows them.
+- It names what has the problem, not where the app noticed it. A bucket that is down has no subject (`-`), although one image showed the failure.
+- It tells two problems of one kind apart. A failed task therefore names the meeting and the task type.
+- An alert about many meetings lists the meetings that need a person, or all of them when none does, with a comma between them.
+
+The log does not hold the alerts that do not go through the app or Notis: those of the task server scripts and of PostHog. The stall watchdog writes the result of its alert in its own report (`[stall] … alert: status 204 …`).
+
+Three queries for the SQL editor of PostHog. Each one has a `LIMIT`, because PostHog cuts a result without one at 100 rows. The first query lists the alerts that did not arrive:
+
+```sql
+SELECT timestamp, service_name, body
+FROM logs
+WHERE timestamp > now() - INTERVAL 7 DAY
+  AND body LIKE '[alert]%' AND body NOT LIKE '% result=sent'
+ORDER BY timestamp DESC
+LIMIT 500
+```
+
+The number of alerts of each kind in each week:
+
+```sql
+SELECT toStartOfWeek(timestamp, 1) AS week, extract(body, ' kind=(\\S+)') AS kind,
+  count() AS alerts, countIf(body NOT LIKE '% result=sent') AS lost
+FROM logs
+WHERE timestamp > now() - INTERVAL 30 DAY AND body LIKE '[alert]%'
+GROUP BY week, kind
+ORDER BY week DESC, alerts DESC
+LIMIT 500
+```
+
+The problems that come back: the same kind and subject more than one time. The query reads `todo` and `infra` only, because the alerts of `tasks`, `growth` and `operations` repeat with no problem. A list of meetings counts for each meeting:
+
+```sql
+SELECT extract(body, ' kind=(\\S+)') AS kind, arrayJoin(splitByChar(',', extract(body, ' subject=(\\S+)'))) AS subject,
+  count() AS alerts, min(timestamp) AS first_alert, max(timestamp) AS last_alert
+FROM logs
+WHERE timestamp > now() - INTERVAL 7 DAY AND body LIKE '[alert]%'
+  AND extract(body, ' category=(\\S+)') IN ('todo', 'infra')
+GROUP BY kind, subject
+HAVING alerts > 1
+ORDER BY alerts DESC
+LIMIT 500
+```
+
+A repeat is the same problem again only when the subject names one item, such as a meeting. For `request-error`, `search-failed` and the alarms of Notis it can be two problems.
 
 ## Quick Setup
 
@@ -358,10 +423,10 @@ One alert in ten minutes for the search and one for the related subjects (`failS
 **Admin alerts not appearing?**
 1. Verify webhook URL in `.env` file
 2. Check webhook exists in Discord (Channel Settings > Integrations > Webhooks)
-3. Check application logs for errors
+3. Find the `[alert]` line of the alert in the application log: [its result](#the-log-of-alerts) says what happened
 4. Test manually: `curl -X POST "YOUR_WEBHOOK_URL" -H "Content-Type: application/json" -d '{"content": "Admin Alert Test"}'`
 
-**Rate limits:** 30 requests/minute per webhook, so each category has its own limit. OpenCouncil admin alerts stay well within this.
+**Rate limits:** 30 requests/minute per webhook, so each category has its own limit. Discord refuses an alert past the limit with the status 429, and the app does not send it again. The log shows each refused alert.
 
 ## Security Notes
 

@@ -14,7 +14,7 @@ import { sendErrorAdminAlert } from '@/lib/discord-core';
 import { claimAlertWindow } from '@/lib/cache/alertWindow';
 import { RATE_LIMIT_KEY_PREFIX } from '@/lib/rate-limit/limiter';
 import { executeElasticsearchWithRetry } from './retry';
-import { partitionHits, reportOrphanedHits, type EsHit } from './hits';
+import { partitionHits, reportOrphanedHits, type EsHit, type SearchSource } from './hits';
 import { getCities, getListedCitiesCached, filterCityIdsByRealm } from '@/lib/db/cities';
 import { getSecondaryBodyIdsCached } from '@/lib/db/administrativeBodies';
 import { logSearchQuery } from '@/lib/db/searchQueries';
@@ -121,7 +121,7 @@ function searchFailureContext(request: SearchRequest, searchId: string | undefin
  * rather than a SearchRequest, so a caller with no request — the related
  * path — is not made to fake one that misdescribes what ran.
  */
-function failSearch(error: unknown, source: string, context: SearchFailureContext): never {
+function failSearch(error: unknown, source: SearchSource, context: SearchFailureContext): never {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 
     // The query and the location stay out of the log: the reader wrote the one
@@ -140,10 +140,10 @@ function failSearch(error: unknown, source: string, context: SearchFailureContex
 const SEARCH_FAILURE_ALERT_WINDOW_S = 10 * 60;
 
 /** One alert per source in a window. The log has every failure. */
-async function alertFailedSearch(source: string, error: string, context: SearchFailureContext): Promise<void> {
+async function alertFailedSearch(source: SearchSource, error: string, context: SearchFailureContext): Promise<void> {
     if (!(await claimAlertWindow(`${RATE_LIMIT_KEY_PREFIX}:alert:search-failed:${source}`, SEARCH_FAILURE_ALERT_WINDOW_S))) return;
     await sendErrorAdminAlert({
-        category: 'infra', source, error,
+        category: 'infra', kind: 'search-failed', subject: source, source, error,
         context: { ...context, repeats: 'Not reported again for ten minutes. The log has each one.' },
     });
 }
@@ -166,7 +166,7 @@ export type RealmSource = Realm | (() => Promise<Realm>);
  */
 async function resolveVisibleHits(
     esHits: EsHit[],
-    source: string,
+    source: SearchSource,
     queryLabel: string,
 ): Promise<{ hits: SubjectSearchHit[]; dropped: number }> {
     const hitIds = esHits

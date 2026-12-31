@@ -523,6 +523,8 @@ describe('searchSubjectsInRealm — failure alert', () => {
             location: { point: { lat: 38, lng: 23.7 }, radiusMeters: 2000 },
         }, 'greece')).rejects.toThrow('Failed to execute search');
 
+        // The log line gets these two, so neither may hold what the reader typed.
+        expect(sendErrorAdminAlertMock.mock.calls[0][0]).toMatchObject({ kind: 'search-failed', subject: 'Search' });
         expect(sendErrorAdminAlertMock.mock.calls[0][0].context).toMatchObject({
             administrativeBodyIds: 'body1',
             administrativeBodyTypes: 'committee, community',
@@ -740,6 +742,8 @@ describe('searchRelatedSubjectsInRealm', () => {
 
         expect(sendErrorAdminAlertMock).toHaveBeenCalledWith({
             category: 'infra',
+            kind: 'search-failed',
+            subject: 'Related subjects',
             source: 'Related subjects',
             error: 'index down',
             context: { query: SEED.name, subjectId: 'seed', cityId: 'athens', scope: 'other', repeats: expect.any(String) },

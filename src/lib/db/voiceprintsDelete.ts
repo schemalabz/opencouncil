@@ -180,11 +180,14 @@ export async function runVoiceDataDeletion(plan: VoiceDataPlan): Promise<ClipFai
     return failures;
 }
 
-async function reportFailures(failures: ClipFailure[], context: string): Promise<void> {
+/** `subject` is the id of the person, the city or the voiceprint. */
+async function reportFailures(failures: ClipFailure[], subject: string, context: string): Promise<void> {
     if (failures.length === 0) return;
     console.error(`Voice data not fully deleted (${context}):`, failures);
     await sendErrorAdminAlert({
         category: 'infra',
+        kind: 'voiceprint-deletion-failed',
+        subject,
         source: "Voiceprint deletion",
         error: `${failures.length} item(s) not deleted. The dry run of npm run voiceprints:delete-without-consent lists what is left.`,
         context: { context, first: `${failures[0].item}: ${failures[0].error}` },
@@ -202,17 +205,18 @@ async function reportFailures(failures: ClipFailure[], context: string): Promise
  * and alerted, and the cleanup script removes what is left.
  */
 export async function deleteVoiceDataWithoutConsent(scope: { personId: string } | { cityId: string }, context: string): Promise<ClipFailure[]> {
+    const scopeId = "personId" in scope ? scope.personId : scope.cityId;
     let failures: ClipFailure[];
     try {
         // A missing id would widen the scope to every person.
-        if (typeof ("personId" in scope ? scope.personId : scope.cityId) !== "string") throw new Error("No person or city id");
+        if (typeof scopeId !== "string") throw new Error("No person or city id");
         // Where no clip is deleted, a listing would only raise alerts.
         const plan = await planVoiceDataDeletion(scope, { listClips: deletesClips() });
         failures = [...plan.listFailures, ...await runVoiceDataDeletion(plan)];
     } catch (error) {
         failures = [{ item: `voice data (${context})`, error: errorMessage(error) }];
     }
-    await reportFailures(failures, context);
+    await reportFailures(failures, scopeId, context);
     return failures;
 }
 
@@ -229,5 +233,5 @@ export async function deleteVoicePrintById(voicePrintId: string): Promise<void> 
     const object = objectOf(row.sourceAudioUrl);
     if (!object || !object.key.startsWith(CLIP_ROOT)) return;
     const failure = await deleteObject(object);
-    if (failure) await reportFailures([failure], `voiceprint ${voicePrintId} deleted`);
+    if (failure) await reportFailures([failure], voicePrintId, `voiceprint ${voicePrintId} deleted`);
 }

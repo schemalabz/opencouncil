@@ -68,8 +68,10 @@ const PERSONAL_FIELD = "/(^|[a-z])[Ee]mails?$|^phone(Number)?$|[Pp]assword$|^fai
  * an object, as `deps.alert?.(message)`. `factories` names the functions that
  * return such a function, for a call like `webhookAlert(deps.alert)(message)`.
  * `fields` adds the names of a service's own personal fields to PERSONAL_FIELD.
+ * `alerts` names the functions that send an alert and log its `subject`. Only
+ * that argument is checked: the alert itself may name a person.
  */
-export function personalDataInLogSelectors({ calls = ["logEssential"], methods = [], factories = [], fields = [] } = {}) {
+export function personalDataInLogSelectors({ calls = ["logEssential"], methods = [], factories = [], fields = [], alerts = [] } = {}) {
     const callees = [
         "[callee.object.name='console']",
         ...calls.map(name => `[callee.name='${name}']`),
@@ -85,5 +87,8 @@ export function personalDataInLogSelectors({ calls = ["logEssential"], methods =
         // key of an object literal names a field, so it passes; its value does not.
         selector: `${LOGGING_CALL} Identifier[name=${personalField}]:not(MemberExpression[property.name='length'] *):not(Property > Identifier.key)`,
         message: "Do not write an email address, a phone number or a password to a log line or an alert: the log stores must not hold them. Log the id of the user or of the row instead.",
-    }];
+    }, ...alerts.map(name => ({
+        selector: `CallExpression[callee.name='${name}'] > ObjectExpression > Property[key.name='subject'] Identifier[name=${personalField}]:not(Property > Identifier.key)`,
+        message: "The subject of an alert goes to the log: name an id, never an email address, a phone number or a password.",
+    }))];
 }

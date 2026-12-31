@@ -82,6 +82,8 @@ async function reportRefusal(surface: string, cap: Cap): Promise<void> {
         if (!(await claimAlertWindow(`${RATE_LIMIT_KEY_PREFIX}:alert:${surface}:${cap.name}`, REFUSAL_ALERT_WINDOW_S))) return;
         await sendAdminAlert({
             category: 'infra',
+            kind: 'rate-cap-reached',
+            subject: `${surface}/${cap.name}`,
             title: `🚦 Rate limit reached: ${surface}`,
             description:
                 `The "${cap.name}" cap of ${surface} refused a request: more than ${cap.max} in ${describeWindow(cap.windowMs)}. ` +
@@ -103,6 +105,8 @@ async function reportHalf(surface: string, cap: Cap): Promise<void> {
         const window = describeWindow(cap.windowMs);
         await sendAdminAlert({
             category: 'infra',
+            kind: 'rate-budget-half-used',
+            subject: `${surface}/${cap.name}`,
             title: `🚦 Half of a budget used: ${surface}`,
             description:
                 `The "${cap.name}" cap of ${surface} has counted more than ${Math.floor(cap.max / 2)} of ${cap.max} in ${window}. ` +
@@ -125,6 +129,8 @@ async function reportDegraded(surface: string): Promise<void> {
         if (!(await claimAlertWindow(`${RATE_LIMIT_KEY_PREFIX}:alert:degraded`, DEGRADED_ALERT_WINDOW_S))) return;
         await sendAdminAlert({
             category: 'infra',
+            kind: 'rate-limiter-degraded',
+            subject: null,
             title: "🚦 Rate limiting degraded",
             description:
                 `Valkey did not count a request on ${surface}. Requests go through uncounted until it answers. ` +

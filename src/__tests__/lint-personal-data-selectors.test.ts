@@ -27,10 +27,14 @@ const PROGRAMS = {
     memory: 'console.log("memory", sub.memory)',
     e164: 'notify(`new reader ${parsed.e164}`)',
     readerWords: 'sendNotify(`request ${request.readerWords}`)',
-    // These pass everywhere: an id, a count, a key of an object literal.
+    adminAlertSubject: 'sendAdminAlert({ subject: user.email, title: "x" })',
+    errorAlertSubject: 'sendErrorAdminAlert({ subject: `sms/${phone}`, error })',
+    reportFailureSubject: 'reportFailure({ subject: input.phoneNumber, error })',
+    // These pass everywhere: an id, a count, a key of an object literal, a contact field in the text of an alert whose subject is an id.
     id: 'sendAlert(`wake failed for ${sub.id}`)',
     count: 'console.log("sent", recipientEmails.length)',
     key: 'console.log({ email: "[removed]" })',
+    alertText: 'sendErrorAdminAlert({ subject: user.id, error: `no SMS to ${user.phone}`, context: { to: user.email } })',
 };
 
 const SCRIPT = `
@@ -68,12 +72,12 @@ describe('the lint rule for personal data in logs', () => {
         refused = { ...refusedBy(ROOT, [APP, PACKAGE]), ...refusedBy(NOTIS_ROOT, [NOTIS]) };
     }, 60_000);
 
-    it('refuses a contact field in a console call and in logEssential, in the app', () => {
-        expect(refused[APP]).toEqual(['console', 'logEssential']);
+    it('refuses a contact field in a console call, in logEssential and in the subject of an alert, in the app', () => {
+        expect(refused[APP]).toEqual(['console', 'logEssential', 'adminAlertSubject', 'errorAlertSubject', 'reportFailureSubject']);
     });
 
     it('refuses the same calls in the shared packages, which the app and Notis both run', () => {
-        expect(refused[PACKAGE]).toEqual(['console', 'logEssential']);
+        expect(refused[PACKAGE]).toEqual(['console', 'logEssential', 'adminAlertSubject', 'errorAlertSubject', 'reportFailureSubject']);
     });
 
     it('refuses a contact field and a field of a Notis reader in every form of an alert, in Notis', () => {

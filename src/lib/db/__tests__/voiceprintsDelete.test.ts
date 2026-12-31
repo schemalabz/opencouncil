@@ -218,7 +218,7 @@ describe('deleteVoiceDataWithoutConsent', () => {
         await expect(deleteVoiceDataWithoutConsent({ personId: 'p1' }, 'test')).resolves.toEqual([{ item: 'townhalls-gr/voiceprints/', error: 'AccessDenied' }]);
         expect(mockVoicePrintDeleteMany).toHaveBeenCalledTimes(1);
         expect(mockSendErrorAdminAlert).toHaveBeenCalledTimes(1);
-        expect(mockSendErrorAdminAlert.mock.calls[0][0].category).toBe('infra');
+        expect(mockSendErrorAdminAlert.mock.calls[0][0]).toMatchObject({ category: 'infra', kind: 'voiceprint-deletion-failed', subject: 'p1' });
     });
 
     it('outside production, deletes the rows and lists no bucket, so it raises no alert for clips it would keep', async () => {
@@ -244,6 +244,7 @@ describe('deleteVoiceDataWithoutConsent', () => {
         mockVoicePrintFindMany.mockRejectedValueOnce(new Error('connection lost'));
         await expect(deleteVoiceDataWithoutConsent({ cityId: 'chania' }, 'test')).resolves.toEqual([{ item: 'voice data (test)', error: 'connection lost' }]);
         expect(mockSendErrorAdminAlert).toHaveBeenCalledTimes(1);
+        expect(mockSendErrorAdminAlert.mock.calls[0][0]).toMatchObject({ category: 'infra', kind: 'voiceprint-deletion-failed', subject: 'chania' });
     });
 });
 
@@ -253,6 +254,14 @@ describe('deleteVoicePrintById', () => {
         await deleteVoicePrintById('v1');
         expect(mockVoicePrintDeleteMany).toHaveBeenCalledWith({ where: { id: 'v1' } });
         expect(order).toEqual(['rows', 'clip townhalls-gr/voiceprints/chania/p1/b_v1.mp3']);
+    });
+
+    it('alerts with the id of the voiceprint when its clip cannot be deleted', async () => {
+        mockVoicePrintFindUnique.mockResolvedValue({ sourceAudioUrl: cdnClip });
+        mockDeleteFile.mockRejectedValueOnce(new Error('Timeout'));
+        await deleteVoicePrintById('v1');
+        expect(mockSendErrorAdminAlert).toHaveBeenCalledTimes(1);
+        expect(mockSendErrorAdminAlert.mock.calls[0][0]).toMatchObject({ category: 'infra', kind: 'voiceprint-deletion-failed', subject: 'v1' });
     });
 
     it('deletes the row but not the clip outside production, and touches nothing outside the clip folder', async () => {

@@ -93,6 +93,9 @@ describe('the steps that run after the response', () => {
         await updateMeetingWithEffects('athens', 'oct1_2026', { agendaText: '1. Θέμα' });
         await new Promise(resolve => setTimeout(resolve, 0));
 
-        expect(reportFailure).toHaveBeenCalledWith('todo', 'Pasted agenda', 'Failed to extract the pasted agenda of athens/oct1_2026', expect.any(Error), { cityId: 'athens', meetingId: 'oct1_2026' });
+        expect(reportFailure).toHaveBeenCalledWith({
+            category: 'todo', kind: 'agenda-text-failed', subject: 'athens/oct1_2026', source: 'Pasted agenda',
+            message: 'Failed to extract the pasted agenda of athens/oct1_2026', error: expect.any(Error), context: { cityId: 'athens', meetingId: 'oct1_2026' },
+        });
     });
 });

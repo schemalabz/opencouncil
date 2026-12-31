@@ -114,10 +114,10 @@ describe('createMeetingWithEffects', () => {
 
         await expect(createMeetingWithEffects('chania', { date: PAST, youtubeUrl: 'https://youtu.be/x', administrativeBodyId: 'youth' })).resolves.toBeDefined();
         await new Promise(resolve => setTimeout(resolve, 0));
-        expect(mockReportFailure).toHaveBeenCalledWith(
-            'todo',
-            'Unattended transcription', 'Did not start the transcription of chania/oct9_2026', expect.any(Error), { cityId: 'chania', meetingId: 'oct9_2026' },
-        );
+        expect(mockReportFailure).toHaveBeenCalledWith({
+            category: 'todo', kind: 'transcription-not-started', subject: 'chania/oct9_2026', source: 'Unattended transcription',
+            message: 'Did not start the transcription of chania/oct9_2026', error: expect.any(Error), context: { cityId: 'chania', meetingId: 'oct9_2026' },
+        });
     });
 });
 

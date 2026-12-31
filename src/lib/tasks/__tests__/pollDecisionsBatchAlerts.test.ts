@@ -117,6 +117,25 @@ describe('checkBatchCompletionAndAlert', () => {
     }));
   });
 
+  // The alert reads its channel and the subject of its log line from these fields of each row.
+  it('gives each meeting its own conflicts and documents without a subject', async () => {
+    const task = (cityId: string, councilMeetingId: string, counts: Record<string, number>) => ({
+      id: councilMeetingId, status: 'succeeded', cityId, councilMeetingId,
+      responseBody: JSON.stringify({ _processedCounts: counts }),
+    });
+    mockTaskStatusFindMany.mockResolvedValue([
+      task('city-1', 'm1', { conflicts: 2 }),
+      task('city-2', 'm2', { unplaced: 3 }),
+    ]);
+
+    await checkBatchCompletionAndAlert('m1', TASK_CREATED_AT);
+
+    expect(mockSendBatchCompleted.mock.calls[0][0].meetingBreakdown).toMatchObject([
+      { cityId: 'city-1', meetingId: 'm1', status: 'succeeded', conflicts: 2, unplaced: 0, unread: 0 },
+      { cityId: 'city-2', meetingId: 'm2', status: 'succeeded', conflicts: 0, unplaced: 3, unread: 0 },
+    ]);
+  });
+
   it('does not send alert when some sibling tasks are still pending', async () => {
     mockTaskStatusFindMany.mockResolvedValue([
       {

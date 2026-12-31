@@ -234,21 +234,22 @@ describe('requestPollDecisionForSubject', () => {
     // The team still hears that the page offered a button that can start
     // nothing, once in a window for each reason.
     describe('a subject that can start no poll', () => {
-        const NO_POLL: Array<[string, Record<string, unknown> | null, RegExp]> = [
-            ['an id of no subject', null, /No subject has this id/],
-            ['a withdrawn subject', { ...OUT_OF_AGENDA_SUBJECT, withdrawn: true }, /not eligible for decisions/],
-            ['a meeting that takes no decisions', inMeeting({ administrativeBody: { tier: 'secondary' } }), /takes no decisions/],
-            ['a meeting that did not take place', inMeeting({ scheduleStatus: 'cancelled' }), /did not take place/],
-            ['a municipality with no Diavgeia id', inMeeting({ city: { diavgeiaUid: null } }), /Diavgeia UID/],
+        const NO_POLL: Array<[string, Record<string, unknown> | null, RegExp, string]> = [
+            ['an id of no subject', null, /No subject has this id/, 'no-subject'],
+            ['a withdrawn subject', { ...OUT_OF_AGENDA_SUBJECT, withdrawn: true }, /not eligible for decisions/, 'not-eligible'],
+            ['a meeting that takes no decisions', inMeeting({ administrativeBody: { tier: 'secondary' } }), /takes no decisions/, 'takes-no-decisions'],
+            ['a meeting that did not take place', inMeeting({ scheduleStatus: 'cancelled' }), /did not take place/, 'did-not-take-place'],
+            ['a municipality with no Diavgeia id', inMeeting({ city: { diavgeiaUid: null } }), /Diavgeia UID/, 'no-diavgeia-uid'],
         ];
 
-        it.each(NO_POLL)('answers refused for %s, and alerts the team once', async (_what, subject, message) => {
+        it.each(NO_POLL)('answers refused for %s, and alerts the team once', async (_what, subject, message, reason) => {
             mockSubjectFindUnique.mockResolvedValue(subject);
 
             await expect(requestPollDecisionForSubject('subject-1', CLIENT)).resolves.toEqual({ status: 'refused' });
             expect(mockErrorAlert).toHaveBeenCalledTimes(1);
             expect(mockErrorAlert.mock.calls[0][0].error).toMatch(message);
-            expect(mockErrorAlert.mock.calls[0][0].category).toBe('infra');
+            // The log line gets the reason, never the id that the caller sent.
+            expect(mockErrorAlert.mock.calls[0][0]).toMatchObject({ category: 'infra', kind: 'decision-poll-refused', subject: reason });
             expect(mockTaskStatusFindFirst).not.toHaveBeenCalled();
             expect(mockClientClaim).not.toHaveBeenCalled();
             expect(mockBudget).not.toHaveBeenCalled();

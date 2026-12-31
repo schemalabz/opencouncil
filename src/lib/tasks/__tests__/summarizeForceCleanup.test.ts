@@ -298,10 +298,10 @@ describe('handleSummarizeResult — releases the meeting of a body with no opera
 
     await expect(handleSummarizeResult(TASK_ID, EMPTY_RESPONSE)).resolves.toBeUndefined();
 
-    expect(mockReportFailure).toHaveBeenCalledWith(
-      'todo',
-      'Unattended release', `Failed to release ${CITY_ID}/${MEETING_ID} after its summary`, expect.any(Error), { cityId: CITY_ID, meetingId: MEETING_ID },
-    );
+    expect(mockReportFailure).toHaveBeenCalledWith({
+      category: 'todo', kind: 'release-failed', subject: `${CITY_ID}/${MEETING_ID}`, source: 'Unattended release',
+      message: `Failed to release ${CITY_ID}/${MEETING_ID} after its summary`, error: expect.any(Error), context: { cityId: CITY_ID, meetingId: MEETING_ID },
+    });
   });
 
   it('leaves a hidden meeting that has a summary already as it is: an admin hid it', async () => {

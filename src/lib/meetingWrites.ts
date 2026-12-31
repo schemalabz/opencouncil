@@ -19,6 +19,7 @@ import { meetingLabel } from '@/lib/meetingName';
 import { UNATTENDED_START_DELAY_MS, hasPublicRecording, pickRecordInput, takesPlace, type MeetingRecordInput } from '@/lib/meetingLifecycleRules';
 import { parseVideoId } from '@/lib/utils/youtube';
 import { after } from 'next/server';
+import { meetingSubject } from '@/lib/alertSubject';
 import { reportFailure } from '@/lib/reportFailure';
 import { processAgendaText } from '@/lib/agendaText';
 import { isSecondaryBody } from '@/lib/utils/bodyTier';
@@ -45,7 +46,10 @@ function unattendedTranscriptionStart(meeting: CouncilMeetingWithAdminBody, now:
     if (streamMayRun) return null;
     return async () => {
         await requestTranscribeInternal(url, meeting.id, meeting.cityId).catch((error: unknown) =>
-            reportFailure('todo', 'Unattended transcription', `Did not start the transcription of ${meeting.cityId}/${meeting.id}`, error, { cityId: meeting.cityId, meetingId: meeting.id }));
+            reportFailure({
+                category: 'todo', kind: 'transcription-not-started', subject: meetingSubject({ cityId: meeting.cityId, meetingId: meeting.id }), source: 'Unattended transcription',
+                message: `Did not start the transcription of ${meeting.cityId}/${meeting.id}`, error, context: { cityId: meeting.cityId, meetingId: meeting.id },
+            }));
     };
 }
 
@@ -92,7 +96,10 @@ function runAfterResponse(cityId: string, meetingId: string, agendaText: string 
     after(async () => {
         if (agendaText) {
             await processAgendaText(cityId, meetingId, agendaText).catch((error: unknown) =>
-                reportFailure('todo', 'Pasted agenda', `Failed to extract the pasted agenda of ${cityId}/${meetingId}`, error, { cityId, meetingId }));
+                reportFailure({
+                    category: 'todo', kind: 'agenda-text-failed', subject: meetingSubject({ cityId, meetingId }), source: 'Pasted agenda',
+                    message: `Failed to extract the pasted agenda of ${cityId}/${meetingId}`, error, context: { cityId, meetingId },
+                }));
         }
         if (startTranscription) await startTranscription();
     });

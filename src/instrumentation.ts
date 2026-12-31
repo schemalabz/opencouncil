@@ -51,6 +51,9 @@ export const onRequestError: Instrumentation.onRequestError = async (
   const { sendErrorAdminAlert } = await import('@/lib/discord-core');
   await sendErrorAdminAlert({
     category: 'infra',
+    kind: 'request-error',
+    // The pattern of the route, with [cityId] for the city: never the path that was asked for.
+    subject: context.routePath,
     source: `${context.routerKind} ${context.routeType}`,
     error: err.stack ?? err.message ?? String(error),
     host: Array.isArray(host) ? host[0] : host,
