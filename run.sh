@@ -8,7 +8,6 @@ USE_LOCAL_DB="true"
 ENV_FILE=".env"
 DETACHED=""
 EXTRA_OPTIONS=""
-AUTO_PORT="false"
 APP_PORT=""
 PRISMA_STUDIO_PORT=""
 DB_PORT=""
@@ -110,10 +109,10 @@ function show_help {
   echo "  --detached, -d       Run in detached mode (background)"
   echo "  --help               Show this help message"
   echo "Port configuration (for running multiple instances):"
-  echo "  --auto-port          Automatically find available ports (default)"
-  echo "  --app-port PORT      Set the app port explicitly (disables auto-port)"
-  echo "  --prisma-port PORT   Set the Prisma Studio port explicitly (disables auto-port)"
-  echo "  --db-port PORT       Set the database port explicitly (disables auto-port)"
+  echo "  --auto-port          Find an available port for each one that you do not set (default)"
+  echo "  --app-port PORT      Set the app port explicitly"
+  echo "  --prisma-port PORT   Set the Prisma Studio port explicitly"
+  echo "  --db-port PORT       Set the database port explicitly"
   echo "Network configuration:"
   echo "  --network NAME       Set custom network name (default: opencouncil-net)"
   echo "                       Custom names are prefixed: opencouncil-net-NAME"
@@ -133,19 +132,6 @@ function show_help {
   exit 0
 }
 
-# Process arguments for extra options
-EXTRA_OPTIONS_MODE=false
-for arg in "$@"; do
-  if [ "$arg" = "--" ]; then
-    EXTRA_OPTIONS_MODE=true
-    continue
-  fi
-  
-  if [ "$EXTRA_OPTIONS_MODE" = true ]; then
-    EXTRA_OPTIONS="$EXTRA_OPTIONS $arg"
-  fi
-done
-
 # Parse command line arguments
 while [[ "$#" -gt 0 ]]; do
     case $1 in
@@ -155,80 +141,40 @@ while [[ "$#" -gt 0 ]]; do
         --remote-db) USE_LOCAL_DB="false" ;;
         --env) ENV_FILE="$2"; shift ;;
         --detached|-d) DETACHED="-d" ;;
-        --auto-port) AUTO_PORT="true" ;;
-        --app-port) APP_PORT="$2"; AUTO_PORT="false"; shift ;;
-        --prisma-port) PRISMA_STUDIO_PORT="$2"; AUTO_PORT="false"; shift ;;
-        --db-port) DB_PORT="$2"; AUTO_PORT="false"; shift ;;
+        --auto-port) ;; # The default. Kept for the commands that people know
+        --app-port) APP_PORT="$2"; shift ;;
+        --prisma-port) PRISMA_STUDIO_PORT="$2"; shift ;;
+        --db-port) DB_PORT="$2"; shift ;;
         --network) NETWORK_NAME="$2"; shift ;;
         --help) show_help ;;
         --clean)
             clean_resources
             exit 0
             ;;
-        --) break ;; # Stop processing once we hit the -- separator
+        --) shift; EXTRA_OPTIONS="$*"; break ;; # The rest goes to docker compose
         *) echo "Unknown parameter: $1"; show_help ;;
     esac
     shift
 done
 
-# Detect architecture and set the appropriate PostGIS image
-ARCH=$(uname -m)
-if [ "$ARCH" = "arm64" ] || [ "$ARCH" = "aarch64" ]; then
-  echo "🍏 Detected ARM64 architecture, using imresamu/postgis:16-3.5"
-  export POSTGIS_IMAGE="imresamu/postgis:16-3.5"
-else
-  echo "☁️  Detected x86_64 architecture, using postgis/postgis:16-3.5"
-  export POSTGIS_IMAGE="postgis/postgis:16-3.5"
-fi
-echo ""
+# postgis/postgis, the default of docker-compose.yml, has no image for ARM.
+case "$(uname -m)" in
+    arm64|aarch64) export POSTGIS_IMAGE="imresamu/postgis:16-3.5" ;;
+esac
 
-# Auto-detect available ports if not explicitly set
-if [ -z "$APP_PORT" ]; then
-    AUTO_PORT="true"
+# Give each port that no flag sets the first free port from its default
+function choose_port() {
+    local name=$1 default_port=$2 label=$3 port
+    [ -n "${!name}" ] && return
+    port=$(find_available_port "$default_port") || echo "   ⚠️  Could not find an available port for $label, trying $default_port anyway"
+    [ "$port" = "$default_port" ] || echo "   ℹ️  Port $default_port is in use, using $port for $label instead"
+    printf -v "$name" '%s' "$port"
+}
+choose_port APP_PORT 3000 "app"
+choose_port PRISMA_STUDIO_PORT 5555 "Prisma Studio"
+if [ "$USE_LOCAL_DB" = "true" ]; then
+    choose_port DB_PORT 5432 "database"
 fi
-
-if [ "$AUTO_PORT" = "true" ]; then
-    echo "🔍 Auto-detecting available ports..."
-    
-    # Find available ports
-    if [ -z "$APP_PORT" ]; then
-        APP_PORT=$(find_available_port 3000)
-        if [ $? -eq 0 ]; then
-            if [ "$APP_PORT" != "3000" ]; then
-                echo "   ℹ️  Port 3000 is in use, using $APP_PORT for app instead"
-            fi
-        else
-            echo "   ⚠️  Could not find available port for app, trying 3000 anyway"
-        fi
-    fi
-    
-    if [ -z "$PRISMA_STUDIO_PORT" ]; then
-        PRISMA_STUDIO_PORT=$(find_available_port 5555)
-        if [ $? -eq 0 ]; then
-            if [ "$PRISMA_STUDIO_PORT" != "5555" ]; then
-                echo "   ℹ️  Port 5555 is in use, using $PRISMA_STUDIO_PORT for Prisma Studio instead"
-            fi
-        else
-            echo "   ⚠️  Could not find available port for Prisma Studio, trying 5555 anyway"
-        fi
-    fi
-    
-    if [ -z "$DB_PORT" ] && [ "$USE_LOCAL_DB" = "true" ]; then
-        DB_PORT=$(find_available_port 5432)
-        if [ $? -eq 0 ]; then
-            if [ "$DB_PORT" != "5432" ]; then
-                echo "   ℹ️  Port 5432 is in use, using $DB_PORT for database instead"
-            fi
-        else
-            echo "   ⚠️  Could not find available port for database, trying 5432 anyway"
-        fi
-    fi
-    echo ""
-fi
-
-# Set defaults if still empty
-APP_PORT="${APP_PORT:-3000}"
-PRISMA_STUDIO_PORT="${PRISMA_STUDIO_PORT:-5555}"
 DB_PORT="${DB_PORT:-5432}"
 
 # Handle network name - add prefix for custom networks
