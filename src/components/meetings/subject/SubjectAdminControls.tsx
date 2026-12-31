@@ -23,6 +23,7 @@ interface SubjectAdminControlsProps {
         id: string;
         nonAgendaReason: string | null;
         withdrawn: boolean;
+        withdrawnOrNoDecisionSetByOffice: boolean;
         [key: string]: unknown;
     };
     cityId: string;

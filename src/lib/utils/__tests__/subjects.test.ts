@@ -130,19 +130,24 @@ describe('getSubjectCategories', () => {
 
 describe('getWithdrawnLabel', () => {
     it('returns the withdrawn key for IN_AGENDA withdrawn (short)', () => {
-        expect(getWithdrawnLabel(t, { nonAgendaReason: null })).toBe('withdrawnShort');
+        expect(getWithdrawnLabel(t, { nonAgendaReason: null, withdrawnOrNoDecisionSetByOffice: false })).toBe('withdrawnShort');
     });
 
     it('returns the not-approved key for OUT_OF_AGENDA withdrawn (short)', () => {
-        expect(getWithdrawnLabel(t, { nonAgendaReason: 'outOfAgenda' })).toBe('notApprovedShort');
+        expect(getWithdrawnLabel(t, { nonAgendaReason: 'outOfAgenda', withdrawnOrNoDecisionSetByOffice: false })).toBe('notApprovedShort');
     });
 
     it('returns long label for IN_AGENDA withdrawn', () => {
-        expect(getWithdrawnLabel(t, { nonAgendaReason: null }, 'long')).toBe('withdrawnLong');
+        expect(getWithdrawnLabel(t, { nonAgendaReason: null, withdrawnOrNoDecisionSetByOffice: false }, 'long')).toBe('withdrawnLong');
     });
 
     it('returns long label for OUT_OF_AGENDA withdrawn', () => {
-        expect(getWithdrawnLabel(t, { nonAgendaReason: 'outOfAgenda' }, 'long')).toBe('notApprovedLong');
+        expect(getWithdrawnLabel(t, { nonAgendaReason: 'outOfAgenda', withdrawnOrNoDecisionSetByOffice: false }, 'long')).toBe('notApprovedLong');
+    });
+
+    it('says that an out-of-agenda item was withdrawn when the office set the mark', () => {
+        const subject = { nonAgendaReason: 'outOfAgenda', withdrawnOrNoDecisionSetByOffice: true };
+        expect([getWithdrawnLabel(t, subject), getWithdrawnLabel(t, subject, 'long')]).toEqual(['withdrawnShort', 'withdrawnLong']);
     });
 });
 

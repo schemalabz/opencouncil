@@ -1,6 +1,6 @@
 import type { AttendanceStatus } from '@prisma/client';
 import type { DecisionConventions } from '@/lib/decisionConventions';
-import type { PlacedEvent } from './placeEvents';
+import type { PlaceableEvent, PlacedEvent } from './placeEvents';
 
 /**
  * The order of one member's changes that take effect at one subject. A member who
@@ -10,12 +10,15 @@ import type { PlacedEvent } from './placeEvents';
  * «συνδέθηκε» and «αποσυνδέθηκε», both «κατά τη συζήτηση του 3ου θέματος».
  */
 
-const after = (status: AttendanceStatus, e: PlacedEvent): AttendanceStatus | null =>
+/** What the order of the changes is read from. The form of the office has no more than this. */
+export type DatedChange = Omit<PlacedEvent, 'event'> & { event: Pick<PlaceableEvent, 'kind' | 'anchorKind'> };
+
+const after = (status: AttendanceStatus, e: DatedChange): AttendanceStatus | null =>
     (e.event.kind === 'ARRIVAL') === (status === 'ABSENT') ? (e.event.kind === 'ARRIVAL' ? 'PRESENT' : 'ABSENT') : null;
 
 /** One change stated through two kinds of anchor («item 3», «decision 103») at one moment is one change. */
-function withoutRepeats(changes: PlacedEvent[]): PlacedEvent[] {
-    const kept: PlacedEvent[] = [];
+function withoutRepeats<C extends DatedChange>(changes: C[]): C[] {
+    const kept: C[] = [];
     for (const c of changes) {
         const repeats = kept.some(k => k.event.kind === c.event.kind && k.event.anchorKind !== c.event.anchorKind
             && k.window[0] <= c.window[1] && c.window[0] <= k.window[1]);
@@ -25,7 +28,7 @@ function withoutRepeats(changes: PlacedEvent[]): PlacedEvent[] {
 }
 
 /** The changes in an order that alternates from `status` and that their windows allow, or null when there is none. */
-function inOrder(status: AttendanceStatus, changes: PlacedEvent[], from = -Infinity): PlacedEvent[] | null {
+export function inOrder<C extends DatedChange>(status: AttendanceStatus, changes: C[], from = -Infinity): C[] | null {
     if (changes.length === 0) return [];
     const surplus = changes.reduce((n, c) => n + (c.event.kind === 'ARRIVAL' ? 1 : -1), 0);
     if (surplus !== 0 && surplus !== (status === 'ABSENT' ? 1 : -1)) return null;
@@ -45,7 +48,7 @@ function inOrder(status: AttendanceStatus, changes: PlacedEvent[], from = -Infin
  * no order of the changes agrees with `status`. The latest one then stands, and a
  * departure stands over an arrival at the same moment.
  */
-export function lastChange(status: AttendanceStatus, changes: PlacedEvent[]): { last: PlacedEvent; against: PlacedEvent | null } {
+export function lastChange<C extends DatedChange>(status: AttendanceStatus, changes: C[]): { last: C; against: C | null } {
     const distinct = withoutRepeats(changes);
     if (distinct.every(c => c.event.kind === distinct[0].event.kind)) return { last: distinct[0], against: null };
     const order = inOrder(status, distinct);
@@ -58,16 +61,17 @@ export function lastChange(status: AttendanceStatus, changes: PlacedEvent[]): { 
 }
 
 /** One source's `changes` at one subject in the order they happened; where no order agrees with `status`, by their windows. */
-export function inTimeOrder(status: AttendanceStatus, changes: PlacedEvent[]): PlacedEvent[] {
+export function inTimeOrder<C extends DatedChange>(status: AttendanceStatus, changes: C[]): C[] {
     return inOrder(status, changes) ?? [...changes].sort((x, y) => x.window[0] - y.window[0] || x.window[1] - y.window[1]);
 }
 
 /**
- * Where a member stood before their first change, when no list says it. The status
- * from which more of their changes, subject by subject, have a possible order. A tie
- * is ABSENT: nothing states that the member was there.
+ * Where a member stood before their first change, as the changes alone say it: the
+ * status from which more of them, subject by subject, have a possible order. Null
+ * when both have as many: a member who left and came back at one subject, and a
+ * member who came and left there, give the same changes.
  */
-function statusBefore(changes: PlacedEvent[]): AttendanceStatus {
+export function statusFromChanges(changes: DatedChange[]): AttendanceStatus | null {
     const indices = [...new Set(changes.map(c => c.effectAt))].sort((x, y) => x - y);
     const agrees = (start: AttendanceStatus): number => {
         let status = start;
@@ -78,7 +82,8 @@ function statusBefore(changes: PlacedEvent[]): AttendanceStatus {
         }
         return indices.length;
     };
-    return agrees('PRESENT') > agrees('ABSENT') ? 'PRESENT' : 'ABSENT';
+    const present = agrees('PRESENT'), absent = agrees('ABSENT');
+    return present === absent ? null : present > absent ? 'PRESENT' : 'ABSENT';
 }
 
 /**
@@ -86,9 +91,10 @@ function statusBefore(changes: PlacedEvent[]): AttendanceStatus {
  * status in the roll call, if it names them. A cumulative present list holds the
  * late arrivals, so for a member with an arrival its PRESENT means "present at some
  * point" and their changes decide, as for a member the roll call does not name.
+ * Where the changes do not settle it, ABSENT: nothing states that the member was there.
  */
 export function openingStatus(listed: AttendanceStatus | undefined, meaning: DecisionConventions['presentListMeaning'], changes: PlacedEvent[]): AttendanceStatus {
     const saysNothing = listed === undefined
         || (meaning === 'cumulative' && listed === 'PRESENT' && changes.some(c => c.event.kind === 'ARRIVAL'));
-    return saysNothing ? statusBefore(changes) : listed;
+    return saysNothing ? statusFromChanges(changes) ?? 'ABSENT' : listed;
 }

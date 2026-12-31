@@ -373,12 +373,13 @@ describe('readinessInputFor', () => {
             statesPerDecisionAttendance: true, statesPerVoteAbsence: false, usesSubstitutes: false, namedVoters: 'dissenters_only',
             mayorStatedSeparately: true, provenance: { source: 'profile', documentsSampled: 8 },
         };
+        const linked = (id: string, extractorVersion: string | null) => ({ id, pdfUrl: 'https://example.org/d.pdf', enteredByOffice: false, extractorVersion });
         const inputOf = (decisionConventions: typeof conventions | null) => readinessInputFor(readinessFacts({
             administrativeBody: { tier: 'primary' as const, decisionConventions, documentSendSettings: [settingOf('minutes')] },
             subjects: [
-                { id: 'read', decision: { id: 'd1', extractorVersion: '4' }, votes: [] },
-                { id: 'unread', decision: { id: 'd2', extractorVersion: null }, votes: [] },
-                { id: 'old-with-votes', decision: { id: 'd3', extractorVersion: null }, votes: [{ id: 'v1' }] },
+                { id: 'read', decision: linked('d1', '4'), votes: [] },
+                { id: 'unread', decision: linked('d2', null), votes: [] },
+                { id: 'old-with-votes', decision: linked('d3', null), votes: [{ id: 'v1' }] },
                 { id: 'unlinked', decision: null, votes: [] },
             ],
         }), 'minutes', daysAfter(3)).subjects;
@@ -389,11 +390,34 @@ describe('readinessInputFor', () => {
         expect(ids(inputOf(null), 'unread', true)).toEqual([]);
         // The minutes lack it with or without conventions: the warning of a send by hand counts it
         expect(unreadCountOf({ subjects: [
-            { id: 'read', decision: { id: 'd1', extractorVersion: '4' }, votes: [] },
-            { id: 'unread', decision: { id: 'd2', extractorVersion: null }, votes: [] },
-            { id: 'old-with-votes', decision: { id: 'd3', extractorVersion: null }, votes: [{ id: 'v1' }] },
+            { id: 'read', decision: linked('d1', '4'), votes: [] },
+            { id: 'unread', decision: linked('d2', null), votes: [] },
+            { id: 'old-with-votes', decision: linked('d3', null), votes: [{ id: 'v1' }] },
             { id: 'unlinked', decision: null, votes: [] },
         ] })).toBe(1);
+    });
+
+    it('takes the votes that the office entered for no reading of the document (issue 1029)', () => {
+        const entered = (id: string, pdfUrl: string | null, extractorVersion: string | null) =>
+            ({ id, decision: { id: `d-${id}`, pdfUrl, enteredByOffice: true, extractorVersion }, votes: [{ id: 'v1' }] });
+        const subjects = [entered('no-document', null, null), entered('not-read', 'https://example.org/d.pdf', null), entered('read', 'https://example.org/d.pdf', '4')];
+        const input = readinessInputFor(readinessFacts({
+            administrativeBody: {
+                tier: 'primary' as const, documentSendSettings: [settingOf('minutes')],
+                decisionConventions: {
+                    version: 1, rollCallLayout: 'present_and_absent', presentListMeaning: 'opening', attendanceChangeAnchors: ['agenda_item'],
+                    statesPerDecisionAttendance: true, statesPerVoteAbsence: false, usesSubstitutes: false, namedVoters: 'dissenters_only',
+                    mayorStatedSeparately: true, provenance: { source: 'profile', documentsSampled: 8 },
+                },
+            },
+            subjects,
+        }), 'minutes', daysAfter(3)).subjects;
+        expect(input).toEqual([
+            { id: 'no-document', decided: false, unread: false },
+            { id: 'not-read', decided: true, unread: true },
+            { id: 'read', decided: true, unread: false },
+        ]);
+        expect(unreadCountOf({ subjects })).toBe(1);
     });
 
     it('reads the review from a humanReview row, and lets the review dialog assume it', () => {

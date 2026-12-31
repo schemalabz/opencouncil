@@ -25,6 +25,7 @@ import {
     ElectedOrderGetter,
 } from '../builders';
 import { MinutesMember } from '../types';
+import { orderRecordSubjects } from '@/lib/utils/subjects';
 import { committeeWithSubstitute, councilWithAbsentPresident, youthCouncilWithAbsentMember } from './rollCallFixtures';
 import spartaMay6 from './fixtures/sparta-may6-2026-utterances.json';
 
@@ -224,7 +225,7 @@ describe('buildVoteResult', () => {
         expect(result).toMatchObject({ isUnanimous: true, passed: true });
     });
 
-    it('is not unanimous when abstains are present', () => {
+    it('is unanimous when members voted λευκό and nobody voted κατά (issue 1029)', () => {
         const votes = [
             makeVote('p1', 'Alice', 'FOR'),
             makeVote('p2', 'Bob', 'FOR'),
@@ -233,7 +234,7 @@ describe('buildVoteResult', () => {
 
         const result = buildVoteResult(votes, [], null, simpleResolver, noElectedOrder);
 
-        expect(result).toMatchObject({ isUnanimous: false, passed: true });
+        expect(result).toMatchObject({ isUnanimous: true, passed: true });
     });
 
     it('single FOR vote is unanimous and passed', () => {
@@ -382,6 +383,27 @@ describe('buildVoteResult', () => {
         expect(buildVoteResult([], [], null, simpleResolver, noElectedOrder, 'ΑΝΑΒΑΛΛΕΙ')).toBeNull();
         expect(buildVoteResult([], [], null, simpleResolver, noElectedOrder,
             'ΓΝΩΜΟΔΟΤΕΙ θετικά επί του υπ. αριθμ. 12 αιτήματος')).toBeNull();
+    });
+
+    describe('an item that the office entered', () => {
+        const phrase = 'Κατά πλειοψηφία';
+        const attendance = [makeAttendance('p1', 'Alice', 'PRESENT'), makeAttendance('p2', 'Bob', 'PRESENT'), makeAttendance('p3', 'Charlie', 'ABSENT')];
+        const against = (...ids: string[]) => ids.map(id => makeVote(id, id, 'AGAINST'));
+        const build = (votes: ReturnType<typeof makeVote>[], present: typeof attendance, entered: boolean) =>
+            buildVoteResult(votes, present, null, simpleResolver, noElectedOrder, phrase, entered);
+
+        it('prints no «Κατά πλειοψηφία» when every present member voted and nobody voted υπέρ', () => {
+            expect(build(against('p1', 'p2'), attendance, true)).toMatchObject({ fromPhraseOnly: false, passed: false });
+        });
+
+        it('keeps the phrase before a roll call, and while a present member has no vote row', () => {
+            expect(build(against('p1', 'p2'), [], true)).toMatchObject({ fromPhraseOnly: true, outcome: 'majority' });
+            expect(build(against('p1'), attendance, true)).toMatchObject({ fromPhraseOnly: true, outcome: 'majority' });
+        });
+
+        it('leaves the phrase of a document as it was', () => {
+            expect(build(against('p1', 'p2'), attendance, false)).toMatchObject({ fromPhraseOnly: true, outcome: 'majority' });
+        });
     });
 
     it('counted votes are never from the phrase', () => {
@@ -1189,5 +1211,86 @@ describe('buildProceduralVotes', () => {
 
     it('ignores procedural utterances with no subject', () => {
         expect(buildProceduralVotes([u(10, 'PROCEDURAL_VOTE', null)], subjects)).toEqual([]);
+    });
+});
+
+describe('orderedMinutesSubjects with no linked utterance', () => {
+    const subject = (id: string, agendaItemIndex: number | null, over: { nonAgendaReason?: string; agendaSectionIndex?: number; withdrawn?: boolean; noDecision?: boolean; decisionNumber?: string } = {}) => ({
+        id, agendaItemIndex, agendaSectionIndex: over.agendaSectionIndex ?? null, nonAgendaReason: over.nonAgendaReason ?? null, discussedIn: null,
+        withdrawn: over.withdrawn ?? false, noDecision: over.noDecision ?? false, decision: over.decisionNumber ? { decisionNumber: over.decisionNumber } : null,
+    });
+    const outOfAgenda = { nonAgendaReason: 'outOfAgenda' };
+    const ids = (subjects: { id: string }[]) => subjects.map(s => s.id);
+
+    it('is the order of the Πίνακας: the out-of-agenda items as given, then the agenda by section and number', () => {
+        const subjects = [
+            subject('b1', 1, { agendaSectionIndex: 2 }), subject('a2', 2, { agendaSectionIndex: 1 }), subject('x1', null, outOfAgenda),
+            subject('before', 3, { nonAgendaReason: 'beforeAgenda' }), subject('a1', 1, { agendaSectionIndex: 1, withdrawn: true }),
+            // An agenda PDF can give an out-of-agenda item a number. The number does not move it.
+            subject('x2', 9, { ...outOfAgenda, withdrawn: true }), subject('x3', 4, outOfAgenda),
+        ];
+        const ordered = orderedMinutesSubjects(subjects, new Map());
+        expect(ids(ordered)).toEqual(['x1', 'x2', 'x3', 'a1', 'a2', 'b1']);
+        expect(ids(ordered)).toEqual(ids(orderRecordSubjects(subjects)));
+        expect(discussionOrderLabel(ordered)).toBeNull();
+    });
+
+    it('puts a withdrawn item and an item with no decision next to their neighbours of the same section when the numbers decide', () => {
+        const subjects = [
+            subject('a1', 1, { decisionNumber: '10/2026' }), subject('a2', 2, { noDecision: true }), subject('a3', 3, { decisionNumber: '11/2026' }),
+            subject('x1', null, { ...outOfAgenda, withdrawn: true }), subject('x2', null, { ...outOfAgenda, decisionNumber: '12/2026' }),
+        ];
+        expect(ids(orderedMinutesSubjects(subjects, new Map(), { byDecisionNumber: true }))).toEqual(['a1', 'a2', 'a3', 'x1', 'x2']);
+    });
+
+    it('does not decide the order once one utterance is linked', () => {
+        const subjects = [subject('x1', null, outOfAgenda), subject('a1', 1), subject('a2', 2)];
+        expect(ids(orderedMinutesSubjects(subjects, new Map([['a1', 10]])))).toEqual(['a1', 'a2', 'x1']);
+    });
+});
+
+describe('orderedMinutesSubjects by decision number (issue 1029)', () => {
+    const subject = (id: string, agendaItemIndex: number, decisionNumber: string | null, withdrawn = false) => ({
+        id, agendaItemIndex, agendaSectionIndex: null, nonAgendaReason: null, discussedIn: null, withdrawn, decision: decisionNumber === null ? null : { decisionNumber },
+    });
+
+    it('orders by the decision numbers when the body numbers in the order of discussion and no transcript gives an order', () => {
+        const subjects = [subject('a', 1, '12/2026'), subject('b', 2, '10/2026'), subject('w', 3, null, true), subject('c', 4, '11/2026')];
+        expect(orderedMinutesSubjects(subjects, new Map(), { byDecisionNumber: true }).map(s => s.id)).toEqual(['b', 'w', 'c', 'a']);
+    });
+
+    // What was discussed, and the item that is then withdrawn.
+    it.each([
+        ['4 first, 2 withdrawn', ['4', '1', '2', '3'], '2'],
+        ['4 first, 3 withdrawn', ['4', '1', '2', '3'], '3'],
+        ['4 first, 1 withdrawn', ['4', '1', '2', '3'], '1'],
+        ['1 last, 4 withdrawn', ['2', '3', '4', '5', '1'], '4'],
+        ['3 first, 4 withdrawn', ['3', '1', '2', '4', '5'], '4'],
+        ['the out-of-agenda item last, 2 withdrawn', ['1', '2', '3', 'x'], '2'],
+        ['the out-of-agenda item last, 1 withdrawn', ['1', '2', '3', 'x'], '1'],
+        ['the out-of-agenda items first, one withdrawn', ['x', 'y', '1', '2'], 'x'],
+        ['the out-of-agenda items last, one withdrawn', ['1', '2', 'x', 'y'], 'x'],
+        ['the only out-of-agenda item withdrawn', ['x', '1', '2'], 'x'],
+        ['every agenda item withdrawn but the out-of-agenda one', ['x', '1'], '1'],
+    ])('keeps the order of the room: %s', (_, room, withdrawn) => {
+        const subjects = [...room].sort((a, b) => a.localeCompare(b)).map(id => ({
+            ...subject(id, Number(id) || 0, id === withdrawn ? null : `${10 + room.indexOf(id)}/2026`, id === withdrawn),
+            ...(Number(id) ? {} : { agendaItemIndex: null, nonAgendaReason: 'outOfAgenda' }),
+        }));
+        expect(orderedMinutesSubjects(subjects, new Map(), { byDecisionNumber: true }).map(s => s.id)).toEqual(room);
+    });
+
+    it('keeps two neighbours with no number together, in the order of the table', () => {
+        const subjects = [subject('1', 1, '12/2026'), subject('2', 2, null, true), subject('3', 3, null, true), subject('4', 4, '11/2026'), subject('5', 5, '10/2026')];
+        expect(orderedMinutesSubjects(subjects, new Map(), { byDecisionNumber: true }).map(s => s.id)).toEqual(['5', '4', '1', '2', '3']);
+        const first = [subject('1', 1, null, true), subject('2', 2, null, true), subject('3', 3, '11/2026'), subject('4', 4, '10/2026')];
+        expect(orderedMinutesSubjects(first, new Map(), { byDecisionNumber: true }).map(s => s.id)).toEqual(['4', '1', '2', '3']);
+    });
+
+    it('keeps the agenda order when a subject has no number, and the transcript order when there is one', () => {
+        const gap = [subject('a', 1, '12/2026'), subject('b', 2, null)];
+        expect(orderedMinutesSubjects(gap, new Map(), { byDecisionNumber: true }).map(s => s.id)).toEqual(['a', 'b']);
+        const numbered = [subject('a', 1, '12/2026'), subject('b', 2, '10/2026')];
+        expect(orderedMinutesSubjects(numbered, new Map([['a', 10], ['b', 20]]), { byDecisionNumber: true }).map(s => s.id)).toEqual(['a', 'b']);
     });
 });

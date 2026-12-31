@@ -346,8 +346,8 @@ export function registerOpenCouncilServer(server: McpServer) {
                 'Get a subject (agenda item) in detail: status, description, per-speaker contribution summaries, ' +
                 'decision. Carries its meeting context (meetingName, meetingDate, and ' +
                 'administrativeBody — the body that met, e.g. «Δημοτική Επιτροπή», or null when the ' +
-                'record names none). `withdrawn` means the subject did not proceed: when `nonAgendaReason` ' +
-                'is "outOfAgenda", the body did not approve it as urgent; otherwise the subject was ' +
+                'record names none). `withdrawn` means the subject did not proceed. `withdrawnMeaning` says why: ' +
+                '"notApproved" when the body did not approve an out-of-agenda subject as urgent, "withdrawn" when the subject was ' +
                 'withdrawn or postponed without discussion. ' +
                 'Speaker `role` labels are resolved as of the meeting date (get_person ' +
                 'lists roles across all time). This tool does not report the vote tally; the subject page ' +

@@ -6,7 +6,7 @@ import { getHighlightsForMeeting, HighlightWithUtterances } from '@/lib/db/highl
 import { meetingNotificationsDisabled, meetingTranscriptIsPublic } from '@/lib/db/sharing/publicContent';
 import { cache } from 'react';
 import { getPeopleOfCityForContentCached, getPartiesForCityCached, getSubjectsForMeetingCached, getSubjectStatisticsCached } from '@/lib/cache/queries';
-import { SubjectWithRelations } from '@/lib/db/subject';
+import { SubjectWithRelations, type SubjectWithVoters } from '@/lib/db/subject';
 import { Statistics } from '@/lib/statistics';
 import { getMeetingTaskStatus, MeetingTaskStatus } from '@/lib/db/tasks';
 import { createCache } from '@/lib/cache';
@@ -17,6 +17,7 @@ import { Realm, SpeakerTag } from '@prisma/client';
 import { Party } from '@prisma/client';
 import { originalScheduledDate } from '@/lib/db/meetingLifecycle';
 import { hideLinks } from '@/lib/meetingPublic';
+import { recordForViewer, VOTER_NAMES_RIGHT } from '@/lib/votesForViewer';
 
 const EMPTY_STATISTICS: Statistics = {
     speakingSeconds: 0,
@@ -46,6 +47,9 @@ export type MeetingDataCore = {
     notificationsDisabled: boolean;
 }
 
+/** What the shared fetch holds: the person of every vote, for no viewer in particular. */
+type SharedMeetingData = Omit<MeetingDataCore, 'subjects'> & { subjects: (SubjectWithVoters & { statistics?: Statistics })[] };
+
 export type MeetingData = MeetingDataCore & {
     highlights: HighlightWithUtterances[];
 }
@@ -64,7 +68,20 @@ export type MeetingData = MeetingDataCore & {
  * Entries are removed when the underlying Promise settles, so this is bounded
  * to whatever's actually in-flight; it's not a long-lived cache.
  */
-const coreInflight = new Map<string, Promise<MeetingDataCore>>();
+const coreInflight = new Map<string, Promise<SharedMeetingData>>();
+
+/**
+ * All meeting data except user-specific highlights, for the viewer of the
+ * request. The fetch is shared between viewers; the votes are shaped after it,
+ * so a page or a route never holds a name that its viewer may not see.
+ */
+export async function getMeetingDataCore(cityId: string, meetingId: string): Promise<MeetingDataCore> {
+    const [shared, seesNames] = await Promise.all([
+        getSharedMeetingData(cityId, meetingId),
+        hasRight(VOTER_NAMES_RIGHT, { cityId, councilMeetingId: meetingId }),
+    ]);
+    return { ...shared, subjects: shared.subjects.map(subject => recordForViewer(subject, seesNames)) };
+}
 
 /**
  * Fetches all meeting data except user-specific highlights.
@@ -73,7 +90,7 @@ const coreInflight = new Map<string, Promise<MeetingDataCore>>();
  * Concurrent callers for the same (cityId, meetingId) are coalesced via
  * coreInflight above.
  */
-export const getMeetingDataCore = async (cityId: string, meetingId: string): Promise<MeetingDataCore> => {
+const getSharedMeetingData = async (cityId: string, meetingId: string): Promise<SharedMeetingData> => {
     // PROBE: top 3 caller frames so we can see who's invoking Core during freeze.
     // Skip [0] "Error", [1] "at getMeetingDataCore" — we want the actual caller.
     const callerHint = new Error().stack
@@ -110,7 +127,7 @@ export const getMeetingDataCore = async (cityId: string, meetingId: string): Pro
     return promise;
 };
 
-async function fetchMeetingDataCore(cityId: string, meetingId: string, realm: Realm): Promise<MeetingDataCore> {
+async function fetchMeetingDataCore(cityId: string, meetingId: string, realm: Realm): Promise<SharedMeetingData> {
     // Validate cityId against the known set (single shared cache key) before
     // any per-city cached query runs. Next renders nested segments in
     // parallel, so this fetch can start before the [cityId] layout's own

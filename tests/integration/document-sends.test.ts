@@ -399,6 +399,13 @@ describe('document sends', () => {
             expect(await sendDueDocuments({ now: daysAfter(DOCUMENT_SEND_WINDOW_DAYS + 30) }))
                 .toMatchObject({ evaluated: 0, heldForReading: [{ cityId, meetingId, unread: 1 }] })
 
+            // The votes that the office entered (issue 1029) are not a reading of the document
+            const member = await prisma.person.create({ data: { cityId, name: 'Μέλος', name_en: 'Member', name_short: 'Μ', name_short_en: 'M' } })
+            await prisma.subjectVote.create({ data: { subjectId: subject.id, personId: member.id, voteType: 'FOR', source: 'decision' } })
+            await prisma.decision.update({ where: { subjectId: subject.id }, data: { enteredByOffice: true } })
+            expect(await sendDueDocuments({ now: daysAfter(MINUTES_THRESHOLD_DAYS + 1) }))
+                .toMatchObject({ sent: [], heldForReading: [{ cityId, meetingId, unread: 1 }] })
+
             await prisma.decision.update({ where: { subjectId: subject.id }, data: { extractorVersion: '4', extraction: {} } })
             expect(await sendDueDocuments({ now: daysAfter(MINUTES_THRESHOLD_DAYS + 2) }))
                 .toMatchObject({ sent: [{ cityId, meetingId, document: 'minutes', complete: true }], heldForReading: [] })

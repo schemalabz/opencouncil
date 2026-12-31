@@ -6,7 +6,7 @@ import { extractFirstName, formatSurnameFirst, getAbsentLabel, isFemaleName } fr
 import { calculateVoteResult, getAbsentNonVoterIds } from '@/lib/utils/votes';
 import { splitAttendance } from '@/lib/utils/attendance';
 import { compareAgendaPosition } from '@/lib/utils';
-import { isRecordSubject } from '@/lib/utils/subjects';
+import { isRecordSubject, orderRecordSubjects, withdrawnMeaning, type WithdrawnSubject } from '@/lib/utils/subjects';
 import { phrasePermitsInference, phraseOutcome, type PhraseOutcome } from '@/lib/derivation/deriveVotes';
 import { decisionOrdinal, placeEvents, type PlaceableEvent } from '@/lib/derivation/placeEvents';
 import { collapseOrderRuns, type OrderPosition } from '@/lib/utils/discussionOrder';
@@ -128,6 +128,10 @@ export function buildAttendance(
  * extractor's verbatim field and often holds something else entirely
  * («ΑΝΑΒΑΛΛΕΙ»), which must print no vote line rather than a fabricated one.
  * `phrasePermitsInference` is the same predicate the derivation asks.
+ *
+ * An item that the office entered (`entered`) has a row for every present member
+ * once it is derived, so no FOR row then means that nobody voted FOR, and the
+ * votes count, not the phrase.
  */
 export function buildVoteResult(
     votes: Array<{ personId: string; personName: string; voteType: VoteType }>,
@@ -136,13 +140,17 @@ export function buildVoteResult(
     resolveMember: MemberResolver,
     getElectedOrder: ElectedOrderGetter,
     phrase: string | null = null,
+    entered = false,
 ): MinutesVoteResult | null {
     // No FOR row under a phrase that says a vote carried is the derivation
     // declining to infer: the page counts in favour without naming, and the
     // members present do not fit that count. The rows then hold only the named
     // dissent, and counting them would print a carried decision as rejected.
     const permits = !!phrase && phrasePermitsInference(phrase);
-    const fromPhraseOnly = !votes.some(v => v.voteType === 'FOR') && permits;
+    const voters = new Set(votes.map(v => v.personId));
+    const present = attendance.filter(a => a.status === 'PRESENT' && a.personId !== mayorPersonId);
+    const everyoneVoted = present.length > 0 && present.every(a => voters.has(a.personId));
+    const fromPhraseOnly = !votes.some(v => v.voteType === 'FOR') && permits && !(entered && everyoneVoted);
     if (votes.length === 0 && !fromPhraseOnly) return null;
 
     const sortedVotes = [...votes].sort((a, b) =>
@@ -734,7 +742,9 @@ export function sortSubjectsByDiscussionOrder<T extends SortableSubject>(
 /**
  * The meeting's subjects as the record walks them: the record subjects
  * (`isRecordSubject` — agenda plus out-of-agenda, never `beforeAgenda`) in
- * discussion order.
+ * discussion order. While no utterance is linked to a subject, the order is the
+ * one of the Πίνακας (`orderRecordSubjects`), or the one of the decision numbers
+ * on a body that numbers its decisions as it takes the items up.
  *
  * One helper because the sequence is an index: an «after item 3» anchor is
  * placed by position, so a caller walking a different set, or the same set in a
@@ -743,11 +753,59 @@ export function sortSubjectsByDiscussionOrder<T extends SortableSubject>(
  * subjects are kept — the minutes list them in the table of contents; callers
  * that place events drop them.
  */
-export function orderedMinutesSubjects<T extends SortableSubject>(
+export function orderedMinutesSubjects<T extends SortableSubject & { decision?: { decisionNumber: string | null } | null }>(
     subjects: T[],
     firstUtteranceBySubject: Map<string, number>,
+    { byDecisionNumber = false }: { byDecisionNumber?: boolean } = {},
 ): T[] {
-    return sortSubjectsByDiscussionOrder(subjects.filter(isRecordSubject), firstUtteranceBySubject);
+    if (firstUtteranceBySubject.size > 0) return sortSubjectsByDiscussionOrder(subjects.filter(isRecordSubject), firstUtteranceBySubject);
+    const ordered = orderRecordSubjects(subjects);
+    return byDecisionNumber ? orderByDecisionNumbers(ordered) : ordered;
+}
+
+interface NumberedSubject { withdrawn?: boolean; noDecision?: boolean; decision?: { decisionNumber: string | null } | null }
+
+/** Whether the body numbered no decision on the subject: it was withdrawn, or the body took no decision on it. */
+export const takesNoNumber = (s: NumberedSubject) => s.withdrawn === true || s.noDecision === true;
+
+/**
+ * The subjects in the order of their decision numbers, for a body that numbers
+ * its decisions in the order it took the items up (`decisionNumbersFollowDiscussion`,
+ * issue 1029) and a meeting whose transcript gives no order yet. Every subject
+ * that takes a decision must have a number; otherwise the given order stands,
+ * because a gap says nothing reliable about where its subject was taken up.
+ *
+ * A subject that takes no number is placed as a subject with no utterance is
+ * (`sortSubjectsByDiscussionOrder`), and stays between its neighbours of `ordered`:
+ * after the one before it and before the next one, unless the body took these two up
+ * the other way round. The out-of-agenda items and the agenda are placed each by
+ * themselves: the body can take up the first ones at any time.
+ */
+function orderByDecisionNumbers<T extends SortableSubject & NumberedSubject>(ordered: T[]): T[] {
+    const numberOf = new Map<string, number>();
+    for (const s of ordered) {
+        if (takesNoNumber(s)) continue;
+        const number = decisionOrdinal(s.decision?.decisionNumber);
+        if (number === null) return ordered;
+        numberOf.set(s.id, number);
+    }
+    const inSection = (outOfAgenda: boolean) => {
+        const section = ordered.filter(s => (s.nonAgendaReason === 'outOfAgenda') === outOfAgenda)
+            .map((subject, i) => ({ id: subject.id, agendaItemIndex: i + 1, nonAgendaReason: null, discussedIn: null, subject }));
+        let placed = section.filter(s => numberOf.has(s.id)).sort((a, b) => numberOf.get(a.id)! - numberOf.get(b.id)!);
+        for (const s of section.filter(s => !numberOf.has(s.id))) {
+            const previous = placed.indexOf(section[s.agendaItemIndex - 2]);
+            const next = placed.findIndex(p => p === section.slice(s.agendaItemIndex).find(later => numberOf.has(later.id)));
+            // The first item of its section has only the next one to go by.
+            const from = previous < 0 ? Math.max(next, 0) : 0, to = next > previous ? next : placed.length;
+            const between = sortSubjectsByDiscussionOrder([...placed.slice(from, to), s], new Map(placed.map((p, i) => [p.id, i])));
+            placed = [...placed.slice(0, from), ...between, ...placed.slice(to)];
+        }
+        // Among the other section, a subject with no number goes with the one before it; at the head, with the one after it.
+        let at = placed.map(s => numberOf.get(s.id)).find(n => n !== undefined) ?? (outOfAgenda ? -Infinity : Infinity);
+        return placed.map(({ id, subject }) => ({ subject, at: at = numberOf.get(id) ?? at }));
+    };
+    return [...inSection(true), ...inSection(false)].sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)).map(({ subject }) => subject);
 }
 
 /**
@@ -761,13 +819,14 @@ export function orderedMinutesSubjects<T extends SortableSubject>(
  * subjects, withdrawn ones included (the minutes list them in the table of
  * contents). `utterances` are all the meeting's utterances, sorted by start.
  */
-export function minutesSections<T extends SortableSubject & { withdrawn: boolean }>(
+export function minutesSections<T extends SortableSubject & { withdrawn: boolean; decision?: { decisionNumber: string | null } | null }>(
     subjects: T[],
     utterances: WindowUtterance[],
+    options: { byDecisionNumber?: boolean } = {},
 ): { ordered: T[]; windows: TemporalWindow[]; assignment: AssignmentResult } {
     const activeIds = subjects.filter(s => isRecordSubject(s) && !s.withdrawn).map(s => s.id);
     const windows = computeTemporalWindows(utterances, activeIds);
-    const ordered = orderedMinutesSubjects(subjects, discussionOrderKeys(utterances));
+    const ordered = orderedMinutesSubjects(subjects, discussionOrderKeys(utterances), options);
     const assignment = assignUtterances(utterances, windows, ordered.filter(s => !s.withdrawn).map(s => s.id));
     return { ordered, windows, assignment };
 }
@@ -802,16 +861,11 @@ export function discussionOrderPositions(subjects: readonly OrderLineSubject[]):
 
 /**
  * The «Σειρά συζήτησης» line of the minutes, for the non-withdrawn subjects in
- * printed order. Null when the order is the natural one: out-of-agenda subjects
- * first, then the agenda items by agenda position (`compareAgendaPosition`).
+ * printed order. Null when the order is the one of the Πίνακας
+ * (`orderRecordSubjects`).
  */
 export function discussionOrderLabel(subjects: readonly OrderLineSubject[]): string | null {
-    const naturalOrder = [...subjects].sort((a, b) => {
-        const aIsOA = a.nonAgendaReason === 'outOfAgenda';
-        const bIsOA = b.nonAgendaReason === 'outOfAgenda';
-        if (aIsOA !== bIsOA) return aIsOA ? -1 : 1;
-        return compareAgendaPosition(a, b);
-    });
+    const naturalOrder = orderRecordSubjects(subjects);
     if (subjects.length === 0 || subjects.every((s, i) => s === naturalOrder[i])) return null;
     // A position with an empty label stays in the walk, so it still breaks a run, and prints nothing.
     return collapseOrderRuns(discussionOrderPositions(subjects)).filter(part => part !== '').join(', ');
@@ -849,8 +903,8 @@ export function discussedElsewhereIds(
  * localised equivalent for the rest of the app is getWithdrawnLabel in
  * @/lib/utils/subjects.
  */
-export function getWithdrawnLabelGreek(subject: { nonAgendaReason: string | null }): string {
-    return subject.nonAgendaReason === 'outOfAgenda' ? 'Δεν εγκρίθηκε' : 'Αποσύρθηκε';
+export function getWithdrawnLabelGreek(subject: WithdrawnSubject): string {
+    return withdrawnMeaning(subject) === 'notApproved' ? 'Δεν εγκρίθηκε' : 'Αποσύρθηκε';
 }
 
 /**

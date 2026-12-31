@@ -3,6 +3,7 @@ import { Client } from '@elastic/elasticsearch';
 import { Prisma, Realm } from '@prisma/client';
 import prisma from "@/lib/db/prisma";
 import { publicAdministrativeBodyRelation, roleWithRelationsInclude, subjectDecisionSelect, subjectHighlightsInclude } from '@/lib/db/types';
+import { withoutEditorIds } from '@/lib/db/types/subjectEditors';
 import { TRANSCRIPT_PUBLIC_WHERE } from '@/lib/db/sharing/publicContent';
 import { MATCH_FIELDS } from './constants';
 import { SearchRequest, SearchResponse, SearchResultLight, SearchResultDetailed, SubjectDocument, ExtractedFilters, DerivedFilters, SearchMatches, RelatedScope, SearchOptions } from './types';
@@ -436,7 +437,7 @@ async function hydrateSubjectHits(hits: SubjectSearchHit[], detailed: boolean): 
     });
 
     // Create a map of subjects by ID for efficient lookup
-    const subjectMap = new Map(subjects.map(subject => [subject.id, subject]));
+    const subjectMap = new Map(subjects.map(subject => [subject.id, withoutEditorIds(subject)]));
 
     // For detailed results, fetch the speaker segments discussing each subject
     // (segments whose utterances are tagged with the subject via discussionSubjectId)

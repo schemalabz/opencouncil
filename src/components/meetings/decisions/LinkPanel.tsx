@@ -60,6 +60,9 @@ export interface LinkPanelProps {
         number: string;
         title: string | null;
         reversible: boolean;
+        /** The office entered the item: an unlink or a replace keeps what it
+         * entered, and the confirmation says so. */
+        holdsEntry: boolean;
     } | null;
     /**
      * The caller keeps a pending candidate's row in `rows` until its
@@ -85,7 +88,9 @@ export interface LinkPanelProps {
     onLink: (candidateId: string) => void;
     /** How many decisions the row could take before any search:
      * `rowCandidates(…, query: '').length`. Zero opens the panel on the ΑΔΑ
-     * step, and hides the way back to a list that would be empty. */
+     * step, and hides the way back to a list that would be empty. A row with a
+     * document still reaches that list, which holds the unlink, from a link
+     * under the step. */
     offerableCount: number;
     /** The ΑΔΑ step. The page renders it, because the page owns the poll that
      * answers it. `onBack` is `null` when there is no list to go back to.
@@ -94,6 +99,24 @@ export interface LinkPanelProps {
     /** The step that adds a decision by hand, for one Diavgeia does not have.
      * `onBack` is `null` when there is neither a list nor an ΑΔΑ step to go back to. */
     renderManualStep: (args: { onBack: (() => void) | null; toAda: () => void; onClose: () => void }) => ReactNode;
+    /**
+     * The office's entry of the item from its Draft Minutes (issue 1029), for a
+     * decision that is not published yet. Null on a row the office cannot enter:
+     * one whose decision came from a document.
+     */
+    renderEntryStep: ((args: { number: string; toList: (() => void) | null; toAda: (() => void) | null; toManual: () => void; onClose: () => void }) => ReactNode) | null;
+    /**
+     * The form for the title alone, for a row whose decision came from a document
+     * only. Its link stands under every step. Null on a row that has the entry
+     * step, which changes the title too, and on a row with no document.
+     */
+    renderTitleForm: ((args: { onBack: () => void }) => ReactNode) | null;
+    /**
+     * Opens on the entry step: the office changes what it entered, follows the
+     * guide, or fills a row for which Diavgeia has nothing while the days for the
+     * Πίνακας run. Otherwise the panel opens as it does for a document.
+     */
+    startWithEntry: boolean;
     onOpenDocument: (documentId: string) => void;
     onClose: () => void;
     saving: boolean;
@@ -131,6 +154,9 @@ export function LinkPanel({
     offerableCount,
     renderAdaStep,
     renderManualStep,
+    renderEntryStep,
+    renderTitleForm,
+    startWithEntry,
     onOpenDocument,
     onClose,
     saving,
@@ -141,7 +167,21 @@ export function LinkPanel({
     const locale = useLocale();
     // The first step follows the data: with nothing to pick, a list would be
     // an empty box above a search field that filters nothing.
-    const [step, setStep] = useState<'list' | 'ada' | 'manual'>(offerableCount > 0 ? 'list' : renderAdaStep ? 'ada' : 'manual');
+    const [step, setStep] = useState<'list' | 'ada' | 'manual' | 'entry'>(
+        renderEntryStep && startWithEntry ? 'entry' : offerableCount > 0 ? 'list' : renderAdaStep ? 'ada' : 'manual',
+    );
+    // Once opened, the form of the office stays under the other steps and the confirmation: what is typed is there when it shows again.
+    const [entryOpened, setEntryOpened] = useState(step === 'entry');
+    if (step === 'entry' && !entryOpened) setEntryOpened(true);
+    /** The decision number that the person searched for before they went to the form. */
+    const [searchedNumber, setSearchedNumber] = useState('');
+    const openEntry = () => {
+        const searched = query.trim();
+        // The search also takes a title or an ΑΔΑ. With a document linked, it looks for another document and not for the number of the item.
+        if (!current && /^\d[\d\s/-]*$/.test(searched)) setSearchedNumber(searched);
+        setStep('entry');
+    };
+    const [titleOpen, setTitleOpen] = useState(false);
     const [showAll, setShowAll] = useState(false);
     // Which row's button was pressed, so only that one shows the spinner —
     // `saving` alone can't tell rows apart, and disabling every row without
@@ -161,8 +201,25 @@ export function LinkPanel({
         return row ? (row.candidate.decisionNumber ?? row.candidate.ada) : null;
     };
 
+    const entryShows = step === 'entry' && confirm === null;
+    const entryForm = renderEntryStep && entryOpened ? (
+        <div key="entry" hidden={!entryShows} className={entryShows ? 'mt-3 first:mt-0' : undefined}>
+            {renderEntryStep({
+                number: searchedNumber,
+                toList: offerableCount > 0 ? () => setStep('list') : null,
+                toAda: renderAdaStep ? () => setStep('ada') : null,
+                toManual: () => setStep('manual'),
+                onClose,
+            })}
+        </div>
+    ) : null;
+    const toEntry = current ? t('panel.backToEntry') : t('panel.notPublishedYet');
+
     if (confirm !== null) {
-        const sentence = confirm.kind === 'replace'
+        // An entered item does not stay without a decision after an unlink, so
+        // its sentence says only what happens to the document, as for a replace.
+        const keepsEntry = confirm.kind !== 'move' && current?.holdsEntry === true;
+        const sentence = confirm.kind === 'replace' || (confirm.kind === 'unlink' && keepsEntry)
             ? (confirm.current.reversible
                 ? t('panel.replaceNote', { number: confirm.current.number })
                 : t('panel.replaceNoteDestructive', { number: confirm.current.number }))
@@ -190,7 +247,7 @@ export function LinkPanel({
             <div className={cn(PANEL_SHELL, PANEL_TABLE_INDENT)}>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     {chips.map(chip => <Chip key={chip.label} strike={chip.strike}>{chip.label}</Chip>)}
-                    <span>{sentence}</span>
+                    <span>{sentence}{keepsEntry && ` ${t('panel.entryStays')}`}</span>
                     <Button
                         size="sm"
                         variant={confirm.kind === 'unlink' ? 'outline' : 'default'}
@@ -204,11 +261,27 @@ export function LinkPanel({
                         {t('panel.cancel')}
                     </Button>
                 </div>
+                {entryForm}
+            </div>
+        );
+    }
+
+    if (titleOpen && renderTitleForm) {
+        return (
+            <div className={cn(PANEL_SHELL, PANEL_TABLE_INDENT)}>
+                {renderTitleForm({ onBack: () => setTitleOpen(false) })}
             </div>
         );
     }
 
     const noResults = rows.length === 0 && query.trim().length > 0;
+    const nothingToPick = offerableCount === 0 && !noResults;
+    // The list step holds the unlink. The entry form never leads there when a
+    // document is linked, and the other steps only when there is a list.
+    const offersDocumentLink = current !== null && (step === 'entry' || (step !== 'list' && offerableCount === 0));
+    // The list has its own way to the entry. These two steps open first when
+    // Diavgeia has nothing to offer, also long after the meeting.
+    const offersEntry = renderEntryStep !== null && (step === 'ada' || step === 'manual');
 
     return (
         <div className={cn(PANEL_SHELL, PANEL_TABLE_INDENT)}>
@@ -241,7 +314,7 @@ export function LinkPanel({
                     <Button variant="outline" size="sm" onClick={onRetry}>{t('panel.retry')}</Button>
                 </div>
             )}
-            {step === 'ada' && renderAdaStep ? (
+            {step === 'entry' && renderEntryStep ? null : step === 'ada' && renderAdaStep ? (
                 <div className="mt-3 first:mt-0">
                     {renderAdaStep({
                         noCandidates: offerableCount === 0,
@@ -256,16 +329,22 @@ export function LinkPanel({
                 </div>
             ) : (
                 <div className="mt-3 space-y-3">
-                    <p className="max-w-xl text-[13px] text-muted-foreground">
-                        {current ? t('panel.changeHint', { number: current.number }) : t('panel.linkHint')}
-                    </p>
-                    <Input
-                        inputMode="numeric"
-                        value={query}
-                        onChange={e => onQueryChange(e.target.value)}
-                        placeholder={t('panel.searchPlaceholder')}
-                        className="max-w-xs"
-                    />
+                    {nothingToPick ? (
+                        <p className="max-w-xl text-sm">{t('panel.noCandidatesNote')}</p>
+                    ) : (
+                        <>
+                            <p className="max-w-xl text-[13px] text-muted-foreground">
+                                {current ? t('panel.changeHint', { number: current.number }) : t('panel.linkHint')}
+                            </p>
+                            <Input
+                                inputMode="numeric"
+                                value={query}
+                                onChange={e => onQueryChange(e.target.value)}
+                                placeholder={t('panel.searchPlaceholder')}
+                                className="max-w-xs"
+                            />
+                        </>
+                    )}
                     <div className="space-y-1.5">
                         {(showAll ? rows : rows.slice(0, LIST_LIMIT)).map(row => {
                             const date = row.candidate.publishDate ? formatCalendarDate(row.candidate.publishDate, locale) : null;
@@ -339,11 +418,20 @@ export function LinkPanel({
                     {noResults && (
                         <div className="space-y-2 text-sm text-muted-foreground">
                             <p>{t('panel.noResults', { query })}</p>
-                            {renderAdaStep && <Button variant="outline" size="sm" onClick={() => setStep('ada')}>{t('panel.addWithAda')}</Button>}
+                            <div className="flex flex-wrap gap-2">
+                                {renderEntryStep && <Button size="sm" onClick={openEntry}>{toEntry}</Button>}
+                                {renderAdaStep && <Button variant="outline" size="sm" onClick={() => setStep('ada')}>{t('panel.addWithAda')}</Button>}
+                            </div>
                         </div>
                     )}
                     <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                         <span>{t('panel.notHere')}</span>
+                        {!noResults && renderEntryStep && (
+                            <>
+                                <span aria-hidden>&middot;</span>
+                                <QuietButton onClick={openEntry} disabled={saving}>{toEntry}</QuietButton>
+                            </>
+                        )}
                         {/* The empty-result state above already offers this same action —
                             repeating it here would show two identically-labelled buttons. */}
                         {!noResults && renderAdaStep && (
@@ -369,6 +457,14 @@ export function LinkPanel({
                         <span aria-hidden>&middot;</span>
                         <QuietButton onClick={onClose} disabled={saving}>{t('panel.close')}</QuietButton>
                     </div>
+                </div>
+            )}
+            {entryForm}
+            {(offersEntry || offersDocumentLink || renderTitleForm) && (
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t pt-3">
+                    {offersEntry && <QuietButton onClick={openEntry} disabled={saving}>{toEntry}</QuietButton>}
+                    {offersDocumentLink && <QuietButton onClick={() => setStep('list')} disabled={saving}>{t('panel.toDocument')}</QuietButton>}
+                    {renderTitleForm && <QuietButton onClick={() => setTitleOpen(true)} disabled={saving}>{t('entry.changeTitle')}</QuietButton>}
                 </div>
             )}
         </div>

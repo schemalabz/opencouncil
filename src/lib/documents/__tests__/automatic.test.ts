@@ -33,7 +33,7 @@ function facts(id: string, overrides: Partial<ReadinessFacts> = {}): ReadinessFa
     return readinessFacts({
         id,
         administrativeBody: { tier: 'primary' as const, decisionConventions: null, documentSendSettings: settings },
-        subjects: [{ id: 's1', decision: { id: 'd1', extractorVersion: '4' }, votes: [] }],
+        subjects: [{ id: 's1', decision: { id: 'd1', pdfUrl: 'https://example.org/d1.pdf', enteredByOffice: false, extractorVersion: '4' }, votes: [] }],
         _count: { subjects: 1 },
         ...overrides,
     });
@@ -91,7 +91,7 @@ describe('sendDueDocuments', () => {
         };
         const unread = (id: string) => facts(id, {
             administrativeBody: { tier: 'primary' as const, decisionConventions: conventions, documentSendSettings: settings },
-            subjects: [{ id: 's1', decision: { id: 'd1', extractorVersion: null }, votes: [] }],
+            subjects: [{ id: 's1', decision: { id: 'd1', pdfUrl: 'https://example.org/d1.pdf', enteredByOffice: false, extractorVersion: null }, votes: [] }],
         });
 
         it('tells the team about all of them, also the ones that a full batch did not reach', async () => {

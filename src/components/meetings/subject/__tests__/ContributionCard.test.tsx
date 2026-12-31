@@ -36,7 +36,7 @@ describe('contribution sharing entry points', () => {
     });
     it('shares the same contribution from a person page without video context', async () => {
         mockUtteranceInfo = { startTimestamp: 0, endTimestamp: 30 };
-        render(<ContributionCard {...props} showPlayButton={false} showSpeaker={false} sourcePage="person" contextHeader={{ meetingName: 'Meeting', adminBodyName: null, meetingDate: new Date('2026-09-10'), subjectName: 'A subject', topic: null }} />);
+        render(<ContributionCard {...props} showPlayButton={false} showSpeaker={false} sourcePage="person" contextHeader={{ meetingName: 'Meeting', adminBodyName: null, meetingDate: new Date('2026-09-10'), subjectName: 'A subject', topic: null, withdrawnOrNoDecisionSetByOffice: false }} />);
         expect(screen.queryByRole('button', { name: 'playContribution' })).not.toBeInTheDocument();
         const share = screen.getByRole('button', { name: 'shareContribution' });
         expect(share.closest('header')).not.toBeNull();
@@ -72,7 +72,7 @@ describe('AI notice', () => {
         const { unmount } = render(<ContributionCard {...props} />);
         expect(screen.getByRole('button', { name: 'aiGenerated' })).toBeInTheDocument();
         unmount();
-        render(<ContributionCard {...props} contextHeader={{ meetingName: 'Meeting', adminBodyName: null, meetingDate: new Date('2026-01-01'), subjectName: 'Subject', topic: null }} />);
+        render(<ContributionCard {...props} contextHeader={{ meetingName: 'Meeting', adminBodyName: null, meetingDate: new Date('2026-01-01'), subjectName: 'Subject', topic: null, withdrawnOrNoDecisionSetByOffice: false }} />);
         expect(screen.getByRole('button', { name: 'aiGenerated' })).toBeInTheDocument();
     });
 });

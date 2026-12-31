@@ -6,6 +6,7 @@ import { fromZonedTime } from 'date-fns-tz';
 import type { ReadinessFacts } from '@/lib/db/types/documentSend';
 import { parseDecisionConventions } from '@/lib/decisionConventions';
 import { isUnreadDecision } from '@/lib/decisionReading';
+import { withDocument } from '@/lib/decisions/document';
 import { isPolledOnItsOwn } from '@/lib/db/decisionEligibility';
 import { localCalendarDate } from '@/lib/formatters/time';
 import { takesPlace } from '@/lib/meetingLifecycleRules';
@@ -193,9 +194,10 @@ export function readinessInputFor(facts: ReadinessFacts, kind: DocumentKind, now
         pollable: isPolledOnItsOwn(facts, now),
         polledAfterSummarize: lastSummarizedAt !== null
             && facts.taskStatuses.some(task => task.type === 'pollDecisions' && task.createdAt > lastSummarizedAt),
+        // The minutes need the document: the office's entry alone does not decide a subject here.
         subjects: facts.subjects.map(({ id, decision, votes }) => ({
             id,
-            decided: decision !== null,
+            decided: withDocument(decision) !== null,
             unread: decision !== null && readsDecisions && isUnreadDecision(decision, votes.length > 0),
         })),
         hasAgenda: facts._count.subjects > 0,

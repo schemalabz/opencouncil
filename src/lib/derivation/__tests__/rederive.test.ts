@@ -13,7 +13,7 @@ import { rederiveMeetingOnRequest, rederiveMeetingsOfBody } from '../rederive';
 import type { DerivationOutput } from '../types';
 
 const output = (issues: DerivationOutput['issues']): DerivationOutput => ({ attendance: [], votes: [], rollCall: [], events: [], issues });
-const refusal = output([{ code: 'NO_STORED_FACTS', source: null, params: { missing: 2, total: 5 } }]);
+const refusal = output([{ code: 'NO_ROLL_CALL', source: null, params: { reason: 'noRollCall' } }]);
 
 describe('rederiveMeetingOnRequest', () => {
     beforeEach(() => jest.clearAllMocks());
@@ -28,12 +28,12 @@ describe('rederiveMeetingOnRequest', () => {
         expect(revalidateAfterResponse).toHaveBeenCalledWith({ tags: ['city:argos:meetings'] });
     });
 
-    it('refreshes nothing after a refusal, which wrote nothing', async () => {
+    it('refreshes the pages also after a refusal, which can clear the rows of a removed document', async () => {
         jest.mocked(deriveAndPersist).mockResolvedValue(refusal);
 
         await rederiveMeetingOnRequest('argos', 'm1');
 
-        expect(revalidateAfterResponse).not.toHaveBeenCalled();
+        expect(revalidateAfterResponse).toHaveBeenCalledWith({ tags: ['city:argos:meetings'] });
     });
 
     it('throws the error of a failed derivation, so that the caller sees it', async () => {
@@ -59,12 +59,22 @@ describe('rederiveMeetingsOfBody', () => {
             .toBeGreaterThan(jest.mocked(deriveAndPersist).mock.invocationCallOrder[1]);
     });
 
-    it('refreshes nothing when every derivation is refused', async () => {
+    it('refreshes the pages also after refusals, which can clear the rows of a removed document', async () => {
         jest.mocked(deriveAndPersist).mockResolvedValue(refusal);
 
         await rederiveMeetingsOfBody('council');
 
+        expect(jest.mocked(revalidateAfterResponse).mock.calls).toEqual([[{ tags: ['city:argos:meetings'] }]]);
+    });
+
+    it('refreshes nothing when every derivation fails', async () => {
+        const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+        jest.mocked(deriveAndPersist).mockRejectedValue(new Error('connection lost'));
+
+        await rederiveMeetingsOfBody('council');
+
         expect(revalidateAfterResponse).not.toHaveBeenCalled();
+        logged.mockRestore();
     });
 
     it('refreshes the pages for the meetings that were written when another one fails', async () => {

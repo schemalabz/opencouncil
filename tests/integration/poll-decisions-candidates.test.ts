@@ -115,6 +115,12 @@ describe('findDecisionPollCandidates', () => {
         const ids = (await findDecisionPollCandidates()).map((m) => m.id).sort()
         expect(ids).toEqual(['undecided', 'unread'])
 
+        // The office's entry with no document (issue 1029) waits for the document, and nobody owes its reading
+        await linkedMeeting('entry', withConventions, {})
+        await prisma.decision.updateMany({ where: { subject: { councilMeetingId: 'entry' }, extractorVersion: null }, data: { pdfUrl: null, enteredByOffice: true } })
+        expect((await findDecisionPollCandidates()).map((m) => m.id).sort()).toEqual(['entry', 'undecided', 'unread'])
+        expect(await countDecisionsOwedReading('c1', 'entry')).toBe(0)
+
         // What the poll's alert counts: the same decisions, meeting by meeting
         const owed = (meetingId: string) => countDecisionsOwedReading('c1', meetingId)
         expect(await Promise.all(['unread', 'read', 'old-version', 'unread-withdrawn', 'unread-no-conventions', 'undecided'].map(owed)))

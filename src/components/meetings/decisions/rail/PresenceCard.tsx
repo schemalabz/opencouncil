@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { AuthorityType } from '@prisma/client';
 import { RailCard } from '@/components/ui/rail-card';
@@ -12,7 +12,12 @@ import { RollCallHeadLines, useRollCallName } from '@/components/meetings/decisi
  * expander. A council counts against its ΣΥΝΘΕΣΗ; a committee counts its
  * members and names the substitutes who sat in. Renders nothing when the
  * minutes hold no roll call. */
-export function PresenceCard({ rollCall, authorityType }: { rollCall: RollCall | null; authorityType: AuthorityType }) {
+export function PresenceCard({ rollCall, authorityType, action }: {
+    rollCall: RollCall | null;
+    authorityType: AuthorityType;
+    /** The office's way into its own attendance entry (issue 1029), when it has one. */
+    action?: ReactNode;
+}) {
     const tPage = useTranslations('admin.decisionsPage');
     const nameOf = useRollCallName(authorityType);
     const [expanded, setExpanded] = useState(false);
@@ -51,6 +56,7 @@ export function PresenceCard({ rollCall, authorityType }: { rollCall: RollCall |
                         <span>{tPage(isCommittee ? 'presenceMembersPresentList' : 'presencePresentList', { n: present.length })}</span> {present.map(nameOf).join(', ')}
                     </div>
                 )}
+                {action && <div>{action}</div>}
             </div>
         </RailCard>
     );

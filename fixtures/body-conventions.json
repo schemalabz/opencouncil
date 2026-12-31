@@ -770,6 +770,7 @@
         "namedVoters": "dissenters_only",
         "mayorStatedSeparately": true,
         "listOmitsSecretary": false,
+        "decisionNumbersFollowDiscussion": true,
         "notes": "Lists all members first, regular and substitute, then present and absent. More verbose than others about whether the mayor was present.",
         "provenance": {
           "source": "manual",
@@ -796,6 +797,7 @@
         "namedVoters": "dissenters_only",
         "mayorStatedSeparately": true,
         "listOmitsSecretary": false,
+        "decisionNumbersFollowDiscussion": true,
         "notes": "Same shape as the committee. States reordering of subjects when it happens — worth holding in the fixture even though our ordering comes from the transcript.",
         "provenance": {
           "source": "manual",

@@ -13,6 +13,7 @@ import { ConflictError, NotFoundError } from '@/lib/api/errors';
 import { webUrl } from '@/lib/zod-schemas/primitives';
 import { PipelineBusyError, TaskAlreadyExistsError, taskScope } from './types';
 import { getConsentedPersonIds } from "@/lib/db/voicePrintConsentRule";
+import { rederiveMeetingQuietly } from "@/lib/derivation/rederive";
 
 // Full-precision doubles are near-incompressible and inflate the meeting page
 // payload; 4 significant figures is far finer than the ASR signal warrants.
@@ -287,6 +288,10 @@ export async function handleTranscribeResult(taskId: string, response: Transcrib
     });
 
     console.log(`Transaction completed successfully`);
+
+    // The old utterances took the order of discussion with them, and the minutes
+    // already read the order that is left. The next summarize gives a new one.
+    if (options?.force) await rederiveMeetingQuietly(task.cityId, task.councilMeetingId);
 
     // Auto-chain the next pipeline step: a fresh transcript always needs fixing.
     // force bypasses the already-succeeded idempotency guard on re-transcribes,

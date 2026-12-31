@@ -23,6 +23,7 @@ export const contributionSubjectSelect = {
     agendaSectionIndex: true,
     nonAgendaReason: true,
     withdrawn: true,
+    withdrawnOrNoDecisionSetByOffice: true,
     topic: true,
     councilMeeting: {
         include: {

@@ -2,30 +2,34 @@ import 'server-only';
 import { getMeetingsOfBody } from '@/lib/db/derivationFacts';
 import { getMeetingsOfSubjects } from '@/lib/db/subject';
 import { revalidateAfterResponse } from '@/lib/cache/afterResponse';
-import { deriveAndPersist, writeRefusal } from './persist';
+import { deriveAndPersist } from './persist';
 import type { DerivationOutput } from './types';
 
 /**
  * Derive a meeting again because a person or an assistant asked: the «Re-derive»
  * button of the decisions page, and the MCP tool. The pages of the city refresh
- * when rows were written. A refusal writes nothing, and the output says why
- * (`writeRefusal`). An error is thrown, so that the caller sees it.
+ * also after a refusal (`writeRefusal` says why): it can write the votes that the
+ * office named, and clear the rows of a removed document. An error is thrown, so
+ * that the caller sees it.
  */
 export async function rederiveMeetingOnRequest(cityId: string, meetingId: string): Promise<DerivationOutput> {
     const output = await deriveAndPersist(cityId, meetingId);
-    if (!writeRefusal(output)) revalidateAfterResponse({ tags: [`city:${cityId}:meetings`] });
+    revalidateAfterResponse({ tags: [`city:${cityId}:meetings`] });
     return output;
 }
 
 /**
- * Re-derive a meeting after an edit of one of its readings has committed. A
- * failure is logged, not thrown: the edit stands, and the four tables
- * keep their last snapshot until the next derivation. Returns whether rows were
- * written. It refreshes no page: that is the task of the caller.
+ * Re-derive a meeting after a write that the derivation reads has committed: a
+ * reading, the office's entry, the subjects or their order. A failure is
+ * logged, not thrown: the write stands, and the four tables
+ * keep their last snapshot until the next derivation. Returns false after a
+ * failure. A refusal can write rows too (`rederiveMeetingOnRequest`), so it
+ * returns true. It refreshes no page: that is the task of the caller.
  */
 export async function rederiveMeetingQuietly(cityId: string, meetingId: string): Promise<boolean> {
     try {
-        return !writeRefusal(await deriveAndPersist(cityId, meetingId));
+        await deriveAndPersist(cityId, meetingId);
+        return true;
     } catch (error) {
         console.error(`Re-derive after an edit failed for ${cityId}/${meetingId}:`, error);
         return false;
@@ -59,9 +63,9 @@ export async function rederiveMeetingsOfBody(administrativeBodyId: string): Prom
         console.error(`Re-derive after a conventions change failed to look up the meetings of body ${administrativeBodyId}:`, error);
         return;
     }
-    const writtenCityIds = new Set<string>();
+    const derivedCityIds = new Set<string>();
     for (const m of meetings) {
-        if (await rederiveMeetingQuietly(m.cityId, m.id)) writtenCityIds.add(m.cityId);
+        if (await rederiveMeetingQuietly(m.cityId, m.id)) derivedCityIds.add(m.cityId);
     }
-    if (writtenCityIds.size > 0) revalidateAfterResponse({ tags: [...writtenCityIds].map(cityId => `city:${cityId}:meetings`) });
+    if (derivedCityIds.size > 0) revalidateAfterResponse({ tags: [...derivedCityIds].map(cityId => `city:${cityId}:meetings`) });
 }

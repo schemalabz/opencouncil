@@ -32,6 +32,9 @@ interface MinutesIncompleteEmailProps extends MinutesEmailProps {
     missingSubjects: MissingSubject[];
 }
 
+/** How the minutes that still miss decisions are named, after «Πρακτικά». */
+const INCOMPLETE_SUFFIX = 'με εκκρεμείς αποφάσεις';
+
 /**
  * The copy of the two minutes emails. Greek only: the minutes are a document of
  * the Greek Code, and the back office that receives them reads Greek. The
@@ -42,18 +45,22 @@ export const minutesEmailCopy = {
     /** "Πρακτικά: {body}, {date}" */
     subject: (administrativeBodyName: string, meetingDate: Date, timeZone: string) =>
         documentEmailSubject(DOCUMENT_NAMES.minutes.el, administrativeBodyName, meetingDate, timeZone),
-    /** The provisional minutes say so in the subject, before anyone opens the attachment. */
+    /**
+     * The minutes with decisions still missing say so in the subject, before anyone
+     * opens the attachment. Not «πρόχειρα πρακτικά»: the «Πρόχειρο Πρακτικό» is the
+     * handwritten record that the office keeps during the meeting.
+     */
     subjectIncomplete: (administrativeBodyName: string, meetingDate: Date, timeZone: string) =>
-        documentEmailSubject(`Πρόχειρα ${DOCUMENT_NAMES.minutes.el.toLocaleLowerCase('el')}`, administrativeBodyName, meetingDate, timeZone),
+        documentEmailSubject(`${DOCUMENT_NAMES.minutes.el} ${INCOMPLETE_SUFFIX}`, administrativeBodyName, meetingDate, timeZone),
     /** The DOCX is attached: the sentence names it and links nowhere. */
     intro: (administrativeBodyName: string, meetingDate: Date, timeZone: string) =>
         `Επισυνάπτουμε παρακάτω τα πρακτικά της συνεδρίασης (${administrativeBodyName}) που πραγματοποιήθηκε στις ${formatDate(meetingDate, timeZone)}.`,
     introIncomplete: (administrativeBodyName: string, meetingDate: Date, timeZone: string) =>
-        `Επισυνάπτουμε τα πρόχειρα πρακτικά της συνεδρίασης (${administrativeBodyName}) που πραγματοποιήθηκε στις ${formatDate(meetingDate, timeZone)}.`,
+        `Επισυνάπτουμε τα πρακτικά ${INCOMPLETE_SUFFIX} της συνεδρίασης (${administrativeBodyName}) που πραγματοποιήθηκε στις ${formatDate(meetingDate, timeZone)}.`,
     incompleteReason: (count: number) =>
         count === 1
-            ? 'Τα πρακτικά είναι πρόχειρα, επειδή δεν καταφέραμε να αντιστοιχίσουμε ένα θέμα με την απόφασή του στη Διαύγεια, πιθανώς επειδή δεν έχει αναρτηθεί ακόμα. Συγκεκριμένα, το θέμα για το οποίο δεν βρήκαμε απόφαση είναι:'
-            : `Τα πρακτικά είναι πρόχειρα, επειδή δεν καταφέραμε να αντιστοιχίσουμε ${count} θέματα με την απόφασή τους στη Διαύγεια, πιθανώς επειδή δεν έχει αναρτηθεί ακόμα. Συγκεκριμένα, τα θέματα για τα οποία δεν βρήκαμε απόφαση είναι:`,
+            ? 'Στα πρακτικά εκκρεμούν αποφάσεις, επειδή δεν καταφέραμε να αντιστοιχίσουμε ένα θέμα με την απόφασή του στη Διαύγεια, πιθανώς επειδή δεν έχει αναρτηθεί ακόμα. Συγκεκριμένα, το θέμα για το οποίο δεν βρήκαμε απόφαση είναι:'
+            : `Στα πρακτικά εκκρεμούν αποφάσεις, επειδή δεν καταφέραμε να αντιστοιχίσουμε ${count} θέματα με την απόφασή τους στη Διαύγεια, πιθανώς επειδή δεν έχει αναρτηθεί ακόμα. Συγκεκριμένα, τα θέματα για τα οποία δεν βρήκαμε απόφαση είναι:`,
     outOfAgenda: 'Εκτός ημερήσιας διάταξης',
     stepsIntro: (count: number) =>
         count === 1
@@ -103,7 +110,7 @@ export const MinutesIncompleteEmail = ({
     decisionsUrl,
     missingSubjects,
 }: MinutesIncompleteEmailProps): React.ReactElement => (
-    <BaseTemplate previewText={`Πρόχειρα ${DOCUMENT_NAMES.minutes.el.toLocaleLowerCase('el')}: ${administrativeBodyName}`}>
+    <BaseTemplate previewText={`${DOCUMENT_NAMES.minutes.el} ${INCOMPLETE_SUFFIX}: ${administrativeBodyName}`}>
         <Section>
             <Text style={backOfficeText}>{minutesEmailCopy.introIncomplete(administrativeBodyName, meetingDate, timeZone)}</Text>
             <Text style={backOfficeText}>{minutesEmailCopy.incompleteReason(missingSubjects.length)}</Text>

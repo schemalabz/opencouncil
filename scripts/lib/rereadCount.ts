@@ -6,7 +6,7 @@
  * the Prisma query so it is testable without a database.
  */
 export interface RereadSubject {
-    /** True when this subject carries a decision the next poll will read again. A subject with no decision is not counted: the poll reads it for the first time, not again. */
+    /** True when this subject carries a decision document the next poll will read again. A subject with no document is not counted: the poll reads it for the first time, not again. */
     stale: boolean;
 }
 

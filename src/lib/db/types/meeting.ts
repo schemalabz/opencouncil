@@ -35,7 +35,7 @@ export const meetingNameSelect = {
  * The public meeting lists key on it too: v6 hides the links to other
  * meetings.
  */
-export const MEETING_PREVIEW_CACHE_VERSION = 'v6';
+export const MEETING_PREVIEW_CACHE_VERSION = 'v7';
 
 /** What the header needs to step to a neighbouring meeting. */
 export type AdjacentMeeting = Pick<CouncilMeeting, 'id' | 'name' | 'name_en' | 'kind' | 'urgent' | 'sessionNumber' | 'dateTime'> & {

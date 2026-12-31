@@ -1,10 +1,9 @@
 import { cn } from '@/lib/utils';
-import { getAgendaFullLabel, getWithdrawnLabel, type Translate } from '@/lib/utils/subjects';
+import { getAgendaFullLabel, getWithdrawnLabel, type Translate, type WithdrawnSubject } from '@/lib/utils/subjects';
 
-type AgendaStateSubject = {
+type AgendaStateSubject = WithdrawnSubject & {
     withdrawn: boolean;
     agendaItemIndex: number | null;
-    nonAgendaReason: string | null;
 };
 
 /**

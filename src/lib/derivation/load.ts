@@ -1,11 +1,15 @@
-import { readDerivationRows } from '@/lib/db/derivationFacts';
+import { readDerivationRows, readDiscussionOrderRows } from '@/lib/db/derivationFacts';
 import { versionStatesFacts } from '@/lib/decisionReading';
+import { isOnlyEntry } from '@/lib/decisions/entry';
+import { partyRoleOnDate } from '@/lib/decisions/entryPicks';
+import { parseEntryPicks } from '@/lib/zod-schemas/meetingEntry';
 import { outForOwnVote, pageStatementsOf } from './anchors';
-import { CONVENTION_FIELDS, parseDecisionConventions, type RollCallLayout } from '@/lib/decisionConventions';
-import { discussionOrderKeys, orderedMinutesSubjects } from '@/lib/minutes/builders';
+import { decisionOrdinal, placeOfficeChanges, officeMarks, officeStatusAtStart, rollCallAtStart, type DiscussedItem } from './placeEvents';
+import { CONVENTION_FIELDS, parseDecisionConventions, type DecisionConventions, type RollCallLayout } from '@/lib/decisionConventions';
+import { discussionOrderKeys, orderedMinutesSubjects, takesNoNumber } from '@/lib/minutes/builders';
 import { isMayorRole, isRoleActiveAt, mayorIsMemberOf } from '@/lib/utils/roles';
 import type { VoteType } from '@prisma/client';
-import type { DerivationInput, DocumentFacts, NameMatch, VoteTally } from './types';
+import type { DerivationInput, DocumentFacts, EntryFacts, NameMatch, VoteTally } from './types';
 
 const VOTE_TYPES: VoteType[] = ['FOR', 'AGAINST', 'ABSTAIN', 'PRESENT', 'DID_NOT_VOTE'];
 /** «ΑΠΟΦΑΣΙΖΕΙ»: a body deciding, also printed with spaced letters («Α π ο φ α σ ί ζ ε ι»). A mayor's own decision says «ΑΠΟΦΑΣΙΖΟΥΜΕ», which does not match. */
@@ -51,6 +55,8 @@ export function documentFactsFromDecision(d: {
     declaredItemNumber: number | null; declaredOutOfAgenda: boolean | null; extractorVersion: string | null;
     /** The page's own decision number: a per-vote absence from a range of decisions covers this page only when the range includes it. */
     decisionNumber?: string | null;
+    /** Set when the office entered this decision: the phrase and the number on the row are then the office's, and the page's own are in the reading. */
+    enteredByOffice?: boolean;
 }, rosterPersonIds?: ReadonlySet<string>): DocumentFacts {
     // Only a v4 reading states facts. A v3 `voteDetails` already held the FOR
     // votes the old pipeline inferred, so believing one returns invented votes as
@@ -61,6 +67,11 @@ export function documentFactsFromDecision(d: {
     // a v4 meeting of the same city whose every FOR is inferred.
     const statesFacts = readingStatesFacts(d);
     const raw = statesFacts ? asObject(d.extraction) ?? {} : {};
+    // An entered decision keeps the office's phrase and number on its row; what the
+    // page itself says is only in the reading.
+    const entered = d.enteredByOffice === true;
+    const pagePhrase = entered ? (typeof raw.voteResult === 'string' ? raw.voteResult : null) : d.voteResultPhrase;
+    const pageNumber = entered ? (typeof raw.decisionNumber === 'string' ? raw.decisionNumber : null) : d.decisionNumber ?? null;
     const onRoster = (personId: string) => !rosterPersonIds || rosterPersonIds.has(personId);
     const statements = pageStatementsOf(raw.attendanceChanges);
     const statedChanges = statements.statedChanges.filter(c => onRoster(c.personId));
@@ -103,7 +114,7 @@ export function documentFactsFromDecision(d: {
     // return that column as the list (Argos 6Ι9ΑΩΨΔ-0Υ8: one name, the departed
     // one, against a roll call of 26). The departure is the more specific
     // statement; the list is not believed for that person.
-    const outForThisVote = outForOwnVote({ statedChanges, perVoteAbsences }, d.decisionNumber);
+    const outForThisVote = outForOwnVote({ statedChanges, perVoteAbsences }, pageNumber);
     const believedPresent = statedPresent.filter(id => !outForThisVote.has(id));
     const storedRollCall = asObject(raw.rollCall);
     const printed = (v: unknown) => (Array.isArray(v) ? v : []).filter((n): n is string => typeof n === 'string');
@@ -113,7 +124,8 @@ export function documentFactsFromDecision(d: {
     const storedPresidedBy = asObject(raw.presidedBy);
     const storedActingSecretary = asObject(raw.actingSecretary);
     return {
-        subjectId: d.subjectId, decisionId: d.id, voteResultPhrase: d.voteResultPhrase, namedVotes, tally,
+        subjectId: d.subjectId, decisionId: d.id, voteResultPhrase: pagePhrase, namedVotes, tally,
+        statedDecisionNumber: pageNumber,
         // Empty means the document states no list, not that it states an empty one.
         presentIds: believedPresent.length > 0 ? believedPresent : null,
         absentIds: null,
@@ -138,24 +150,67 @@ export function documentFactsFromDecision(d: {
     };
 }
 
-/** Everything the derivation reads, in the shape it reads it. The only Prisma reads of the module. */
+/**
+ * The same walk the minutes make: record subjects in discussion order, the
+ * withdrawn ones included. An event anchored «after item 3» is placed by
+ * position, so a set or an order of its own would put rows on subjects other than
+ * the ones printed.
+ */
+function inDiscussionOrder<T extends Parameters<typeof orderedMinutesSubjects>[0][number]>(
+    subjects: T[], linkedUtterances: Parameters<typeof discussionOrderKeys>[0], conventions: DecisionConventions | null,
+): T[] {
+    return orderedMinutesSubjects(subjects, discussionOrderKeys(linkedUtterances), {
+        byDecisionNumber: conventions?.decisionNumbersFollowDiscussion === true,
+    });
+}
+
+/**
+ * The discussion order that the derivation uses now, for the form of the office. `known`
+ * when the transcript gives it, or a decision number of every item. Until then the place of
+ * an item is an assumption: the order of the Πίνακας, or for an item that takes no number, the
+ * place between its neighbours (`placeEstimated`). `byNumbers` when the numbers decide, now or
+ * once all are in.
+ */
+export async function loadDiscussionOrder(cityId: string, meetingId: string): Promise<{ items: Array<DiscussedItem & { placeEstimated: boolean }>; known: boolean; byNumbers: boolean }> {
+    const { subjects, linkedUtterances, decisionConventions } = await readDiscussionOrderRows(cityId, meetingId);
+    const conventions = parseDecisionConventions(decisionConventions);
+    const ordered = inDiscussionOrder(subjects, linkedUtterances, conventions);
+    const byNumbers = linkedUtterances.length === 0 && conventions?.decisionNumbersFollowDiscussion === true;
+    return {
+        items: ordered.map(s => ({ id: s.id, withdrawn: s.withdrawn, placeEstimated: byNumbers && takesNoNumber(s) })),
+        known: linkedUtterances.length > 0 || (byNumbers && ordered.every(s => !takesNoNumber(s) && decisionOrdinal(s.decision?.decisionNumber) !== null)),
+        byNumbers,
+    };
+}
+
+/** Everything the derivation reads, in the shape it reads it. The module reads Prisma here and in `loadDiscussionOrder` only. */
 export async function loadDerivationInput(cityId: string, meetingId: string): Promise<DerivationInput> {
     const { meeting, linkedUtterances, rollCall, events, people, subjectIdsWithStoredVotes } = await readDerivationRows(cityId, meetingId);
-    // The same walk the minutes make: record subjects, discussion order, withdrawn
-    // dropped. An event anchored «after item 3» is placed by position, so a set or
-    // an order of its own would put rows on subjects other than the ones printed.
-    const ordered = orderedMinutesSubjects(meeting.subjects, discussionOrderKeys(linkedUtterances)).filter(s => !s.withdrawn);
+    const conventions = parseDecisionConventions(meeting.administrativeBody?.decisionConventions);
+    const withWithdrawn = inDiscussionOrder(meeting.subjects, linkedUtterances, conventions);
+    const ordered = withWithdrawn.filter(s => !s.withdrawn);
+    // The office saved its marks in the order known at that time; the numbers or the transcript can give another one later.
+    const atStart = officeStatusAtStart(withWithdrawn, events);
+    const rollCallNow = rollCallAtStart(rollCall, atStart);
+    const named = new Set(rollCall.map(r => r.personId));
     const mayor = people.find(p => p.roles.some(r => isMayorRole(r) && isRoleActiveAt(r, meeting.dateTime)));
     const president = people.find(p => p.roles.some(r => r.isHead && !!r.administrativeBodyId && r.administrativeBodyId === meeting.administrativeBodyId && isRoleActiveAt(r, meeting.dateTime)));
-    const conventions = parseDecisionConventions(meeting.administrativeBody?.decisionConventions);
     // The office has no flag of its own in the roster; it is the role's title on the body.
     const secretary = people.find(p => p.roles.some(r => r.name === 'Γραμματέας' && !!r.administrativeBodyId && r.administrativeBodyId === meeting.administrativeBodyId && isRoleActiveAt(r, meeting.dateTime)));
     const rosterPersonIds = new Set(people.map(p => p.id));
     return {
         cityId, meetingId,
         subjects: ordered.map(s => ({ id: s.id, name: s.name, agendaItemIndex: s.agendaItemIndex, nonAgendaReason: s.nonAgendaReason, decisionNumber: s.decision?.decisionNumber ?? null })),
-        rollCall, events, subjectIdsWithStoredVotes,
-        documents: ordered.filter(s => s.decision).map(s => documentFactsFromDecision(s.decision!, rosterPersonIds)),
+        rollCall: rollCallNow,
+        unnamedAtStart: [...atStart].filter(([personId]) => !named.has(personId)).map(([personId, status]) => ({ personId, status, source: 'manual' })),
+        events: placeOfficeChanges(withWithdrawn, events, officeMarks(rollCallNow, atStart)), subjectIdsWithStoredVotes,
+        // An entered decision is a document only once a page is linked or read.
+        documents: ordered.flatMap(s => s.decision && !isOnlyEntry(s.decision) ? [documentFactsFromDecision(s.decision, rosterPersonIds)] : []),
+        entries: ordered.flatMap(s => s.decision?.enteredByOffice ? [entryFacts(s.decision, s.noDecision)] : []),
+        members: new Map(people.map(p => [p.id, {
+            partyId: partyRoleOnDate(p.roles, meeting.dateTime)?.partyId ?? null,
+            onBody: p.roles.some(r => r.administrativeBodyId === meeting.administrativeBodyId && isRoleActiveAt(r, meeting.dateTime)),
+        }])),
         conventions,
         bodyType: meeting.administrativeBody?.type ?? null,
         cityMayorPersonId: mayor?.id ?? null,
@@ -165,3 +220,14 @@ export async function loadDerivationInput(cityId: string, meetingId: string): Pr
         secretaryPersonId: conventions?.listOmitsSecretary ? secretary?.id ?? null : null,
     };
 }
+
+function entryFacts(d: {
+    id: string; subjectId: string; voteResultPhrase: string | null; decisionNumber: string | null; decisionNumberSetByOffice: boolean; entryPicks: unknown;
+}, noDecision: boolean): EntryFacts {
+    return {
+        subjectId: d.subjectId, decisionId: d.id, voteResultPhrase: d.voteResultPhrase,
+        decisionNumber: d.decisionNumberSetByOffice ? d.decisionNumber : null, noDecision,
+        picks: parseEntryPicks(d.entryPicks),
+    };
+}
+

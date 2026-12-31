@@ -211,7 +211,7 @@ describe('tool metadata', () => {
     it('distinguishes rejected urgent subjects from withdrawn agenda subjects', () => {
         const description = advertised(USER).meta.get_subject.description;
 
-        expect(description).toContain('did not approve it as urgent');
+        expect(description).toContain('did not approve an out-of-agenda subject as urgent');
         expect(description).toContain('withdrawn or postponed without discussion');
     });
 });

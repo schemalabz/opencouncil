@@ -70,7 +70,7 @@ const conventions = (presentListMeaning: DecisionConventions['presentListMeaning
 function derive(list: List, listed: 'P' | 'A', stated: Statement[], anchor: Anchor, outForVote: number[] = []) {
     const input: DerivationInput = {
         cityId: 'c', meetingId: 'm', subjects, rollCall: [], events: [], conventions: conventions(list === 'cumulative' ? 'cumulative' : 'opening'),
-        mayorPersonId: null, cityMayorPersonId: null, presidentPersonId: null, secretaryPersonId: null, bodyType: null, subjectIdsWithStoredVotes: [],
+        mayorPersonId: null, cityMayorPersonId: null, presidentPersonId: null, secretaryPersonId: null, bodyType: null, subjectIdsWithStoredVotes: [], entries: [], members: new Map(),
         documents: subjects.map((s, i) => page({
             subjectId: s.id, decisionId: `d${i + 1}`,
             rollCallPresentIds: ['other', ...(list !== 'unnamed' && listed === 'P' ? ['x'] : [])], rollCallAbsentIds: list !== 'unnamed' && listed === 'A' ? ['x'] : [],

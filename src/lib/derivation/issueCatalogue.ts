@@ -52,6 +52,7 @@ export const ISSUE_SEVERITY: Record<IssueCode, IssueSeverity> = {
     NAME_MATCHED_TWICE: 'warning',
     OUT_OF_AGENDA_PLACED_FIRST: 'info',
     VOTE_BY_ABSENT_MEMBER: 'warning',
+    ENTRY_DISAGREES: 'warning',
     NO_VOTE_RESULT: 'error',
 };
 
@@ -98,10 +99,11 @@ export function worstIssue(issues: readonly Issue[]): Issue | undefined {
 /**
  * Which step raises each code.
  *
- * Two codes are raised at more than one step, and the plural is the point:
- * `SOURCES_DISAGREE` is raised separately about presence and about votes, and
+ * Three codes are raised at more than one step, and the plural is the point:
+ * `SOURCES_DISAGREE` is raised separately about presence and about votes,
  * `UNPLACEABLE_ANCHOR` both at the pages' per-vote absences and at the placing
- * of a stated change. A reader told a single step for either would be told
+ * of a stated change, and `ENTRY_DISAGREES` about a page's own facts and about
+ * the presence at an item. A reader told a single step for one would be told
  * something untrue, so the catalogue names every step a code can come from.
  */
 export const ISSUE_STAGES: Record<IssueCode, readonly DerivationStage[]> = {
@@ -132,8 +134,17 @@ export const ISSUE_STAGES: Record<IssueCode, readonly DerivationStage[]> = {
     LIST_CUT: ['presence'],
     TALLY_MISMATCH: ['votes'],
     VOTE_BY_ABSENT_MEMBER: ['votes'],
+    ENTRY_DISAGREES: ['read', 'presence'],
     NO_STORED_FACTS: ['write'],
 };
+
+/**
+ * The issues a person may read. The office gets no warning when a document
+ * differs from its entry: only a superadmin sees that (issue 1029).
+ */
+export function issuesFor(reader: { isSuperAdmin: boolean }, issues: readonly Issue[]): Issue[] {
+    return issues.filter(issue => reader.isSuperAdmin || issue.code !== 'ENTRY_DISAGREES');
+}
 
 /** The codes a step can raise, in the order `ISSUE_CODES` declares them. */
 export function codesForStage(stage: DerivationStage): IssueCode[] {

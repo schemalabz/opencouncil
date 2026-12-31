@@ -209,7 +209,7 @@ describe('linksToRead', () => {
     const before = '2026-12-20T11:59:00.000Z';
     const after = '2026-12-20T12:01:00.000Z';
     const link = (over: Partial<Parameters<typeof linksToRead>[0][number]> = {}) =>
-        ({ subjectId: 's1', createdAt: after, createdById: 'u1', extractorVersion: null, ...over });
+        ({ subjectId: 's1', createdAt: after, updatedAt: after, createdBy: {}, extractorVersion: null, pdfUrl: 'https://example.org/d.pdf', enteredByOffice: false, ...over });
     const count = (decision: ReturnType<typeof link>, poll: string | null = lastPollAt, votes = false) => linksToRead([decision], () => votes, poll);
 
     test('counts what a person linked after the last poll, also during it, and everything when no poll ran', () => {
@@ -219,8 +219,15 @@ describe('linksToRead', () => {
 
     test('leaves out what a poll already tried, what a poll linked, and what is read', () => {
         expect(count(link({ createdAt: before }))).toBe(0);
-        expect(count(link({ createdById: null }))).toBe(0);
+        expect(count(link({ createdBy: null }))).toBe(0);
         expect(count(link({ extractorVersion: '4' }))).toBe(0);
         expect(count(link(), lastPollAt, true)).toBe(0);
+    });
+
+    test('counts a document linked to an older entry of the office, and no entry without a document', () => {
+        const entry = link({ enteredByOffice: true, createdAt: before });
+        expect(count(entry, lastPollAt, true)).toBe(1);
+        expect(count({ ...entry, updatedAt: before }, lastPollAt, true)).toBe(0);
+        expect(count({ ...entry, pdfUrl: null, createdBy: null })).toBe(0);
     });
 });
