@@ -9,8 +9,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { AdminPage, AdminPageHeader } from "@/components/admin/AdminPage";
 import { InviteDialog } from "@/components/admin/team/InviteDialog";
+import { PeopleAbove } from "@/components/admin/team/PeopleAbove";
 import { TeamFilters } from "@/components/admin/team/TeamFilters";
-import { countPeople, filterGrants, fullScopeText, groupByPerson, isFiltering, latestFirst, NO_FILTER, type TeamFilter } from "@/components/admin/team/teamFilter";
+import { countPeople, filterGrants, fullScopeText, groupByPerson, isFiltering, latestFirst, nameOf, NO_FILTER, peopleAbove, superAdminRow, type TeamFilter, type TeamRow, type TeamUser } from "@/components/admin/team/teamFilter";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/formatters/time";
@@ -25,10 +26,21 @@ type TeamTableProps = {
     grants: GrantRow[];
     scopes: GrantScopes;
     superadmin: boolean;
-    /** The city of a Team tab. The admin page has none, and names the city of each scope. */
-    city?: { id: string; name: string; authorityType: AuthorityType };
     /** The viewer's own account: the table offers no revoke of the viewer's own rows. */
     viewerId: string;
+} & (AdminPageProps | TeamTabProps);
+
+type AdminPageProps = {
+    /** The people with the superadmin flag. Only a superadmin gets them, on the admin page. */
+    superAdmins?: TeamUser[];
+    city?: undefined;
+};
+
+type TeamTabProps = {
+    /** The city of a Team tab. The admin page has none, and names the city of each scope. */
+    city: { id: string; name: string; authorityType: AuthorityType };
+    /** A city admin opens the Team tab, and does not get the list of superadmins. */
+    superAdmins?: undefined;
 };
 
 type TeamTab = 'members' | 'invitations' | 'history';
@@ -36,7 +48,7 @@ type TeamTab = 'members' | 'invitations' | 'history';
 /** What the page knows of the revoked rows. The first list carries none: the history tab asks for them when it opens. */
 type HistoryState = 'notAsked' | 'loading' | 'failed' | 'loaded';
 
-const tabOf = (row: GrantRow): TeamTab =>
+const tabOf = (row: TeamRow): TeamTab =>
     row.status === 'active' ? 'members' : row.status === 'revoked' ? 'history' : 'invitations';
 
 /** A person with more roles than this shows the first ones, and the rest on a click. */
@@ -54,7 +66,7 @@ const jsonRequest = (method: 'POST' | 'DELETE', body: unknown): RequestInit => (
  * a tab. The admin page and the Team tab of a city share it; the Team tab fixes
  * the city, and the API narrows the list to what the viewer administers.
  */
-export function TeamTable({ grants: initial, scopes, superadmin, city, viewerId }: TeamTableProps) {
+export function TeamTable({ grants: initial, scopes, superadmin, superAdmins = [], city, viewerId }: TeamTableProps) {
     const t = useTranslations("team");
     const locale = useLocale();
     const router = useRouter();
@@ -77,9 +89,10 @@ export function TeamTable({ grants: initial, scopes, superadmin, city, viewerId 
     const [resendingId, setResendingId] = useState<string | null>(null);
 
     const filtering = isFiltering(filter);
+    const everyRow: TeamRow[] = [...superAdmins.map(superAdminRow), ...grants];
     /** The rows of a tab, or null while the page does not know them. */
-    const rowsOf = (of: TeamTab) => (of === 'history' && history !== 'loaded' ? null : grants.filter((row) => tabOf(row) === of));
-    const matching = (rows: GrantRow[]) => filterGrants(rows, filter, where);
+    const rowsOf = (of: TeamTab) => (of === 'history' && history !== 'loaded' ? null : everyRow.filter((row) => tabOf(row) === of));
+    const matching = (rows: TeamRow[]) => filterGrants(rows, filter, where);
 
     // Dates arrive as strings after a reload: the list is JSON then.
     const date = (value: Date | string) => formatDate(new Date(value), undefined, locale);
@@ -87,9 +100,11 @@ export function TeamTable({ grants: initial, scopes, superadmin, city, viewerId 
     // On the Team tab every scope sits in the city, so its name is noise there.
     const label = (row: GrantRow) => (city ? namedScope(row).name : fullScopeText(row));
     // On the Team tab a grant on the city itself covers all of it.
-    const where = (row: GrantRow) => (city && row.city ? t(authorityKey('wholeCity', city)) : label(row));
-    const who = (row: GrantRow) => row.user.name || row.user.email;
-    const describe = (row: GrantRow) => `${who(row)} · ${t(`role.${row.role}`)} · ${label(row)}`;
+    const where = (row: TeamRow) => {
+        if (row.role === 'superadmin') return t('wholePlatform');
+        return city && row.city ? t(authorityKey('wholeCity', city)) : label(row);
+    };
+    const describe = (row: GrantRow) => `${nameOf(row)} · ${t(`role.${row.role}`)} · ${label(row)}`;
 
     // revokeGrant refuses a claimed row, and leaves a realm or a person grant
     // to a superadmin, as canGrant does. A viewer who revokes their own row
@@ -183,7 +198,7 @@ export function TeamTable({ grants: initial, scopes, superadmin, city, viewerId 
             toast({
                 title: grant.status === 'pending'
                     ? t('invited.pending', { email: grant.user.email })
-                    : t('invited.active', { who: who(grant), role: t(`role.${grant.role}`), scope: label(grant) }),
+                    : t('invited.active', { who: nameOf(grant), role: t(`role.${grant.role}`), scope: label(grant) }),
             });
         }
         void reload();
@@ -238,6 +253,8 @@ export function TeamTable({ grants: initial, scopes, superadmin, city, viewerId 
         );
     };
 
+    const above = filter.city ? peopleAbove(everyRow, scopes.cities.find(({ id }) => id === filter.city?.id)?.realm, filter, where, locale) : [];
+
     const toggleFold = (userId: string) => {
         const next = new Set(unfolded);
         if (!next.delete(userId)) next.add(userId);
@@ -251,7 +268,7 @@ export function TeamTable({ grants: initial, scopes, superadmin, city, viewerId 
     };
 
     // One role over the limit takes the line that the fold would take.
-    const isFolded = (userId: string, held: GrantRow[]) => held.length > ROLES_SHOWN + 1 && !unfolded.has(userId);
+    const isFolded = (userId: string, held: TeamRow[]) => held.length > ROLES_SHOWN + 1 && !unfolded.has(userId);
 
     const EMPTY: Record<TeamTab, { title: string; hint?: string }> = {
         members: { title: t("empty"), hint: t("emptyHint") },
@@ -303,19 +320,19 @@ export function TeamTable({ grants: initial, scopes, superadmin, city, viewerId 
                 {people.map(({ user, grants: held }) => (
                     <li key={user.id} className="grid gap-x-6 gap-y-2 py-3.5 text-sm sm:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
                         <div className="min-w-0 sm:pt-1">
-                            <div className="wrap-anywhere font-medium">{user.name || user.email}</div>
+                            <div className="wrap-anywhere font-medium">{nameOf({ user })}</div>
                             {user.name && <div className="wrap-anywhere text-xs text-muted-foreground">{user.email}</div>}
                         </div>
                         <ul className="space-y-1">
                             {(isFolded(user.id, held) ? held.slice(0, ROLES_SHOWN) : held).map((row) => (
                                 <li key={row.id} className="flex min-h-7 flex-wrap items-center justify-end gap-x-3">
                                     {/* A basis, not flex-1: with a basis of 0 the row never wraps, and the date covers the role. */}
-                                    <span className="min-w-0 grow basis-44" title={t(`scopeKind.${namedScope(row).kind}`)}>
+                                    <span className="min-w-0 grow basis-44" title={row.role === 'superadmin' ? undefined : t(`scopeKind.${namedScope(row).kind}`)}>
                                         <span title={t(`roleHint.${row.role}`)}>{t(`role.${row.role}`)}</span>
                                         <span className="text-muted-foreground"> · {where(row)}</span>
                                     </span>
                                     {/* One item, so that a button never goes to a new line without its date. */}
-                                    <span className="flex min-w-0 items-center gap-x-3">{detail(row)}</span>
+                                    {row.role !== 'superadmin' && <span className="flex min-w-0 items-center gap-x-3">{detail(row)}</span>}
                                 </li>
                             ))}
                             {held.length > ROLES_SHOWN + 1 && (
@@ -352,14 +369,18 @@ export function TeamTable({ grants: initial, scopes, superadmin, city, viewerId 
     const content = (
         <>
             <div className="space-y-5">
-                <TeamFilters rows={rowsOf(tab)} everyRow={grants} filter={filter} onChange={setFilter} withCity={!city} scopeText={where} searchRef={searchRef} />
+                <TeamFilters rows={rowsOf(tab)} everyRow={everyRow} filter={filter} onChange={setFilter} withCity={!city} scopeText={where} searchRef={searchRef} />
                 <Tabs local defaultValue="members" value={tab} onValueChange={openTab}>
                     <TabsList className="h-auto gap-6 overflow-x-visible rounded-none border-b bg-transparent p-0">
                         {tabTrigger('members', t("members"))}
                         {tabTrigger('invitations', t("invitations"))}
                         {tabTrigger('history', t("history"))}
                     </TabsList>
-                    <TabsContent value="members" className="mt-0">{list('members')}</TabsContent>
+                    <TabsContent value="members" className="mt-0">
+                        {list('members')}
+                        {/* Without people it unmounts: names that a hover opened must not come back with the next search. */}
+                        {above.length > 0 && <PeopleAbove people={above} scopeText={where} />}
+                    </TabsContent>
                     <TabsContent value="invitations" className="mt-0">
                         {grants.some((row) => tabOf(row) === 'invitations') && <p className="pt-3 text-xs text-muted-foreground">{t("invitationsHint", { days: PENDING_GRANT_DAYS })}</p>}
                         {list('invitations')}

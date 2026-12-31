@@ -658,3 +658,239 @@ describe('TeamTable', () => {
         });
     });
 });
+
+describe('the superadmins of the admin page', () => {
+    const zoe = { id: 'u8', name: 'Zoe', email: 'zoe@example.com' };
+    const realmGrant: GrantRow = {
+        ...base, id: 'g8', role: 'admin', realm: 'greece',
+        user: { id: 'u9', email: 'rena@example.com', name: 'Rena', isMachine: false }, status: 'active',
+    };
+    const anna = { id: 'u1', name: 'Anna', email: 'anna@example.com' };
+    const page = (superAdmins = [zoe, anna]) =>
+        render(<TeamTable grants={[cityGrant, realmGrant]} scopes={scopes} superadmin superAdmins={superAdmins} viewerId="viewer" />);
+    const chooseAthens = async () => {
+        await userEvent.click(screen.getByRole('combobox'));
+        await userEvent.click(await screen.findByRole('option', { name: /Athens/ }));
+    };
+
+    it('stand in the list with no date and nothing to revoke', () => {
+        page();
+        const row = rowOf('Zoe');
+        expect(within(row).getByText('role.superadmin')).toHaveAttribute('title', 'roleHint.superadmin');
+        expect(within(row).getByText(/· wholePlatform$/)).toBeInTheDocument();
+        expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+        expect(within(rowOf('Anna')).getAllByText(/^role\./).map((role) => role.textContent)).toEqual(['role.superadmin', 'role.admin']);
+        expect(screen.getAllByText('Anna')).toHaveLength(1);
+        expect(screen.queryByText('above.lead')).not.toBeInTheDocument();
+    });
+
+    it('leave the list of a city to a line that names them on hover', async () => {
+        page();
+        await chooseAthens();
+        expect(rowOf('Anna')).toBeInTheDocument();
+        expect(screen.queryByText('Zoe')).not.toBeInTheDocument();
+
+        const line = screen.getByRole('button', { name: 'above.superadmins 2 and above.realm 1' });
+        await userEvent.hover(line);
+        const names = await screen.findByRole('dialog');
+        expect(within(names).getAllByText(/@example\.com$/).map((email) => email.textContent)).toEqual(['anna@example.com', 'rena@example.com', 'zoe@example.com']);
+        await userEvent.unhover(line);
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('are the list of a city when the role menu asks for them, and leave its line', async () => {
+        page();
+        await chooseAthens();
+        await userEvent.click(screen.getByRole('button', { name: 'dialog.role' }));
+        await userEvent.click(await screen.findByRole('menuitemradio', { name: 'role.superadmin 2' }));
+        expect(rowOf('Zoe')).toBeInTheDocument();
+        expect(rowOf('Anna')).toBeInTheDocument();
+        expect(screen.queryByText('role.admin')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'above.realm 1' })).toBeInTheDocument();
+    });
+
+    it('stay open after a click, until Escape', async () => {
+        page();
+        await chooseAthens();
+        const line = screen.getByRole('button', { name: /^above\.superadmins/ });
+        await userEvent.click(line);
+        await userEvent.unhover(line);
+        await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(line).toHaveFocus();
+    });
+
+    it('stay open after a click on an email in them, and Escape gives the focus back', async () => {
+        page();
+        await chooseAthens();
+        const line = screen.getByRole('button', { name: /^above\.superadmins/ });
+        await userEvent.hover(line);
+        await userEvent.click(within(await screen.findByRole('dialog')).getByText('zoe@example.com'));
+        await userEvent.unhover(screen.getByRole('dialog'));
+        await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(line).toHaveFocus();
+    });
+
+    it('leave the focus in the search while a hover shows them', async () => {
+        page();
+        await chooseAthens();
+        const search = screen.getByRole('searchbox');
+        act(() => search.focus());
+        const line = screen.getByRole('button', { name: /^above\.superadmins/ });
+        await userEvent.hover(line);
+        await screen.findByRole('dialog');
+        expect(search).toHaveFocus();
+        await userEvent.unhover(line);
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(search).toHaveFocus();
+    });
+
+    it('open on a tap, and close on the next one', async () => {
+        page();
+        await chooseAthens();
+        const target = screen.getByRole('button', { name: /^above\.superadmins/ });
+        await userEvent.pointer({ keys: '[TouchA]', target });
+        expect(await screen.findByRole('dialog')).toBeInTheDocument();
+        await userEvent.pointer({ keys: '[TouchA]', target });
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('open with the keyboard, and Escape gives the focus back to the line', async () => {
+        page();
+        await chooseAthens();
+        const line = screen.getByRole('button', { name: /^above\.superadmins/ });
+        act(() => line.focus());
+        await userEvent.keyboard('{Enter}');
+        await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(line).toHaveFocus();
+    });
+
+    it('are not counted for a viewer whose page has none', async () => {
+        page([]);
+        expect(screen.queryByText('role.superadmin')).not.toBeInTheDocument();
+        await chooseAthens();
+        expect(screen.getByRole('button', { name: 'above.realm 1' })).toBeInTheDocument();
+        expect(screen.queryByText(/superadmins/)).not.toBeInTheDocument();
+    });
+
+    it('stay open while the mouse moves from the line to them, and close when it leaves them', async () => {
+        page();
+        await chooseAthens();
+        const line = screen.getByRole('button', { name: /^above\.superadmins/ });
+        await userEvent.hover(line);
+        const names = await screen.findByRole('dialog');
+        await userEvent.unhover(line);
+        await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+        await userEvent.hover(names);
+        await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+        expect(names).toBeInTheDocument();
+        await userEvent.unhover(names);
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('have no line of nobody', async () => {
+        render(<TeamTable grants={[cityGrant]} scopes={scopes} superadmin superAdmins={[zoe]} viewerId="viewer" />);
+        await chooseAthens();
+        expect(screen.getByRole('button', { name: 'above.superadmins 1' })).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'dialog.role' }));
+        await userEvent.click(await screen.findByRole('menuitemradio', { name: 'role.superadmin 1' }));
+        expect(rowOf('Zoe')).toBeInTheDocument();
+        expect(screen.queryByText('above.lead')).not.toBeInTheDocument();
+    });
+
+    it('do not open for a finger that starts a scroll on the line', async () => {
+        page();
+        await chooseAthens();
+        await userEvent.pointer({ keys: '[TouchA>]', target: screen.getByRole('button', { name: /^above\.superadmins/ }) });
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('close on a second click of the mouse', async () => {
+        page();
+        await chooseAthens();
+        const line = screen.getByRole('button', { name: /^above\.superadmins/ });
+        const user = userEvent.setup();
+        await user.click(line);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        await user.click(line);
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('give the focus back to the line on Escape after a hover, a click and a click on an email', async () => {
+        page();
+        await chooseAthens();
+        const line = screen.getByRole('button', { name: /^above\.superadmins/ });
+        const user = userEvent.setup();
+        await user.hover(line);
+        const names = await screen.findByRole('dialog');
+        await user.click(line);
+        await user.click(within(names).getByText('zoe@example.com'));
+        expect(names).toHaveFocus();
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        await waitFor(() => expect(line).toHaveFocus());
+    });
+
+    it('close on Shift+Tab after a hover and a click, and leave the focus where it went', async () => {
+        page();
+        await chooseAthens();
+        const line = screen.getByRole('button', { name: /^above\.superadmins/ });
+        const user = userEvent.setup();
+        await user.hover(line);
+        await screen.findByRole('dialog');
+        await user.click(line);
+        expect(line).toHaveFocus();
+        await user.tab({ shift: true });
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+        expect(line).not.toHaveFocus();
+        expect(document.body).not.toHaveFocus();
+    });
+
+    it('close on a press outside, and leave the focus where the press put it', async () => {
+        page();
+        await chooseAthens();
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('button', { name: /^above\.superadmins/ }));
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        await user.click(screen.getByRole('searchbox'));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+        expect(screen.getByRole('searchbox')).toHaveFocus();
+    });
+
+    it('are counted by the line of a city only when the search finds them', async () => {
+        page();
+        await chooseAthens();
+        await userEvent.type(screen.getByRole('searchbox'), 'zoe');
+        expect(screen.getByText('filters.noMatch')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'above.superadmins 1' }));
+        expect(within(screen.getByRole('dialog')).getAllByText(/@example\.com$/).map((email) => email.textContent)).toEqual(['zoe@example.com']);
+
+        await userEvent.clear(screen.getByRole('searchbox'));
+        expect(screen.getByRole('button', { name: 'above.superadmins 2 and above.realm 1' })).toBeInTheDocument();
+        await userEvent.type(screen.getByRole('searchbox'), 'nobody');
+        expect(screen.queryByText('above.lead')).not.toBeInTheDocument();
+    });
+
+    it('stay closed when the line comes back after a search that found nobody', async () => {
+        page();
+        await chooseAthens();
+        const search = screen.getByRole('searchbox');
+        await userEvent.click(search);
+        await userEvent.hover(screen.getByRole('button', { name: /^above\.superadmins/ }));
+        expect(await screen.findByRole('dialog')).toBeInTheDocument();
+        await userEvent.keyboard('nobody');
+        expect(screen.queryByText('above.lead')).not.toBeInTheDocument();
+        await userEvent.clear(search);
+        expect(screen.getByText('above.lead', { exact: false })).toBeInTheDocument();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+});

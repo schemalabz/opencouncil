@@ -19,6 +19,12 @@
         "municipality": "The whole municipality",
         "region": "The whole region"
     },
+    "wholePlatform": "The whole platform",
+    "above": {
+        "lead": "People at a higher level also have access:",
+        "superadmins": "{count, plural, one {# superadmin} other {# superadmins}}",
+        "realm": "{count, plural, one {# person with a role on the whole realm} other {# people with a role on the whole realm}}"
+    },
     "moreRoles": "{count} more roles",
     "fewerRoles": "Fewer roles",
     "filters": {
@@ -35,6 +41,7 @@
     "sent": "Sent {date}",
     "inviteWithdrawn": "Invite withdrawn",
     "role": {
+        "superadmin": "Superadmin",
         "admin": "Admin",
         "records": "Records",
         "meetings": "Meetings",
@@ -42,6 +49,7 @@
         "viewer": "Viewer"
     },
     "roleHint": {
+        "superadmin": "Has every right everywhere. Given and removed on the users page.",
         "admin": "Everything below, plus transcripts, subjects and people. Invites and revokes roles.",
         "records": "Edits the decisions of the meetings. Exports minutes and transcripts, without changing them.",
         "meetings": "Manages the meetings: adds, releases, runs the processing tasks.",
