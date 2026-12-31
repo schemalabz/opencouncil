@@ -32,6 +32,15 @@ export const onRequestError: Instrumentation.onRequestError = async (
   // Skip Discord in dev so local errors don't spam the team channel.
   if (process.env.NODE_ENV === 'development') return;
 
+  // A request can repeat an error as often as it likes, so a repeat goes to
+  // the log only. Not on edge: the window needs node modules.
+  let repeats: string | undefined;
+  if (process.env.NEXT_RUNTIME !== 'edge') {
+    const { claimRequestErrorAlert } = await import('@/lib/requestErrorAlert');
+    if (!(await claimRequestErrorAlert(error, context))) return;
+    repeats = 'Not reported again for ten minutes. The log has each one.';
+  }
+
   const err = error as Error & { digest?: string };
   // This runs after the request scope is gone, so the alert cannot read
   // headers() itself; its Host is what names the realm.
@@ -51,6 +60,7 @@ export const onRequestError: Instrumentation.onRequestError = async (
       digest: err.digest,
       renderSource: context.renderSource,
       revalidateReason: context.revalidateReason,
+      repeats,
     },
   });
 };

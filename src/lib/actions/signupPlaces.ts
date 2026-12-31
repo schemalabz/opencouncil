@@ -82,8 +82,11 @@ export interface NearbySubjects {
  * "what happened".
  */
 export async function getNearbySubjects(input: PointInput): Promise<NearbySubjects> {
-    const { cityId, lng, lat } = pointSchema.parse(input);
-    if (!(await isSignupCity(cityId))) return { subjects: [], since: null, beyondPeriod: false };
+    const nothing: NearbySubjects = { subjects: [], since: null, beyondPeriod: false };
+    const parsed = pointSchema.safeParse(input);
+    if (!parsed.success) return nothing;
+    const { cityId, lng, lat } = parsed.data;
+    if (!(await isSignupCity(cityId))) return nothing;
 
     const center: [number, number] = [lng, lat];
     const { subjects, oldestMeetingDate } = await getHotSubjectsNearPoint(cityId, center, NEARBY_RADIUS_METERS, NEARBY_LIMIT * 3, {
@@ -173,7 +176,10 @@ async function geocodeCell(
  * enough.
  */
 export async function reverseGeocodePlace(input: PointInput): Promise<ReverseGeocodeResult> {
-    const parsed = pointSchema.parse(input);
+    const point = pointSchema.safeParse(input);
+    // A point that is not on Earth is not in the municipality either.
+    if (!point.success) return { ok: false, reason: "outside" };
+    const parsed = point.data;
     const lat = Number(parsed.lat.toFixed(POSITION_DECIMALS));
     const lng = Number(parsed.lng.toFixed(POSITION_DECIMALS));
 

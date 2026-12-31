@@ -170,8 +170,7 @@ export type SearchResponse = {
     derivedFilters: DerivedFilters;
     /** Set by the search() Server Action when the client is past its cap: the
      *  search did not run, and the results are empty for that reason. A value
-     *  and not a throw, because every error a Server Action throws alerts the
-     *  team, and one script would then send an alert per request. */
+     *  and not a throw, because a throw alerts the team. */
     limited?: { retryAfterMs: number };
 };
 

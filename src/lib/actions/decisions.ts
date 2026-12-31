@@ -1,5 +1,6 @@
 "use server";
 
+import * as z from "zod";
 import { withRight } from "@/lib/auth";
 import {
     requestPollDecisions as requestPoll,
@@ -19,6 +20,9 @@ import { getDecisionForSubject as getDecision } from "@/lib/db/decisions";
  * browser must not reach. Each wrapper here either gates on the caller's
  * rights or is public by design.
  */
+
+/** An id as a browser sends it. Any other value would throw in the query, and a throw alerts the team. */
+const idSchema = z.string().min(1).max(64);
 
 /** requestPollDecisions gates on `records.edit` for the meeting, and on `admin` for the city for forceExtract. */
 export async function requestPollDecisions(
@@ -42,6 +46,7 @@ export async function getPollingHistoryForMeeting(cityId: string, councilMeeting
 
 /** Public by design: the subject page shows every reader when a meeting was last searched. */
 export async function getLastPollTimeForMeeting(meetingId: string, cityId: string): Promise<string | null> {
+    if (!idSchema.safeParse(meetingId).success || !idSchema.safeParse(cityId).success) return null;
     return getLastPollTime(meetingId, cityId);
 }
 
@@ -53,7 +58,7 @@ export async function getLastPollTimeForMeeting(meetingId: string, cityId: strin
  * job start against the cap of the client and the budget of the day.
  */
 export async function requestPollDecisionForSubject(subjectId: string): Promise<SubjectPollStart> {
-    if (typeof subjectId !== 'string' || subjectId.length > 64) return { status: 'refused' };
+    if (!idSchema.safeParse(subjectId).success) return { status: 'refused' };
     const person = await personClient();
     if (!person.ok) return { status: 'refused' };
     return requestPollForSubject(subjectId, person.client);
@@ -61,5 +66,6 @@ export async function requestPollDecisionForSubject(subjectId: string): Promise<
 
 /** Public by design: the decision of a subject is public data. */
 export async function getDecisionForSubject(subjectId: string) {
+    if (!idSchema.safeParse(subjectId).success) return null;
     return getDecision(subjectId);
 }

@@ -10,6 +10,8 @@ jest.mock('@/lib/db/prisma', () => ({
     default: { subject: { findMany: jest.fn().mockResolvedValue([]) }, speakerSegment: { findMany: jest.fn().mockResolvedValue([]) }, $queryRaw: jest.fn().mockResolvedValue([]) },
 }));
 jest.mock('@/lib/discord-core', () => ({ sendErrorAdminAlert: jest.fn().mockResolvedValue(undefined) }));
+const mockClaimAlertWindow = jest.fn();
+jest.mock('@/lib/cache/alertWindow', () => ({ claimAlertWindow: (...args: unknown[]) => mockClaimAlertWindow(...args) }));
 jest.mock('@/lib/db/searchQueries', () => ({ logSearchQuery: jest.fn() }));
 // A memo per key, so a second call with the same key is a cache hit: the
 // cases below assert what is keyed and tagged, and what still runs on a hit.
@@ -91,6 +93,7 @@ const requestSentToElasticsearch = (): SearchRequest => buildSearchQueryMock.moc
 beforeEach(() => {
     jest.clearAllMocks();
     cacheEntries.clear();
+    mockClaimAlertWindow.mockResolvedValue(true);
     resetIndexProfileCache();
     esGetMappingMock.mockResolvedValue(mappingOf('subjects-test', '.jina-embeddings-v5-text-small'));
     esSearchMock.mockResolvedValue({ hits: { total: { value: 0, relation: 'eq' }, hits: [] }, took: 1 });
@@ -739,8 +742,25 @@ describe('searchRelatedSubjectsInRealm', () => {
             category: 'infra',
             source: 'Related subjects',
             error: 'index down',
-            context: { query: SEED.name, subjectId: 'seed', cityId: 'athens', scope: 'other' },
+            context: { query: SEED.name, subjectId: 'seed', cityId: 'athens', scope: 'other', repeats: expect.any(String) },
         });
+    });
+
+    it('alerts once in a window for each source, and logs every failure', async () => {
+        const lines: string[] = [];
+        const spy = jest.spyOn(console, 'log').mockImplementation((...args: unknown[]) => { lines.push(format(...args)); });
+        const claimed = new Set<string>();
+        mockClaimAlertWindow.mockImplementation(async (key: string) => !claimed.has(key) && Boolean(claimed.add(key)));
+        esSearchMock.mockRejectedValue(new Error('index down'));
+
+        for (let i = 0; i < 3; i++) {
+            await expect(searchRelatedSubjectsInRealm(SEED, 'other', 'greece')).rejects.toThrow('Failed to execute search');
+            await expect(searchSubjectsInRealm({ query: 'πάρκα' }, 'greece')).rejects.toThrow('Failed to execute search');
+        }
+        spy.mockRestore();
+
+        expect(sendErrorAdminAlertMock.mock.calls.map(([alert]) => alert.source)).toEqual(['Related subjects', 'Search']);
+        expect(lines.filter((line) => line.includes('Session Failed'))).toHaveLength(6);
     });
 
     // A subject id from another tenant must not become a way to read that

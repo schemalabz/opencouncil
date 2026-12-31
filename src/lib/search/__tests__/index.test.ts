@@ -20,14 +20,16 @@ beforeEach(() => {
 
 // search() is a Server Action, so a browser can call it with any body. A bad
 // point reached the Elasticsearch geo query, which rejected it: a 500 and a
-// search failure alert.
+// search failure alert. A throw alerts the team too, so the answer is a value.
+const NOTHING = { results: [], total: 0, dropped: 0, derivedFilters: {} };
+
 describe('search() Server Action location', () => {
     it.each([
         { point: { lat: 37.9 }, radiusMeters: 1000 },
         { point: { lat: 37.9, lng: 23.7 }, radiusMeters: -1 },
         { point: { lat: 200, lng: 23.7 }, radiusMeters: 1000 },
     ])('rejects the location %o before it reaches the search', async (location) => {
-        await expect(search({ query: 'πάρκα', location } as never)).rejects.toThrow();
+        await expect(search({ query: 'πάρκα', location } as never)).resolves.toEqual(NOTHING);
         expect(searchInRealmMock).not.toHaveBeenCalled();
     });
 
@@ -57,7 +59,7 @@ describe('search() Server Action search id', () => {
     });
 
     it('rejects any other value before the search runs', async () => {
-        await expect(search({ query: 'πλατεία' }, { searchId: "x'; DROP TABLE" })).rejects.toThrow();
+        await expect(search({ query: 'πλατεία' }, { searchId: "x'; DROP TABLE" })).resolves.toEqual(NOTHING);
 
         expect(mockAdmit).not.toHaveBeenCalled();
         expect(searchInRealmMock).not.toHaveBeenCalled();
@@ -77,8 +79,7 @@ describe('search() Server Action as a public search', () => {
         expect(searchInRealmMock.mock.calls[0][2]).toEqual({ origin: PAGE_ORIGIN, skipQueryLog: true });
     });
 
-    // A throw from a Server Action alerts the team, so a script past its cap
-    // would send one alert per request.
+    // A throw from a Server Action alerts the team.
     it('answers a client past its cap with an empty, marked response, and does not search or throw', async () => {
         mockAdmit.mockResolvedValue({ ok: false, retryAfterMs: 30_000 });
 
@@ -95,10 +96,64 @@ describe('search() Server Action as a public search', () => {
         [-5, 1],
         ['40' as never, 40],
         [{} as never, 10],
+        [{ toString: 'x' } as never, 10],
     ])('bounds the page size the browser sends: %p searches for %p', async (size, expected) => {
         await search({ query: 'πάρκα', config: { size } });
 
         expect(mockAdmit.mock.calls[0][1].config.size).toBe(expected);
+    });
+
+    it.each([
+        [{ config: { from: 1e9 } }],
+        [{ config: { from: -1 } }],
+        [{ config: 'x' }],
+        [{ cityIds: 'athens' }],
+        [{ topicIds: [{}] }],
+        [{ tier: 'x' }],
+        [{ administrativeBodyTypes: ['x'] }],
+        [{ dateRange: { start: 'x', end: '2026-01-01' } }],
+    ])('answers the malformed request %j with nothing, before it counts or searches', async (fields) => {
+        await expect(search({ query: 'πάρκα', ...fields } as never)).resolves.toEqual(NOTHING);
+        expect(mockAdmit).not.toHaveBeenCalled();
+        expect(searchInRealmMock).not.toHaveBeenCalled();
+    });
+
+    it('searches up to the last result that Elasticsearch serves, and not past it', async () => {
+        await search({ query: 'πάρκα', config: { size: 15, from: 9985 } });
+        expect(mockAdmit.mock.calls[0][1].config).toEqual({ size: 15, from: 9985 });
+
+        mockAdmit.mockClear();
+        await expect(search({ query: 'πάρκα', config: { size: 15, from: 9986 } })).resolves.toEqual(NOTHING);
+        expect(mockAdmit).not.toHaveBeenCalled();
+    });
+
+    it('logs the fields of a refused request, and no value that a reader typed', async () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        await search({ query: 'canary', cityIds: ['canary', 7], tier: 'canary' } as never, { searchId: 'canary' });
+        expect(warn.mock.calls).toEqual([['[search] Refused a malformed request:', 'cityIds.1, tier, searchId']]);
+        warn.mockRestore();
+    });
+
+    it.each([[null], [undefined], ['x']])('answers %p in place of a request with nothing', async (request) => {
+        await expect(search(request as never)).resolves.toEqual(NOTHING);
+    });
+
+    it('passes on every field that the search page sends', async () => {
+        const request = {
+            query: 'πάρκα',
+            cityIds: ['athens'],
+            personIds: ['person1'],
+            partyIds: ['p1'],
+            administrativeBodyIds: ['b1'],
+            administrativeBodyTypes: ['council' as const],
+            tier: 'all' as const,
+            topicIds: ['t1'],
+            dateRange: { start: '2026-01-01', end: '2026-01-31' },
+            config: { enableSemanticSearch: true, extractFilters: false, enableHighlights: true, size: 15, from: 30, detailed: false },
+        };
+        await search(request);
+
+        expect(mockAdmit.mock.calls[0][1]).toEqual(request);
     });
 
     it('keeps the query log choice of the page, and reads no other option from the browser', async () => {

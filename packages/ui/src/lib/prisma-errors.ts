@@ -98,7 +98,9 @@ const PRISMA_ERRORS = new Set([
  */
 export function withoutArguments(error: unknown): unknown {
     if (!(error instanceof Error) || !PRISMA_ERRORS.has(error.name)) return error
-    const frames = (error.stack ?? '').split('\n').filter(line => /^\s+at /.test(line))
+    // Without the message first: it shows each argument on its own line, so an
+    // argument named "at x" reads as a frame, and stays.
+    const frames = (error.stack ?? '').replace(error.message, () => '').split('\n').filter(line => /^\s+at /.test(line))
     error.message = prismaMessageSummary(error.message)
     error.stack = [`${error.name}: ${error.message}`, ...frames].join('\n')
     const withMeta = error as Error & { code?: unknown; meta?: unknown }

@@ -4,20 +4,22 @@ jest.mock('@/lib/auth', () => ({
     withRight: (...args: unknown[]) => mockWithRight(...args),
 }));
 const mockGetPollingHistory = jest.fn();
+const mockGetLastPollTime = jest.fn();
 const mockRequestPollForSubject = jest.fn();
 jest.mock('@/lib/tasks/pollDecisions', () => ({
     requestPollDecisions: jest.fn(),
     resolveCandidateConflict: jest.fn(),
     getPollingHistoryForMeeting: (...args: unknown[]) => mockGetPollingHistory(...args),
-    getLastPollTimeForMeeting: jest.fn(),
+    getLastPollTimeForMeeting: (...args: unknown[]) => mockGetLastPollTime(...args),
     requestPollDecisionForSubject: (...args: unknown[]) => mockRequestPollForSubject(...args),
 }));
 // Only personClient: the action counts nothing itself, so a call of admitPerson fails here.
 const mockPersonClient = jest.fn();
 jest.mock('@/lib/rate-limit/request', () => ({ personClient: (...args: unknown[]) => mockPersonClient(...args) }));
-jest.mock('@/lib/db/decisions', () => ({ getDecisionForSubject: jest.fn() }));
+const mockGetDecision = jest.fn();
+jest.mock('@/lib/db/decisions', () => ({ getDecisionForSubject: (...args: unknown[]) => mockGetDecision(...args) }));
 
-import { getPollingHistoryForMeeting, requestPollDecisionForSubject } from '../decisions';
+import { getDecisionForSubject, getLastPollTimeForMeeting, getPollingHistoryForMeeting, requestPollDecisionForSubject } from '../decisions';
 
 beforeEach(() => {
     mockWithRight.mockReset();
@@ -36,6 +38,28 @@ describe('getPollingHistoryForMeeting', () => {
         mockWithRight.mockRejectedValue(new Error('Not authorized'));
         await expect(getPollingHistoryForMeeting('city-1', 'meeting-1')).rejects.toThrow('Not authorized');
         expect(mockGetPollingHistory).not.toHaveBeenCalled();
+    });
+});
+
+// Two public reads. A value that is not an id made the query throw, and a throw alerts the team.
+describe('the public decision reads', () => {
+    beforeEach(() => {
+        mockGetDecision.mockReset().mockResolvedValue({ ada: 'ΑΔΑ' });
+        mockGetLastPollTime.mockReset().mockResolvedValue('2026-01-01T00:00:00.000Z');
+    });
+
+    it('read with an id', async () => {
+        await expect(getDecisionForSubject('subject-1')).resolves.toEqual({ ada: 'ΑΔΑ' });
+        await expect(getLastPollTimeForMeeting('meeting-1', 'city-1')).resolves.toBe('2026-01-01T00:00:00.000Z');
+        expect(mockGetLastPollTime).toHaveBeenCalledWith('meeting-1', 'city-1');
+    });
+
+    it.each([[{ not: 'x' }], [7], [''], [null], [undefined]])('answer null for %p, before any query', async (id) => {
+        await expect(getDecisionForSubject(id as never)).resolves.toBeNull();
+        await expect(getLastPollTimeForMeeting(id as never, 'city-1')).resolves.toBeNull();
+        await expect(getLastPollTimeForMeeting('meeting-1', id as never)).resolves.toBeNull();
+        expect(mockGetDecision).not.toHaveBeenCalled();
+        expect(mockGetLastPollTime).not.toHaveBeenCalled();
     });
 });
 
@@ -64,7 +88,7 @@ describe('requestPollDecisionForSubject', () => {
         expect(mockRequestPollForSubject).not.toHaveBeenCalled();
     });
 
-    it.each([[{ id: 'x' }], ['s'.repeat(65)], [undefined]])('refuses an id that is not a subject id: %p', async (id) => {
+    it.each([[{ id: 'x' }], ['s'.repeat(65)], [''], [undefined]])('refuses an id that is not a subject id: %p', async (id) => {
         await expect(requestPollDecisionForSubject(id as never)).resolves.toEqual({ status: 'refused' });
         expect(mockPersonClient).not.toHaveBeenCalled();
         expect(mockRequestPollForSubject).not.toHaveBeenCalled();

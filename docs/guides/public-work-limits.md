@@ -86,7 +86,7 @@ Not counted here: the hosted embedding of a search on the page, the map and the 
 ## Business rules
 
 - A refusal degrades where it can. A search past a budget still answers, without the extra work. A lookup has no cheaper form, so it answers that it is unavailable.
-- A Server Action does not throw for a refusal. Every error that a Server Action throws sends an alert (`onRequestError` in `src/instrumentation.ts`), and one script would then send an alert per request. It returns a value that says so.
+- A Server Action does not throw for a refusal. A throw reaches the team as an alert (`onRequestError` in `src/instrumentation.ts`), and a script can throw as often as it likes. It returns a value that says so. The same goes for malformed input. `onRequestError` sends one alert per place that throws in ten minutes (`src/lib/requestErrorAlert.ts`), and every error stays in the log. That bounds the alerts of a throw that nobody expected. It is not a reason to throw.
 - On `POST /api/search` a program is the expected caller. Nothing there depends on the user agent. The caps and the cached reading bound its cost.
 - The query of a program on the search page or the map is not written to the record of searches (`skipQueryLog` in `admitPublicSearch`).
 - A headless browser with its default user agent (`HeadlessChrome`, Playwright, Lighthouse) is a program for `isAutomatedClient`. On the search page and the map it gets no filters read from the query, the address box of the map answers 429, and the "fetch decision" button is refused. To check these features with a script, give the browser the user agent of a normal browser.

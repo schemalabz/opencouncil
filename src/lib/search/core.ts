@@ -11,6 +11,8 @@ import { buildRelatedSubjectsQuery, relatedScopeCityIds, RELATED_SUBJECTS_SIZE, 
 import { withIndexProfile, type IndexProfile } from './profile';
 import { extractFilters, processFilters, NO_EXTRACTED_FILTERS, SearchBudgetSpentError } from './filters';
 import { sendErrorAdminAlert } from '@/lib/discord-core';
+import { claimAlertWindow } from '@/lib/cache/alertWindow';
+import { RATE_LIMIT_KEY_PREFIX } from '@/lib/rate-limit/limiter';
 import { executeElasticsearchWithRetry } from './retry';
 import { partitionHits, reportOrphanedHits, type EsHit } from './hits';
 import { getCities, getListedCitiesCached, filterCityIdsByRealm } from '@/lib/db/cities';
@@ -129,9 +131,21 @@ function failSearch(error: unknown, source: string, context: SearchFailureContex
     logEssential(`${source} Session Failed`, { error: errorMessage, ...loggedContext, queryLength: query?.length, hasLocation: location !== undefined });
 
     // Notify team via Discord (fire-and-forget)
-    sendErrorAdminAlert({ category: 'infra', source, error: errorMessage, context }).catch(() => {});
+    alertFailedSearch(source, errorMessage, context).catch(() => {});
 
     throw new Error('Failed to execute search');
+}
+
+/** While the index is down each search fails, and each subject page starts two. */
+const SEARCH_FAILURE_ALERT_WINDOW_S = 10 * 60;
+
+/** One alert per source in a window. The log has every failure. */
+async function alertFailedSearch(source: string, error: string, context: SearchFailureContext): Promise<void> {
+    if (!(await claimAlertWindow(`${RATE_LIMIT_KEY_PREFIX}:alert:search-failed:${source}`, SEARCH_FAILURE_ALERT_WINDOW_S))) return;
+    await sendErrorAdminAlert({
+        category: 'infra', source, error,
+        context: { ...context, repeats: 'Not reported again for ten minutes. The log has each one.' },
+    });
 }
 
 /**

@@ -321,6 +321,16 @@ Surface: magic-link
 
 The SMS code for phone verification has its own exact window in the database and its own alerts (`src/lib/phone-verification/abuseAlerts.ts`). It does not use this limiter.
 
+**Request error alerts:**
+
+An error that a page, a route handler or a Server Action throws sends an alert (`src/lib/requestErrorAlert.ts`). Each place in the code that throws sends one alert in ten minutes. A repeat goes to the log only, also when it comes from a different page address or a different reader. So an alert names one example: search the log for `[onRequestError]` to see how many there were, and where.
+
+Each route type also has a ceiling of 10 such alerts in ten minutes. Past it, `🚦 Rate limit reached: request-error-alerts` comes, once an hour. It means that the log has errors that no alert names. The edge runtime has neither limit.
+
+**Failed search alerts:**
+
+One alert in ten minutes for the search and one for the related subjects (`failSearch` in `src/lib/search/core.ts`). It shows the query of the first failure only. The log line `Session Failed` of every failure has the id of the subject, or the `searchId` of a typed search. The `searchId` is the id of the `SearchQuery` row of that search.
+
 ## Troubleshooting
 
 **Admin alerts not appearing?**
