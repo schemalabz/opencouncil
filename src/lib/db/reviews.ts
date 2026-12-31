@@ -1,4 +1,4 @@
-'use server'
+import 'server-only';
 import { Prisma, Realm } from '@prisma/client';
 import prisma from './prisma';
 import { buildDateFilter } from './reviews/dateFilters';
@@ -13,8 +13,9 @@ import { REVIEW_DEADLINE_MS } from '@/lib/reviews/sortReviews';
 
 /**
  * The cities the review dashboard covers: customer cities of the realms the
- * viewer administers (null: every realm). The dashboard functions are Server
- * Actions, so each reads the viewer's realms itself through getAdminRealms.
+ * viewer administers (null: every realm). The dashboard functions read the
+ * viewer's realms themselves through getAdminRealms. getReviewQueue does not:
+ * its caller passes the realms.
  */
 const reviewCityWhere = (realms: Realm[] | null): Prisma.CityWhereInput => ({
   ...CUSTOMER_CITY_WHERE,
@@ -351,7 +352,6 @@ function determineReviewStatus(
  * Configuration for review time estimation
  * 
  * These values can be tuned based on observed reviewer behavior.
- * Not exported because this is a 'use server' file (only async functions can be exported).
  * If you need to access these values from client components, create a separate config file.
  */
 const REVIEW_TIME_CONFIG = {
@@ -683,7 +683,8 @@ function calculateSessionData(
 // ============================================================================
 
 /**
- * Filter options for getMeetingsNeedingReview
+ * Filter options for getReviewQueue, and for getMeetingsNeedingReview, which
+ * passes them on
  */
 export interface ReviewFilterOptions {
   show?: 'needsAttention' | 'all' | 'completed';
@@ -1026,12 +1027,19 @@ async function getAggregatedMeetingStatsBatch(
   return statsByMeeting;
 }
 
+/** The review list of the viewer: getReviewQueue over the realms that they administer. */
+export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}): Promise<ReviewListItem[]> {
+  return getReviewQueue(filters, await getAdminRealms());
+}
+
 /**
  * Get meetings for review with optional filters
  * Optimized for list views - uses aggregations, no session detection
+ *
+ * It checks no right: the caller passes the realms (null: every realm). A
+ * page calls getMeetingsNeedingReview. A cron has no viewer and calls this.
  */
-export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}): Promise<ReviewListItem[]> {
-  const realms = await getAdminRealms();
+export async function getReviewQueue(filters: ReviewFilterOptions, realms: Realm[] | null): Promise<ReviewListItem[]> {
   const { show = 'needsAttention', reviewerId, last30Days = false } = filters;
 
   // The reviewerId filter is applied after aggregation (primary-reviewer

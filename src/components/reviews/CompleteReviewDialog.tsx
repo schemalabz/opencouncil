@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ReviewSessionsBreakdown } from '../admin/reviews/ReviewSessionsBreakdown';
-import { getMeetingReviewStats } from '@/lib/db/reviews';
+import { getMeetingReviewStats } from '@/lib/actions/reviews';
 import { markHumanReviewComplete } from '@/lib/tasks/humanReview';
 import { Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';

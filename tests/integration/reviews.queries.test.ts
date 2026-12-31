@@ -4,10 +4,12 @@ import { getReviewStats, getMeetingsNeedingReview, getReviewers, getReviewProgre
 import { getMeetingUploadLists } from '@/lib/db/meetings'
 import { deadlineState, sortReviews } from '@/lib/reviews/sortReviews'
 import { setMeetingReviewer } from '@/lib/db/meetingReviewers'
+import { __setSessionEmail } from '../mocks/auth'
 import { ensureTestDb, resetDatabase } from '../helpers/test-db'
 import {
     createAdministrativeBody,
     createCity,
+    createGrant,
     createMeeting,
     createSpeakerSegment,
     createSpeakerTag,
@@ -218,6 +220,27 @@ describe('review queries', () => {
             const reviewers = await getReviewers()
             expect(reviewers.map(r => r.id)).toContain(owner.id)
             expect(reviewers.map(r => r.id)).not.toContain(machine.id)
+        })
+
+        // For a superadmin the realms are null already, so only a realm admin
+        // shows that each query reads the realms of the viewer.
+        it('shows a realm admin the meetings, the counts and the reviewers of their realm only', async () => {
+            await createCity({ id: 'athens', status: 'supported', realm: 'greece' })
+            await createCity({ id: 'nicosia', status: 'supported', realm: 'cyprus' })
+            const greekEditor = await createUser('greek-editor@example.com')
+            const cypriotEditor = await createUser('cypriot-editor@example.com')
+            const greek = await seedMeeting({ cityId: 'athens', meetingId: 'm-athens' })
+            await createUtteranceEdit(greek.utterance.id, { editedBy: 'user', userId: greekEditor.id })
+            const cypriot = await seedMeeting({ cityId: 'nicosia', meetingId: 'm-nicosia' })
+            await createUtteranceEdit(cypriot.utterance.id, { editedBy: 'user', userId: cypriotEditor.id })
+            const realmAdmin = await createUser('realm-admin@integration.test')
+            await createGrant(realmAdmin.id, { realm: 'cyprus' })
+            __setSessionEmail(realmAdmin.email)
+
+            const items = await getMeetingsNeedingReview({ show: 'all' })
+            expect(items.map(i => i.meetingId)).toEqual(['m-nicosia'])
+            expect(await getReviewStats()).toMatchObject({ needsReview: 0, inProgress: 1 })
+            expect((await getReviewers()).map(r => r.id)).toEqual([cypriotEditor.id])
         })
 
         it('leaves the assignment out of the meeting detail, which city admins can read', async () => {

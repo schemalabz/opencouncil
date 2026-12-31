@@ -1,5 +1,5 @@
 'use client'
-import { UnifiedReviewSession } from '@/lib/db/reviews';
+import type { UnifiedReviewSession } from '@/lib/db/reviews';
 import { Card, CardContent } from '@/components/ui/card';
 import { Clock, FileEdit, User, Crown, Info, Pause } from 'lucide-react';
 import { format } from 'date-fns';
