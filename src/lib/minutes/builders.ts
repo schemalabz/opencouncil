@@ -844,10 +844,9 @@ export function discussedElsewhereIds(
  *
  * The minutes are Greek by construction — Greek headings, Greek date locale,
  * ΑΔΑ/ΚΗΜΔΗΣ identifiers — and are never rendered outside the Greek realm, so
- * this stays out of the i18n catalogue. Shared by the docx renderer and the
- * on-screen preview, which draw the same table and must not drift apart. The
- * localised equivalent for the rest of the app is getWithdrawnLabel in
- * @/lib/utils/subjects.
+ * this stays out of the i18n catalogue. The minutes and the decisions table
+ * both print it. The localised equivalent for the rest of the app is
+ * getWithdrawnLabel in @/lib/utils/subjects.
  */
 export function getWithdrawnLabelGreek(subject: { nonAgendaReason: string | null }): string {
     return subject.nonAgendaReason === 'outOfAgenda' ? 'Δεν εγκρίθηκε' : 'Αποσύρθηκε';
@@ -923,8 +922,7 @@ export function formatPhraseOnlyOutcome(voteResult: { outcome: PhraseOutcome | n
 
 /**
  * The vote lists under a subject, in the order the minutes print them, each
- * with its heading. The DOCX and the preview both read this, so a heading
- * changes in one place.
+ * with its heading.
  *
  * A ΠΑΡΩΝ declaration prints under «ΠΑΡΩΝ», not «ΠΑΡΟΝΤΕΣ»: the minutes
  * already use «ΠΑΡΟΝΤΕΣ» and «ΠΑΡΟΝΤΑ ΜΕΛΗ» for the members present.

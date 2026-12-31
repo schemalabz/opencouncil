@@ -50,7 +50,7 @@ import type { MinutesJson, MinutesSubject } from '@/lib/minutes/types';
 import { buildTimeline } from '@/components/meetings/decisions/timeline';
 import { SubjectPresence } from '@/components/meetings/decisions/SubjectPresence';
 import { buildAttendance, buildSubjectRollCall } from '@/lib/minutes/builders';
-import { downloadFromUrl, generateMinutesFileName } from '@/lib/export/download';
+import { downloadFromUrl, generateMinutesFileName, minutesDocxUrl } from '@/lib/export/download';
 import { MinutesPreviewDialog } from '@/components/meetings/decisions/MinutesPreviewDialog';
 import { DerivationDialog } from '@/components/meetings/decisions/DerivationDialog';
 import { DecisionsRail } from '@/components/meetings/decisions/rail/DecisionsRail';
@@ -162,7 +162,7 @@ const writeFailure = async (response: Response): Promise<DecisionWriteError> => 
 export function MeetingDecisionsPage({ cityAdmin, isSuperAdmin, bodySettings, minutesSend: minutesSendAtLoad }: {
     /** The viewer holds the `admin` right on the city: the audit mode and the extraction actions. */
     cityAdmin: boolean;
-    /** The viewer may send the minutes by hand, which only a superadmin may. */
+    /** The viewer is a superadmin: the send of the minutes by hand, and the classification in their preview. */
     isSuperAdmin: boolean;
     /** Where the minutes stand with the back office of the body, at the server render. Null when the body does not send its minutes. */
     minutesSend: DocumentState | null;
@@ -312,7 +312,7 @@ export function MeetingDecisionsPage({ cityAdmin, isSuperAdmin, bodySettings, mi
         if (!canExport) return;
         setMinutesFailed(false);
         try {
-            const response = await fetch(`/api/cities/${meeting.cityId}/meetings/${meeting.id}/minutes?format=json`);
+            const response = await fetch(`${minutesDocxUrl(meeting.cityId, meeting.id)}?format=json`);
             if (!response.ok) { setMinutesFailed(true); return; }
             setMinutes(await response.json() as MinutesJson);
         } catch {
@@ -763,9 +763,9 @@ export function MeetingDecisionsPage({ cityAdmin, isSuperAdmin, bodySettings, mi
      *
      * The minutes carry each subject's decision number and excerpt, so a write
      * that changed a subject's decision, or what we read from it, leaves them
-     * stale too — the preview would then show an item the DOCX export, which
-     * fetches fresh, contains. Answers the fresh decisions, or null when they
-     * did not load.
+     * stale too — the card and the tables would then describe a document other
+     * than the one that the preview and the DOCX export, which both fetch
+     * fresh, give. Answers the fresh decisions, or null when they did not load.
      */
     const refreshAfterWrite = async (changesDecision: boolean): Promise<DecisionsPayload | null> => {
         if (!changesDecision) return fetchDecisions();
@@ -1150,7 +1150,7 @@ export function MeetingDecisionsPage({ cityAdmin, isSuperAdmin, bodySettings, mi
 
     const handleExportDocx = async () => {
         try {
-            await downloadFromUrl(`/api/cities/${meeting.cityId}/meetings/${meeting.id}/minutes`, generateMinutesFileName(city.id, meeting.id));
+            await downloadFromUrl(minutesDocxUrl(meeting.cityId, meeting.id), generateMinutesFileName(city.id, meeting.id));
             toast({ title: t('minutes.exportSuccess') });
         } catch {
             toast({ title: t('minutes.exportError'), variant: 'destructive' });
@@ -1725,14 +1725,7 @@ export function MeetingDecisionsPage({ cityAdmin, isSuperAdmin, bodySettings, mi
                         );
                     })()}
 
-                    {minutes && (
-                        <MinutesPreviewDialog
-                            open={previewOpen}
-                            onOpenChange={setPreviewOpen}
-                            data={minutes}
-                            cityAdmin={cityAdmin}
-                        />
-                    )}
+                    <MinutesPreviewDialog open={previewOpen} onOpenChange={setPreviewOpen} isSuperAdmin={isSuperAdmin} />
 
                     {cityAdmin && (
                         <DerivationDialog open={derivationOpen} onOpenChange={setDerivationOpen} />
@@ -1754,6 +1747,8 @@ export function MeetingDecisionsPage({ cityAdmin, isSuperAdmin, bodySettings, mi
                         onPreviewMinutes={() => setPreviewOpen(true)}
                         onExportDocx={handleExportDocx}
                         onExportDecisionsTable={handleExportDecisionsTable}
+                        // The preview asks the server for its own file. The button waits for
+                        // the minutes all the same: with none, the card cannot say what the document holds.
                         previewDisabled={!minutes}
                         isPolling={isPolling}
                         onPollSkippingCache={noDecisions ? null : () => { void handlePoll(true); }}

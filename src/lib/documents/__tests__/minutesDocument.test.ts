@@ -1,3 +1,4 @@
+import { markClassification } from '@/lib/minutes/classification';
 import { MinutesData, MinutesSubject } from '@/lib/minutes/types';
 import { committeeWithSubstitute, councilWithAbsentPresident, youthCouncilWithAbsentMember } from '@/lib/minutes/__tests__/rollCallFixtures';
 import { docxPart } from '../../../../tests/helpers/docx';
@@ -639,5 +640,54 @@ describe('the settings of the blocks (#1036)', () => {
         expect(cover).toContain(PAGE_BREAK);
         expect(runsIn(heading)).toEqual([...lines, 'OpenCouncil · opencouncil.gr/city-1']);
         expect(heading).not.toContain(PAGE_BREAK);
+    });
+});
+
+// The preview of a superadmin shows the class of each speech (#1132, G3).
+describe('the classification marks of the preview (#1132)', () => {
+    const speech = (text: string, debugStatus: string | null) =>
+        ({ type: 'speaker' as const, speakerName: 'Κ. Κασάπης', party: 'ΝΔ', partyLabel: 'ΝΔ', role: 'Πρόεδρος', text, timestamp: 60, debugStatus });
+    const data = makeMinutesData({
+        preambleEntries: [speech('Αρχίζει η συνεδρίαση.', 'ATTENDANCE')],
+        subjects: [makeSubject({
+            preDiscussionEntries: [speech('Πριν από το θέμα.', null)],
+            transcriptEntries: [
+                speech('Συζήτηση.', 'SUBJECT_DISCUSSION'),
+                { type: 'cross-subject', direction: 'start', subject: { id: 'subject-2', name: 'Άλλο θέμα' } },
+                speech('Για το άλλο θέμα.', 'SUBJECT_DISCUSSION'),
+                { type: 'cross-subject', direction: 'end', subject: { id: 'subject-2', name: 'Άλλο θέμα' } },
+                speech('Ψηφοφορία.', 'VOTE'),
+            ],
+        })],
+        epilogueEntries: [speech('Λύεται η συνεδρίαση.', 'OTHER')],
+    });
+    const template = (speeches: 'detailed' | 'inline'): DocumentTemplate => ({
+        name: 'Δοκιμή',
+        layout: 'plain',
+        blocks: [{ type: 'preamble', settings: { speeches } }, { type: 'subjects', settings: { speeches } }, { type: 'epilogue', settings: { speeches } }],
+    });
+    const xmlOf = async (minutes: MinutesData, speeches: 'detailed' | 'inline') =>
+        docxPart(await renderDocument(template(speeches), documentContext({ minutes })));
+    const MARK = /<w:bookmarkStart w:name="(cls_[A-Z_]+_\d+)" w:id="\d+"\/><w:bookmarkEnd w:id="\d+"\/>/g;
+    /** The library numbers the bookmarks across every document of a process: the numbers here are all «n». */
+    const withoutNumbers = (xml: string) => xml.replace(/w:id="\d+"/g, 'w:id="n"');
+
+    it.each(['detailed', 'inline'] as const)('puts the mark of each speech at the start of its paragraph, in the «%s» form', async speeches => {
+        const xml = await xmlOf(markClassification(data), speeches);
+
+        expect([...xml.matchAll(MARK)].map(mark => mark[1])).toEqual([
+            'cls_ATTENDANCE_0', 'cls_OTHER_1', 'cls_SUBJECT_DISCUSSION_2', 'cls_CROSS_SUBJECT_3', 'cls_VOTE_4', 'cls_OTHER_5',
+        ]);
+        // The mark is the first child of the paragraph, before the name of the speaker
+        const paragraph = xml.split('<w:p>').find(part => part.includes('cls_VOTE_4'));
+        expect(paragraph).toMatch(/^<w:pPr>.*?<\/w:pPr><w:bookmarkStart w:name="cls_VOTE_4"/);
+    });
+
+    it.each(['detailed', 'inline'] as const)('changes nothing else of the document, in the «%s» form', async speeches => {
+        const plain = await xmlOf(data, speeches);
+        const marked = await xmlOf(markClassification(data), speeches);
+
+        expect(plain).not.toContain('cls_');
+        expect(withoutNumbers(marked.replace(MARK, ''))).toBe(withoutNumbers(plain));
     });
 });
