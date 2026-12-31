@@ -19,6 +19,8 @@ import {
     updateDocumentTemplate,
 } from "@/lib/db/documentTemplates";
 import type { DocumentTemplateOption, PreviewMeeting } from "@/lib/db/types";
+import type { Label } from "@/lib/documents/block";
+import { blockCatalog } from "@/lib/documents/catalog";
 import { documentTemplateInputSchema } from "@/lib/zod-schemas/documentTemplate";
 import { entityIdSchema } from "@/lib/zod-schemas/user";
 
@@ -75,4 +77,14 @@ export async function getPreviewMeetings(cityId: string): Promise<PreviewMeeting
     await withUserAuthorizedToEdit({});
     const id = entityIdSchema.safeParse(cityId);
     return id.success ? listPreviewMeetings(id.data) : [];
+}
+
+/**
+ * The name of each block of the platform, by its type. The minutes preview
+ * names the blocks of the file with it (#1131): the file comes with the types
+ * of its blocks, and the names are the same for each template.
+ */
+export async function getBlockLabels(): Promise<Record<string, Label>> {
+    await withUserAuthorizedToEdit({});
+    return Object.fromEntries(blockCatalog().map(({ type, label }) => [type, label]));
 }

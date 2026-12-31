@@ -62,6 +62,22 @@ export function minutesDocxUrl(cityId: string, meetingId: string): string {
   return `/api/cities/${cityId}/meetings/${meetingId}/minutes`;
 }
 
+/**
+ * The response header of the minutes DOCX with the anchors of the blocks: the
+ * types of the blocks in the order of the anchors. A template stores a type as
+ * free text, so each type is encoded: a header takes no Greek letter, and a
+ * comma inside a type must not split it.
+ */
+export const MINUTES_BLOCKS_HEADER = 'X-Document-Blocks';
+
+export function encodeBlockTypes(types: string[]): string {
+  return types.map(encodeURIComponent).join(',');
+}
+
+export function decodeBlockTypes(header: string | null): string[] {
+  return header ? header.split(',').map(decodeURIComponent) : [];
+}
+
 /** Name of a meeting's minutes DOCX: the decisions page export and the minutes email attach it under this name. */
 export function generateMinutesFileName(cityId: string, meetingId: string): string {
   return `minutes-${safeFileId(cityId)}-${safeFileId(meetingId)}.docx`;

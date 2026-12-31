@@ -14,6 +14,11 @@ export interface Label {
     en: string;
 }
 
+/** A label in the language of the page: Greek on the Greek page, English on each other page. */
+export function labelText(label: Label, locale: string): string {
+    return locale === 'el' ? label.el : label.en;
+}
+
 /**
  * The only kind of setting: one value out of a fixed list. No setting takes
  * text that a person types, so two bodies with the same choices get the same
@@ -148,6 +153,15 @@ function part<T>(name: string, held: T | undefined, loader: (() => Promise<T>) |
 /** The minutes carry the same title (`getMinutesData`), so a document has one head whichever part gives it. */
 export function headOfMeeting(meeting: TranscriptData['meeting'], city: TranscriptData['city']): DocumentData['head'] {
     return { title: meetingLabel(meeting, 'el', city.timezone), municipality: city.name_municipality };
+}
+
+/**
+ * The bookmark at the start of a block in a document with anchors
+ * (`renderDocument`). `index` is the place of the block in the template. Word
+ * hides a bookmark whose name starts with an underscore.
+ */
+export function blockAnchor(index: number): string {
+    return `_block_${index}`;
 }
 
 /** What the template page shows of a block. It holds no function, so the server can send it to the browser. */

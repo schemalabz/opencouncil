@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import type { DocumentTemplateWithUses, PreviewCity } from '@/lib/db/types';
 import { toast } from '@/hooks/use-toast';
-import type { BlockDescriptor } from '@/lib/documents/block';
+import { blockAnchor, type BlockDescriptor } from '@/lib/documents/block';
 import enAdmin from '../../../../../messages/en/admin.json';
 import { DocumentTemplatesPage } from '../document-templates-page';
 
@@ -321,6 +321,87 @@ describe('the document templates page (#1036)', () => {
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    // #1131 G1, G2: the window lists the blocks of the template, and a click on a block shows its start.
+    it('lists the blocks of the template beside the pages, and shows the start of the block that the person selects', async () => {
+        serverPrints();
+        // The meeting has no subject list: the file holds an anchor for the first block and for the third
+        mockRenderAsync.mockImplementation(async (_file: Blob, pages: HTMLElement) => {
+            pages.innerHTML = `<p><span id="${blockAnchor(0)}"></span>The roll call</p><p><span id="${blockAnchor(2)}"></span>The subjects</p>`;
+        });
+        await editorWithMeeting();
+        showDocument();
+        const list = await within(await documentWindow()).findByRole('navigation', { name: 'Blocks of the document' });
+
+        expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+            '1. Roll call',
+            '2. Subject listNot in the document of this meeting',
+            '3. Subjects',
+        ]);
+        // The block that printed nothing is text with the reason, not a button
+        expect(within(list).getAllByRole('button').map(button => button.textContent)).toEqual(['1. Roll call', '3. Subjects']);
+
+        const scroll = jest.mocked(Element.prototype.scrollIntoView);
+        scroll.mockClear();
+        fireEvent.click(within(list).getByRole('button', { name: '3. Subjects' }));
+        expect(scroll.mock.contexts.map(element => (element as Element).id)).toEqual([blockAnchor(2)]);
+        expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    });
+
+    it('lists the blocks of the template as the person changed it', async () => {
+        serverPrints();
+        mockRenderAsync.mockImplementation(async (_file: Blob, pages: HTMLElement) => {
+            pages.innerHTML = `<p><span id="${blockAnchor(1)}"></span>The subjects</p>`;
+        });
+        await editorWithMeeting();
+        fireEvent.click(screen.getByRole('button', { name: 'Remove: Subject list' }));
+        showDocument();
+        const list = await within(await documentWindow()).findByRole('navigation', { name: 'Blocks of the document' });
+
+        expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+            '1. Roll callNot in the document of this meeting',
+            '2. Subjects',
+        ]);
+    });
+
+    it('lists the blocks of the next document only when its pages show', async () => {
+        serverPrints();
+        mockRenderAsync.mockImplementationOnce(async (_file: Blob, pages: HTMLElement) => {
+            pages.innerHTML = `<p><span id="${blockAnchor(0)}"></span>The roll call</p>`;
+        });
+        await editorWithMeeting();
+        showDocument();
+        const first = await documentWindow();
+        await within(first).findByRole('button', { name: '1. Roll call' });
+        fireEvent.click(within(first).getByRole('button', { name: 'Close' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+        // The next file reads slowly: the list must not show the places of the file before
+        let show: () => void = () => undefined;
+        mockRenderAsync.mockImplementationOnce((_file: Blob, pages: HTMLElement) => new Promise<void>(resolve => {
+            show = () => {
+                pages.innerHTML = `<p><span id="${blockAnchor(2)}"></span>The subjects</p>`;
+                resolve();
+            };
+        }));
+        showDocument();
+        const second = await documentWindow();
+        await waitFor(() => expect(mockRenderAsync).toHaveBeenCalledTimes(2));
+        expect(within(second).queryByRole('navigation')).not.toBeInTheDocument();
+
+        await act(async () => show());
+        expect((await within(second).findAllByRole('button', { name: /^\d\. / })).map(button => button.textContent)).toEqual(['3. Subjects']);
+    });
+
+    it('lists no block while the window has no document', async () => {
+        global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: 'The meeting has no subject' }) });
+        await editorWithMeeting();
+        showDocument();
+        const view = await documentWindow();
+        expect(await within(view).findByText('The meeting has no subject')).toBeInTheDocument();
+
+        expect(within(view).queryByRole('navigation')).not.toBeInTheDocument();
+    });
+
     it('says that the file did not read, and reads the next file after a new try', async () => {
         serverPrints();
         await editorWithMeeting();
@@ -328,9 +409,12 @@ describe('the document templates page (#1036)', () => {
         showDocument();
         const view = await documentWindow();
         expect(await within(view).findByText('The test document was not made. Try again.')).toBeInTheDocument();
+        // No pages, so nothing says which blocks the document holds
+        expect(within(view).queryByRole('navigation')).not.toBeInTheDocument();
 
         fireEvent.click(within(view).getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(pagesText()).toBe('pages of file 2'));
+        expect(within(view).getByRole('navigation', { name: 'Blocks of the document' })).toBeInTheDocument();
     });
 
     it('does not open the window again when the answer comes after the person closed it', async () => {

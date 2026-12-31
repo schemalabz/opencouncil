@@ -16,7 +16,8 @@ const previewRequestSchema = z.object({
  * The DOCX of one meeting from a template, for the template page (#1036).
  * The template comes in the request, so the page shows a change before the
  * save. The render is the one of the export and of the email: `renderDocument`
- * with the context of the meeting. Superadmin only.
+ * with the context of the meeting. The one difference: each block starts with
+ * an anchor, so the page can show the start of a block (#1131). Superadmin only.
  */
 export async function POST(request: Request) {
     try {
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
         const problems = templateProblems(template);
         if (problems.length > 0) throw new BadRequestError(problems.join('. '));
 
-        const docx = await renderDocument(template, meetingContext(cityId, meetingId));
+        const docx = await renderDocument(template, meetingContext(cityId, meetingId), { anchors: true });
         return new Response(new Uint8Array(docx), {
             headers: {
                 'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

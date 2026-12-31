@@ -12,12 +12,17 @@ jest.mock('@/components/meetings/CouncilMeetingDataContext', () => ({
         city: { timezone: 'Europe/Athens' },
     }),
 }));
+const mockGetBlockLabels = jest.fn();
+jest.mock('@/lib/actions/documentTemplates', () => ({
+    getBlockLabels: (...args: unknown[]) => mockGetBlockLabels(...args),
+}));
 // The package reads a real DOCX file. Here it draws what it draws for the minutes: a
 // bookmark is an empty span with the name as its id, and a link to a bookmark is an address.
+// The first block of the template and the third print, the second prints nothing.
 const mockRenderAsync = jest.fn(async (_file: Blob, pages: HTMLElement) => {
     pages.innerHTML = `<section>
-        <p><a href="#subject_s1">Το άλλο θέμα</a></p>
-        <p><span id="subject_s1"></span>ΘΕΜΑ 1</p>
+        <p><span id="_block_0"></span><a href="#subject_s1">Το άλλο θέμα</a></p>
+        <p><span id="_block_2"></span><span id="subject_s1"></span>ΘΕΜΑ 1</p>
         <p><span id="cls_SUBJECT_DISCUSSION_0"></span>Πρώτος λόγος</p>
         <p><span id="cls_VOTE_1"></span>Πρώτη ψήφος</p>
         <p><span id="cls_VOTE_2"></span>Δεύτερη ψήφος</p>
@@ -29,11 +34,24 @@ const MINUTES_URL = '/api/cities/zografou/meetings/aug26_2026/minutes';
 const fetchMock = jest.fn();
 const originalFetch = global.fetch;
 const scrollIntoView = jest.fn();
-const serverAnswers = (status: number) => fetchMock.mockResolvedValue({ ok: status < 400, status, blob: async () => new Blob(['a DOCX file']) });
+/** The answer of the minutes route. `blocks`: the types of the blocks, which only the file of a superadmin comes with. */
+const fileAnswer = (status = 200, blocks: string | null = 'minutesTitlePage,rollCall,subjects') => ({
+    ok: status < 400,
+    status,
+    headers: new Headers(blocks === null ? {} : { 'X-Document-Blocks': blocks }),
+    blob: async () => new Blob(['a DOCX file']),
+});
+const serverAnswers = (status: number) => fetchMock.mockResolvedValue(fileAnswer(status));
 
 beforeEach(() => {
     jest.clearAllMocks();
     serverAnswers(200);
+    // The names of the platform, in an order that is not the order of the template
+    mockGetBlockLabels.mockResolvedValue({
+        subjects: { el: 'Θέματα', en: 'Subjects' },
+        minutesTitlePage: { el: 'Εξώφυλλο', en: 'Title page' },
+        rollCall: { el: 'Σύνθεση και παρουσίες', en: 'Composition and roll call' },
+    });
     global.fetch = fetchMock;
     Element.prototype.scrollIntoView = scrollIntoView;
 });
@@ -52,7 +70,11 @@ async function pages(): Promise<Element> {
     });
 }
 const paragraph = (within: Element, text: string) => [...within.querySelectorAll('p')].find(p => p.textContent === text);
-const legend = () => screen.queryByRole('list');
+// The list of the blocks is a list too, with numbers
+const legend = () => screen.queryAllByRole('list').find(list => list.tagName === 'UL') ?? null;
+/** The admin frames of the window. */
+const frames = () => screen.getAllByText('Μόνο για διαχειριστές').map(label => label.parentElement!);
+const blockList = () => screen.queryByRole('navigation', { name: 'blocksLabel' });
 
 describe('MinutesPreviewDialog', () => {
     // G1, G2: the window shows the file of the export, so the document template of the body decides its blocks.
@@ -67,6 +89,15 @@ describe('MinutesPreviewDialog', () => {
         expect(screen.queryByText('Μόνο για διαχειριστές')).not.toBeInTheDocument();
         expect(legend()).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'download' })).not.toBeInTheDocument();
+    });
+
+    // #1131, G3: the list of the blocks is for a superadmin only.
+    it('shows a city admin no list of the blocks, and asks the server for no names', async () => {
+        renderDialog(false);
+        await pages();
+
+        expect(blockList()).not.toBeInTheDocument();
+        expect(mockGetBlockLabels).not.toHaveBeenCalled();
     });
 
     it('asks for nothing while it is closed, and asks again each time it opens', async () => {
@@ -90,9 +121,9 @@ describe('MinutesPreviewDialog', () => {
             renderDialog(true);
             await pages();
 
-            expect(fetchMock).toHaveBeenCalledWith(`${MINUTES_URL}?marks=classification`);
-            const frame = screen.getByText('Μόνο για διαχειριστές').parentElement!;
-            expect(frame).toContainElement(screen.getByLabelText('debugClassification'));
+            expect(fetchMock).toHaveBeenCalledWith(`${MINUTES_URL}?marks=classification,blocks`);
+            const control = screen.getByLabelText('debugClassification');
+            expect(frames().some(frame => frame.contains(control))).toBe(true);
             expect(legend()).not.toBeInTheDocument();
             expect((await pages()).querySelector('style')).toBeNull();
         });
@@ -200,7 +231,7 @@ describe('MinutesPreviewDialog', () => {
             rerender(dialog(false));
 
             noAnswer();
-            answer({ ok: true, status: 200, blob: async () => new Blob(['an old DOCX file']) });
+            answer({ ...fileAnswer(), blob: async () => new Blob(['an old DOCX file']) });
             await settle();
             rerender(dialog(true));
             await settle();
@@ -242,9 +273,84 @@ describe('MinutesPreviewDialog', () => {
         expect(screen.getByRole('status')).toHaveTextContent('rendering');
         expect(legend()).not.toBeInTheDocument();
 
-        await act(async () => { answer({ ok: true, status: 200, blob: async () => new Blob(['a DOCX file']) }); });
+        await act(async () => { answer(fileAnswer()); });
         await pages();
         expect(legend()).toHaveTextContent('VOTE(2)');
+    });
+
+    // #1131, G3
+    describe('the blocks of the document template of the body', () => {
+        it('lists them for a superadmin inside the admin frame, in the order of the file and in the language of the page', async () => {
+            renderDialog(true);
+            await pages();
+
+            const list = blockList()!;
+            expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+                '1. Εξώφυλλο',
+                '2. Σύνθεση και παρουσίεςblockAbsent',
+                '3. Θέματα',
+            ]);
+            expect(frames().some(frame => frame.contains(list))).toBe(true);
+        });
+
+        // The file says which blocks its anchors are of. A template that changed
+        // after the file cannot give the anchors the names of other blocks.
+        it('names each anchor from the answer that brought the file', async () => {
+            fetchMock.mockResolvedValue(fileAnswer(200, 'subjects,rollCall,minutesTitlePage'));
+            renderDialog(true);
+            await pages();
+
+            expect(within(blockList()!).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+                '1. Θέματα',
+                '2. Σύνθεση και παρουσίεςblockAbsent',
+                '3. Εξώφυλλο',
+            ]);
+        });
+
+        it('names a block that the platform has no more by its type', async () => {
+            fetchMock.mockResolvedValue(fileAnswer(200, 'oldBlock'));
+            renderDialog(true);
+            await pages();
+
+            expect(within(blockList()!).getAllByRole('listitem').map(item => item.textContent)).toEqual(['1. oldBlock']);
+        });
+
+        it('shows the start of a block when the person selects it, and offers no button for a block that prints nothing', async () => {
+            renderDialog(true);
+            const shown = await pages();
+
+            fireEvent.click(within(blockList()!).getByRole('button', { name: '3. Θέματα' }));
+
+            expect(scrollIntoView.mock.contexts.at(-1)).toBe(shown.querySelector('[id="_block_2"]'));
+            expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'start' });
+            expect(within(blockList()!).getAllByRole('button')).toHaveLength(2);
+        });
+
+        it('shows the pages only when the names of the blocks are there', async () => {
+            let give: (labels: Record<string, { el: string; en: string }>) => void = () => {};
+            mockGetBlockLabels.mockReturnValue(new Promise(resolve => { give = resolve; }));
+            renderDialog(true);
+
+            await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+            expect(screen.getByRole('status')).toHaveTextContent('rendering');
+            expect(blockList()).not.toBeInTheDocument();
+
+            await act(async () => { give({ minutesTitlePage: { el: 'Τίτλος', en: 'Title' } }); });
+            await pages();
+            expect(within(blockList()!).getAllByRole('listitem').map(item => item.textContent)).toEqual(['1. Τίτλος', '2. rollCallblockAbsent', '3. subjects']);
+        });
+
+        it('says that the preview failed when the server gives no names, and asks again on a second try', async () => {
+            mockGetBlockLabels.mockRejectedValueOnce(new Error('The server did not answer'));
+            renderDialog(true);
+            const retry = await screen.findByRole('button', { name: 'tryAgain' });
+            expect(screen.getByRole('alert')).toHaveTextContent('minutes.previewError');
+
+            await act(async () => { fireEvent.click(retry); });
+
+            await pages();
+            expect(blockList()).toBeInTheDocument();
+        });
     });
 
     it('follows a link of the document to its bookmark inside the pages, and leaves the address of the page alone', async () => {

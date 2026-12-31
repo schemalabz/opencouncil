@@ -17,9 +17,12 @@ jest.mock('next-intl/server', () => ({
         jest.requireActual('../../../../tests/helpers/catalog').getTranslationsFromCatalog(o),
 }));
 
-import { generateMeetingDocxBuffer } from '../meetings-server';
+import { generateMeetingDocxBuffer, generateMinutesDocxBuffer, generateMinutesDocxWithAnchors } from '../meetings-server';
+import { councilWithAbsentPresident } from '@/lib/minutes/__tests__/rollCallFixtures';
 import { docxPart } from '../../../../tests/helpers/docx';
 import { NotFoundError } from '@/lib/api/errors';
+import prisma from '@/lib/db/prisma';
+import { MINUTES_TEMPLATE } from '@/lib/documents/templates';
 
 const chair = {
     id: 'p1', name: 'Marie Dupont', name_short: 'M. Dupont',
@@ -53,5 +56,26 @@ describe('generateMeetingDocxBuffer', () => {
         mockGetTranscript.mockResolvedValue([]);
 
         await expect(generateMeetingDocxBuffer('rouen', 'm1')).rejects.toBeInstanceOf(NotFoundError);
+    });
+});
+
+// #1131: the anchors are for the preview of a superadmin. The export and the email have no way to ask for them.
+describe('the minutes DOCX', () => {
+    it('marks the start of each block only in the file of the preview', async () => {
+        const plain = await docxPart(await generateMinutesDocxBuffer(councilWithAbsentPresident()));
+        const { buffer } = await generateMinutesDocxWithAnchors(councilWithAbsentPresident());
+
+        expect(plain).not.toContain('w:name="_block_');
+        expect(await docxPart(buffer)).toContain('w:name="_block_0"');
+    });
+
+    it('gives the types of the blocks with the file of the preview, from one read of the template', async () => {
+        const reads = jest.mocked(prisma.documentSendSetting.findFirst);
+        reads.mockClear();
+
+        const { blockTypes } = await generateMinutesDocxWithAnchors(councilWithAbsentPresident());
+
+        expect(blockTypes).toEqual(MINUTES_TEMPLATE.blocks.map(({ type }) => type));
+        expect(reads).toHaveBeenCalledTimes(1);
     });
 });
