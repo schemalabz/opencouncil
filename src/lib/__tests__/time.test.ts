@@ -3,6 +3,7 @@ import {
   formatTimestamp,
   formatDuration,
   formatDurationMs,
+  formatWorkHours,
   formatDateRange,
 } from '../formatters/time';
 
@@ -70,6 +71,19 @@ describe('formatDuration', () => {
 
   it('truncates fractional seconds', () => {
     expect(formatDuration(90.7)).toBe('1m 30s');
+  });
+});
+
+describe('formatWorkHours', () => {
+  const MINUTE = 60 * 1000;
+  it.each([
+    [0, '0m'],
+    [45 * MINUTE, '45m'],
+    [59 * MINUTE + 40_000, '1h'],
+    [120 * MINUTE, '2h'],
+    [(29 * 60 + 20) * MINUTE, '29h 20m'],
+  ])('formatWorkHours(%i) → %s', (input, expected) => {
+    expect(formatWorkHours(input)).toBe(expected);
   });
 });
 

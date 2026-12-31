@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useToast } from '@/hooks/use-toast';
 import { setMeetingReviewer } from '@/lib/actions/reviews';
+import { shownReviewer } from '@/lib/reviews/reviewStatus';
 import type { ReviewListItem } from '@/lib/db/reviews';
 import type { ReviewerUser } from '@/lib/db/meetingReviewers';
 
@@ -39,8 +40,8 @@ export function ReviewerSelect({ review, superAdmins }: ReviewerSelectProps) {
   const [isPending, startTransition] = useTransition();
   const { assignedReviewer, primaryReviewer } = review;
 
-  const shownReviewerId = assignedReviewer?.id ?? primaryReviewer?.userId;
-  const otherEditors = review.reviewers.filter(r => r.userId !== shownReviewerId);
+  const shown = shownReviewer(review);
+  const otherEditors = review.reviewers.filter(r => r.userId !== shown?.id);
   const warn = !!assignedReviewer && otherEditors.length > 0;
 
   const handleChange = (value: string) => {
@@ -77,13 +78,7 @@ export function ReviewerSelect({ review, superAdmins }: ReviewerSelectProps) {
             SelectValue drops className, so the truncation targets its span from here. */}
         <span className="flex! min-w-0 items-center gap-1.5 [&>span]:truncate">
           {warn && <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-label="Others also edited" />}
-          <SelectValue>
-            {assignedReviewer
-              ? displayName(assignedReviewer)
-              : primaryReviewer
-                ? primaryReviewer.userName || primaryReviewer.userEmail
-                : 'Unassigned'}
-          </SelectValue>
+          <SelectValue>{shown?.name ?? 'Unassigned'}</SelectValue>
           {/* Outside the truncated span, so a long name never hides it. */}
           {!assignedReviewer && primaryReviewer && (
             <small className="shrink-0 text-xs">by edits</small>

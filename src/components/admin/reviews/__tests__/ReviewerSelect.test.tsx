@@ -35,6 +35,7 @@ function renderRow(assignedReviewer: ReviewListItem['assignedReviewer'], reviewe
         firstEditAt: null,
         lastEditAt: null,
         meetingDurationMs: 0,
+        leftToReviewMs: 0,
         transcribedAt: null,
         reviewWaitMs: null,
         reviewedAt: null,
