@@ -28,7 +28,7 @@ export const decisionsPaths: Paths = {
                 content: { 'application/json': { schema: DecisionUpsertSchema } },
             },
             responses: {
-                200: { description: 'The saved decision' },
+                200: { description: '`{ "success": true }`' },
                 400: invalidRequestResponse('Invalid decision'),
                 ...editAuthResponses,
                 404: subjectNotFound,

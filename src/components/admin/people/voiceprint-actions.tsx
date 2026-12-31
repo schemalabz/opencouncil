@@ -10,9 +10,10 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog";
-import { VoicePrint, TaskStatus } from "@prisma/client";
+import { TaskStatus } from "@prisma/client";
 import { useState, useEffect, useCallback } from "react";
 import { AudioLines, Loader2, Play, Trash } from "lucide-react";
+import type { VoicePrintSummary } from "@/lib/db/people";
 import { deleteVoicePrint } from "@/lib/db/voiceprints";
 import { requestGenerateVoiceprint } from "@/lib/actions/tasks";
 import { VoiceprintSampleChooser } from "./voiceprint-sample-chooser";
@@ -25,7 +26,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 interface VoiceprintActionsProps {
     personId: string;
     personName: string;
-    voicePrint: VoicePrint | null;
+    voicePrint: VoicePrintSummary | null;
     /** The person's voiceprint consent is in force: without it no voiceprint is generated or used. */
     consentGiven: boolean;
 }

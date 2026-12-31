@@ -35,7 +35,7 @@ export async function PUT(
         const session = await auth();
         const parsed = decisionUpsertSchema.parse(await request.json().catch(() => null));
 
-        const decision = await saveDecision(params.cityId, params.meetingId, {
+        await saveDecision(params.cityId, params.meetingId, {
             subjectId: parsed.subjectId,
             pdfUrl: parsed.pdfUrl,
             decisionNumber: parsed.decisionNumber,
@@ -45,7 +45,7 @@ export async function PUT(
             publishDate: parsed.publishDate ? new Date(parsed.publishDate) : undefined,
             createdById: session?.user?.id, // Track who manually added this decision
         });
-        return NextResponse.json(decision);
+        return NextResponse.json({ success: true });
     } catch (error) {
         return writeFailure(error, 'Failed to save decision');
     }

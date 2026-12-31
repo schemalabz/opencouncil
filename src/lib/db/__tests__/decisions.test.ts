@@ -48,6 +48,16 @@ describe('getDecisionForSubject', () => {
         expect(decision?.updatedAt).toBe('2026-07-25T08:00:00.000Z');
     });
 
+    it('asks for the columns that it returns, not for the stored reading', async () => {
+        mockFindUnique.mockResolvedValue(null);
+        await getDecisionForSubject('sub-1');
+        const { select, include } = mockFindUnique.mock.calls[0][0];
+        expect(include).toBeUndefined();
+        expect(Object.keys(select).sort()).toEqual(
+            ['ada', 'decisionNumber', 'pdfUrl', 'protocolNumber', 'publishDate', 'subject', 'title', 'updatedAt'],
+        );
+    });
+
     it('returns null when the subject carries no decision', async () => {
         mockFindUnique.mockResolvedValue(null);
         await expect(getDecisionForSubject('sub-1')).resolves.toBeNull();

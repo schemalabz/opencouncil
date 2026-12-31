@@ -1135,7 +1135,7 @@ describe('get_meeting_decisions', () => {
             publishDate: new Date('2026-10-04T21:30:00Z'),
             // The page names the session of 30 September, as item 4: neither is this subject of this meeting.
             meetingDate: new Date('2026-09-30T00:00:00Z'), declaredItemNumber: 4, declaredOutOfAgenda: false,
-            excerpt: 'long text', extraction: { voteResult: null }, extractorVersion: '4', createdBy: { name: null, email: 'admin@example.org' },
+            excerpt: 'long text', extractorVersion: '4', createdBy: { name: null, email: 'admin@example.org' },
         }],
         candidates: [{
             id: 'c1', ada: '9ΩΠΦΩ9Ρ-7ΛΖ', title: 'Αντικατάσταση μέλους', pdfUrl: 'https://diavgeia.gov.gr/doc/9ΩΠΦΩ9Ρ-7ΛΖ',
@@ -1263,7 +1263,7 @@ describe('get_decision_reading', () => {
         id: 'd1', subjectId: 's1', ada: 'ΨΡΩ4Ω9Ρ-ΛΞΛ', decisionNumber: '116/2026', protocolNumber: null, title: 'Έγκριση',
         pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΡΩ4Ω9Ρ-ΛΞΛ', publishDate: null, candidateBacked: true,
         meetingDate: new Date('2026-10-05T00:00:00Z'), declaredItemNumber: 1, declaredOutOfAgenda: false,
-        extraction: EXTRACTION, extractorVersion: '4', taskId: 't4', createdBy: null,
+        extractorVersion: '4', taskId: 't4', createdBy: null,
     };
     const DERIVED = {
         attendance: [
@@ -1293,6 +1293,10 @@ describe('get_decision_reading', () => {
         ],
         decisions: [DECISION], candidates: [], extractedData: [STORED], derivation: DERIVED, ...over,
     });
+    /** The row of s1 as the tool reads it: the document fields with the reading, which the view leaves out. */
+    const holds = (over: Record<string, unknown> = {}) => (getHeldDecision as jest.Mock).mockImplementation(
+        async (subjectId: string) => subjectId === 's1' ? { ...DECISION, extraction: EXTRACTION, ...over } : null,
+    );
     const read = (subjectId = 's1') => mcpGetDecisionReading(SUPERADMIN_TOKEN, { cityId: 'argos', meetingId: 'm1', subjectId });
 
     beforeEach(() => {
@@ -1300,6 +1304,7 @@ describe('get_decision_reading', () => {
         asSuperadmin();
         mockPersonFindMany.mockResolvedValue([{ id: 'p1', name: 'Άννα Αλφα' }, { id: 'p2', name: 'Βασίλης Βήτα' }]);
         (getMeetingDecisionsView as jest.Mock).mockResolvedValue(view());
+        holds();
     });
 
     it('answers with what the reader stored from the page, without the long texts', async () => {
@@ -1326,7 +1331,7 @@ describe('get_decision_reading', () => {
     });
 
     it('gives the item that the page states when it states that the subject is out of the agenda and gives no number', async () => {
-        (getMeetingDecisionsView as jest.Mock).mockResolvedValue(view({ decisions: [{ ...DECISION, declaredItemNumber: null, declaredOutOfAgenda: true }] }));
+        holds({ declaredItemNumber: null, declaredOutOfAgenda: true });
         expect((await read()).decision).toMatchObject({ statedItem: { number: null, outOfAgenda: true } });
     });
 
@@ -1378,8 +1383,27 @@ describe('get_decision_reading', () => {
         expect(result.stored.votes).toHaveLength(2);
     });
 
+    it('takes the document and its reading from one row, when the document changes after the view', async () => {
+        holds({ ada: 'ΒΒΒ2Ω9Ρ-ΒΒΒ', extraction: { ...EXTRACTION, voteResult: 'ομόφωνα' } });
+        const result = await read();
+        expect(result.decision).toMatchObject({ ada: 'ΒΒΒ2Ω9Ρ-ΒΒΒ', read: true });
+        expect(result.reading?.stated).toMatchObject({ voteResult: 'ομόφωνα' });
+    });
+
+    it('answers a null reading for a decision read before version 4', async () => {
+        holds({ extractorVersion: '3' });
+        const result = await read();
+        expect(result.decision).toMatchObject({ read: false });
+        expect(result.reading).toBeNull();
+    });
+
+    it('reads no decision for a subject outside the meeting', async () => {
+        await expect(read('of-another-meeting')).rejects.toThrow(NotFoundError);
+        expect(getHeldDecision).not.toHaveBeenCalled();
+    });
+
     it('answers a null reading for a decision that is not read', async () => {
-        (getMeetingDecisionsView as jest.Mock).mockResolvedValue(view({ decisions: [{ ...DECISION, extraction: null, extractorVersion: null }] }));
+        holds({ extraction: null, extractorVersion: null });
         const result = await read();
         expect(result.decision).toMatchObject({ read: false });
         expect(result.reading).toBeNull();

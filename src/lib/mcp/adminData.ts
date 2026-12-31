@@ -73,6 +73,7 @@ import { findReportContract, getReportContracts } from '@/lib/offers/state';
 import { changedOfferTerms, OfferTermsError, resolveOfferTerms, type OfferTermsData, type OfferTermsInput } from '@/lib/offers/offerWrite';
 import { DecisionWriteError } from '@/lib/utils/decisionWriteCause';
 import { readingStatesFacts, type Issue } from '@/lib/derivation';
+import { versionStatesFacts } from '@/lib/decisionReading';
 import { writeRefusal } from '@/lib/derivation/persist';
 import { rederiveMeetingOnRequest, rederiveMeetingsOfBody } from '@/lib/derivation/rederive';
 import { localCalendarDate } from '@/lib/formatters/time';
@@ -267,7 +268,7 @@ export async function mcpStartTask(identity: McpIdentity, args: StartTaskToolArg
  * and link_decision answer it. get_meeting_decisions adds who linked it.
  * `publishDate` is the city's calendar date, as on the candidates.
  */
-function projectDecisionDocument(decision: Omit<HeldDecision, 'id'>, timeZone: string) {
+function projectDecisionDocument(decision: Omit<HeldDecision, 'id' | 'extraction'>, timeZone: string) {
     return {
         ada: decision.ada,
         decisionNumber: decision.decisionNumber,
@@ -276,7 +277,7 @@ function projectDecisionDocument(decision: Omit<HeldDecision, 'id'>, timeZone: s
         pdfUrl: decision.pdfUrl,
         publishDate: decision.publishDate ? localCalendarDate(decision.publishDate, timeZone) : null,
         // A decision without a usable reading adds no attendance or votes.
-        read: readingStatesFacts(decision),
+        read: versionStatesFacts(decision.extractorVersion),
         // What the poll read on the page about its session and its place in
         // it. The date arrives with the candidate, so an unread decision can
         // have one; the item arrives with the reading.
@@ -393,7 +394,8 @@ export async function mcpGetDecisionReading(identity: McpIdentity, args: Decisio
     if (!subject) {
         throw new NotFoundError(`No subject ${subjectId} takes a decision in this meeting. get_meeting_decisions lists the subjects.`);
     }
-    const decision = view.decisions.find(d => d.subjectId === subjectId) ?? null;
+    // One row, so the document and the reading are of the same decision. The view leaves the reading out.
+    const decision = await getHeldDecision(subjectId);
     const refusal = writeRefusal(view.derivation);
     const subjectIssues = view.derivation.issues.filter(issue => issue.subjectId === subjectId);
     const attendance = view.derivation.attendance.filter(row => row.subjectId === subjectId);
