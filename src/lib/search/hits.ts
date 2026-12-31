@@ -13,6 +13,9 @@ export interface EsHit {
     highlight?: Record<string, string[]>;
 }
 
+/** The callers of a search, as the alerts name them. A list, because it goes to the log, where no query may go. */
+export type SearchSource = 'Search' | 'Related subjects';
+
 export interface PartitionedHits<T> {
     resolved: Array<{ hit: EsHit; subject: T }>;
     /** Subject ids present in Elasticsearch but missing from the database. */
@@ -83,7 +86,7 @@ const unreleasedKey = (id: string) => `unreleased:${id}`;
  * the related-subjects path does not read as a search somebody typed.
  */
 export async function reportOrphanedHits(
-    params: { orphanedIds: string[]; unreleasedIds?: string[]; droppedWithoutSource?: number; query: string; index: string; source: string },
+    params: { orphanedIds: string[]; unreleasedIds?: string[]; droppedWithoutSource?: number; query: string; index: string; source: SearchSource },
 ): Promise<void> {
     const reported = (key: string) => reportedKeys.has(`${params.source}:${key}`);
     const remember = (key: string) => reportedKeys.add(`${params.source}:${key}`);
@@ -112,6 +115,8 @@ export async function reportOrphanedHits(
 
     await sendErrorAdminAlert({
         category: 'infra',
+        kind: 'search-hits-dropped',
+        subject: params.source,
         source: params.source,
         error: message,
         context: {

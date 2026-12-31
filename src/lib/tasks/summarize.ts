@@ -17,6 +17,7 @@ import { taskScope } from "./types";
 import { after } from "next/server";
 import * as z from "zod";
 import { generateImagesForMeeting } from "../subjectImages";
+import { meetingSubject } from "../alertSubject";
 import { reportFailure } from "../reportFailure";
 import { sendReadyDocuments, waitsForPoll } from "../documents/automatic";
 import { pollDecisionsForMeeting } from "./pollDecisions";
@@ -178,7 +179,11 @@ export async function handleSummarizeResult(taskId: string, response: SummarizeR
             await setMeetingReleaseDirect(councilMeeting.cityId, councilMeeting.id, true);
             console.log(`Released ${councilMeeting.cityId}/${councilMeeting.id} after its summary (unattended pipeline)`);
         } catch (error) {
-            reportFailure('todo', 'Unattended release', `Failed to release ${councilMeeting.cityId}/${councilMeeting.id} after its summary`, error, { cityId: councilMeeting.cityId, meetingId: councilMeeting.id });
+            reportFailure({
+                category: 'todo', kind: 'release-failed', subject: meetingSubject({ cityId: councilMeeting.cityId, meetingId: councilMeeting.id }), source: 'Unattended release',
+                message: `Failed to release ${councilMeeting.cityId}/${councilMeeting.id} after its summary`, error,
+                context: { cityId: councilMeeting.cityId, meetingId: councilMeeting.id },
+            });
         }
     }
 

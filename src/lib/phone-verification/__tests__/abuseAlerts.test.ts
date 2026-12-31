@@ -32,7 +32,7 @@ describe('reportUnusualCodeRequest', () => {
         await reportUnusualCodeRequest({ userId: 'u1', phone: '+306900000001', phoneSendCount: 4 });
         expect(mockAlert).toHaveBeenCalledTimes(1);
         expect(mockAlert.mock.calls[0][0].description).toContain('3rd code');
-        expect(mockAlert.mock.calls[0][0].category).toBe('infra');
+        expect(mockAlert.mock.calls[0][0]).toMatchObject({ category: 'infra', kind: 'phone-code-unusual', subject: 'flood' });
         // One window per number, keyed by a keyed hash so the number stays out of the cache's logs.
         expect(mockClaimWindow).toHaveBeenCalledWith(expect.stringMatching(/^phone-verification:flood:[0-9a-f]{16}$/), 3600);
         expect(mockClaimWindow.mock.calls[0][0]).not.toContain('6900000001');
@@ -50,6 +50,12 @@ describe('reportUnusualCodeRequest', () => {
         const alert = JSON.stringify(mockAlert.mock.calls[0][0]);
         expect(alert).toContain('(JP)');
         expect(alert).not.toContain('9012345678');
+    });
+
+    it('names every signal in one alert', async () => {
+        await reportUnusualCodeRequest({ userId: 'u1', phone: '+819012345678', phoneSendCount: 3 });
+        expect(mockAlert).toHaveBeenCalledTimes(1);
+        expect(mockAlert.mock.calls[0][0]).toMatchObject({ category: 'infra', kind: 'phone-code-unusual', subject: 'foreign,flood' });
     });
 
     it('gives each number its own window', async () => {

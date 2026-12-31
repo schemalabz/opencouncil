@@ -48,6 +48,9 @@ export async function reportUnusualCodeRequest(input: {
     try {
         await sendAdminAlert({
             category: 'infra',
+            kind: 'phone-code-unusual',
+            // The signals only: neither the number nor the account goes to the log.
+            subject: signals.map((signal) => signal.kind).join(','),
             title: "📱 Phone verification: unusual code request",
             description: signals.map((signal) => signal.text).join("\n"),
             color: 0xffa500,

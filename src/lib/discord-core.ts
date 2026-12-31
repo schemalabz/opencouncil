@@ -11,6 +11,7 @@
 
 import "server-only";
 import { headers } from 'next/headers';
+import { postAlert, type AlertLabel } from '@opencouncil/ui/lib/alert-webhook';
 import { env } from '@/env.mjs';
 
 export interface DiscordEmbed {
@@ -56,6 +57,40 @@ export const ALERT_WEBHOOKS = {
 
 export type AlertCategory = keyof typeof ALERT_WEBHOOKS;
 
+/**
+ * What an alert reports, for the log line that each alert leaves. A list, so
+ * that no text of an alert can become a kind. The category is not a part of
+ * the kind: `notifications-created` can be `todo` or `tasks`.
+ */
+export type AlertKind =
+    // Meetings and their tasks
+    | 'meeting-added'
+    | 'task-started' | 'task-completed' | 'task-failed'
+    | 'agenda-needs-look' | 'agenda-text-failed'
+    | 'transcription-not-started' | 'release-failed'
+    | 'livestream-matched' | 'livestream-attempts-used-up' | 'livestream-matcher-failing' | 'livestream-needs-person'
+    | 'review-completed' | 'review-status'
+    | 'notifications-created' | 'notifications-not-created' | 'notifications-sent'
+    | 'document-sent' | 'document-send-failed'
+    | 'decision-polls-started' | 'decision-polls-completed' | 'decision-poll-refused'
+    | 'minutes-held' | 'minutes-held-check-failed'
+    // People and accounts
+    | 'user-onboarded' | 'person-claimed' | 'account-deleted' | 'petition-received' | 'notification-signup'
+    // The system
+    | 'request-error'
+    | 'search-failed' | 'search-hits-dropped'
+    | 'places-outage'
+    | 'image-lookup-failed' | 'image-generation-failed' | 'image-quota-spent' | 'image-store-failed'
+    | 'voiceprint-deletion-failed'
+    | 'phone-code-unusual' | 'phone-sms-failed'
+    | 'rate-cap-reached' | 'rate-budget-half-used' | 'rate-limiter-degraded';
+
+/** Where an alert goes, and what its log line says. The line holds nothing else of the alert. */
+export interface AlertName extends AlertLabel {
+    category: AlertCategory;
+    kind: AlertKind;
+}
+
 interface DiscordWebhookPayload {
     content?: string;
     embeds?: DiscordEmbed[];
@@ -65,7 +100,7 @@ interface DiscordWebhookPayload {
  * Bounds how long a webhook post may hold its caller. Alerts are raised from cron
  * runs and callback handlers that await them in a loop, so an unresponsive endpoint
  * would otherwise stall real work until the platform deadline. A dropped alert costs
- * less than a stalled poll, and the failure is logged either way.
+ * less than a stalled poll, and its log line says that it was dropped.
  */
 const WEBHOOK_TIMEOUT_MS = 4000;
 
@@ -73,30 +108,13 @@ const WEBHOOK_TIMEOUT_MS = 4000;
  * Send a message to the Discord channel of its category. A category with no
  * webhook of its own uses DISCORD_WEBHOOK_URL.
  */
-async function sendDiscordMessage(category: AlertCategory, payload: DiscordWebhookPayload): Promise<void> {
-    const webhookUrl = env[ALERT_WEBHOOKS[category]] || env.DISCORD_WEBHOOK_URL;
-    // Skip if webhook URL is not configured
-    if (!webhookUrl) {
-        console.log('Discord webhook URL not configured, skipping admin alert');
-        return;
-    }
-
-    try {
-        const response = await fetch(webhookUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(payload),
-            signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
-        });
-
-        if (!response.ok) {
-            console.error('Failed to send Discord admin alert:', response.statusText);
-        }
-    } catch (error) {
-        console.error('Error sending Discord admin alert:', error);
-    }
+async function sendDiscordMessage(label: AlertName, payload: DiscordWebhookPayload): Promise<void> {
+    await postAlert({
+        label,
+        webhookUrl: env[ALERT_WEBHOOKS[label.category]] || env.DISCORD_WEBHOOK_URL,
+        payload,
+        timeoutMs: WEBHOOK_TIMEOUT_MS,
+    });
 }
 
 /**
@@ -142,8 +160,7 @@ async function currentRequestHost(): Promise<string | undefined> {
 /**
  * Thin wrapper around sendDiscordMessage that adds the embed boilerplate.
  */
-export async function sendAdminAlert({ category, host, ...embed }: {
-    category: AlertCategory;
+export async function sendAdminAlert({ category, kind, subject, host, ...embed }: AlertName & {
     title: string;
     description: string;
     color: number;
@@ -151,7 +168,7 @@ export async function sendAdminAlert({ category, host, ...embed }: {
     footer?: DiscordEmbed['footer'];
     host?: string;
 }): Promise<void> {
-    await sendDiscordMessage(category, {
+    await sendDiscordMessage({ category, kind, subject }, {
         embeds: [{
             ...embed,
             footer: embed.footer ?? buildIdentityFooter(host),
@@ -190,8 +207,7 @@ export function linesToFieldValues(lines: string[], limit = DISCORD_FIELD_LIMIT)
  * `onRequestError` is the case that matters, since it runs after the request
  * scope has gone.
  */
-export async function sendErrorAdminAlert(data: {
-    category: AlertCategory;
+export async function sendErrorAdminAlert(data: AlertName & {
     source: string;
     error: string;
     context?: Record<string, string | undefined>;
@@ -209,6 +225,8 @@ export async function sendErrorAdminAlert(data: {
 
     await sendAdminAlert({
         category: data.category,
+        kind: data.kind,
+        subject: data.subject,
         title: `🚨 Error - ${data.source}`,
         description: truncateField(data.error),
         color: 0xff0000,

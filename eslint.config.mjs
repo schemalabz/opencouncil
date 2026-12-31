@@ -48,7 +48,7 @@ const useClientEnvSelector = {
     message: envMjsMessage,
 };
 
-const consolePersonalDataSelectors = personalDataInLogSelectors();
+const consolePersonalDataSelectors = personalDataInLogSelectors({ alerts: ["sendAdminAlert", "sendErrorAdminAlert", "reportFailure"] });
 
 export default defineConfig([{
     // services/* are separate workspace apps with their own lint setup;

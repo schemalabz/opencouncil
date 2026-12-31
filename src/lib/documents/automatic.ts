@@ -78,7 +78,10 @@ export async function sendDueDocuments(options: { now?: Date; limit?: number } =
         if (summary.heldForReading.length > 0) await sendMinutesHeldForReadingAlert(summary.heldForReading);
     } catch (error) {
         // The sends are done: a failure here must not read as a failed run
-        reportFailure('infra', 'Held minutes', 'Failed to report the minutes that wait for our reading', error, { document: 'minutes' });
+        reportFailure({
+            category: 'infra', kind: 'minutes-held-check-failed', subject: null, source: 'Held minutes',
+            message: 'Failed to report the minutes that wait for our reading', error, context: { document: 'minutes' },
+        });
     }
     return summary;
 }
