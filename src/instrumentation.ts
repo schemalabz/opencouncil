@@ -34,9 +34,11 @@ export const onRequestError: Instrumentation.onRequestError = async (
 
   // A request can repeat an error as often as it likes, so a repeat goes to
   // the log only. Not on edge: the window needs node modules.
+  let repeats: string | undefined;
   if (process.env.NEXT_RUNTIME !== 'edge') {
     const { claimRequestErrorAlert } = await import('@/lib/requestErrorAlert');
     if (!(await claimRequestErrorAlert(error, context))) return;
+    repeats = 'Not reported again for ten minutes. The log has each one.';
   }
 
   const err = error as Error & { digest?: string };
@@ -58,6 +60,7 @@ export const onRequestError: Instrumentation.onRequestError = async (
       digest: err.digest,
       renderSource: context.renderSource,
       revalidateReason: context.revalidateReason,
+      repeats,
     },
   });
 };
