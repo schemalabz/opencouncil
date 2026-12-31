@@ -8,12 +8,13 @@
 import type { DocumentKind, DocumentSendTrigger, GrantRole, Realm } from '@prisma/client';
 import { env } from '@/env.mjs';
 import { formatDate, formatDateTime, formatWeekday } from '@/lib/formatters/time';
-import { formatDurationMs } from '@/lib/formatters/time';
+import { formatDurationMs, formatWorkHours } from '@/lib/formatters/time';
 import { getCityRealm } from '@/lib/db/cityRealm';
 import { hasGoogleAccount } from '@/lib/db/accounts';
 import { realmBaseUrl } from '@/lib/utils/realmBaseUrl';
 import { linesToFieldValues, sendAdminAlert, truncateField } from '@/lib/discord-core';
 import type { ReviewerInfo } from '@/lib/db/reviews';
+import type { ReviewLoad, ReviewStatusSummary } from '@/lib/reviews/reviewStatus';
 import type { PollDecisionsMeetingResult } from '@/lib/tasks/pollDecisions';
 import { DOCUMENT_NAMES } from '@/lib/documents/settings';
 
@@ -915,6 +916,38 @@ export async function sendMinutesHeldForReadingAlert(meetings: Array<{ cityId: s
         description: 'The minutes are overdue. The decisions are linked, but we did not read them. Poll the meeting again. The municipality is not told.',
         color: 0xf39c12, // Orange
         fields: linesToFieldValues(lines).map((value, i) => ({ name: i === 0 ? 'Meetings' : 'Meetings (continued)', value, inline: false })),
+    });
+}
+
+/**
+ * The status of the reviews at the start of the day (see sendDailyReviewStatus):
+ * how much is left, who has it, and whether it grows. The Reviews page has the
+ * transcripts. It goes out also when nothing waits, so that a missing message
+ * always means a failure.
+ */
+export async function sendReviewStatusAlert(status: ReviewStatusSummary): Promise<void> {
+    const count = (transcripts: number) => `${transcripts} ${transcripts === 1 ? 'transcript' : 'transcripts'}`;
+    const load = ({ leftMs, transcripts }: ReviewLoad) => `${formatWorkHours(leftMs)} · ${count(transcripts)}`;
+    const people = status.reviewers.map(reviewer => `**${reviewer.name}**: ${load(reviewer)}`);
+    if (status.unassigned.transcripts > 0) people.push(`**Unassigned**: ${load(status.unassigned)}`);
+
+    const lines = status.transcripts === 0
+        ? ['No transcript of a meeting in the last 30 days waits for a review.']
+        : [`${status.overdue} past the deadline · ${status.dueToday} due today`, '', ...people];
+
+    await sendAdminAlert({
+        category: 'operations',
+        title: status.transcripts === 0
+            ? '📋 Reviews: nothing waits (last 30 days)'
+            : `📋 Reviews: ${formatWorkHours(status.leftMs)} left in ${count(status.transcripts)}`,
+        description: [
+            ...lines,
+            '',
+            `Yesterday: ${formatWorkHours(status.yesterday.newMs)} new, ${formatWorkHours(status.yesterday.reviewedMs)} completed`,
+            `[Open the reviews](${env.NEXTAUTH_URL}/admin/reviews)`,
+        ].join('\n'),
+        color: status.overdue > 0 ? 0xf39c12 : 0x00ff00, // Orange when a transcript is late, else green
+        fields: [],
     });
 }
 

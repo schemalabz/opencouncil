@@ -145,6 +145,14 @@ const ALERTS: Record<SendFunction, { when: string; category: AlertCategory; send
     sendLivestreamMultipleMeetingsAlert: [
         { when: 'always', category: 'todo', send: () => discord.sendLivestreamMultipleMeetingsAlert({ ...city, channelUrl: 'https://video.test/c', meetings: [{ meetingId: 'm-1', meetingName: 'Council' }], reasoning: 'two meetings' }) },
     ],
+    sendReviewStatusAlert: [
+        {
+            when: 'always', category: 'operations', send: () => discord.sendReviewStatusAlert({
+                transcripts: 0, leftMs: 0, overdue: 0, dueToday: 0, reviewers: [],
+                unassigned: { transcripts: 0, leftMs: 0 }, yesterday: { newMs: 0, reviewedMs: 0 },
+            }),
+        },
+    ],
     sendAgendaReadingAlert: [
         { when: 'always', category: 'todo', send: () => discord.sendAgendaReadingAlert({ ...meeting, problems: ['two meetings'] }) },
     ],

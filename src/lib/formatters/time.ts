@@ -122,6 +122,18 @@ export function formatDurationMs(ms: number): string {
 }
 
 /**
+ * Formats an amount of work in hours and minutes: "29h 20m", not "1d 5h 20m",
+ * because a day of recordings is not a day of work.
+ */
+export function formatWorkHours(ms: number): string {
+  const totalMinutes = Math.round(ms / (60 * 1000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes}m`;
+  return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
+}
+
+/**
  * Formats a date to a relative time string (e.g., "2 hours ago", "3 days ago").
  *
  * The output depends on the clock at render time, so the server and the

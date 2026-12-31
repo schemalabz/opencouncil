@@ -1,4 +1,4 @@
-'use server'
+import 'server-only';
 import { Prisma, Realm } from '@prisma/client';
 import prisma from './prisma';
 import { buildDateFilter } from './reviews/dateFilters';
@@ -10,11 +10,13 @@ import { realmBaseUrl } from '@/lib/utils/realmBaseUrl';
 import { reviewerUserSelect, type ReviewerUser } from './meetingReviewers';
 import { peopleOnly } from './types/user';
 import { REVIEW_DEADLINE_MS } from '@/lib/reviews/sortReviews';
+import { shownReviewer } from '@/lib/reviews/reviewStatus';
 
 /**
  * The cities the review dashboard covers: customer cities of the realms the
- * viewer administers (null: every realm). The dashboard functions are Server
- * Actions, so each reads the viewer's realms itself through getAdminRealms.
+ * viewer administers (null: every realm). The dashboard functions read the
+ * viewer's realms themselves through getAdminRealms. getReviewQueue does not:
+ * its caller passes the realms.
  */
 const reviewCityWhere = (realms: Realm[] | null): Prisma.CityWhereInput => ({
   ...CUSTOMER_CITY_WHERE,
@@ -196,6 +198,12 @@ export interface ReviewListItem {
   firstEditAt: Date | null;
   lastEditAt: Date | null;
   meetingDurationMs: number;
+  /**
+   * The recording time that nobody reviewed yet: from the end of the last
+   * utterance that counts as reviewed (see reviewedUtterances) to the end of
+   * the transcript. The full duration when nobody edited it, and 0 after the review.
+   */
+  leftToReviewMs: number;
   /** When the latest succeeded transcribe task finished. */
   transcribedAt: Date | null;
   /**
@@ -222,7 +230,7 @@ export interface ReviewListItem {
  * Full review data with session calculations (for detail view)
  */
 /** The detail of one meeting. City admins can read it, so it leaves out the team-internal assignment. */
-export interface ReviewDetail extends Omit<ReviewListItem, 'assignedReviewer' | 'deadlineLeftMs'> {
+export interface ReviewDetail extends Omit<ReviewListItem, 'assignedReviewer' | 'deadlineLeftMs' | 'leftToReviewMs'> {
   estimatedReviewTimeMs: number;
   reviewSessions: number;
   unifiedReviewSessions: UnifiedReviewSession[];
@@ -351,7 +359,6 @@ function determineReviewStatus(
  * Configuration for review time estimation
  * 
  * These values can be tuned based on observed reviewer behavior.
- * Not exported because this is a 'use server' file (only async functions can be exported).
  * If you need to access these values from client components, create a separate config file.
  */
 const REVIEW_TIME_CONFIG = {
@@ -683,7 +690,8 @@ function calculateSessionData(
 // ============================================================================
 
 /**
- * Filter options for getMeetingsNeedingReview
+ * Filter options for getReviewQueue, and for getMeetingsNeedingReview, which
+ * passes them on
  */
 export interface ReviewFilterOptions {
   show?: 'needsAttention' | 'all' | 'completed';
@@ -832,6 +840,7 @@ function getEmptyAggregatedMeetingStats(): AggregatedMeetingStats {
     firstEditAt: null,
     lastEditAt: null,
     meetingDurationMs: 0,
+    leftToReviewMs: 0,
     transcriptSent: false,
   };
 }
@@ -865,6 +874,7 @@ async function getAggregatedMeetingStatsBatch(
         lastEditAt: Date | null;
         minStartTimestamp: number | null;
         maxEndTimestamp: number | null;
+        reviewedUntilTimestamp: number | null;
       }>
     >`
       WITH meeting_pairs("cityId","meetingId") AS (VALUES ${meetingPairs}),
@@ -925,7 +935,10 @@ async function getAggregatedMeetingStatsBatch(
         ed."firstEditAt" AS "firstEditAt",
         ed."lastEditAt" AS "lastEditAt",
         MIN(u."startTimestamp") AS "minStartTimestamp",
-        MAX(u."endTimestamp") AS "maxEndTimestamp"
+        MAX(u."endTimestamp") AS "maxEndTimestamp",
+        MAX(u."endTimestamp") FILTER (
+          WHERE u."startTimestamp" <= l."lastTs"
+        ) AS "reviewedUntilTimestamp"
       FROM meeting_pairs mp
       LEFT JOIN utterances u
         ON u."cityId" = mp."cityId" AND u."meetingId" = mp."meetingId"
@@ -985,6 +998,11 @@ async function getAggregatedMeetingStatsBatch(
         ? (row.maxEndTimestamp - row.minStartTimestamp) * 1000
         : 0;
 
+    const leftToReviewMs =
+      row.maxEndTimestamp !== null && row.reviewedUntilTimestamp !== null
+        ? (row.maxEndTimestamp - row.reviewedUntilTimestamp) * 1000
+        : meetingDurationMs;
+
     const progressPercentage =
       totalUtterances > 0 ? Math.round((reviewedUtterances / totalUtterances) * 100) : 0;
 
@@ -997,6 +1015,7 @@ async function getAggregatedMeetingStatsBatch(
       firstEditAt: row.firstEditAt,
       lastEditAt: row.lastEditAt,
       meetingDurationMs,
+      leftToReviewMs,
       progressPercentage,
     });
   }
@@ -1026,12 +1045,19 @@ async function getAggregatedMeetingStatsBatch(
   return statsByMeeting;
 }
 
+/** The review list of the viewer: getReviewQueue over the realms that they administer. */
+export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}): Promise<ReviewListItem[]> {
+  return getReviewQueue(filters, await getAdminRealms());
+}
+
 /**
  * Get meetings for review with optional filters
  * Optimized for list views - uses aggregations, no session detection
+ *
+ * It checks no right: the caller passes the realms (null: every realm). A
+ * page calls getMeetingsNeedingReview. A cron has no viewer and calls this.
  */
-export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}): Promise<ReviewListItem[]> {
-  const realms = await getAdminRealms();
+export async function getReviewQueue(filters: ReviewFilterOptions, realms: Realm[] | null): Promise<ReviewListItem[]> {
   const { show = 'needsAttention', reviewerId, last30Days = false } = filters;
 
   // The reviewerId filter is applied after aggregation (primary-reviewer
@@ -1061,10 +1087,8 @@ export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}
     const stats = statsByMeeting.get(getMeetingMapKey({ cityId: m.cityId, meetingId: m.id })) ?? getEmptyAggregatedMeetingStats();
     const assignedReviewer = m.meetingReviewer?.user ?? null;
 
-    // The filter matches the reviewer that the table shows: the assigned
-    // person, else the primary reviewer.
-    const shownReviewerId = assignedReviewer?.id ?? stats.primaryReviewer?.userId;
-    if (reviewerId && shownReviewerId !== reviewerId) {
+    // The filter matches the reviewer that the table shows.
+    if (reviewerId && shownReviewer({ assignedReviewer, primaryReviewer: stats.primaryReviewer })?.id !== reviewerId) {
       continue;
     }
 
@@ -1091,6 +1115,7 @@ export async function getMeetingsNeedingReview(filters: ReviewFilterOptions = {}
       meetingDate: m.dateTime,
       status,
       ...stats,
+      leftToReviewMs: status === 'completed' ? 0 : stats.leftToReviewMs,
       assignedReviewer,
       ...wait,
       deadlineLeftMs: wait.reviewWaitMs === null ? null : REVIEW_DEADLINE_MS - wait.reviewWaitMs,

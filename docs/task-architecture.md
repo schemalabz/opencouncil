@@ -258,12 +258,30 @@ The transcript is not a cron document. The reviewer sends it at the review compl
 - `src/lib/documents/send.ts` — the claim, the email and the record of one send
 - `src/lib/db/documentSends.ts` — the `DocumentSendSetting` and `DocumentSend` queries
 
+### Review Status
+
+The `review-status` cron sends the team one Discord message with the status of the transcript reviews. [admin-alerts.md](./admin-alerts.md) shows the message. It starts no task and writes nothing. Each call sends one message.
+
+**Endpoint:** `GET /api/cron/review-status`
+**Authentication:** `Authorization: Bearer <CRON_SECRET>`
+
+**Setup:** alongside the `poll-decisions` trigger, schedule:
+```bash
+# Once a day, at the start of the working day. The time is the time of the cron host.
+30 8 * * * curl -sS -H "Authorization: Bearer $CRON_SECRET" https://your-domain.com/api/cron/review-status
+```
+
+**Key files:**
+- `src/app/api/cron/review-status/route.ts` — cron API route
+- `src/lib/reviews/dailyStatus.ts` — `sendDailyReviewStatus()`
+- `src/lib/reviews/reviewStatus.ts` — `summarizeReviews()`, the pure summary
+
 ### Adding New Cron Tasks
 
 To add a new cron-triggered task:
 1. Create a new API route under `src/app/api/cron/<task-name>/route.ts`
 2. Authenticate with `CRON_SECRET` (see the poll-decisions route for the pattern)
-3. Call `startTask()` for each unit of work — the rest of the task lifecycle (execution, callbacks, result handling) follows the standard flow described below. A cron that needs no task server, such as `send-documents`, does its work in the app and records it in its own table.
+3. Call `startTask()` for each unit of work — the rest of the task lifecycle (execution, callbacks, result handling) follows the standard flow described below. A cron that needs no task server, such as `send-documents`, does its work in the app and records it in its own table, or records nothing, such as `review-status`.
 
 ## 4. The Lifecycle of a Task
 

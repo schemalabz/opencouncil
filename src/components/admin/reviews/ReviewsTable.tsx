@@ -1,6 +1,7 @@
 'use client'
 import { useMemo, useState } from 'react';
-import { ReviewListItem, ReviewDetail, getReviewProgressForMeeting } from '@/lib/db/reviews';
+import type { ReviewListItem, ReviewDetail } from '@/lib/db/reviews';
+import { getReviewProgressForMeeting } from '@/lib/actions/reviews';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';

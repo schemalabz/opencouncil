@@ -8,7 +8,8 @@ import { parseReviewSort, sortReviews } from '@/lib/reviews/sortReviews';
 import { ReviewVolumeChart } from '@/components/admin/reviews/ReviewVolumeChart';
 import { Last30DaysFilter } from '@/components/admin/reviews/Last30DaysFilter';
 import { formatDistanceToNow } from 'date-fns';
-import { formatDurationMs } from '@/lib/formatters/time';
+import { totalLeftToReviewMs } from '@/lib/reviews/reviewStatus';
+import { formatWorkHours } from '@/lib/formatters/time';
 import { Card, CardContent } from '@/components/ui/card';
 import { getAdminRealms } from '@/lib/auth';
 import { AdminPage, AdminPageHeader } from '@/components/admin/AdminPage';
@@ -37,11 +38,6 @@ function filterReviewsByShow(reviews: ReviewListItem[], show: 'needsAttention' |
 function calculateReviewMetrics(reviews: ReviewListItem[]) {
   const needsReviewMeetings = reviews.filter(m => m.status !== 'completed');
 
-  const needsReviewDuration = needsReviewMeetings.reduce(
-    (sum, meeting) => sum + meeting.meetingDurationMs,
-    0
-  );
-
   const oldestNeedsReview = needsReviewMeetings.length > 0
     ? needsReviewMeetings.reduce((oldest, meeting) =>
       meeting.meetingDate < oldest ? meeting.meetingDate : oldest,
@@ -50,7 +46,7 @@ function calculateReviewMetrics(reviews: ReviewListItem[]) {
     : null;
 
   return {
-    needsReview: needsReviewDuration,
+    leftToReview: totalLeftToReviewMs(reviews),
     oldestNeedsReview,
   };
 }
@@ -95,9 +91,9 @@ export default async function ReviewsPage(props: PageProps) {
         <Card>
           <CardContent className="p-0 px-5 py-4">
             <div className="text-[13px] leading-5 text-muted-foreground">
-              Meeting time needs review
+              Meeting time left to review
             </div>
-            <div className="mt-2 text-[1.75rem] leading-8 tracking-[-0.02em]">{formatDurationMs(reviewMetrics.needsReview)}</div>
+            <div className="mt-2 text-[1.75rem] leading-8 tracking-[-0.02em]">{formatWorkHours(reviewMetrics.leftToReview)}</div>
             {reviewMetrics.oldestNeedsReview && (
               <div className="text-xs text-muted-foreground mt-1">
                 Oldest: {formatDistanceToNow(reviewMetrics.oldestNeedsReview, { addSuffix: true })}

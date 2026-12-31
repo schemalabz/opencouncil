@@ -6,6 +6,10 @@ import {
     setMeetingReviewer as storeMeetingReviewer,
     type ReviewerUser,
 } from "@/lib/db/meetingReviewers";
+import {
+    getMeetingReviewStats as readMeetingReviewStats,
+    getReviewProgressForMeeting as readReviewProgress,
+} from "@/lib/db/reviews";
 import { sendReviewAssignedEmail } from "@/lib/email/reviewAssigned";
 
 /**
@@ -29,4 +33,14 @@ export async function setMeetingReviewer(
         after(() => sendReviewAssignedEmail({ cityId, meetingId, reviewer }));
     }
     return reviewer;
+}
+
+/** The review detail of one meeting. The read checks the viewer's right on the city. */
+export async function getReviewProgressForMeeting(meeting: { cityId: string; meetingId: string }) {
+    return readReviewProgress(meeting);
+}
+
+/** The review stats that the completion dialog shows. The read checks the viewer's right on the city. */
+export async function getMeetingReviewStats(meeting: { cityId: string; meetingId: string }) {
+    return readMeetingReviewStats(meeting);
 }
