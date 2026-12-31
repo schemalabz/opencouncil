@@ -95,7 +95,7 @@ graph TB
 
 **PR Previews** are deployed to a NixOS droplet managed by [nix-openclaw](https://github.com/schemalabz/nix-openclaw), via GitHub Actions workflows in this repo (`.github/workflows/preview-deploy.yml` and `preview-cleanup.yml`). The workflow builds the app with Nix, pushes to Cachix, then SSHs into the droplet to create the preview. Every app preview gets a PostgreSQL cluster on the droplet. The packaged seed command loads the verified subset from [opencouncil-seed-data](https://github.com/schemalabz/opencouncil-seed-data/releases). Preview startup always uses its generated local database URL. See [guides/preview-deployments.md](./guides/preview-deployments.md) for the full setup.
 
-**Tasks Server** (opencouncil-tasks) runs on a DigitalOcean droplet — both the production (`:3005`) and staging (`:3006`) instances run on the same machine. Deployed manually via SSH from the opencouncil-tasks repo.
+**Tasks Server** (opencouncil-tasks) runs on a DigitalOcean droplet — both the production (`:3005`) and staging (`:3006`) instances run on the same machine. A push to `main` of the opencouncil-tasks repo deploys staging, and a push to `production` deploys production. Its `ops/crontab` is the schedule of the production host: the calls to `/api/cron/*`, the checks of PGSync and the database WAL, and the Docker cleanup. See `docs/deployment.md` and `docs/scheduled-jobs.md` there.
 
 ### Preview Task Linking
 
@@ -126,6 +126,8 @@ When the preview is created, the `opencouncil-preview-create` script detects thi
   |---|---|---|
   | `opencouncil` | The app | the default of `telemetry.cjs` |
   | `notis` | Notis (`services/notis`) | `OTEL_SERVICE_NAME` in its `start` script |
+| `opencouncil-tasks`, `pgsync`, `redis` | The task server and the two services next to it | the log collector of opencouncil-tasks |
+| `opencouncil-jobs` | The scheduled jobs of the task server host | the same collector |
 
   `deployment.environment.name` is `production` or `staging` (`DEPLOYMENT_ENV`, else `NODE_ENV`). Set `DEPLOYMENT_ENV` on the `notis` component of each App Platform app. Without it, the value comes from `NODE_ENV`, which is `production` on staging too.
 
