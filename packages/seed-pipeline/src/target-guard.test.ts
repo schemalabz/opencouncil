@@ -70,6 +70,47 @@ describe('assertLocalTarget', () => {
     });
 });
 
+describe('the message of a refusal', () => {
+    const messageFor = (url: string): string => {
+        try {
+            assertLocalTarget(url);
+        } catch (error) {
+            return (error as Error).message;
+        }
+        throw new Error('the URL was accepted');
+    };
+
+    test.each([
+        ['a slash', 'postgresql://u:PART1/PART2@localhost:5432/db'],
+        ['a question mark', 'postgresql://u:PART1?PART2@localhost:5432/db'],
+        ['a slash after digits, which look like a port', 'postgresql://u:1234/PART2@localhost:5432/db'],
+        ['a question mark after digits', 'postgresql://u:1234?PART2@localhost:5432/db'],
+        ['an at sign', 'postgresql://u:PART1@PART2@localhost:5432/db'],
+        ['an at sign and a slash', 'postgresql://u:PART1@PART2/PART3@localhost:5432/db'],
+        ['a comma and a slash', 'postgresql://u:PART1,PART2/x@localhost:5432/db'],
+        ['a hash', 'postgresql://u:PART1#PART2@localhost:5432/db'],
+        ['a percent sign', 'postgresql://u:PART1%zzPART2@localhost:5432/db'],
+        ['no host after it', 'postgresql://u:PART1'],
+        ['no host after it, and a comma', 'postgresql://u:PART1,PART2/db'],
+    ])('is a fixed text for a URL that the guard cannot split: %s', (_case, url) => {
+        expect(messageFor(url)).not.toMatch(/PART|1234/i);
+    });
+
+    test.each(['@', '/', '?', '#'])('says how to write "%s"', (character) => {
+        expect(messageFor(`postgresql://u:a${character}b@localhost:5432/db`)).toContain('percent-encoding');
+    });
+
+    test('does not blame the user or the password for a character after the host', () => {
+        const message = messageFor('postgresql://u:x@localhost:5432/db?application_name=me@laptop');
+        expect(message).toContain('percent-encoding');
+        expect(message).not.toMatch(/user|password/);
+    });
+
+    test('names the host that it refuses', () => {
+        expect(messageFor('postgresql://u:x@staging.example.com:5432/db')).toContain('"staging.example.com" is not a local host');
+    });
+});
+
 describe('trusted hosts', () => {
     test('accepts a host only when the caller trusts it', () => {
         const url = 'postgresql://opencouncil:pw@db:5432/opencouncil?sslmode=disable';

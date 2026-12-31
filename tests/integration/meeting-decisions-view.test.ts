@@ -73,7 +73,7 @@ describe('getMeetingDecisionsView', () => {
         await createSubject('m1', cityId, { id: 's2', name: 'Second', agendaItemIndex: 2 })
         await createSubject('m1', cityId, { id: 's1', name: 'First', agendaItemIndex: 1 })
         await createSubject('m1', cityId, { id: 's9', name: 'Withdrawn', agendaItemIndex: 3, withdrawn: true })
-        const decision = await prisma.decision.create({ data: { subjectId: 's1', ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', decisionNumber: '1/2026' } })
+        const decision = await prisma.decision.create({ data: { subjectId: 's1', ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', decisionNumber: '1/2026', extraction: { subjectId: 's1' }, extractorVersion: '4' } })
         await prisma.decisionCandidate.create({ data: { cityId, ada: 'ΑΑΑ1-ΒΒ1', pdfUrl: 'https://d/1', readStatus: 'ok', councilMeetingId: 'm1', decisionId: decision.id } })
         await prisma.decisionCandidate.create({ data: { cityId, ada: 'ΓΓΓ2-ΔΔ2', pdfUrl: 'https://d/2', readStatus: 'ok', councilMeetingId: 'm1', subjectId: 's2' } })
         await lookupPoll(['ΓΓΓ2-ΔΔ2'], [{ ada: 'ΓΓΓ2-ΔΔ2', outcome: 'found', organizationId: '6104', organizationLabel: null }], minutesAgo(1))
@@ -82,7 +82,9 @@ describe('getMeetingDecisionsView', () => {
 
         expect(view.subjects.map(s => s.id)).toEqual(['s1', 's2'])
         expect(view.decisions).toHaveLength(1)
-        expect(view.decisions[0]).toMatchObject({ subjectId: 's1', ada: 'ΑΑΑ1-ΒΒ1', candidateBacked: true })
+        expect(view.decisions[0]).toMatchObject({ subjectId: 's1', ada: 'ΑΑΑ1-ΒΒ1', candidateBacked: true, extractorVersion: '4' })
+        // The view reaches the browser, and the stored reading is large.
+        expect(view.decisions[0]).not.toHaveProperty('extraction')
         expect(view.candidates.map(c => [c.ada, c.subjectId])).toEqual([['ΓΓΓ2-ΔΔ2', 's2']])
         // The page tracks its own lookups; only the MCP tool reads them.
         expect(view).not.toHaveProperty('adaLookups')

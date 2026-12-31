@@ -12,11 +12,7 @@ export async function deleteVoicePrint(voicePrintId: string): Promise<void> {
         // Get voiceprint to verify authorization
         const voicePrint = await prisma.voicePrint.findUnique({
             where: { id: voicePrintId },
-            include: {
-                person: {
-                    select: { cityId: true },
-                },
-            },
+            select: { person: { select: { cityId: true } } },
         });
 
         if (!voicePrint) {

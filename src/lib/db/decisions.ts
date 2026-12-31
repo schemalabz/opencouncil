@@ -5,6 +5,7 @@
 // gating must stay at the callers, not inside these functions.
 import "server-only";
 import prisma from './prisma';
+import { subjectDecisionSelect } from './types/decision';
 import { localCalendarDate } from '@/lib/formatters/time';
 import { rederiveMeetingQuietly, rederiveMeetingsOfSubjects } from '@/lib/derivation/rederive';
 import { AttendanceStatus, DataSource, Decision, Prisma, VoteType } from '@prisma/client';
@@ -15,16 +16,17 @@ export { DECISION_ELIGIBLE_SUBJECT_WHERE } from './decisionEligibility';
 import { DECISION_ELIGIBLE_SUBJECT_WHERE, owedReadingWhere } from './decisionEligibility';
 
 /**
- * Who linked a decision by hand, as the decisions page names them. Only the
- * name and the email: the rest of a user row (phone, consents, superadmin
+ * A decision as the decisions page gets it, with who linked it by hand. Only
+ * the name and the email: the rest of a user row (phone, consents, superadmin
  * flag) is no business of the people who read a meeting's decisions. The
  * task row is left out too: no reader uses it.
  */
-const decisionSourceInclude = {
+const decisionWithSourceSelect = {
+    ...subjectDecisionSelect,
     createdBy: { select: { name: true, email: true } },
-} satisfies Prisma.DecisionInclude;
+} satisfies Prisma.DecisionSelect;
 
-export type DecisionWithSource = Prisma.DecisionGetPayload<{ include: typeof decisionSourceInclude }> & {
+export type DecisionWithSource = Prisma.DecisionGetPayload<{ select: typeof decisionWithSourceSelect }> & {
     /** True when a DecisionCandidate row backs this decision, making unlink reversible. Set by getMeetingDecisionsView. */
     candidateBacked?: boolean;
 };
@@ -37,7 +39,7 @@ export async function getDecisionsForMeeting(cityId: string, meetingId: string):
                 councilMeetingId: meetingId,
             },
         },
-        include: decisionSourceInclude,
+        select: decisionWithSourceSelect,
     });
 }
 
@@ -360,7 +362,10 @@ export async function getDecisionForSubject(subjectId: string): Promise<{
 } | null> {
     const decision = await prisma.decision.findUnique({
         where: { subjectId },
-        include: { subject: { select: { councilMeeting: { select: { city: { select: { timezone: true } } } } } } },
+        select: {
+            ada: true, decisionNumber: true, protocolNumber: true, title: true, pdfUrl: true, publishDate: true, updatedAt: true,
+            subject: { select: { councilMeeting: { select: { city: { select: { timezone: true } } } } } },
+        },
     });
     if (!decision) return null;
     return {

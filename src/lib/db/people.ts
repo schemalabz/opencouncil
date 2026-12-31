@@ -1,5 +1,5 @@
 "use server";
-import { Person, Prisma, VoicePrint } from '@prisma/client';
+import { Person, Prisma } from '@prisma/client';
 import type { PersonRoleOutput } from '@/lib/zod-schemas/person';
 import prisma from "./prisma";
 import { withUserAuthorizedToEdit, getRoleLimitForCity, personIsOwnedByBodyAdmin } from "@/lib/auth";
@@ -15,10 +15,16 @@ export type PersonWithRelations = Person & {
     roles: RoleWithRelations[];
 };
 
+/** What the people admin page shows of a voiceprint. */
+const voicePrintSummarySelect = {
+    id: true, sourceAudioUrl: true, startTimestamp: true, endTimestamp: true, createdAt: true,
+} satisfies Prisma.VoicePrintSelect;
+export type VoicePrintSummary = Prisma.VoicePrintGetPayload<{ select: typeof voicePrintSummarySelect }>;
+
 // Voiceprints are biometric data. Only expose them through
 // getPeopleWithVoicePrintsForCity, which checks authorization.
 export type PersonWithVoicePrints = PersonWithRelations & {
-    voicePrints: VoicePrint[];
+    voicePrints: VoicePrintSummary[];
     /** `administrators` counts the accounts that manage the person. */
     _count: { administrators: number };
 };
@@ -270,6 +276,7 @@ export async function getPeopleWithVoicePrintsForCity(cityId: string): Promise<P
             include: {
                 roles: roleWithRelationsInclude,
                 voicePrints: {
+                    select: voicePrintSummarySelect,
                     orderBy: {
                         createdAt: 'desc'
                     },

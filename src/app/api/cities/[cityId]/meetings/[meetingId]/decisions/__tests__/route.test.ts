@@ -46,6 +46,13 @@ describe('PUT decisions pdfUrl', () => {
         expect(response.status).toBe(200);
         expect(saveDecision).toHaveBeenCalledWith('athens', 'm1', expect.objectContaining({ pdfUrl: 'https://diavgeia.gov.gr/doc/ΨΚΖ7ΩΗ5-ΑΡΚ', createdById: 'u1' }));
     });
+
+    it('answers without the saved row', async () => {
+        (saveDecision as jest.Mock).mockResolvedValueOnce({ id: 'd1', extraction: { subjectId: 's1' } });
+        const response = await put('https://diavgeia.gov.gr/doc/ΨΚΖ7ΩΗ5-ΑΡΚ');
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ success: true });
+    });
 });
 
 describe('POST decisions write failures', () => {

@@ -146,7 +146,7 @@ The system automatically manages database connection strings based on whether yo
    DATABASE_PASSWORD=your_password
    DATABASE_NAME=your_db_name
    ```
-   These variables are used by the Docker container to initialize the PostgreSQL database.
+   These variables are used by the Docker container to initialize the PostgreSQL database. Use no special character (such as `@`, `/`, `?` or `#`) in `DATABASE_PASSWORD`: PostgreSQL and the connection URL get the same text.
 
 2. **Database Connection Strings** (used by the application):
    ```
