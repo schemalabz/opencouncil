@@ -88,13 +88,16 @@ describe('TeamTable', () => {
         expect(screen.getByRole('button', { name: /^members/ })).toHaveTextContent('members 1');
     });
 
-    it('describes an admin on a party as editing the party', () => {
+    it.each([
+        ['admin', 'partyRoleHint.admin'],
+        ['viewer', 'roleHint.viewer'],
+    ] as const)('describes the %s role on a party', (role, hint) => {
         const partyGrant: GrantRow = {
-            ...base, id: 'g9', role: 'admin', partyId: 'p1', party: { id: 'p1', name: 'Greens', cityId: 'athens', city: { name: 'Athens' } },
+            ...base, id: 'g9', role, partyId: 'p1', party: { id: 'p1', name: 'Greens', cityId: 'athens', city: { name: 'Athens' } },
             user: { id: 'u9', email: 'party@example.com', name: 'Party Admin', isMachine: false }, status: 'active',
         };
         render(<TeamTable grants={[partyGrant]} scopes={scopes} superadmin={false} viewerId="viewer" />);
-        expect(screen.getByText('role.admin')).toHaveAttribute('title', 'partyRoleHint.admin');
+        expect(screen.getByText(`role.${role}`)).toHaveAttribute('title', hint);
     });
 
     it('folds a long list of roles until a click', async () => {
