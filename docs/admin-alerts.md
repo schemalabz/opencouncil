@@ -12,6 +12,7 @@ The category says what the reader must do. It does not say which part of the sys
 | `todo` | `todo-alerts` | One item waits for a person: there is something to do or to look at now. |
 | `tasks` | `tasks-alerts` | A routine step of a meeting ran. Nobody has to act. |
 | `growth` | `growth-alerts` | A person joined, asked for a city, or left. |
+| `operations` | The channel of the operations team | It gives the status of the team's work. The team reads it at the start of the day. People talk in this channel, so send few messages to it. |
 
 **The rule of `todo`.** Every message in `todo-alerts` asks a person to act. Before you give an alert this category, name the action. If there is no action, use a different category. If only some results need an action, choose the category from the result: a failed task is `todo`, and a completed task is `tasks`, unless the meeting then waits for a person and no queue shows it. One message that asks for nothing teaches the team to ignore the channel. The channel does not show when an item is done, so check the item itself before you act.
 
@@ -59,6 +60,7 @@ The category says what the reader must do. It does not say which part of the sys
 | User onboarded | `growth` | |
 | Person claimed | `growth` | |
 | Account deleted (an account that held roles) | `growth` | |
+| Daily status of the reviews | `operations` | |
 
 A subject with no decision is not an action: most of them wait for the municipality to publish.
 
@@ -102,6 +104,7 @@ Staging and previews set only this one, so all their alerts stay in `dev-opencou
 | App | `DISCORD_WEBHOOK_URL_TODO` | `todo-alerts` |
 | App | `DISCORD_WEBHOOK_URL_TASKS` | `tasks-alerts` |
 | App | `DISCORD_WEBHOOK_URL_GROWTH` | `growth-alerts` |
+| App | `DISCORD_WEBHOOK_URL_OPERATIONS` | The channel of the operations team |
 | App | `DISCORD_WEBHOOK_URL` (a category with no webhook) | `infra-alerts` |
 | Notis | `NOTIS_ALERT_WEBHOOK_URL` | `infra-alerts` |
 | Notis | `NOTIS_ALERT_WEBHOOK_URL_TODO` | `todo-alerts` |
@@ -176,6 +179,25 @@ Municipality: Athens | Meeting: City Council - January 2025
 - Secondary reviewer sessions are marked with ↳ symbol
 - Efficiency is calculated using total time from all reviewers
 - "Total Time (All)" field only appears when there are multiple reviewers
+
+**Daily status of the reviews (from the `review-status` cron):**
+```
+📋 Reviews: 14h 20m left in 9 transcripts
+1 past the deadline · 2 due today
+
+Maria: 6h 10m · 4 transcripts
+Nikos: 5h · 3 transcripts
+Unassigned: 3h 10m · 2 transcripts
+
+Yesterday: 6h new, 4h 30m completed
+Open the reviews
+```
+
+- The status uses the data of `/admin/reviews`: every realm, and the meetings of the last 30 days. The page has the transcripts.
+- The time left is the recording time after the last utterance that a person edited. A transcript with no edit counts in full. An edit near the end counts the part before it as reviewed. "Replace all" can make such an edit.
+- A person is the assigned reviewer. If nobody is assigned, it is the person with the most edits. "Unassigned" means that nobody is assigned and nobody started.
+- "Yesterday" counts the full recordings, by the calendar day in Athens. "Completed" means that the review was marked as complete on that day.
+- The message goes out also when nothing waits. A day with no message means that the cron did not run, that the run failed, or that Discord did not get the message. The cron log and the app log show which one.
 
 **pollDecisions Alerts:**
 

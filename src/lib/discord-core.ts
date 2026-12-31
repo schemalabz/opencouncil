@@ -50,6 +50,8 @@ export const ALERT_WEBHOOKS = {
     tasks: 'DISCORD_WEBHOOK_URL_TASKS',
     /** People and accounts: who joined, asked for a city, or left. */
     growth: 'DISCORD_WEBHOOK_URL_GROWTH',
+    /** Where the work of the team stands: a status to read at the start of the day. */
+    operations: 'DISCORD_WEBHOOK_URL_OPERATIONS',
 } as const satisfies Record<string, keyof typeof env>;
 
 export type AlertCategory = keyof typeof ALERT_WEBHOOKS;
