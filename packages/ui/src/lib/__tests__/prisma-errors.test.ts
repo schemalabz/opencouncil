@@ -268,6 +268,19 @@ describe('withoutArguments', () => {
         expect(inspect(error)).not.toContain(CANARY_EMAIL);
     });
 
+    it('keeps an argument that reads like a stack line out of the stack', () => {
+        class PrismaClientValidationError extends Error {
+            name = 'PrismaClientValidationError';
+        }
+        const error = new PrismaClientValidationError(VALIDATION_MINIMAL + `\n      at ${CANARY_EMAIL} (/x.js:1:1): 1`);
+        const frames = error.stack!.split('\n').slice(-3);
+
+        withoutArguments(error);
+
+        expect(error.stack).not.toContain(CANARY_EMAIL);
+        expect(error.stack!.split('\n').slice(-3)).toEqual(frames);
+    });
+
     it('leaves any other error as it is', () => {
         const error = new Error(`not from Prisma: ${CANARY_EMAIL}`);
         expect(withoutArguments(error)).toBe(error);
