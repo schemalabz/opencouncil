@@ -3,7 +3,8 @@
 // the same things, or the same request answers differently by how it signed
 // in. Not a "use server" module, so it may export values.
 import "server-only";
-import type { Realm } from '@prisma/client';
+import type { CityStatus, Realm } from '@prisma/client';
+import { isCustomer } from '@/lib/cityStatus';
 import { primaryMeetingWhere, primaryPresenceWhere } from '@/lib/utils/bodyTier';
 
 /**
@@ -41,3 +42,10 @@ export const CITY_ORDER_BY = [
     { status: 'desc' as const },
     { name: 'asc' as const },
 ];
+
+/** Keep the query's name order within supported cities and within all other cities. */
+export function supportedFirst<T extends { status: CityStatus }>(cities: T[]) {
+    return cities
+        .sort((a, b) => Number(isCustomer(b.status)) - Number(isCustomer(a.status)))
+        .map(({ status, ...city }) => city);
+}

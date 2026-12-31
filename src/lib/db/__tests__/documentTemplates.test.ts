@@ -123,9 +123,15 @@ describe('the meetings of a preview', () => {
     afterEach(() => { jest.useRealTimers(); });
 
     it('offers the cities with a meeting that took place', async () => {
-        mockCityFindMany.mockResolvedValue([{ id: 'chania', name: 'Χανιά' }]);
+        mockCityFindMany.mockResolvedValue([
+            { id: 'athens', name: 'Αθήνα', status: 'pending' },
+            { id: 'argos', name: 'Άργος', status: 'supported' },
+            { id: 'patras', name: 'Πάτρα', status: 'demo' },
+            { id: 'chania', name: 'Χανιά', status: 'supported' },
+        ]);
 
-        expect(await listPreviewCities()).toEqual([{ id: 'chania', name: 'Χανιά' }]);
+        expect((await listPreviewCities()).map(city => city.id)).toEqual(['argos', 'chania', 'athens', 'patras']);
+        expect(mockCityFindMany.mock.calls[0][0].orderBy).toEqual({ name: 'asc' });
         expect(mockCityFindMany.mock.calls[0][0].where)
             .toEqual({ councilMeetings: { some: { dateTime: { lte: new Date('2026-12-10T12:00:00Z') } } } });
     });

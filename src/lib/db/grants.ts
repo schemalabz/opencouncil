@@ -1,4 +1,5 @@
 import "server-only";
+import { supportedFirst } from "./cityListing";
 import { Prisma, type GrantRole, type Realm } from "@prisma/client";
 import prisma from "./prisma";
 import { getCurrentUser } from "@/lib/auth";
@@ -248,10 +249,10 @@ export async function listGrantScopes(realms: Realm[] | null): Promise<GrantScop
     const cityWhere = realms === null ? {} : { realm: { in: realms } };
     const byName = { name: 'asc' } as const;
     const [cities, bodies] = await Promise.all([
-        prisma.city.findMany({ where: cityWhere, select: { id: true, name: true, realm: true }, orderBy: byName }),
+        prisma.city.findMany({ where: cityWhere, select: { id: true, name: true, realm: true, status: true }, orderBy: byName }),
         prisma.administrativeBody.findMany({ where: { city: cityWhere }, select: { id: true, name: true, cityId: true }, orderBy: byName }),
     ]);
-    return { realms: realms ?? ALL_REALMS, cities, bodies, parties: [] };
+    return { realms: realms ?? ALL_REALMS, cities: supportedFirst(cities), bodies, parties: [] };
 }
 
 /**
