@@ -16,6 +16,7 @@ const URL_PARTS = /^postgres(?:ql)?:\/\/(?:([^@/?]*)@)?([^/?]*)(\/[^?]*)?(?:\?(.
 /** `host[:port]` or `[ipv6][:port]` */
 const AUTHORITY = /^(?:\[([^\]]*)\]|([^:]*))(?::(\d+))?$/;
 
+/** `reason` names a host or a parameter, and nothing else of the URL. */
 export class RemoteTargetError extends Error {
     constructor(reason: string) {
         super(`refusing the database URL: ${reason}. The seed tools only write to a local database`);
@@ -23,13 +24,15 @@ export class RemoteTargetError extends Error {
     }
 }
 
+const NEEDS_ENCODING = 'a special character in it, such as "@", "/", "?" or "#", needs percent-encoding';
+
 export type LocalTarget = ConnectionInfo & { password: string };
 
 function decode(raw: string): string {
     try {
         return decodeURIComponent(raw);
     } catch {
-        throw new RemoteTargetError(`"${raw}" has a malformed percent-escape`);
+        throw new RemoteTargetError('it has a malformed percent-escape');
     }
 }
 
@@ -57,13 +60,15 @@ function decode(raw: string): string {
 export function parseLocalTarget(url: string, trustedHosts: readonly string[] = []): LocalTarget {
     // libpq reads `#` as text, so `?host=/tmp/x#&host=staging` would reach staging
     // while a URL parser sees only the socket.
-    if (url.includes('#')) throw new RemoteTargetError('it contains "#", which libpq does not read as the start of a fragment');
+    if (url.includes('#')) throw new RemoteTargetError(NEEDS_ENCODING);
     const parts = URL_PARTS.exec(url);
     if (!parts) throw new RemoteTargetError('it is not a postgresql:// URL');
     const [, userinfo = '', authority, path = '', query = ''] = parts;
-    if (authority.includes(',')) throw new RemoteTargetError(`"${authority}" names more than one host`);
+    // With another "@" in the URL, the split above can be at the wrong place.
+    if (`${authority}${path}${query}`.includes('@')) throw new RemoteTargetError(NEEDS_ENCODING);
+    if (authority.includes(',')) throw new RemoteTargetError('it names more than one host');
     const hostPort = AUTHORITY.exec(authority);
-    if (!hostPort) throw new RemoteTargetError(`"${authority}" is not a host and port`);
+    if (!hostPort) throw new RemoteTargetError('it does not name one host and port');
     const authorityHost = decode(hostPort[1] ?? hostPort[2]).toLowerCase();
 
     const params = new Map<string, string>();
