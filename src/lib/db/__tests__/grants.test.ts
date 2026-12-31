@@ -24,7 +24,7 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 
 import prisma from '@/lib/db/prisma';
-import { inviteGrant, listGrants, revokeGrant, MAX_GRANTS_PER_SCOPE } from '@/lib/db/grants';
+import { inviteGrant, listGrants, resendGrant, revokeGrant, MAX_GRANTS_PER_SCOPE } from '@/lib/db/grants';
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '@/lib/api/errors';
 import { grant, bodyGrant, cityGrant, realmGrant } from '@/lib/auth/__tests__/fixtures';
 import { GRANT_ROLE_SCOPE_ERROR, type ActiveGrant } from '@/lib/auth/rights';
@@ -476,6 +476,19 @@ describe('inviteGrant on a party', () => {
         await code(inviteGrant({ email: 'clerk@example.org', role: 'viewer', scope: { partyId: 'p1' } }), GRANT_ROLE_SCOPE_ERROR);
         signIn([cityGrant('athens')]);
         await code(inviteGrant({ email: 'clerk@example.org', role: 'records', scope: { partyId: 'p1' } }), GRANT_ROLE_SCOPE_ERROR);
+        expect(db.administers.create).not.toHaveBeenCalled();
+    });
+
+    it('resends a legacy non-admin party invite by row id', async () => {
+        signIn([], true);
+        db.administers.findUnique.mockResolvedValue(row({ id: 'legacy', partyId: 'p1', role: 'viewer', acceptedAt: null, user: { id: 'existing', email: 'clerk@example.org', name: 'Clerk', isMachine: false } }));
+        account('existing', false);
+        db.administers.findFirst.mockResolvedValue({ id: 'legacy', acceptedAt: null });
+        db.administers.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) =>
+            row({ id: 'legacy', partyId: 'p1', role: 'viewer', acceptedAt: null, ...data, ...relationsOf({ partyId: 'p1' }), user: { id: 'existing', email: 'clerk@example.org', name: 'Clerk', isMachine: false } }));
+
+        await expect(resendGrant('legacy')).resolves.toMatchObject({ id: 'legacy', status: 'pending' });
+        expect(db.administers.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'legacy' } }));
         expect(db.administers.create).not.toHaveBeenCalled();
     });
 

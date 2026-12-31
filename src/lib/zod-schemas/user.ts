@@ -136,6 +136,11 @@ export const inviteGrantRequestSchema = z.object({
 );
 export type InviteGrantRequest = z.infer<typeof inviteGrantRequestSchema>;
 
+/** JSON body of POST /api/admin/grants when an existing invite is resent. */
+export const resendGrantRequestSchema = z.strictObject({
+    grantId: z.string().min(1),
+});
+
 // JSON body of DELETE /api/admin/grants
 export const revokeGrantRequestSchema = z.object({
     grantId: z.string().min(1),

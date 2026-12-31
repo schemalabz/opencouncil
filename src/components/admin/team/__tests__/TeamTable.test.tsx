@@ -369,7 +369,7 @@ describe('TeamTable', () => {
         await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'withdraw.done' }));
     });
 
-    it('resends an invite with the same role on the same scope', async () => {
+    it('resends an invite by grant id', async () => {
         fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
             init?.method === 'POST'
                 ? { ok: true, status: 201, json: async () => ({ ...bodyInvite, inviteEmailSent: true }) }
@@ -380,9 +380,7 @@ describe('TeamTable', () => {
         await userEvent.click(screen.getByRole('button', { name: /^resend\.action/ }));
 
         await waitFor(() => expect(requestOf('POST')).toBeDefined());
-        expect(JSON.parse(requestOf('POST')?.[1].body)).toEqual({
-            email: 'nobody@example.com', name: null, role: 'records', scope: { administrativeBodyId: 'b1' },
-        });
+        expect(JSON.parse(requestOf('POST')?.[1].body)).toEqual({ grantId: 'g2' });
         await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'resend.done' }));
     });
 

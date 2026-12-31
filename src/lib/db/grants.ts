@@ -302,12 +302,23 @@ async function hasPlaceFor(tx: Prisma.TransactionClient, scope: GrantScope, user
  * clock: that is what a resend does, and it leaves no withdrawal in the
  * history.
  */
-export async function inviteGrant(input: { email: string; name?: string | null; role: GrantRole; scope: GrantScope }): Promise<InvitedGrant> {
+type InviteGrantInput = {
+    email: string;
+    name?: string | null;
+    role: GrantRole;
+    scope: GrantScope;
+    /** Internal only. A resend may renew a legacy role on a party or person. */
+    allowLegacyResend?: boolean;
+    /** Internal only. Prevents a concurrent revoke from turning a resend into a new grant. */
+    expectedGrantId?: string;
+};
+
+export async function inviteGrant(input: InviteGrantInput): Promise<InvitedGrant> {
     const { viewer, actor } = await requireViewer();
     const { role, scope } = input;
     const target = await targetOf(scope);
     if (!canGrant(actor, target)) throw new ForbiddenError();
-    if (('partyId' in scope || 'personId' in scope) && !roleWorksOnPartyOrPerson(role)) {
+    if (('partyId' in scope || 'personId' in scope) && !roleWorksOnPartyOrPerson(role) && !input.allowLegacyResend) {
         throw new BadRequestError(GRANT_ROLE_SCOPE_ERROR);
     }
 
@@ -331,6 +342,7 @@ export async function inviteGrant(input: { email: string; name?: string | null; 
         const open = existing
             ? await tx.administers.findFirst({ where: { userId: existing.id, role, ...scope, revokedAt: null }, select: { id: true, acceptedAt: true } })
             : null;
+        if (input.expectedGrantId && open?.id !== input.expectedGrantId) throw new NotFoundError('Grant not found');
         if (open?.acceptedAt) throw refuse('duplicate');
         if (!await hasPlaceFor(tx, scope, existing?.id ?? null, now)) throw refuse('cap');
         const acceptedAt = existing ? await acceptedAtFor(tx, existing.id, now) : null;
@@ -368,6 +380,29 @@ export async function inviteGrant(input: { email: string; name?: string | null; 
     });
 
     return { ...withStatus(row), inviteEmailSent };
+}
+
+/** Renew one visible, unclaimed invite without changing its legacy role. */
+export async function resendGrant(grantId: string): Promise<InvitedGrant> {
+    const row = await prisma.administers.findUnique({
+        where: { id: grantId },
+        select: {
+            id: true, role: true, realm: true, cityId: true, partyId: true, personId: true, administrativeBodyId: true,
+            claimedAt: true, acceptedAt: true, revokedAt: true,
+            user: { select: { email: true, name: true, isMachine: true } },
+        },
+    });
+    if (!row || row.revokedAt || row.claimedAt || row.acceptedAt || row.user.isMachine) throw new NotFoundError('Grant not found');
+
+    const scope = scopeOfRow(row);
+    return inviteGrant({
+        email: row.user.email,
+        name: row.user.name,
+        role: row.role,
+        scope,
+        allowLegacyResend: true,
+        expectedGrantId: row.id,
+    });
 }
 
 /**

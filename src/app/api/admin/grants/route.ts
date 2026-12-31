@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminRealms } from '@/lib/auth';
-import { inviteGrant, listGrants, revokeGrant } from '@/lib/db/grants';
+import { inviteGrant, listGrants, resendGrant, revokeGrant } from '@/lib/db/grants';
 import { handleApiError } from '@/lib/api/errors';
-import { inviteGrantRequestSchema, revokeGrantRequestSchema } from '@/lib/zod-schemas/user';
+import { inviteGrantRequestSchema, resendGrantRequestSchema, revokeGrantRequestSchema } from '@/lib/zod-schemas/user';
 
 /**
  * The grants of the /admin/team page, of the Team tab of a city and of the
@@ -30,7 +30,10 @@ export async function GET(request: NextRequest) {
 /** Invite an account to a role on a scope, by email. A new email gets an account and a pending invite. */
 export async function POST(request: NextRequest) {
     try {
-        const input = inviteGrantRequestSchema.parse(await request.json().catch(() => null));
+        const body = await request.json().catch(() => null);
+        const resend = resendGrantRequestSchema.safeParse(body);
+        if (resend.success) return NextResponse.json(await resendGrant(resend.data.grantId), { status: 201 });
+        const input = inviteGrantRequestSchema.parse(body);
         return NextResponse.json(await inviteGrant(input), { status: 201 });
     } catch (error) {
         return handleApiError(error, 'Failed to invite');
