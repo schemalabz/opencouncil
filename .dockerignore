@@ -1,4 +1,10 @@
+# The container gets the values of the env file when it starts (env_file in docker-compose.yml).
+.env
+.env.*
+!.env.example
+.git
 data
+.data
 node_modules
 **/node_modules
 .next

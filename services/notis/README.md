@@ -38,7 +38,7 @@ Notis has two connections, both optional — without them the service runs the
 stateless playground-only mode:
 
 - `NOTIS_DATABASE_URL` — Notis's own Postgres (subscriptions, wakes, queue).
-  Locally: `docker compose --profile with-db up notis-db` (port 5433), then
+  Locally: `docker compose up notis-db` (port 5433), then
   `npm run prisma:migrate -w notis`. Client generation: `npm run prisma:generate -w notis`
   (the `build` script runs it automatically).
 - `MAIN_DATABASE_URL` — the main database's `notis_*` views, read-only. Use a
