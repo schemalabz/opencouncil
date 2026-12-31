@@ -97,10 +97,7 @@ To run any command inside the Docker container with the proper environment, use 
 ./exec.sh /bin/sh
 ```
 
-The `exec.sh` script will:
-- Load your environment variables from `.env`
-- Start the container if it's not running
-- Execute your command with the proper environment
+The script starts the development container with `./run.sh` when it does not run. The command gets the database that the app uses: the local one, also when `.env` names a remote one, and the remote one after `./run.sh --remote-db`.
 
 ## Database Operations
 
@@ -193,9 +190,8 @@ For other Prisma operations, you can use `exec.sh`:
 # Push schema to database
 ./exec.sh npx prisma db push
 
-# Seed database. The command names the compose database: `.env` can name a remote one.
-# db is the compose database service, so the seed tools may write to it.
-./exec.sh sh -c 'npm run db:deploy:seed -- --db "postgresql://$DATABASE_USER:$DATABASE_PASSWORD@db:$DB_PORT/$DATABASE_NAME" --trust-host db'
+# Seed database. db is the compose database service, so the seed tools may write to it.
+./exec.sh npm run db:deploy:seed -- --trust-host db
 
 # Reset database (WARNING: destructive!). This does not seed: run the seed command above after it.
 ./exec.sh npx prisma migrate reset
