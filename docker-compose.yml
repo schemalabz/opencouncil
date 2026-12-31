@@ -1,60 +1,62 @@
+x-app-environment: &app-environment
+  USE_LOCAL_DB: ${USE_LOCAL_DB:-true}
+  APP_PORT: ${APP_PORT:-3000}
+  DB_PORT: ${DB_PORT:-5432}
+  # The type check of `next build` needs more than the default heap of Node.
+  NODE_OPTIONS: --max-old-space-size=8192
+  NEXT_TELEMETRY_DISABLED: 1
+
+x-app: &app
+  env_file:
+    - ${ENV_FILE:-.env}
+  depends_on:
+    db:
+      condition: service_healthy
+      required: false  # Makes this dependency optional
+  networks:
+    - default
+    - data
+
 services:
   app:
+    <<: *app
     build:
       context: .
-      dockerfile: Dockerfile
-      args:
-        - USE_LOCAL_DB=${USE_LOCAL_DB:-true}
+      target: production
     ports:
       - "${APP_PORT:-3000}:${APP_PORT:-3000}"
-    env_file:
-      - ${ENV_FILE:-.env}
     environment:
-      - USE_LOCAL_DB=${USE_LOCAL_DB:-true}
-      - APP_ENV=production
-      - APP_PORT=${APP_PORT:-3000}
-      - DB_PORT=${DB_PORT:-5432}
-    depends_on:
-      db:
-        condition: service_healthy
-        required: false  # Makes this dependency optional
-    networks:
-      - default
+      <<: *app-environment
+      APP_ENV: production
+      # Without this, the production build takes itself for the real production site:
+      # it asks for its storage key and does what only that site may do. "staging"
+      # keeps the dev tools closed, as "development" would not.
+      DEPLOYMENT_ENV: ${DEPLOYMENT_ENV:-staging}
     profiles: ["prod"]
 
   app-dev:
+    <<: *app
     build:
       context: .
-      dockerfile: Dockerfile.dev
-      args:
-        - USE_LOCAL_DB=${USE_LOCAL_DB:-true}
+      target: development
     ports:
       - "${APP_PORT:-3000}:${APP_PORT:-3000}"
       - "127.0.0.1:${PRISMA_STUDIO_PORT:-5555}:${PRISMA_STUDIO_PORT:-5555}"
-    env_file:
-      - ${ENV_FILE:-.env}
     environment:
-      - USE_LOCAL_DB=${USE_LOCAL_DB:-true}
-      - APP_ENV=development
-      - APP_PORT=${APP_PORT:-3000}
-      - PRISMA_STUDIO_PORT=${PRISMA_STUDIO_PORT:-5555}
-      - DB_PORT=${DB_PORT:-5432}
-      - NODE_OPTIONS=--max-old-space-size=8192
-      - NEXT_TELEMETRY_DISABLED=1
-      # The seed artifact cache, in the mounted checkout so it outlives the container.
-      - XDG_CACHE_HOME=/app/.data/cache
+      <<: *app-environment
+      APP_ENV: development
+      PRISMA_STUDIO_PORT: ${PRISMA_STUDIO_PORT:-5555}
+      # The caches of the seed artifact and of npm, in the mounted checkout so that
+      # they outlive the container.
+      XDG_CACHE_HOME: /app/.data/cache
+      NPM_CONFIG_CACHE: /app/.data/cache/npm
     volumes:
       - .:/app
-    depends_on:
-      db:
-        condition: service_healthy
-        required: false  # Makes this dependency optional
-    networks:
-      - default
     profiles: ["dev"]
 
   # Local database for the Notis service (services/notis). Plain postgres —
   # Notis stores no geometry.
+  # It has a profile of its own because the app does not use it: run.sh does not start it.
   notis-db:
     image: postgres:16-alpine
     volumes:
@@ -71,16 +73,12 @@ services:
       retries: 5
       timeout: 10s
     networks:
-      - default
-    profiles: ["with-db"]
+      - data
+    profiles: ["notis"]
 
   # Local database service
   db:
-    build:
-      context: ./db
-      dockerfile: Dockerfile.db
-      args:
-        - POSTGIS_IMAGE=${POSTGIS_IMAGE:-postgis/postgis:16-3.5}
+    image: ${POSTGIS_IMAGE:-postgis/postgis:16-3.5}
     volumes:
       - pgdata:/var/lib/postgresql/data
     environment:
@@ -97,7 +95,7 @@ services:
       retries: 5
       timeout: 10s
     networks:
-      - default
+      - data
     profiles: ["with-db"]
 
   # Local Valkey (Redis-compatible) for shared cache testing
@@ -114,7 +112,7 @@ services:
       retries: 5
       timeout: 5s
     networks:
-      - default
+      - data
     profiles: ["with-cache"]
 
 volumes:
@@ -123,6 +121,10 @@ volumes:
   notisdata:
 
 networks:
+  # Shared with opencouncil-tasks and with other checkouts. run.sh creates it.
   default:
     name: ${NETWORK_NAME:-opencouncil-net}
     external: ${NETWORK_EXTERNAL:-true}
+  # Only this checkout. The databases start without run.sh, and the name "db" cannot
+  # lead to the database of another checkout.
+  data:

@@ -39,6 +39,8 @@ For a complete list of options:
 ./run.sh --prod --remote-db
 ```
 
+This mode builds the app as production does, but it does not take itself for the production site: `DEPLOYMENT_ENV` is `staging` unless your `.env` sets it. The app therefore starts without storage keys, and the dev tools (quick login) stay closed.
+
 ### Running Multiple Instances
 
 You can run multiple instances of OpenCouncil simultaneously, which is useful for git worktrees or parallel development. **The script automatically detects if ports are in use** and finds the next available port:
@@ -228,6 +230,8 @@ Note: This command only affects Docker resources in the current directory and wo
 ## Docker Network Configuration
 
 OpenCouncil uses configurable Docker networks for inter-service communication and isolation between instances.
+
+The databases are not on these networks. Each checkout has a private network, `data`, for its own databases and app.
 
 ### Default Behavior (Shared Network)
 
