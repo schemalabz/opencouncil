@@ -45,7 +45,13 @@ export async function search(
     const parsed = searchActionRequestSchema.safeParse(request);
     // The id becomes the primary key of a row, so only a UUID passes.
     const searchId = searchIdSchema.optional().safeParse(options?.searchId);
-    if (!parsed.success || !searchId.success) return nothing;
+    if (!parsed.success || !searchId.success) {
+        // The page must never send such a request, and its reader sees only "no
+        // results". The names of the fields, never their values: a reader typed them.
+        const fields = [...(parsed.error?.issues.map((issue) => issue.path.join('.') || 'request') ?? []), ...(searchId.success ? [] : ['searchId'])];
+        console.warn('[search] Refused a malformed request:', [...new Set(fields)].join(', '));
+        return nothing;
+    }
     const { config } = parsed.data;
     // The page asks for 15 results. The size is the caller's, like the rest
     // of the request, so it has the ceiling that the API has.

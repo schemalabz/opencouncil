@@ -79,8 +79,7 @@ describe('search() Server Action as a public search', () => {
         expect(searchInRealmMock.mock.calls[0][2]).toEqual({ origin: PAGE_ORIGIN, skipQueryLog: true });
     });
 
-    // A throw from a Server Action alerts the team, so a script past its cap
-    // would send one alert per request.
+    // A throw from a Server Action alerts the team.
     it('answers a client past its cap with an empty, marked response, and does not search or throw', async () => {
         mockAdmit.mockResolvedValue({ ok: false, retryAfterMs: 30_000 });
 
@@ -128,6 +127,13 @@ describe('search() Server Action as a public search', () => {
         expect(mockAdmit).not.toHaveBeenCalled();
     });
 
+    it('logs the fields of a refused request, and no value that a reader typed', async () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        await search({ query: 'canary', cityIds: ['canary', 7], tier: 'canary' } as never, { searchId: 'canary' });
+        expect(warn.mock.calls).toEqual([['[search] Refused a malformed request:', 'cityIds.1, tier, searchId']]);
+        warn.mockRestore();
+    });
+
     it.each([[null], [undefined], ['x']])('answers %p in place of a request with nothing', async (request) => {
         await expect(search(request as never)).resolves.toEqual(NOTHING);
     });
@@ -136,7 +142,7 @@ describe('search() Server Action as a public search', () => {
         const request = {
             query: 'πάρκα',
             cityIds: ['athens'],
-            personIds: undefined,
+            personIds: ['person1'],
             partyIds: ['p1'],
             administrativeBodyIds: ['b1'],
             administrativeBodyTypes: ['council' as const],
