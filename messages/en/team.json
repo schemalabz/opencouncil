@@ -56,6 +56,9 @@
         "highlights": "Manages the highlights and prepares notifications, which are sent after approval.",
         "viewer": "Reads the unreleased records and exports the transcripts."
     },
+    "partyRoleHint": {
+        "admin": "Edits the party."
+    },
     "status": {
         "expired": "Expired",
         "revoked": "Revoked"

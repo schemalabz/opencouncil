@@ -88,6 +88,15 @@ describe('TeamTable', () => {
         expect(screen.getByRole('button', { name: /^members/ })).toHaveTextContent('members 1');
     });
 
+    it('describes an admin on a party as editing the party', () => {
+        const partyGrant: GrantRow = {
+            ...base, id: 'g9', role: 'admin', partyId: 'p1', party: { id: 'p1', name: 'Greens', cityId: 'athens', city: { name: 'Athens' } },
+            user: { id: 'u9', email: 'party@example.com', name: 'Party Admin', isMachine: false }, status: 'active',
+        };
+        render(<TeamTable grants={[partyGrant]} scopes={scopes} superadmin={false} viewerId="viewer" />);
+        expect(screen.getByText('role.admin')).toHaveAttribute('title', 'partyRoleHint.admin');
+    });
+
     it('folds a long list of roles until a click', async () => {
         const many = Array.from({ length: 7 }, (_, i): GrantRow => ({ ...cityGrant, id: `m${i}`, cityId: `c${i}`, city: { id: `c${i}`, name: `City ${i}` } }));
         render(<TeamTable grants={many} scopes={scopes} superadmin={false} viewerId="viewer" />);

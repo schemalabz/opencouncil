@@ -47,6 +47,13 @@ describe('createMachineAccount', () => {
         expect(mockCreate).not.toHaveBeenCalled();
     });
 
+    it('refuses a non-admin role on a party or a person', async () => {
+        await expect(createMachineAccount({
+            isMachine: true, label: 'Paola', isSuperAdmin: false, administers: [{ role: 'viewer', partyId: 'party-1' }],
+        })).rejects.toThrow('Only admin works on a party or a person');
+        expect(mockCreate).not.toHaveBeenCalled();
+    });
+
     it('reports a taken label as a conflict, from the unique address', async () => {
         mockCreate.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError('taken', { code: 'P2002', clientVersion: 'test' }));
         await expect(createMachineAccount({ isMachine: true, label: 'Paola', isSuperAdmin: true })).rejects.toThrow('already exists');

@@ -154,6 +154,16 @@ describe('users db layer - normalization and duplicate handling', () => {
       ).rejects.toThrow('An account cannot hold the same role on the same scope two times.');
     });
 
+    it('refuses a new non-admin role on a party or a person', async () => {
+      await expect(
+        createUser({ email: 'new@example.com', administers: [{ role: 'records', partyId: 'party-1' }] })
+      ).rejects.toThrow('Only admin works on a party or a person');
+      await expect(
+        createUser({ email: 'new@example.com', administers: [{ role: 'viewer', personId: 'person-1' }] })
+      ).rejects.toThrow('Only admin works on a party or a person');
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
     it('checks authorization even when a caller passes the retired skipAuthCheck option', async () => {
       // This is a "use server" module, so a client can call it with any arguments.
       const callAsClient = createUser as (...args: unknown[]) => Promise<unknown>;
@@ -323,16 +333,38 @@ describe('users db layer - normalization and duplicate handling', () => {
       });
     });
 
-    it('moves the claim to the new row when the role of a claimed person changes', async () => {
+    it('moves the claim to the new row when the role of a claimed person changes to admin', async () => {
       const claimedAt = new Date('2026-05-01');
-      const tx = withGrants([{ ...row('g1', { personId: 'person-1' }), claimedAt }]);
+      const tx = withGrants([{ ...row('g1', { personId: 'person-1' }, 'records'), claimedAt }]);
 
-      await updateUser('user-1', { administers: [{ role: 'records', personId: 'person-1' }] });
+      await updateUser('user-1', { administers: [{ role: 'admin', personId: 'person-1' }] });
 
       expect(tx.administers.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ['g1'] } } }));
       expect(mockUpdate.mock.calls[0][0].data.administers).toEqual({
-        create: [{ role: 'records', personId: 'person-1', acceptedAt: expect.any(Date), grantedById: undefined, claimedAt }],
+        create: [{ role: 'admin', personId: 'person-1', acceptedAt: expect.any(Date), grantedById: undefined, claimedAt }],
       });
+    });
+
+    it('refuses a new non-admin role on a party or a person, and writes nothing', async () => {
+      const tx = withGrants([row('g1', { cityId: 'city-1' })]);
+
+      await expect(
+        updateUser('user-1', { administers: [{ role: 'viewer', partyId: 'party-1' }] })
+      ).rejects.toThrow('Only admin works on a party or a person');
+      expect(tx.administers.updateMany).not.toHaveBeenCalled();
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it('keeps an existing non-admin role on a party or a person that the form leaves unchanged', async () => {
+      const tx = withGrants([row('g1', { personId: 'person-1' }, 'records'), row('g2', { partyId: 'party-1' }, 'viewer')]);
+
+      await updateUser('user-1', {
+        administers: [{ role: 'records', personId: 'person-1' }, { role: 'viewer', partyId: 'party-1' }],
+      });
+
+      expect(tx.administers.updateMany).not.toHaveBeenCalled();
+      expect(tx.administers.update).not.toHaveBeenCalled();
+      expect(mockUpdate.mock.calls[0][0].data.administers).toEqual({ create: [] });
     });
 
     it('moves the claim to a kept row when the form drops the claimed role and adds none', async () => {

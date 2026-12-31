@@ -16,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { GRANT_ROLES } from "@/lib/auth/rights";
+import { grantRolesFor } from "@/lib/auth/rights";
 import { getRealmDomain } from "@/lib/realm";
 import { toast } from "@/hooks/use-toast";
 import { grantErrorCodeOf, type InviteGrantRequest } from "@/lib/zod-schemas/user";
@@ -81,6 +81,7 @@ export function InviteDialog({ open, onOpenChange, scopes, superadmin, city, onI
     const pickKind = (next: ScopeKind) => {
         setKind(next);
         setEntityId("");
+        if (role && !grantRolesFor(next).includes(role)) setRole(null);
     };
 
     const pickCity = (next: string) => {
@@ -174,7 +175,7 @@ export function InviteDialog({ open, onOpenChange, scopes, superadmin, city, onI
                     <fieldset className="space-y-2">
                         <legend className="text-sm font-medium leading-none">{t("dialog.role")}</legend>
                         <div className="grid gap-1.5">
-                            {GRANT_ROLES.map((option) => (
+                            {grantRolesFor(kind).map((option) => (
                                 <label
                                     key={option}
                                     className="flex cursor-pointer items-start gap-3 rounded-lg border border-input px-3 py-2 transition-colors hover:bg-muted/60 has-[:checked]:border-foreground has-[:checked]:bg-muted has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
@@ -189,7 +190,9 @@ export function InviteDialog({ open, onOpenChange, scopes, superadmin, city, onI
                                     />
                                     <span className="min-w-0">
                                         <span className="block text-sm font-medium">{t(`role.${option}`)}</span>
-                                        <span className="block text-xs leading-snug text-muted-foreground">{t(`roleHint.${option}`)}</span>
+                                        <span className="block text-xs leading-snug text-muted-foreground">
+                                            {kind === 'party' ? t('partyRoleHint.admin') : t(`roleHint.${option}`)}
+                                        </span>
                                     </span>
                                 </label>
                             ))}

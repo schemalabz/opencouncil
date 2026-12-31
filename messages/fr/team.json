@@ -56,6 +56,9 @@
         "highlights": "Gère les extraits et prépare les notifications, envoyées après approbation.",
         "viewer": "Lit les procès-verbaux non publiés et exporte les transcriptions."
     },
+    "partyRoleHint": {
+        "admin": "Modifie le groupe."
+    },
     "status": {
         "expired": "Expiré",
         "revoked": "Révoqué"

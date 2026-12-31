@@ -8,7 +8,7 @@ import { isMachineAccountAddress } from "@/lib/auth/machineAccounts";
 import { activeGrantWhere } from "@/lib/auth/grants.server";
 import { acceptedAtFor, countedGrantWhere, lockAccountGrants } from "@/lib/db/grantLifecycle";
 import { namedScope, scopeLabel } from "@/lib/auth/grantScope";
-import { actorOf, adminRealms, canGrant, grantStatus, reachOf, resolve, type Actor, type GrantStatus, type Target } from "@/lib/auth/rights";
+import { actorOf, adminRealms, canGrant, GRANT_ROLE_SCOPE_ERROR, grantStatus, reachOf, resolve, roleWorksOnPartyOrPerson, type Actor, type GrantStatus, type Target } from "@/lib/auth/rights";
 import { normalizeEmail } from "@/lib/personJoin/email";
 import { ALL_REALMS } from "@/lib/realm";
 import { peopleOnly } from "@/lib/db/types";
@@ -307,6 +307,9 @@ export async function inviteGrant(input: { email: string; name?: string | null; 
     const { role, scope } = input;
     const target = await targetOf(scope);
     if (!canGrant(actor, target)) throw new ForbiddenError();
+    if (('partyId' in scope || 'personId' in scope) && !roleWorksOnPartyOrPerson(role)) {
+        throw new BadRequestError(GRANT_ROLE_SCOPE_ERROR);
+    }
 
     const email = normalizeEmail(input.email);
     if (!email) throw new BadRequestError('Email cannot be empty');

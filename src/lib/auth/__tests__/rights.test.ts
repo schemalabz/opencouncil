@@ -1,7 +1,7 @@
 import type { GrantRole } from '@prisma/client';
 import {
     RIGHTS, GRANT_ROLES, ROLE_RIGHTS, roleHasRight, resolve, canGrant, reachOf, emptyReach, scopeInCity, adminRealms,
-    grantStatus, activeGrants, actorOf, PENDING_GRANT_DAYS, type Right, type Target,
+    grantStatus, activeGrants, actorOf, grantRolesFor, roleWorksOnPartyOrPerson, PENDING_GRANT_DAYS, type Right, type Target,
 } from '../rights';
 import { actorWith, bodyGrant, cityGrant, grant, realmGrant, superadmin } from './fixtures';
 
@@ -34,6 +34,15 @@ describe('roles', () => {
 
     it.each(GRANT_ROLES)('%s carries exactly the rights of the matrix', (role) => {
         expect([...ROLE_RIGHTS[role]].sort()).toEqual([...MATRIX[role]].sort());
+    });
+
+    it('offers only admin on a party or a person, and every role elsewhere', () => {
+        expect(grantRolesFor('party')).toEqual(['admin']);
+        expect(grantRolesFor('person')).toEqual(['admin']);
+        for (const kind of ['realm', 'city', 'body'] as const) expect(grantRolesFor(kind)).toEqual([...GRANT_ROLES]);
+        expect(roleWorksOnPartyOrPerson(undefined)).toBe(true);
+        expect(roleWorksOnPartyOrPerson('admin')).toBe(true);
+        expect(roleWorksOnPartyOrPerson('viewer')).toBe(false);
     });
 });
 

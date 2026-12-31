@@ -17,7 +17,7 @@ import type { GrantRole } from "@prisma/client"
 import type { UserWithAdministers } from "@/lib/db/types"
 import { machineAccountAddress, machineAccountSlug } from "@/lib/auth/machineAccounts"
 import { grantKey, mapAdministersToGrants, type GrantEntry } from "@/components/admin/users/administers"
-import { GRANT_ROLES } from "@/lib/auth/rights"
+import { grantRolesFor } from "@/lib/auth/rights"
 import type { AdminEntity } from "@/lib/db/adminEntities"
 import Combobox from "@/components/Combobox"
 import { toast } from "@/hooks/use-toast"
@@ -173,7 +173,7 @@ export function UserDialog<U extends UserWithAdministers>({ open, onOpenChange, 
 
     function setRole(key: string, role: GrantRole) {
         const grant = selected.find(g => g.key === key)
-        if (!grant || rolesHeld(grant.entity).includes(role)) return
+        if (!grant || !grantRolesFor(grant.entity.type).includes(role) || rolesHeld(grant.entity).includes(role)) return
         setSelected(selected.map(g => g.key === key ? { key: grantKey(g.entity, role), role, entity: g.entity } : g))
     }
 
@@ -300,29 +300,33 @@ export function UserDialog<U extends UserWithAdministers>({ open, onOpenChange, 
                                 disabled={loadingEntities}
                             />
                             <div className="flex flex-wrap gap-2 mt-2">
-                                {selected.map(({ key, role, entity }) => (
-                                    <Badge key={key} variant="secondary" className="max-w-full gap-1 whitespace-normal rounded-lg">
-                                        <GrantTypeIcon type={entity.type} className="mr-1.5" />{entity.displayName}
-                                        <select
-                                            value={role}
-                                            onChange={(e) => setRole(key, e.target.value as GrantRole)}
-                                            aria-label={`Role on ${entity.displayName}`}
-                                            className="rounded border-0 bg-transparent text-xs"
-                                        >
-                                            {GRANT_ROLES.map(option => (
-                                                <option key={option} value={option} disabled={option !== role && rolesHeld(entity).includes(option)}>{option}</option>
-                                            ))}
-                                        </select>
-                                        <button
-                                            type="button"
-                                            onClick={() => removeGrant(key)}
-                                            aria-label={`Remove ${entity.displayName}`}
-                                            className="ml-1 hover:text-destructive"
-                                        >
-                                            <X className="h-3 w-3" />
-                                        </button>
-                                    </Badge>
-                                ))}
+                                {selected.map(({ key, role, entity }) => {
+                                    const allowed = grantRolesFor(entity.type)
+                                    const options = allowed.includes(role) ? allowed : [role, ...allowed]
+                                    return (
+                                        <Badge key={key} variant="secondary" className="max-w-full gap-1 whitespace-normal rounded-lg">
+                                            <GrantTypeIcon type={entity.type} className="mr-1.5" />{entity.displayName}
+                                            <select
+                                                value={role}
+                                                onChange={(e) => setRole(key, e.target.value as GrantRole)}
+                                                aria-label={`Role on ${entity.displayName}`}
+                                                className="rounded border-0 bg-transparent text-xs"
+                                            >
+                                                {options.map(option => (
+                                                    <option key={option} value={option} disabled={option !== role && rolesHeld(entity).includes(option)}>{option}</option>
+                                                ))}
+                                            </select>
+                                            <button
+                                                type="button"
+                                                onClick={() => removeGrant(key)}
+                                                aria-label={`Remove ${entity.displayName}`}
+                                                className="ml-1 hover:text-destructive"
+                                            >
+                                                <X className="h-3 w-3" />
+                                            </button>
+                                        </Badge>
+                                    )
+                                })}
                             </div>
                         </div>
                     </div>

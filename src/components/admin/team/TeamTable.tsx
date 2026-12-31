@@ -328,7 +328,7 @@ export function TeamTable({ grants: initial, scopes, superadmin, superAdmins = [
                                 <li key={row.id} className="flex min-h-7 flex-wrap items-center justify-end gap-x-3">
                                     {/* A basis, not flex-1: with a basis of 0 the row never wraps, and the date covers the role. */}
                                     <span className="min-w-0 grow basis-44" title={row.role === 'superadmin' ? undefined : t(`scopeKind.${namedScope(row).kind}`)}>
-                                        <span title={t(`roleHint.${row.role}`)}>{t(`role.${row.role}`)}</span>
+                                        <span title={row.partyId ? t('partyRoleHint.admin') : t(`roleHint.${row.role}`)}>{t(`role.${row.role}`)}</span>
                                         <span className="text-muted-foreground"> · {where(row)}</span>
                                     </span>
                                     {/* One item, so that a button never goes to a new line without its date. */}
