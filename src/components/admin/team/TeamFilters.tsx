@@ -3,20 +3,18 @@
 import { forwardRef, useRef, type ComponentPropsWithoutRef, type Ref } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, Search } from "lucide-react";
-import type { GrantRole } from "@prisma/client";
 import { CityCombobox, type CityOption } from "@/components/cities/CityCombobox";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { filterChoices, type ScopeText, type TeamFilter } from "@/components/admin/team/teamFilter";
+import { filterChoices, type ScopeText, type TeamFilter, type TeamRole, type TeamRow } from "@/components/admin/team/teamFilter";
 import { cn } from "@/lib/utils";
-import type { GrantRow } from "@/lib/db/grants";
 
 type TeamFiltersProps = {
     /** The rows of the open tab, before the filter: the menus count these. Null when the page does not know them: the menus then show no number. */
-    rows: GrantRow[] | null;
+    rows: TeamRow[] | null;
     /** The rows of every tab: the city menu keeps its cities from tab to tab. */
-    everyRow: GrantRow[];
+    everyRow: TeamRow[];
     filter: TeamFilter;
     onChange: (filter: TeamFilter) => void;
     /** The Team tab of a city offers no city filter. */
@@ -33,7 +31,7 @@ export function TeamFilters({ rows, everyRow, filter, onChange, withCity, scopeT
     const { roles, cities } = filterChoices(rows, everyRow, filter, locale, scopeText);
     const cityChoice = (cityId: string | null) => cities.find(({ city }) => (city?.id ?? null) === cityId);
     const roleButton = useRef<HTMLButtonElement>(null);
-    const roleName = (role: GrantRole | null) => (role ? t(`role.${role}`) : t("filters.allRoles"));
+    const roleName = (role: TeamRole | null) => (role ? t(`role.${role}`) : t("filters.allRoles"));
 
     return (
         <div className="flex flex-wrap items-center gap-2">

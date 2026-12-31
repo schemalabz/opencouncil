@@ -236,9 +236,15 @@ the city itself, and its bodies, parties and people. The number beside a choice 
 a menu is the number of people that the choice shows in the open list.
 
 The page `/admin/team` lists the same rows for every realm the account
-administers, and for every realm when it is a superadmin. Both pages show a
-grant that a person got by a claim of their own page, and neither page can remove
-it. A superadmin removes it on `/admin/users`.
+administers, and for every realm when it is a superadmin. It also shows a
+superadmin the people with the superadmin flag, as one more role with no date.
+It shows them to nobody else, and the flag changes on `/admin/users` only. With
+a city chosen, a line under the members counts the people who have access from
+above the city (the superadmins, and who holds a role on its realm), and shows
+their names on hover, tap or keyboard. The line follows the search. The role
+filter shows the superadmins for a chosen city too. Both pages show a grant that
+a person got by a claim of their own page, and neither page can remove it. A
+superadmin removes it on `/admin/users`.
 
 ### The lifecycle of an invite
 

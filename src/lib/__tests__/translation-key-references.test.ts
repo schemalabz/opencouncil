@@ -289,7 +289,8 @@ function collectReferences(): {
     return { refs, groups, skipped, authorityCalls };
 }
 
-type MemberSource = { file?: string; type?: string; prismaEnum?: string; constArray?: string };
+/** `extra` holds the members that the group has on top of the source it names. */
+type MemberSource = { file?: string; type?: string; prismaEnum?: string; constArray?: string; extra?: string[] };
 
 /**
  * Every computed group the scan finds. `members` names the type that supplies
@@ -308,8 +309,8 @@ const COMPUTED_GROUPS: { group: string; members?: MemberSource; why?: string }[]
     },
     { group: 'admin.machineAccounts.grantRole.', members: { prismaEnum: 'GrantRole' } },
     { group: 'admin.taskStatus.cancelErrors.', members: { file: 'src/lib/tasks/cancelTask.ts', type: 'CancelTaskRefusal' } },
-    { group: 'team.role.', members: { prismaEnum: 'GrantRole' } },
-    { group: 'team.roleHint.', members: { prismaEnum: 'GrantRole' } },
+    { group: 'team.role.', members: { prismaEnum: 'GrantRole', extra: ['superadmin'] } },
+    { group: 'team.roleHint.', members: { prismaEnum: 'GrantRole', extra: ['superadmin'] } },
     { group: 'team.scopeKind.', members: { file: 'src/lib/db/adminEntities.ts', type: 'AdminEntityType' } },
     { group: 'team.errors.', members: { file: 'src/lib/zod-schemas/user.ts', constArray: 'GRANT_ERROR_CODES' } },
     {
@@ -571,7 +572,7 @@ describe('message keys referenced by the code', () => {
                 : members!.constArray
                     ? constArrayMembers(members!.file!, members!.constArray)
                     : unionMembers(members!.file!, members!.type!);
-            expect(memberLeaves(catalog, group).sort()).toEqual([...declared].sort());
+            expect(memberLeaves(catalog, group).sort()).toEqual([...declared, ...(members!.extra ?? [])].sort());
         });
     });
 });

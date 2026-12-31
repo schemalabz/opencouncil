@@ -19,6 +19,12 @@
         "municipality": "Toute la commune",
         "region": "Toute la région"
     },
+    "wholePlatform": "Toute la plateforme",
+    "above": {
+        "lead": "Des personnes d’un niveau supérieur ont aussi accès :",
+        "superadmins": "{count, plural, one {# superadministrateur} other {# superadministrateurs}}",
+        "realm": "{count, plural, one {# personne avec un rôle sur tout le domaine} other {# personnes avec un rôle sur tout le domaine}}"
+    },
     "moreRoles": "{count} autres rôles",
     "fewerRoles": "Moins de rôles",
     "filters": {
@@ -35,6 +41,7 @@
     "sent": "Envoyée le {date}",
     "inviteWithdrawn": "Invitation retirée",
     "role": {
+        "superadmin": "Superadministrateur",
         "admin": "Administrateur",
         "records": "Procès-verbaux",
         "meetings": "Séances",
@@ -42,6 +49,7 @@
         "viewer": "Lecteur"
     },
     "roleHint": {
+        "superadmin": "A tous les droits partout. Se modifie sur la page des utilisateurs.",
         "admin": "Tout ce qui suit, plus les transcriptions, les sujets et les personnes. Invite et révoque des rôles.",
         "records": "Modifie les décisions des séances. Exporte les procès-verbaux et les transcriptions, sans les modifier.",
         "meetings": "Gère les séances : ajoute, publie, lance les tâches de traitement.",
