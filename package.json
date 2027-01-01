@@ -194,10 +194,10 @@
     "pdf-parse": "^2.4.5",
     "postcss": "^8.5.35",
     "prisma": "^7.10.1",
-    "proj4": "^2.23.0",
+    "proj4": "^2.23.1",
     "tailwindcss": "^4.3.3",
-    "testcontainers": "^12.2.3",
-    "ts-jest": "^29.4.15",
+    "testcontainers": "^12.2.4",
+    "ts-jest": "^29.4.16",
     "typescript": "^5",
     "@tailwindcss/postcss": "^4.3.3"
   }
