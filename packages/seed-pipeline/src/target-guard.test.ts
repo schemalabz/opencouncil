@@ -118,6 +118,14 @@ describe('trusted hosts', () => {
         expect(parseLocalTarget(url, ['db'])).toEqual({ host: 'db', port: 5432, user: 'opencouncil', database: 'opencouncil', password: 'pw' });
         expect(() => parseLocalTarget('postgresql://u@staging.example.com:5432/db', ['db'])).toThrow(RemoteTargetError);
     });
+
+    test('reads a trusted name in any case', () => {
+        expect(parseLocalTarget('postgresql://u@Db.Example.Test:5432/db', ['Db.Example.Test']).host).toBe('db.example.test');
+    });
+
+    test('refuses a URL with no host, also when the trusted name is empty', () => {
+        expect(() => parseLocalTarget('postgresql://u@:5432/db', [''])).toThrow(/it names no host/);
+    });
 });
 
 describe('parseLocalTarget', () => {

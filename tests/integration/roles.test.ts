@@ -183,7 +183,7 @@ describe('the roles', () => {
 
         await signInAs('admin')
         for (const body of [await readAll(), await readOne()]) {
-            expect(body.voiceprints).toEqual([{ personId: 'p1', voiceprint: 'AAAA' }])
+            expect(body.voiceprints).toEqual([{ personId: 'p1' }])
             expect(body.callbackUrl).not.toContain('token')
         }
     })
