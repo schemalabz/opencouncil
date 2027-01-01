@@ -2271,6 +2271,12 @@ exports[`the minutes are the same document, every part 1`] = `
 <w:name w:val="Normal"/>
 <w:qFormat/>
 </w:style>
+<w:style w:type="character" w:styleId="DefaultParagraphFont" w:default="1">
+<w:name w:val="Default Paragraph Font"/>
+<w:uiPriority w:val="1"/>
+<w:semiHidden/>
+<w:unhideWhenUsed/>
+</w:style>
 <w:style w:type="table" w:styleId="TableNormal" w:default="true">
 <w:name w:val="Normal Table"/>
 <w:uiPriority w:val="99"/>
@@ -2297,7 +2303,7 @@ exports[`the minutes are the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading1">
-<w:name w:val="Heading 1"/>
+<w:name w:val="heading 1"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
@@ -2308,7 +2314,7 @@ exports[`the minutes are the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading2">
-<w:name w:val="Heading 2"/>
+<w:name w:val="heading 2"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
@@ -2319,7 +2325,7 @@ exports[`the minutes are the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading3">
-<w:name w:val="Heading 3"/>
+<w:name w:val="heading 3"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
@@ -2330,7 +2336,7 @@ exports[`the minutes are the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading4">
-<w:name w:val="Heading 4"/>
+<w:name w:val="heading 4"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
@@ -2341,7 +2347,7 @@ exports[`the minutes are the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading5">
-<w:name w:val="Heading 5"/>
+<w:name w:val="heading 5"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
@@ -2350,7 +2356,7 @@ exports[`the minutes are the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading6">
-<w:name w:val="Heading 6"/>
+<w:name w:val="heading 6"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
@@ -4830,6 +4836,12 @@ exports[`the transcript is the same document, every part 1`] = `
 <w:name w:val="Normal"/>
 <w:qFormat/>
 </w:style>
+<w:style w:type="character" w:styleId="DefaultParagraphFont" w:default="1">
+<w:name w:val="Default Paragraph Font"/>
+<w:uiPriority w:val="1"/>
+<w:semiHidden/>
+<w:unhideWhenUsed/>
+</w:style>
 <w:style w:type="table" w:styleId="TableNormal" w:default="true">
 <w:name w:val="Normal Table"/>
 <w:uiPriority w:val="99"/>
@@ -4856,7 +4868,7 @@ exports[`the transcript is the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading1">
-<w:name w:val="Heading 1"/>
+<w:name w:val="heading 1"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
@@ -4867,7 +4879,7 @@ exports[`the transcript is the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading2">
-<w:name w:val="Heading 2"/>
+<w:name w:val="heading 2"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
@@ -4878,7 +4890,7 @@ exports[`the transcript is the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading3">
-<w:name w:val="Heading 3"/>
+<w:name w:val="heading 3"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
@@ -4889,7 +4901,7 @@ exports[`the transcript is the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading4">
-<w:name w:val="Heading 4"/>
+<w:name w:val="heading 4"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
@@ -4900,7 +4912,7 @@ exports[`the transcript is the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading5">
-<w:name w:val="Heading 5"/>
+<w:name w:val="heading 5"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
@@ -4909,7 +4921,7 @@ exports[`the transcript is the same document, every part 1`] = `
 </w:rPr>
 </w:style>
 <w:style w:type="paragraph" w:styleId="Heading6">
-<w:name w:val="Heading 6"/>
+<w:name w:val="heading 6"/>
 <w:basedOn w:val="Normal"/>
 <w:next w:val="Normal"/>
 <w:qFormat/>
