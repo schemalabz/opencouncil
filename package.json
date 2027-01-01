@@ -118,7 +118,7 @@
     "framer-motion": "^15.0.3",
     "greek-name-klitiki": "^1.0.4",
     "greek-utils": "^1.3.0",
-    "html-to-image": "^2.3.71",
+    "html-to-image": "^2.2.5",
     "isbot": "^5.2.10",
     "lucide": "^1.96.0",
     "lucide-react": "^1.96.0",
