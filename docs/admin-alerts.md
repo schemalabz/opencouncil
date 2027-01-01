@@ -31,6 +31,7 @@ The category says what the reader must do. It does not say which part of the sys
 | Server stalled (`STALL_WATCHDOG=1`, sent by `stall-watchdog-worker.cjs`) | `infra` | |
 | Notis alarms (webhook, compaction, janitor, poller, queue) | `infra` | |
 | PGSync and database WAL (task server scripts) | `infra` | |
+| Scheduled job of the task server host starts to fail, or works again | `infra` | |
 | LLM quality checks (PostHog destination of the task server) | `infra` | |
 | Task failed | `todo` | The system can try again by itself first, so look at the meeting before you act. Then start the task again or correct its input |
 | Calendar sync failed (`calendarSync`, which is not a task) | `todo` | Read the error. Then create, correct or delete the event by hand |
