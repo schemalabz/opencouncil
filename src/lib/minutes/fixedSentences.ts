@@ -82,9 +82,30 @@ function kindPhrase(kind: MeetingKind | null, urgent: boolean): string | null {
     return `${urgent && !ordinaryUrgent ? 'έκτακτη ' : ''}${title.toLocaleLowerCase('el')}`;
 }
 
-/** A person of the roster, with the gender that the first name gives (`isFemaleName`, as the roll call reads it). */
+/** A person by name, with the gender that the first name gives (`isFemaleName`, as the roll call reads it). */
 function person(name: string | null) {
     return name ? { name, feminine: isFemaleName(extractFirstName(name)) } : null;
+}
+
+/** The person who presided, with the title in the nominative and no article, or the value that is missing. */
+export type Presider =
+    | { title: 'Πρόεδρος' | 'Προεδρεύων' | 'Προεδρεύουσα'; name: string; feminine: boolean; standIn: boolean }
+    | { missing: MissingValue };
+
+/**
+ * Who presided: the stand-in when another person presided, with the title
+ * «Προεδρεύων» or «Προεδρεύουσα», else the president. The start sentence and
+ * the signature block both read this rule.
+ */
+export function presiderOf(values: Pick<FixedSentenceValues, 'presidentName' | 'standIn'>): Presider {
+    if (values.standIn) {
+        const standIn = person(values.standIn.name);
+        return standIn
+            ? { ...standIn, title: standIn.feminine ? 'Προεδρεύουσα' : 'Προεδρεύων', standIn: true }
+            : { missing: 'presidingPerson' };
+    }
+    const president = person(values.presidentName);
+    return president ? { ...president, title: 'Πρόεδρος', standIn: false } : { missing: 'presidentName' };
 }
 
 /**
@@ -158,19 +179,14 @@ export function quorumStartSentence(values: FixedSentenceValues): FixedSentence 
     const missing: MissingValue[] = [];
     let subject: string | null = null;
 
-    if (values.standIn) {
-        const standIn = person(values.standIn.name);
-        if (standIn) subject = `${standIn.feminine ? 'η Προεδρεύουσα' : 'ο Προεδρεύων'} κ. ${standIn.name}`;
-        else missing.push('presidingPerson');
+    const presider = presiderOf(values);
+    if ('missing' in presider) {
+        missing.push(presider.missing);
     } else {
-        const president = person(values.presidentName);
-        if (president) {
-            const body = bodyForms(values.bodyName);
-            if (!body) missing.push('bodyName');
-            subject = `${president.feminine ? 'η' : 'ο'} Πρόεδρος${body ? ` ${body.genitive}` : ''} κ. ${president.name}`;
-        } else {
-            missing.push('presidentName');
-        }
+        // The title of a stand-in does not name the body.
+        const body = presider.standIn ? null : bodyForms(values.bodyName);
+        if (!presider.standIn && !body) missing.push('bodyName');
+        subject = `${presider.feminine ? 'η' : 'ο'} ${presider.title}${body ? ` ${body.genitive}` : ''} κ. ${presider.name}`;
     }
 
     const session = values.sessionNumber ? `της ${values.sessionNumber}ης συνεδρίασης` : 'της συνεδρίασης';

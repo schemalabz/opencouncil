@@ -63,27 +63,25 @@ describe('the blocks of the fixed sentences', () => {
     // G6 and the snapshot of today's documents: a body gets the sentences only from a template of its own.
     it('are in no built-in template', () => {
         const builtIn = Object.values(BUILT_IN_TEMPLATES).flatMap(t => t.blocks.map(b => b.type));
-        const withSentence = BLOCKS.filter(block => block.fixedSentence).map(block => block.type);
-        expect(withSentence.sort()).toEqual(['invitationParagraph', 'quorumStart']);
-        expect(builtIn.filter(type => withSentence.includes(type))).toEqual([]);
+        expect(builtIn.filter(type => ['invitationParagraph', 'quorumStart'].includes(type))).toEqual([]);
     });
 });
 
 describe('missingFixedValues', () => {
     it('names the missing values of the sentences that the template prints, each one time', () => {
-        expect(missingFixedValues(template('minutesTitlePage', 'invitationParagraph', 'quorumStart'), sentences))
+        expect(missingFixedValues(template('minutesTitlePage', 'invitationParagraph', 'quorumStart'), minutes(sentences)))
             .toEqual(['invitationProtocol', 'meetingKind', 'sessionNumber']);
     });
 
     it('names only the values of the sentence that the template prints', () => {
-        expect(missingFixedValues(template('quorumStart', 'subjects'), sentences)).toEqual(['sessionNumber', 'meetingKind']);
+        expect(missingFixedValues(template('quorumStart', 'subjects'), minutes(sentences))).toEqual(['sessionNumber', 'meetingKind']);
     });
 
-    it('names nothing for a template with no fixed sentence', () => {
-        expect(missingFixedValues(BUILT_IN_TEMPLATES.minutes, sentences)).toEqual([]);
+    it('names nothing for a template with no block that names a value', () => {
+        expect(missingFixedValues(template('minutesTitlePage', 'subjects'), minutes(sentences))).toEqual([]);
     });
 
     it('names nothing for minutes that hold no sentence', () => {
-        expect(missingFixedValues(template('invitationParagraph'), undefined)).toEqual([]);
+        expect(missingFixedValues(template('invitationParagraph'), minutes())).toEqual([]);
     });
 });

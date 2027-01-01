@@ -48,6 +48,25 @@ describe('administrativeBodySchema', () => {
         expect(administrativeBodySchema.parse({ ...validBody, place: '' }).place).toBeNull();
         expect(administrativeBodySchema.parse(validBody).place).toBeUndefined();
     });
+
+    // #1050: the stored name of the secretary who signs the minutes.
+    it('trims the name of the secretary, clears it when empty, and leaves it out when the request does', () => {
+        expect(administrativeBodySchema.parse({ ...validBody, secretaryName: '  Μαρία Υπαλλήλου ' }).secretaryName).toBe('Μαρία Υπαλλήλου');
+        expect(administrativeBodySchema.parse({ ...validBody, secretaryName: '   ' }).secretaryName).toBeNull();
+        expect(administrativeBodySchema.parse({ ...validBody, secretaryName: null }).secretaryName).toBeNull();
+        expect(administrativeBodySchema.parse(validBody).secretaryName).toBeUndefined();
+    });
+
+    it('refuses a name of the secretary over 120 characters', () => {
+        expect(administrativeBodySchema.safeParse({ ...validBody, secretaryName: 'α'.repeat(120) }).success).toBe(true);
+        expect(administrativeBodySchema.safeParse({ ...validBody, secretaryName: 'α'.repeat(121) }).success).toBe(false);
+    });
+
+    // G2: an admin of the city sets the name. The write of an admin of the body does not take it.
+    it('keeps the name of the secretary out of the contacts that an admin of the body writes', () => {
+        expect(Object.keys(administrativeBodyContactsSchema.shape)).not.toContain('secretaryName');
+        expect(administrativeBodyContactsSchema.parse({ youtubeChannelUrl: '', secretaryName: 'Μαρία Υπαλλήλου' })).not.toHaveProperty('secretaryName');
+    });
 });
 
 describe('administrativeBodyFormSchema', () => {

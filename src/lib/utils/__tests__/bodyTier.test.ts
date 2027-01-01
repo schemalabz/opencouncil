@@ -241,7 +241,12 @@ describe('newAdministrativeBodyData', () => {
             youtubeChannelUrl: null,
             diavgeiaUnitIds: [],
             place: null,
+            secretaryName: null,
         });
+    });
+
+    it('writes the name of the secretary who signs the minutes when the caller sends it (#1050)', () => {
+        expect(newAdministrativeBodyData({ ...body, type: 'committee', secretaryName: 'Μαρία Υπαλλήλου' }).secretaryName).toBe('Μαρία Υπαλλήλου');
     });
 
     it('reads the notification default from the tier that the caller sends', () => {

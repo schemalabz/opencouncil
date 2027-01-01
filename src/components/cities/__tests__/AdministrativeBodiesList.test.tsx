@@ -47,6 +47,7 @@ const BODY: AdministrativeBodyWithSendSettings = {
     tier: 'primary',
     youtubeChannelUrl: null,
     place: null,
+    secretaryName: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     notificationBehavior: 'NOTIFICATIONS_APPROVAL',
@@ -86,6 +87,44 @@ describe('AdministrativeBodiesList', () => {
         expect(init.method).toBe('PUT');
         expect(JSON.parse(init.body)).toMatchObject({ name: 'Δημοτικό Συμβούλιο', diavgeiaUnitIds: '81689' });
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    // #1050, G2: the form of a body holds the name of the secretary who signs the minutes.
+    it('shows the stored name of the secretary and sends the edited name', async () => {
+        fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: 'b1' }) });
+        const onUpdate = jest.fn();
+        renderList(<AdministrativeBodiesList cityId="athens" authorityType="municipality" bodies={[{ ...BODY, secretaryName: 'Maria Clerk' }]} onUpdate={onUpdate} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Body' }));
+        const field = await screen.findByLabelText(enMain.AdministrativeBodiesList.secretaryName);
+        expect(field).toHaveValue('Maria Clerk');
+
+        fireEvent.change(field, { target: { value: 'Anna Clerk' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+
+        await waitFor(() => expect(onUpdate).toHaveBeenCalled());
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ secretaryName: 'Anna Clerk' });
+    });
+
+    it('sends an empty name of the secretary for a body with none, which the route stores as no name', async () => {
+        fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: 'b1' }) });
+        const onUpdate = jest.fn();
+        renderList(<AdministrativeBodiesList cityId="athens" authorityType="municipality" bodies={[BODY]} onUpdate={onUpdate} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Body' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Update' }));
+
+        await waitFor(() => expect(onUpdate).toHaveBeenCalled());
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body).secretaryName).toBe('');
+    });
+
+    // A region gets no minutes (authorityHasDocument), so its body form has no name to print.
+    it('shows no field for the secretary on the form of a body of a region', async () => {
+        renderList(<AdministrativeBodiesList cityId="thessalia" authorityType="region" bodies={[BODY]} onUpdate={jest.fn()} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Body' }));
+        await screen.findByRole('button', { name: 'Update' });
+        expect(screen.queryByLabelText(enMain.AdministrativeBodiesList.secretaryName)).not.toBeInTheDocument();
     });
 
     it('keeps an invalid address in view after its document is switched off, and saves nothing', async () => {

@@ -33,7 +33,7 @@ beforeEach(() => {
 
 const BODY: AdministrativeBodyWithSendSettings = {
     id: 'b1', cityId: 'athens', name: 'Δημοτικό Συμβούλιο', name_en: 'City Council', type: 'council', tier: 'primary',
-    youtubeChannelUrl: null, place: null, createdAt: new Date('2026-01-01T00:00:00.000Z'), updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    youtubeChannelUrl: null, place: null, secretaryName: null, createdAt: new Date('2026-01-01T00:00:00.000Z'), updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     notificationBehavior: 'NOTIFICATIONS_APPROVAL', showUnreviewedTranscript: true, diavgeiaUnitIds: [], documentSendSettings: [], decisionConventions: null,
 };
 

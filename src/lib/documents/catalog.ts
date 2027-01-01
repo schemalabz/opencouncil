@@ -3,7 +3,7 @@
 // template page gets the descriptors as data.
 import { choiceValues, neededBlocks, type Block, type BlockDescriptor } from './block';
 import { BLOCKS } from './blocks';
-import type { MinutesFixedSentences, MissingValue } from '@/lib/minutes/types';
+import type { MinutesData, MissingValue } from '@/lib/minutes/types';
 import type { DocumentTemplate } from './templates';
 
 /** Each block as the template page shows it, in the order of the list. */
@@ -46,18 +46,15 @@ export function templateProblems(template: Pick<DocumentTemplate, 'blocks'>, blo
 
 /**
  * The values that the document of a template prints without: the missing
- * values of each fixed sentence that a block of the template prints, each
- * value one time. Empty for a template with no such block.
+ * values of each block of the template that names some (a fixed sentence, the
+ * signatures), each value one time. Empty for a template with no such block.
  */
 export function missingFixedValues(
     template: Pick<DocumentTemplate, 'blocks'>,
-    sentences: MinutesFixedSentences | undefined,
+    minutes: MinutesData,
     blocks: readonly Block[] = BLOCKS,
 ): MissingValue[] {
-    if (!sentences) return [];
-    const missing = template.blocks.flatMap(({ type }) => {
-        const sentence = blocks.find(candidate => candidate.type === type)?.fixedSentence;
-        return sentence ? sentences[sentence].missing : [];
-    });
+    const missing = template.blocks.flatMap(({ type }) =>
+        blocks.find(candidate => candidate.type === type)?.missingValues?.(minutes) ?? []);
     return [...new Set(missing)];
 }

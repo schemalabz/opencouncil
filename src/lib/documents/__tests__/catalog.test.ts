@@ -52,8 +52,8 @@ describe('templateProblems', () => {
     });
 
     it('names a block that does not exist, by its place in the document', () => {
-        expect(templateProblems({ blocks: [{ type: 'closing' }, { type: 'signatures' }] }, blocks))
-            .toEqual(['Block 2: the block "signatures" does not exist']);
+        expect(templateProblems({ blocks: [{ type: 'closing' }, { type: 'stamp' }] }, blocks))
+            .toEqual(['Block 2: the block "stamp" does not exist']);
     });
 
     it('names a value that is not an option, and a setting that the block does not have', () => {
