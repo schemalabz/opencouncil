@@ -81,7 +81,7 @@ export function parseLocalTarget(url: string, trustedHosts: readonly string[] = 
     const socketDir = params.get('host');
     if (socketDir?.includes(',')) throw new RemoteTargetError(`host="${socketDir}" names more than one host`);
     if (socketDir !== undefined && !socketDir.startsWith('/')) throw new RemoteTargetError(`host="${socketDir}" is not a socket directory`);
-    const isLocal = (host: string) => LOCAL_HOSTS.has(host) || trustedHosts.includes(host);
+    const isLocal = (host: string) => LOCAL_HOSTS.has(host) || (host !== '' && trustedHosts.some((trusted) => trusted.toLowerCase() === host));
     if (socketDir === undefined && !isLocal(authorityHost)) {
         throw new RemoteTargetError(authorityHost ? `"${authorityHost}" is not a local host` : 'it names no host');
     }

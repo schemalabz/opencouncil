@@ -35,8 +35,19 @@ cd "$REPO_ROOT"
 source scripts/backups/snapshooter.sh
 
 URL="${STAGING_DATABASE_URL:?set STAGING_DATABASE_URL to the direct database URL of staging}"
-# The seed commands write only to a host that the caller names.
-HOST="$(node -e 'console.log(new URL(process.argv[1]).hostname)' "$URL")"
+# The seed commands write only to a host that the caller names. Their guard reads
+# the URL here already, because it says what is wrong with a malformed one.
+HOST="$(npx --no-install tsx -e '
+  import { assertLocalTarget } from "@opencouncil/seed-pipeline/target-guard";
+  const url = process.env.STAGING_DATABASE_URL;
+  const host = URL.parse(url)?.hostname ?? "";
+  try {
+    assertLocalTarget(url, [host]);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+  console.log(host);')" || die "cannot use STAGING_DATABASE_URL"
 
 # A checkout ahead of staging would migrate staging beyond the code that it
 # runs. Check out the commit that staging runs.
@@ -98,4 +109,4 @@ if [ -z "$FROM" ]; then
   RESUME="$FROM"
 fi
 
-npm run --silent seed -- reset --full --from "$FROM" --db "$URL" --trust-host "$HOST"
+DATABASE_URL="$URL" npm run --silent seed -- reset --full --from "$FROM" --trust-host "$HOST"
