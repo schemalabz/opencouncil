@@ -127,3 +127,67 @@ describe('cancel and delete', () => {
         expect(mockCancelTask).toHaveBeenCalledWith('task');
     });
 });
+
+describe('the step of a running task', () => {
+    const step = 'Step 3 of 5: Speaker contributions (14 of 38 subjects)';
+    const running: TaskStatus = { id: 'task', type: 'summarize', status: 'pending', stage: step, percentComplete: 36.8,
+        version: 9, createdAt: new Date(0), updatedAt: new Date(0), cityId: 'city', councilMeetingId: 'meeting',
+        requestBody: '{}', responseBody: null, failureReason: null };
+    const card = (task: TaskStatus) => render(<TaskStatusComponent task={task} onDelete={jest.fn()} />);
+    const open = () => fireEvent.click(screen.getByText('summarize'));
+
+    it('stands in the closed row in place of the status', () => {
+        card(running);
+        expect(screen.getByText(step)).toBeInTheDocument();
+        expect(screen.queryByText('pending')).toBeNull();
+        expect(screen.queryByText('37%')).toBeNull();
+    });
+
+    it('moves into the open card, with its percent', () => {
+        const { container } = card(running);
+        open();
+        expect(screen.getAllByText(step)).toHaveLength(1);
+        expect(screen.getByText('37%')).toBeInTheDocument();
+        expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
+    });
+
+    it('shows its percent in the cancel dialog', () => {
+        card(running);
+        fireEvent.click(screen.getByRole('button', { name: 'cancelTask' }));
+        expect(screen.getByRole('dialog')).toHaveTextContent('37%');
+    });
+
+    it('gives way to the cancel, with its percent', () => {
+        const { container } = card({ ...running, stage: 'cancelling' });
+        open();
+        expect(screen.queryByText('37%')).toBeNull();
+        expect(container.querySelector('[role="progressbar"]')).toBeNull();
+    });
+
+    it.each([0, null])('has no bar and no percent without a count: %s', (percentComplete) => {
+        const { container } = card({ ...running, percentComplete });
+        open();
+        expect(screen.getByText(step)).toBeInTheDocument();
+        expect(screen.queryByText('0%')).toBeNull();
+        expect(container.querySelector('[role="progressbar"]')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'cancelTask' }));
+        expect(screen.getByRole('dialog')).toHaveTextContent(step);
+        expect(screen.getByRole('dialog')).not.toHaveTextContent('0%');
+    });
+
+    it('shows no percent of the last step while the result is written', () => {
+        card({ ...running, stage: 'persisting results', responseBody: '{}', percentComplete: 100 });
+        open();
+        expect(screen.getByText('persisting results')).toBeInTheDocument();
+        expect(screen.queryByText('100%')).toBeNull();
+    });
+
+    it('keeps the status for a task with no step yet, and for an ended task', () => {
+        const { unmount } = card({ ...running, stage: null, percentComplete: null });
+        expect(screen.getByText('pending')).toBeInTheDocument();
+        unmount();
+        card({ ...running, status: 'succeeded' });
+        expect(screen.getByText('succeeded')).toBeInTheDocument();
+        expect(screen.queryByText(step)).toBeNull();
+    });
+});
