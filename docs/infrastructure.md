@@ -15,25 +15,33 @@ graph TB
     subgraph do_app_platform ["DigitalOcean App Platform"]
         subgraph prod ["Production — opencouncil.gr"]
             app_prod["🌐 Next.js App"]
+            notis_prod["💬 Notis<br/><i>notis.opencouncil.gr</i>"]
         end
         subgraph staging ["Staging — staging.opencouncil.gr"]
             app_staging["🌐 Next.js App"]
+            notis_staging["💬 Notis<br/><i>notis.staging.opencouncil.gr</i>"]
         end
     end
 
     subgraph do_droplet ["DigitalOcean Droplet"]
         tasks_prod["⚙️ Tasks Server<br/><i>:3005 (production)</i>"]
+        pgsync["🔁 PGSync"]
+        jobs["⏰ Scheduled jobs<br/><i>production only</i>"]
         tasks_staging["⚙️ Tasks Server<br/><i>:3006 (staging)</i>"]
     end
 
     subgraph do_managed_db ["DigitalOcean Managed Databases"]
         db_prod[("🗄️ Production DB")]
+        db_notis_prod[("🗄️ Notis DB<br/><i>production</i>")]
+        cache[("⚡ Valkey cache")]
         db_staging[("🗄️ Staging DB")]
+        db_notis_staging[("🗄️ Notis DB<br/><i>staging</i>")]
     end
 
-    subgraph preview_droplet ["Preview Droplet (NixOS · nix-openclaw)"]
+    subgraph preview_droplet ["Preview Droplet (NixOS)"]
         app_preview["🌐 PR Previews<br/><i>pr-N.opencouncil.dev</i>"]
         db_preview[("🗄️ Isolated DB<br/><i>every app PR</i>")]
+        storage_preview["☁️ Preview storage<br/><i>storage.opencouncil.dev</i>"]
     end
 
     subgraph local ["Local Development"]
@@ -44,24 +52,34 @@ graph TB
 
     es["🔍 Elasticsearch"]
     spaces["☁️ DO Spaces + CDN<br/><i>data.opencouncil.gr</i>"]
-    external["🔌 External APIs<br/><i>ElevenLabs · Pyannote · Claude · Mux<br/>Resend · Bird · Mapbox</i>"]
+    external["🔌 External APIs<br/><i>ElevenLabs · Pyannote · Claude · Mux</i>"]
 
-    B_prod -->|"DO App Platform<br/>(auto-deploy)"| app_prod
-    B_main -->|"DO App Platform<br/>(auto-deploy)"| app_staging
+    B_prod -->|"DO App Platform<br/>(auto-deploy)"| prod
+    B_main -->|"DO App Platform<br/>(auto-deploy)"| staging
     B_pr -->|"GitHub Actions<br/>(Nix build + SSH)"| app_preview
 
     app_prod --- db_prod
+    app_prod --- cache
     app_prod --- es
     app_prod --- spaces
     app_prod <-->|"API + callbacks"| tasks_prod
     tasks_prod --- spaces
     tasks_prod --- external
+    app_prod <-->|"API + MCP"| notis_prod
+    notis_prod --- db_notis_prod
+    db_prod -->|"replication"| pgsync
+    pgsync -->|"index"| es
+    jobs -->|"/api/cron/*"| app_prod
 
     app_staging --- db_staging
     app_staging <-->|"API + callbacks"| tasks_staging
     tasks_staging --- spaces
     tasks_staging --- external
+    app_staging <-->|"API + MCP"| notis_staging
+    notis_staging --- db_notis_staging
+    app_staging -.-|"read-only"| es
     app_preview --- db_preview
+    app_preview --- storage_preview
 
     app_local --- db_local
     app_local -.- db_dev
@@ -78,24 +96,28 @@ graph TB
     style local fill:#e8f5e9,stroke:#2e7d32,color:#333
 ```
 
-> **Diagram legend:** Solid lines (──) are runtime connections. Dashed lines (╌╌) are manual/scripted data flows. Arrows with labels show deployment mechanisms.
+> **Diagram legend:** Solid lines (──) are runtime connections. Dashed arrows (╌╌>) are manual or scripted data flows. A dashed line with no arrow is an optional or a read-only connection. An arrow from a branch shows how it deploys. The diagram leaves out the services that the app and Notis call directly: Resend, Bird, Mapbox, Google and PostHog.
 
 ## Environments
 
 | Environment | URL | Branch | Database | Tasks Server |
 |-------------|-----|--------|----------|-------------|
-| **Production** | opencouncil.gr | `production` | Production DB (DO Managed PostgreSQL) | `:3005` |
-| **Staging** | staging.opencouncil.gr | `main` | Staging DB (DO Managed PostgreSQL) | `:3006` (tasks.opencouncil.gr) |
-| **PR Previews** | pr-N.opencouncil.dev | PR branch | Staging DB (shared), or isolated DB for migration PRs | — |
-| **Local** | localhost:3000 | any | Local (Nix/Docker) or Remote Dev DB | — |
+| **Production** | opencouncil.gr, and the domain of each other realm (`src/lib/realm.ts`) | `production` | Production DB (DO Managed PostgreSQL) | tasks.opencouncil.gr (`:3005`) |
+| **Staging** | staging.opencouncil.gr | `main` | Staging DB (DO Managed PostgreSQL) | tasks.staging.opencouncil.gr (`:3006`) |
+| **PR Previews** | pr-N.opencouncil.dev | PR branch | Its own DB on the preview droplet, from the seed data | The staging one, or [a linked tasks preview](#preview-task-linking) |
+| **Local** | localhost:3000 | any | Local (Nix/Docker) or Remote Dev DB | `TASK_API_URL` of the `.env` |
+
+Notis ([`services/notis`](../services/notis/README.md)) is the WhatsApp agent for readers. It is a second service of the production and the staging app, with its own address and its own database. It reads the database of the app through read-only views.
 
 ## How Deployments Work
 
-**Production & Staging** are deployed via [DigitalOcean App Platform](https://www.digitalocean.com/products/app-platform). Both environments are configured to auto-deploy when their respective branches are pushed — `production` for opencouncil.gr, `main` for staging.opencouncil.gr. No CI/CD workflow in this repo; App Platform handles the build and deploy.
+**Production & Staging** are deployed via [DigitalOcean App Platform](https://www.digitalocean.com/products/app-platform). Both environments are configured to auto-deploy when their respective branches are pushed — `production` for opencouncil.gr, `main` for staging.opencouncil.gr. App Platform builds and deploys the app and Notis together; no workflow of this repo does. `.github/workflows/ci.yml` only checks pull requests. The app specs live in the DigitalOcean dashboard, not in the repo.
 
-**PR Previews** are deployed to a NixOS droplet managed by [nix-openclaw](https://github.com/schemalabz/nix-openclaw), via GitHub Actions workflows in this repo (`.github/workflows/preview-deploy.yml` and `preview-cleanup.yml`). The workflow builds the app with Nix, pushes to Cachix, then SSHs into the droplet to create the preview. Every app preview gets a PostgreSQL cluster on the droplet. The packaged seed command loads the verified subset from [opencouncil-seed-data](https://github.com/schemalabz/opencouncil-seed-data/releases). Preview startup always uses its generated local database URL. See [guides/preview-deployments.md](./guides/preview-deployments.md) for the full setup.
+**PR Previews** are deployed to a NixOS droplet managed by [nix-openclaw](https://github.com/schemalabz/nix-openclaw), with the [pr-previews](https://github.com/schemalabz/pr-previews) module, via GitHub Actions workflows in this repo (`.github/workflows/preview-deploy.yml` and `preview-cleanup.yml`). The workflow builds the app with Nix, pushes to Cachix, then SSHs into the droplet to create the preview. Every app preview gets a PostgreSQL cluster on the droplet. The packaged seed command loads the verified subset from [opencouncil-seed-data](https://github.com/schemalabz/opencouncil-seed-data/releases). Preview startup always uses its generated local database URL. See [guides/preview-deployments.md](./guides/preview-deployments.md) for the full setup.
 
-**Tasks Server** (opencouncil-tasks) runs on a DigitalOcean droplet — both the production (`:3005`) and staging (`:3006`) instances run on the same machine. A push to `main` of the opencouncil-tasks repo deploys staging, and a push to `production` deploys production. Its `ops/crontab` is the schedule of the production host: the calls to `/api/cron/*`, the checks of PGSync and the database WAL, and the Docker cleanup. See `docs/deployment.md` and `docs/scheduled-jobs.md` there.
+**Tasks Server** (opencouncil-tasks) runs on a DigitalOcean droplet — both the production (`:3005`) and staging (`:3006`) instances run on the same machine. A push to `main` of the opencouncil-tasks repo deploys staging, and a push to `production` deploys production. Its `ops/crontab` is the schedule of the production host: the calls to `/api/cron/*`, the checks of PGSync and the database WAL, and the Docker cleanup. Staging has no scheduled jobs. See [`docs/deployment.md`](https://github.com/schemalabz/opencouncil-tasks/blob/main/docs/deployment.md) and [`docs/scheduled-jobs.md`](https://github.com/schemalabz/opencouncil-tasks/blob/main/docs/scheduled-jobs.md) there.
+
+**PGSync** runs next to the production tasks server and copies the production database to Elasticsearch. A deploy of the tasks server does not touch it: [`/es-deploy`](../.claude/skills/es-deploy/SKILL.md) does.
 
 ### Preview Task Linking
 
@@ -179,12 +201,12 @@ When the preview is created, the `opencouncil-preview-create` script detects thi
 
 ## Application Architecture
 
-Two repositories, connected via callbacks:
+Two repositories:
 
 | Repository | Role | Stack |
 |------------|------|-------|
-| **opencouncil** (this repo) | Web app, API, database schema | Next.js, Prisma, PostgreSQL + PostGIS |
-| **opencouncil-tasks** | Heavy processing (transcription, AI, media) | Express, Node.js |
+| **opencouncil** (this repo) | Web app, API, database schema, and Notis in `services/notis` | Next.js, Prisma, PostgreSQL + PostGIS |
+| **opencouncil-tasks** | Heavy processing (transcription, AI, media), PGSync, the scheduled jobs of production | Express, Node.js |
 
 The app queues a task in the database and sends a request to the tasks server. The tasks server does the work (calling external APIs) and POSTs results back to the app via a callback URL. See [task-architecture.md](./task-architecture.md) for details. For the full meeting processing pipeline, see [guides/meeting-lifecycle.md](./guides/meeting-lifecycle.md).
 
