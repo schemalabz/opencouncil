@@ -33,6 +33,8 @@ export function CancelTaskDialog({ task, open, onOpenChange, onConfirm, busy, er
     const t = useTranslations("admin.taskStatus.cancelDialog");
     const inputId = useId();
     const [typed, setTyped] = useState("");
+    // 0 also means that the step has no count.
+    const percent = Math.round(task.percentComplete ?? 0);
     const confirmed = typed.trim().toLowerCase() === task.type.toLowerCase();
 
     useEffect(() => {
@@ -64,7 +66,7 @@ export function CancelTaskDialog({ task, open, onOpenChange, onConfirm, busy, er
                         <p className="break-words text-xs text-muted-foreground">
                             {t("started")} <RelativeTime date={task.createdAt} />
                             {task.stage && <> · {task.stage}</>}
-                            {task.percentComplete !== null && <> · {Math.round(task.percentComplete)}%</>}
+                            {percent > 0 && <> · {percent}%</>}
                         </p>
                     </div>
                     <div className="space-y-2">

@@ -68,6 +68,10 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
 
     const isRunning = isTaskRunning(task);
     const isCancelling = isRunning && (cancelRequested || task.stage === CANCELLING_STAGE);
+    const step = task.status === 'pending' && !isCancelling ? task.stage : null;
+    // 0 also means that the step has no count: an empty bar would read as a stuck task.
+    // While the app writes the result, the stored percent is that of the step before.
+    const stepPercent = step && isRunning ? Math.round(task.percentComplete ?? 0) : 0;
 
     const isMounted = useRef(false);
     const onUnmount = useRef<(() => void) | null>(null);
@@ -179,7 +183,7 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
         <Card className="mb-2 cursor-pointer" onClick={() => setIsExpanded(!isExpanded)}>
             <CardContent className="p-2 flex flex-col">
                 <div className="flex items-center justify-between gap-4">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
                         <StatusIcon />
                         <Badge variant="outline" className="text-xs font-normal">
                             {task.type}
@@ -198,12 +202,13 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                                 {task.cityId}/{task.councilMeetingId}
                             </a>
                         )}
-                        <span className="text-xs font-medium">{tStatus(isCancelling ? 'cancelling' : task.status)}</span>
+                        {!step && <span className="text-xs font-medium">{tStatus(isCancelling ? 'cancelling' : task.status)}</span>}
+                        {step && !isExpanded && <span className="min-w-0 flex-1 basis-32 truncate text-xs">{step}</span>}
                     </div>
                     <div className="flex shrink-0 items-center space-x-4">
                         <div className="flex items-center space-x-1">
                             <Clock className="h-3 w-3 text-muted-foreground" />
-                            <span className="text-xs text-muted-foreground"><RelativeTime date={task.updatedAt} /></span>
+                            <span className={`text-xs text-muted-foreground ${step ? 'max-w-20 sm:max-w-none' : ''}`}><RelativeTime date={task.updatedAt} /></span>
                         </div>
                         {onDelete && isTaskDeletable(task) && <Button
                             variant="ghost"
@@ -251,16 +256,15 @@ export function TaskStatusComponent({ task, onDelete, showMeetingInfo }: TaskSta
                             transition={{ duration: 0.3 }}
                             className="mt-2 text-xs text-muted-foreground"
                         >
-                            {task.status === 'pending' && !isCancelling && (task.stage || task.percentComplete !== null) && (
-                                <div className="flex items-center">
-                                    <div className="w-1/2 overflow-hidden">
-                                        <code className="font-mono truncate block">
-                                            {task.stage || ''}
-                                        </code>
-                                    </div>
-                                    <div className="w-1/2 ml-2">
-                                        <Progress value={task.percentComplete || 0} className="w-full" />
-                                    </div>
+                            {step && (
+                                <div className="space-y-2 pl-7">
+                                    <p className="break-words text-foreground">{step}</p>
+                                    {stepPercent > 0 && (
+                                        <div className="flex items-center gap-3">
+                                            <Progress value={stepPercent} className="h-1.5" aria-hidden />
+                                            <span className="tabular-nums">{stepPercent}%</span>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                             {isCancelling && (
