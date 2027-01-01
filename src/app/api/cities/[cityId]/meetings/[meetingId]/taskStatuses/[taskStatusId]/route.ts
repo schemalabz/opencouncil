@@ -8,7 +8,7 @@ import { verifyCallbackToken } from '@/lib/tasks/callbackToken';
 import { hasRight, isUserAuthorizedToEdit } from '@/lib/auth';
 import { taskScope } from '@/lib/tasks/types';
 import { TASK_NOT_DELETABLE_MESSAGE, isTaskDeletable } from '@/lib/tasks/resultStage';
-import { redactTaskBody } from '@/lib/tasks/redactTaskBody';
+import { redactTask } from '@/lib/tasks/redactTask';
 
 type RouteParams = { cityId: string; meetingId: string; taskStatusId: string };
 
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest, props: { params: Promise<RoutePa
     }
 
     const voiceprints = await hasRight('admin', taskScope(taskStatus));
-    return NextResponse.json({ ...taskStatus, requestBody: redactTaskBody(taskStatus.requestBody, { voiceprints }) });
+    return NextResponse.json(redactTask(taskStatus, { voiceprints }));
 }
 
 export async function POST(request: NextRequest, props: { params: Promise<RouteParams> }) {

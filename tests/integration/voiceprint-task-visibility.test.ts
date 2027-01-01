@@ -81,4 +81,32 @@ describe('who sees a voiceprint task', () => {
         expect((await getVoiceprintTasksForPerson(personId)).map((task) => task.type)).toEqual(['generateVoiceprint'])
         expect(await mcpTypes(admin.id)).toEqual(['generateVoiceprint', 'transcribe'])
     })
+
+    test('every list gives the bodies as redactTask leaves them', async () => {
+        const callbackUrl = 'https://opencouncil.gr/api/callback'
+        for (const status of ['pending', 'succeeded']) {
+            await createTaskStatus('m1', 'c1', {
+                type: 'generateVoiceprint', status,
+                requestBody: JSON.stringify({ personId, callbackUrl: `${callbackUrl}?token=x` }),
+                responseBody: JSON.stringify({ audioUrl: 'https://cdn/a.mp3', voiceprint: 'x', duration: 30 }),
+            })
+        }
+        await signInAsSuperAdmin()
+
+        const lists = {
+            active: await getActiveTasks(),
+            recent: (await getRecentTasks()).tasks,
+            meeting: await getTasksForMeeting('c1', 'm1'),
+            person: await getVoiceprintTasksForPerson(personId),
+        }
+        for (const tasks of Object.values(lists)) {
+            const bodies = tasks
+                .filter((task) => task.requestBody.includes(callbackUrl))
+                .map((task) => ({ request: JSON.parse(task.requestBody), response: JSON.parse(task.responseBody!) }))
+            expect(bodies.length).toBeGreaterThan(0)
+            for (const body of bodies) {
+                expect(body).toEqual({ request: { personId, callbackUrl }, response: { audioUrl: 'https://cdn/a.mp3', duration: 30 } })
+            }
+        }
+    })
 })

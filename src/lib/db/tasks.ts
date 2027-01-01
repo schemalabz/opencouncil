@@ -7,7 +7,7 @@ import { getHighlightPermissions } from "./highlights";
 import { findVoiceprintTasks } from "./voiceprintTasks";
 import { deleteTaskStatusDirect } from "./tasksInternal";
 import { TASK_NOT_DELETABLE_MESSAGE } from "@/lib/tasks/resultStage";
-import { redactTaskBody } from "@/lib/tasks/redactTaskBody";
+import { redactTask } from "@/lib/tasks/redactTask";
 
 // Derived type for meeting task completion status
 export type MeetingTaskStatus = {
@@ -33,16 +33,18 @@ const tasksInRealms = (realms: Realm[] | null): Prisma.TaskStatusWhereInput =>
 
 // The two list functions are Server Actions of the /admin/tasks panel, so they
 // read the viewer's realms themselves instead of taking them from the caller.
+// A viewer has the `admin` right on every task of these realms.
 
 export async function getActiveTasks(): Promise<TaskStatus[]> {
     const realms = await getAdminRealms();
-    return prisma.taskStatus.findMany({
+    const tasks = await prisma.taskStatus.findMany({
         where: {
             status: { notIn: FINISHED_TASK_STATUSES },
             ...tasksInRealms(realms),
         },
         orderBy: { updatedAt: 'desc' },
     });
+    return tasks.map(task => redactTask(task, { voiceprints: true }));
 }
 
 const RECENT_TASKS_PAGE_SIZE = 20;
@@ -59,15 +61,14 @@ export async function getRecentTasks(offset: number = 0): Promise<{ tasks: TaskS
         take: RECENT_TASKS_PAGE_SIZE + 1,
     });
     const hasMore = tasks.length > RECENT_TASKS_PAGE_SIZE;
-    return { tasks: tasks.slice(0, RECENT_TASKS_PAGE_SIZE), hasMore };
+    return { tasks: tasks.slice(0, RECENT_TASKS_PAGE_SIZE).map(task => redactTask(task, { voiceprints: true })), hasMore };
 }
 
 /**
  * The tasks of a meeting, with their bodies. A superadmin-scope task (a
  * voiceprint) is left out for anyone but a superadmin: its body holds a
- * person's voice, and its existence tells that the person consented. Each
- * body goes through redactTaskBody: an operator without `admin` gets no
- * voiceprints, and nobody gets the callback token.
+ * person's voice, and its existence tells that the person consented.
+ * redactTask says what each reader gets of the bodies.
  */
 export async function getTasksForMeeting(cityId: string, meetingId: string): Promise<TaskStatus[]> {
     await withRight('tasks.run', { councilMeetingId: meetingId, cityId: cityId })
@@ -87,7 +88,7 @@ export async function getTasksForMeeting(cityId: string, meetingId: string): Pro
             },
         });
 
-        return tasks.map(task => ({ ...task, requestBody: redactTaskBody(task.requestBody, { voiceprints }) }));
+        return tasks.map(task => redactTask(task, { voiceprints }));
     } catch (error) {
         console.error('Error fetching tasks:', error);
         throw new Error('Failed to fetch tasks');
@@ -155,7 +156,7 @@ export async function getGenerateHighlightTasksForHighlight(cityId: string, meet
             } catch {
                 return false;
             }
-        }).map(task => ({ ...task, requestBody: redactTaskBody(task.requestBody, { voiceprints: false }) }));
+        }).map(task => redactTask(task, { voiceprints: false }));
     } catch (error) {
         console.error('Error fetching generateHighlight tasks:', error);
         throw new Error('Failed to fetch tasks for highlight');
@@ -170,7 +171,8 @@ export async function getGenerateHighlightTasksForHighlight(cityId: string, meet
 export async function getVoiceprintTasksForPerson(personId: string): Promise<TaskStatus[]> {
     await withUserAuthorizedToEdit({});
     try {
-        return await findVoiceprintTasks(personId);
+        const tasks = await findVoiceprintTasks(personId);
+        return tasks.map(task => redactTask(task, { voiceprints: true }));
     } catch (error) {
         console.error('Error fetching voiceprint tasks:', error);
         throw new Error('Failed to fetch voiceprint tasks for person');
