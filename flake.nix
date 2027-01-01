@@ -119,7 +119,13 @@
       forAllSystems =
         f: nixpkgs.lib.genAttrs systems (system:
           f system
-            (assertNodeSatisfiesEngines (import nixpkgs { inherit system; }))
+            (assertNodeSatisfiesEngines (import nixpkgs {
+              inherit system;
+              # The default `nodejs` of nixpkgs is now a later major than the
+              # one in engines.node. This overlay keeps the major of production.
+              # Change it together with engines.node.
+              overlays = [ (_: prev: { nodejs = prev.nodejs_24; }) ];
+            }))
             # Same channel as `pkgs` above, instantiated a second time only to
             # allow the one unfree package we use. Call sites still receive it
             # as a third `pkgs-unstable` argument.
