@@ -236,10 +236,11 @@ Multi-channel delivery in `src/lib/notifications/`:
 
 **[CONTRIBUTING.md](./CONTRIBUTING.md)** is the single source of truth for how to contribute — commit conventions, PR process, branching, and workflow. It applies equally to human contributors and AI agents. Read and follow it.
 
-**Work on an issue that has a `## Gates` section:**
-- In the plan, each step names the gates that it answers.
-- The pull request description has a `## Gate evidence` section with one line for each gate: `- G1: <evidence>`. Write `pending` for a gate that has no evidence yet. A link to the preview is not evidence, because the preview goes away.
-- Do not change a gate in the pull request. When a gate is wrong or cannot be met, stop and tell the user. The issue changes first.
+@CONTRIBUTING.md
+
+**Stop and tell the user before you continue** when one of these happens:
+- A gate of the issue is wrong or cannot be met.
+- The change brings an impact that the issue does not mention. `CONTRIBUTING.md` lists the impacts under "Creating the Pull Request".
 
 Additional AI-specific rules:
 - Never add AI attribution to a commit message or a pull request description. This covers `Co-Authored-By` lines for an AI. It also covers "Generated with Claude Code" lines.
@@ -331,43 +332,8 @@ One deployment serves every realm domain. `env.NEXTAUTH_URL` therefore names the
 3. Extract duplicates to shared utilities
 4. Ensure all imports are at the top of files
 
-### Git Workflow
+### Build Verification
 
-**Commit organization on feature branches**:
-When working on a branch with existing commits, new changes must be categorized:
-- **Fixup commits** (`fixup! <original commit message>`): Changes that modify, improve, or clean up code introduced by an existing commit on the branch. Use the `fixup!` prefix with the exact original commit message so `git rebase -i --autosquash` can squash them automatically.
-- **New commits**: Genuinely new functionality that doesn't belong to any existing commit.
-
-Before creating commits, run `git log --oneline` to understand the branch's commit structure and decide which changes are fixups vs new commits. Stage files selectively to keep each commit focused.
-
-**Before pushing**:
-Never push `fixup!` commits to remote. Before any `git push`, check for fixup commits on the branch. If any exist, squash them into their targets using interactive rebase with `--autosquash`. Determine the correct base ref dynamically (e.g., `git merge-base HEAD @{upstream}`) — don't hardcode `main` or a specific remote name.
-
-**After pushing to a PR branch**:
-After every push to a branch with an open PR (except the initial push that creates the PR), add a comment explaining what changed. This helps reviewers track progress across revisions.
-
-For force pushes, capture the old/new SHAs from the `git push` output and include a comparison link:
-```
-I [force-pushed](<https://github.com/{upstream-owner}/{repo}/compare/{OLD}..{NEW}>) to <reason>:
-
-- <change 1>
-- <change 2>
-```
-Use the upstream repo URL (where the PR lives, not the fork), two dots (`..`), and full 40-character SHAs. For regular pushes, reference the new commits directly.
-
-Prefer describing changes from your working context when available. Fall back to diffing SHAs only when you lack context (e.g., pushing work from a previous session).
-
-A rebase that leaves the diff of the PR unchanged still needs the comment. GitHub's force-push event records the new head only, so the thread holds no link from the old head to the new head. Report the compare link and the reason on one line. Omit the change list.
-
-**Other comments on your own pull request**:
-The push comment above is always necessary. This rule covers comments on a pull request that you opened. It does not restrict a review of another pull request, and it does not restrict a new issue. Post any other comment on your own pull request only when the comment does one of these things:
-- The comment resolves a question that a reviewer asked.
-- The comment reports a blocker.
-- The comment explains why you did not apply a suggestion.
-
-Do not narrate each step. Do not repeat what the diff already shows.
-
-**Build Verification**:
 - Run `npm run build` **once after all changes are complete** — not after every individual step
 - For schema changes: run `npm run prisma:generate` before building
 - Quick TypeScript check without full build: `npx tsc --project tsconfig.jest.json --noEmit` (covers `tests/` too; plain `npx tsc --noEmit` matches the `next build` scope, which excludes `tests/`)

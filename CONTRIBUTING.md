@@ -4,60 +4,9 @@ OpenCouncil operates an open contributor model where anyone is welcome to contri
 
 ## Getting Started
 
-To get started with development, you'll need to set up the project on your local machine. The main `README.md` file contains detailed, up-to-date instructions for this process. We recommend you follow that guide before proceeding.
-
-> [!TIP]
-> Please follow the [Development Setup guide in our README.md](./README.md#development-setup) to get your environment up and running.
+Follow the [Development Setup guide in our README.md](./README.md#development-setup) to run the project on your machine. Every setup loads public data and test accounts: see the [Database Seeding Guide](./docs/database-seeding.md). To work on more than one branch at the same time, see [Git worktrees](./docs/docker-usage.md#git-worktrees).
 
 The team shares Claude Code skills via the [`schemalabz/claude-plugins`](https://github.com/schemalabz/claude-plugins) marketplace — when you open the repo you'll be prompted to install them, or run `/plugin install workflow@schemalabz`.
-
-### Database & Development Tools
-
-The database is automatically seeded with sample data and test users during setup. The seed data provides a realistic development environment while excluding sensitive information.
-
-On the first run, every setup (Nix, Docker, or `npm run db:deploy:seed` by hand) loads the latest published seed artifact: the public content of production, refreshed by the team. When it cannot load the artifact, it stops and says what to do.
-
-For detailed information about database seeding and test user management, see [Database Seeding Guide](./docs/database-seeding.md).
-
-### Working with Multiple Features Simultaneously
-
-When collaborating with AI co-pilots on multiple features or bug fixes in parallel, git worktrees provide an efficient workflow. Each worktree is a separate working directory linked to the same repository, allowing you to work on multiple branches without switching contexts.
-
-```bash
-# Create a new branch from main and set up a worktree for it
-git worktree add -b feature-branch-name ../opencouncil-feature-name main
-
-# Open a new terminal/IDE window in the worktree directory
-# Then start the development environment
-cd ../opencouncil-feature-name
-./run.sh  # Automatically uses available ports (e.g., 3001, 5556, 5433)
-```
-
-Our Docker setup automatically detects if ports are in use and allocates the next available ports, making it seamless to run multiple instances simultaneously. Open each worktree in a separate terminal or IDE window to work on multiple features in parallel. This allows you to:
-- Keep your main development environment running while testing features in isolation
-- Work with AI co-pilots on multiple issues concurrently in different windows
-- Quickly switch between different features without stopping and restarting services
-
-#### Cleaning Up After Feature Completion
-
-Once your feature is complete and merged, clean up the worktree to free up disk space and keep your workspace organized. Each worktree creates its own set of Docker containers, so you need to clean those up first.
-
-```bash
-# 1. Clean up Docker resources from inside the worktree
-cd ../opencouncil-feature-name
-./run.sh --clean
-
-# 2. Navigate back and remove the worktree
-cd ../opencouncil
-git worktree remove ../opencouncil-feature-name
-
-# 3. Delete the branch if it's been merged
-git branch -d feature-branch-name
-```
-
-The `./run.sh --clean` command automatically detects and cleans up all Docker resources (containers, volumes, networks) specific to that worktree, ensuring nothing is left behind. The command works safely even if containers aren't currently running.
-
-For more details on Docker configuration, see [`docs/docker-usage.md`](./docs/docker-usage.md).
 
 ## Contributor Workflow
 
@@ -75,22 +24,17 @@ The PM triages each new issue. Only the PM sets an issue to Roadmap or Ready, or
 
 ### How to Contribute: From Idea to Issue
 
-- **To pick up work**: choose a Ready issue. Comment on it before you start, so that two people do not do the same work.
+- **To pick up work**: choose a Ready issue, and comment on it to have it assigned to you before you start. If a gate needs accounts or data that you do not have, say so in the comment.
+- **When your plan or your code brings an [impact](#creating-the-pull-request) that the issue does not mention**: comment on the issue, and agree on it with us before you build that part.
 - **To propose something new**: write the issue with the `create-issue` skill. It starts as Proposal.
 
 ### Planning
 
-Write a plan with your AI assistant before you write code. Each step of the plan names the gates that it answers. The plan is a working text: do not commit it. When the plan finds a gap in the issue, change the issue first.
+Write a plan with your AI assistant before you write code. Search for code that already does part of the work before you plan new code. Put the step with the largest unknown first. Each step of the plan names the gates that it answers. The plan is a working text: do not commit it. When the plan finds a gap in the issue, change the issue first.
 
 ### Implementation: AI Pair Programming
 
-With a plan, the next step is to translate it into production-ready code and documentation. This is done collaboratively, with a human developer acting as the lead/reviewer and an AI pair programmer assisting with implementation.
-
-1.  The developer pairs with their AI assistant to implement it.
-2.  The AI proposes a technical strategy, and together they tackle the implementation file-by-file.
-3.  The AI writes the code, the human reviews, provides direction, and tests.
-4.  As the final step, they collaboratively update any relevant Architectural Guide.
-5.  The final Pull Request contains both the new code and the updated documentation.
+You build the change together with your AI assistant. You give the direction, review the code and test it. The pull request contains the code and the documentation that the change affects.
 
 ### Committing Patches
 
@@ -106,38 +50,26 @@ To maintain a clean and understandable project history, we follow best practices
 
 -   **No @mentions:** Please do not include any `@mentions` in commit messages.
 
-### Squashing Commits
+### Updating a Branch
 
-If your pull request contains small, incremental, or "fixup" commits (commits that change the same line of code repeatedly), you may be asked to [squash](https://git-scm.com/docs/git-rebase#_interactive_mode) your commits. This makes the history easier to read and understand. The basic squashing workflow is shown below.
+**New changes on a branch that has commits**:
+When working on a branch with existing commits, new changes must be categorized:
+- **Fixup commits** (`fixup! <original commit message>`): Changes that modify, improve, or clean up code introduced by an existing commit on the branch. Use the `fixup!` prefix with the exact original commit message so `git rebase -i --autosquash` can squash them automatically.
+- **New commits**: Genuinely new functionality that doesn't belong to any existing commit.
 
-```bash
-git checkout your_branch_name
-git rebase -i HEAD~n
-# n is normally the number of commits in the pull request.
-# Set commits from 'pick' to 'squash' (or other actions as needed), save and quit.
-# On the next screen, edit/refine commit messages.
-# Save and quit.
-git push -f # (force push to GitHub)
-```
+Before creating commits, run `git log --oneline` to understand the branch's commit structure and decide which changes are fixups vs new commits. Stage files selectively to keep each commit focused.
 
-Please update the resulting commit message, if needed. It should read as a coherent message. In most cases, this means not just listing the interim commits.
+**Before pushing**:
+Never push `fixup!` commits to remote. Before any `git push`, check for fixup commits on the branch. If any exist, squash them into their targets using interactive rebase with `--autosquash`. Determine the correct base ref dynamically (e.g., `git merge-base HEAD @{upstream}`) — don't hardcode `main` or a specific remote name. After a squash, update the commit message, so that it reads as one coherent message and not as a list of the interim commits.
 
-If your change contains a merge commit, the above workflow may not work and you will need to remove the merge commit first. See the next section for details on how to rebase.
+**Rebase, do not merge `main`**:
+Rebase your branch on top of `main` before the merge. Do not merge `main` into your branch. Merge commits then contain no code changes, which makes the history easy to audit.
 
+**Force pushes**:
+A squash or a rebase of a pushed branch needs a force push. Use `git push --force-with-lease`, never `--force`: it stops when somebody else pushed to the branch after your last fetch. Never force-push `main`.
 
-### Rebasing Changes
-
-Before your pull request can be merged, it needs to be up-to-date with the `main` branch. Instead of merging the `main` branch into your feature branch, we prefer that you [rebase](https://git-scm.com/docs/git-rebase) your branch on top of `main`. This creates a clean git history, where code changes are only made in non-merge commits. This simplifies auditability because merge commits can be assumed to not contain arbitrary code changes. The basic rebasing workflow is shown below.
-
-```bash
-git checkout your_branch_name
-git fetch origin
-git rebase origin/main
-# If conflicts arise, resolve them, stage the resolved files, and continue with:
-# git rebase --continue
-# Repeat until rebase is complete.
-git push -f # (force push to GitHub)
-```
+**How a pull request is merged**:
+A branch with separate, atomic commits gets a merge commit, so that the history keeps them. A branch with one concern, or with incremental commits, is squashed into one commit.
 
 ### Creating the Pull Request
 
@@ -148,5 +80,44 @@ Once your code and documentation changes are complete, you are ready to submit a
 2.  **PR Title:** Write a clear and concise title that summarizes the change.
 3.  **Link to the Issue:** In the PR description, include the phrase `Closes #[issue_number]` to automatically link your PR to the GitHub Issue that it resolves.
 4.  **PR Description:** A good description is vital for reviewers. Write a comprehensive one — your AI assistant can help. If your change starts new processing of personal data, add a `## Privacy` section: the comment at the top of `src/app/[locale]/(other)/privacy/page.tsx` says when and what to write.
-5.  **Gate evidence:** When the issue has a `## Gates` section, the PR description answers each gate in a `## Gate evidence` section. [`CLAUDE.md`](./CLAUDE.md#contributor-guidelines) gives the form.
-6.  **Draft PRs:** If your work is still in progress but you'd like to get early feedback, please open a "Draft" Pull Request.
+5.  **Impact:** The PR description has an `## Impact` section. It names each of these that the change brings, with one line on what changes in the normal case. Write "None" if there are none.
+    -   Cost or traffic on an outside service
+    -   New credentials or settings
+    -   A new dependency
+    -   A database change, or deleted data
+    -   Personal data, or a change to who can see or do something
+    -   A change to a public API
+    -   A job that runs in production
+    -   A change that needs both repos (this one and [`opencouncil-tasks`](https://github.com/schemalabz/opencouncil-tasks)), and the order to deploy them
+    -   A new screen or interaction
+6.  **Gate evidence:** When the issue has a `## Gates` section, the PR description has a `## Gate evidence` section with one line for each gate: `- G1: <evidence>`. Write `pending` for a gate that has no evidence yet. A link to the preview is not evidence, because the preview goes away. Do not change a gate in the PR: when a gate is wrong or cannot be met, the issue changes first. These points apply to every PR, also when the issue has no gates:
+    -   **Run it in the app**, on your machine. List each page, route, task or command that reaches the changed code, and say which ones you ran. A demo page or a mock can help to explain, but it does not show that the app works. The [seeding guide](./docs/database-seeding.md#fixtures) says how to get test accounts and data.
+    -   **Test your evidence.** Ask: would this look different if the change were broken? If not, it is not evidence yet.
+    -   **Say what is not proven**, and why: a gate that is still `pending`, a part that only a mock covers, or a place that you did not run.
+7.  **Draft PRs:** If your work is still in progress but you'd like to get early feedback, please open a "Draft" Pull Request.
+
+### Updating a Pull Request
+
+**After every push**:
+After every push to a branch with an open PR (except the initial push that creates the PR), add a comment explaining what changed. This helps reviewers track progress across revisions.
+
+For force pushes, capture the old/new SHAs from the `git push` output and include a comparison link:
+```
+I [force-pushed](<https://github.com/{upstream-owner}/{repo}/compare/{OLD}..{NEW}>) to <reason>:
+
+- <change 1>
+- <change 2>
+```
+Use the upstream repo URL (where the PR lives, not the fork), two dots (`..`), and full 40-character SHAs. For regular pushes, reference the new commits directly.
+
+Prefer describing changes from your working context when available. Fall back to diffing SHAs only when you lack context (e.g., pushing work from a previous session).
+
+A rebase that leaves the diff of the PR unchanged still needs the comment. GitHub's force-push event records the new head only, so the thread holds no link from the old head to the new head. Report the compare link and the reason on one line. Omit the change list.
+
+**Other comments on your own pull request**:
+The push comment above is always necessary. This rule covers comments on a pull request that you opened. It does not restrict a review of another pull request, and it does not restrict a new issue. Post any other comment on your own pull request only when the comment does one of these things:
+- The comment resolves a question that a reviewer asked.
+- The comment reports a blocker.
+- The comment explains why you did not apply a suggestion.
+
+Do not narrate each step. Do not repeat what the diff already shows.

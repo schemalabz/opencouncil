@@ -14,7 +14,7 @@ For a complete list of options:
 ./run.sh --help
 ```
 
-**Running Multiple Instances**: If you need to run multiple instances simultaneously (e.g., with git worktrees), the script automatically detects available ports. See the [CONTRIBUTING guide](../CONTRIBUTING.md#working-with-multiple-features-simultaneously) for details on this workflow.
+**Running Multiple Instances**: If you need to run multiple instances simultaneously (e.g., with git worktrees), the script automatically detects available ports. See [Running Multiple Instances](#running-multiple-instances).
 
 ### Development Mode
 
@@ -63,6 +63,34 @@ The script will inform you which ports it's using. If you prefer to specify port
 ```
 
 The script will automatically detect if ports are in use and find the next available ones, making it easy to run multiple instances without manual configuration.
+
+#### Git worktrees
+
+A git worktree is a separate working directory of the same repository. With one worktree for each branch, you can work on more than one feature at the same time.
+
+```bash
+# Create a new branch from main and set up a worktree for it
+git worktree add -b feature-branch-name ../opencouncil-feature-name main
+
+# Start the development environment in the worktree
+cd ../opencouncil-feature-name
+./run.sh
+```
+
+After the branch is merged, remove the worktree. Clean up its Docker resources first:
+
+```bash
+# 1. Clean up Docker resources from inside the worktree
+cd ../opencouncil-feature-name
+./run.sh --clean
+
+# 2. Navigate back and remove the worktree
+cd ../opencouncil
+git worktree remove ../opencouncil-feature-name
+
+# 3. Delete the branch if it's been merged
+git branch -d feature-branch-name
+```
 
 ### Running Just the Database
 
@@ -216,7 +244,7 @@ This command:
 
 **When to use `--clean`:**
 - When you want to start completely fresh with a clean database
-- Before removing a git worktree (see [worktree teardown guide](../CONTRIBUTING.md#cleaning-up-after-feature-completion))
+- Before removing a git worktree (see [Git worktrees](#git-worktrees))
 - When troubleshooting Docker-related issues
 
 **For git worktrees:** Each worktree creates its own isolated set of Docker containers. Always run `./run.sh --clean` from within the worktree directory before removing it to avoid orphaned Docker resources.
