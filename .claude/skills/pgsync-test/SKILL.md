@@ -54,6 +54,8 @@ ssh root@134.122.74.255 'docker exec opencouncil-tasks-pgsync-1 pip show pgsync 
 
 When the change under test introduces **new data shapes** (a new column, a new tagged form, a legacy-vs-new distinction), the dump predates them and cannot cover them: build fixtures for exactly those shapes — but on top of the seeded substrate, not instead of it.
 
+**The views come from the migrations** (#638), so `prisma migrate reset` recreates them. Step 1 of the harness re-applies `views.sql` on top, which is a no-op on a migrated database. Compare `pg_get_viewdef` before and after the run when you want that in writing.
+
 **Verify the substrate is present** before testing:
 ```bash
 psql "postgresql://opencouncil:opencouncil@localhost:5432/opencouncil" -At \
