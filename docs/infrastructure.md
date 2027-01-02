@@ -229,6 +229,8 @@ The browser sends its PUTs to the bucket from the page's origin, so the bucket's
 
 A multipart upload that a client starts and never completes keeps its parts in the bucket, and they are billed. A lifecycle rule with `AbortIncompleteMultipartUpload` on the bucket removes them.
 
+Outside production, the bucket also holds the emails that the app does not send, under `held-emails/<host>/`. The files are private, and the server deletes them after 7 days. See [The mailbox](./environment-variables.md#the-mailbox-emails-outside-production).
+
 `uploadFile()` in `src/lib/s3.ts` stores logos and images that the server receives in a form. It names each file with a random UUID.
 
 ## Backups

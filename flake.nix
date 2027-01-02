@@ -1972,8 +1972,8 @@ EOF
           publicKey = "opencouncil.cachix.org-1:D6DC/9ZvVTQ8OJkdXM86jny5dQWjGofNq9p6XqeCWwI=";
         };
 
-        # DEPLOYMENT_ENV drives preview behavior in the app (email
-        # redirection, dev tools, preview-only UI) — see src/env.mjs.
+        # DEPLOYMENT_ENV drives preview behavior in the app (emails held
+        # in the mailbox, dev tools, preview-only UI) — see src/env.mjs.
         environment = [ "NODE_ENV=production" "DEPLOYMENT_ENV=preview" "HOSTNAME=0.0.0.0" ];
 
         extraPackages = pkgs: [ pkgs.htop (postgresCompat pkgs) ];

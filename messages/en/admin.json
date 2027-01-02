@@ -1111,6 +1111,33 @@
       "draft": "New record, saved when you confirm it"
     }
   },
+  "mailbox": {
+    "title": "Mailbox",
+    "lead": "This deployment does not send its emails: it holds them here for 7 days, as their recipients would get them. Only sign-in emails go out.",
+    "empty": "No email in the last 7 days.",
+    "noStorage": "The storage is not set up, so this deployment cannot hold emails. Set DO_SPACES_KEY and DO_SPACES_SECRET or, on a local setup, start with nix run .#dev.",
+    "subject": "Subject",
+    "from": "From",
+    "to": "To",
+    "cc": "CC",
+    "replyTo": "Reply-To",
+    "heldAt": "Time",
+    "attachments": "Attachments",
+    "attachmentCount": "{n, plural, one {# attachment} other {# attachments}}",
+    "content": "Content of the email",
+    "back": "Back to the mailbox",
+    "older": "Older emails",
+    "test": {
+      "title": "Send a test",
+      "lead": "A real email goes to this address only, with its attachments. The original recipients do not get it.",
+      "address": "Email address",
+      "send": "Send test",
+      "sending": "Sending…",
+      "sent": "The test went to {address}",
+      "failed": "The test could not be sent",
+      "invalidAddress": "This is not a complete email address"
+    }
+  },
   "machineAccounts": {
     "title": "Machine accounts",
     "lead": "Accounts for services that use only the MCP and act with the rights you give them here.",

@@ -1,6 +1,7 @@
 import "server-only";
 import { CityLanguage, Prisma, type City } from '@prisma/client';
 import { after } from 'next/server';
+import { env } from '@/env.mjs';
 import { inspectMedia } from '@/lib/tasks/inspectMedia';
 import prisma from '@/lib/db/prisma';
 import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors';
@@ -26,6 +27,8 @@ import { countActiveTopicsByRealm, createRealmTopicsDirect } from '@/lib/db/topi
 import type { McpIdentity } from './auth';
 import type {
     CompleteUploadToolArgs,
+    GetHeldEmailToolArgs,
+    ListHeldEmailsToolArgs,
     InspectMediaToolArgs,
     CreateCityToolArgs,
     CreateMeetingToolArgs,
@@ -84,6 +87,9 @@ import { getPersonNames } from '@/lib/db/derivationFacts';
 import { declaredCalendarDate } from '@/lib/db/decisionHealthDerive';
 import { readingFacts, sameRows } from './decisionReading';
 import type { CityChanges, UpdateCityResult } from './citySchemas';
+import { holdsEmails } from '@/lib/deployment';
+import { isStorageConfigured } from '@/lib/s3';
+import { getHeldEmail, listHeldEmails, readableContent } from '@/lib/email/heldEmails';
 
 /**
  * The write side of the MCP server for administrators: meetings and their
@@ -1108,4 +1114,25 @@ export async function mcpUpdateOffer(identity: McpIdentity, args: UpdateOfferToo
 
     const offer = changed.length > 0 ? await updateOfferDirect(offerId, { ...changes, ...contact }) : current;
     return { offer: await describeStoredOffer(offer, city), changed };
+}
+
+/** The mailbox tools answer on no production server, whatever a client calls. */
+async function requireMailbox(identity: McpIdentity): Promise<void> {
+    await requireSuperadmin(identity);
+    if (!holdsEmails()) throw new NotFoundError('This deployment sends its emails and holds none.');
+    if (!isStorageConfigured()) throw new NotFoundError('This deployment has no storage for its emails. Set DO_SPACES_KEY and DO_SPACES_SECRET, or start a local setup with nix run .#dev.');
+}
+
+export async function mcpListHeldEmails(identity: McpIdentity, args: ListHeldEmailsToolArgs) {
+    await requireMailbox(identity);
+    const { emails, nextBefore } = await listHeldEmails(args);
+    return { emails: emails.map(({ sender: _sender, ...email }) => email), nextBefore };
+}
+
+export async function mcpGetHeldEmail(identity: McpIdentity, { id }: GetHeldEmailToolArgs) {
+    await requireMailbox(identity);
+    const held = await getHeldEmail(id);
+    if (!held) throw new NotFoundError('The mailbox has no email with this id. It holds an email for 7 days.');
+    const { sender: _sender, html: _html, text: _text, ...email } = held;
+    return { ...email, ...readableContent(held), url: `${env.NEXTAUTH_URL}/admin/mailbox/${id}` };
 }

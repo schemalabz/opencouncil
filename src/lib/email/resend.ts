@@ -2,13 +2,9 @@ import "server-only";
 import { Resend } from 'resend';
 import { env } from '@/env.mjs';
 import { emailFrom, type EmailSender } from '@/lib/email/senders';
+import { holdEmail, type EmailAttachment } from '@/lib/email/heldEmails';
 import { isMachineAccountAddress } from '@/lib/auth/machineAccounts';
-
-interface Attachment {
-    filename: string;
-    content: Buffer | string;
-    contentType?: string;
-}
+import { holdsEmails } from '@/lib/deployment';
 
 export interface EmailTag {
     name: string;
@@ -23,7 +19,7 @@ interface EmailParams {
     subject: string;
     html: string;
     text?: string;
-    attachments?: Attachment[];
+    attachments?: EmailAttachment[];
     tags?: EmailTag[];
 }
 
@@ -53,28 +49,6 @@ const RESEND_BATCH_LIMIT = 100;
 const RESEND_BATCH_INTERVAL_MS = 500;
 
 /**
- * Apply the dev-email override to a single batch item — same rewrite as
- * `sendEmail` does for one-shot sends.
- */
-function applyDevOverride(item: BatchEmailItem, override: string): BatchEmailItem {
-    const replyTo = item.replyTo ? (Array.isArray(item.replyTo) ? item.replyTo.join(', ') : item.replyTo) : 'none';
-    const banner = `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:12px 16px;margin-bottom:16px;font-family:monospace;font-size:13px;color:#92400e;">
-        <strong>🔧 Dev Email Override</strong><br/>
-        <strong>To:</strong> ${item.to}<br/>
-        <strong>Reply-To:</strong> ${replyTo}
-    </div>`;
-    // As in sendEmail: a reply from the dev inbox must not reach the real addresses.
-    return {
-        from: item.from,
-        to: override,
-        subject: `[DEV → ${item.to}] ${item.subject}`,
-        html: banner + item.html,
-        text: item.text,
-        tags: item.tags,
-    };
-}
-
-/**
  * The result of one email. A failure says whether the provider refused the
  * email (`rejected`: it did not go out) or whether the outcome is `unknown`:
  * the provider failed, or its answer was lost, and the email may have gone out.
@@ -84,62 +58,40 @@ export type SendEmailResult =
     | { success: false; message: string; outcome: 'rejected' | 'unknown' };
 
 export async function sendEmail(params: EmailParams): Promise<SendEmailResult> {
-    const resend = new Resend(env.RESEND_API_KEY);
-    let { from, to, cc, replyTo, subject, html, text, attachments, tags } = params;
-
     // Every app email passes here, and a machine account has no mailbox.
-    if (isMachineAccountAddress(to)) {
+    if (isMachineAccountAddress(params.to)) {
         console.log('📧 Skipped an email to a machine account');
         return { success: true, message: 'Skipped: machine account' };
     }
-    if (cc) cc = (Array.isArray(cc) ? cc : [cc]).filter(address => !isMachineAccountAddress(address));
+    const cc = params.cc && [params.cc].flat().filter(address => !isMachineAccountAddress(address));
+    const email = { ...params, cc };
 
-    // Development/preview email override: redirect all emails to a single address
-    const isDev = process.env.NODE_ENV !== 'production';
-    const isPreview = env.DEPLOYMENT_ENV === 'preview';
-    const devEmailOverride = env.DEV_EMAIL_OVERRIDE;
+    if (!holdsEmails()) return deliverEmail(email);
 
-    if ((isDev || isPreview) && devEmailOverride) {
-        const originalTo = to;
-        const originalCc = cc;
-        const originalReplyTo = replyTo;
-
-        // Redirect email to dev address
-        to = devEmailOverride;
-        cc = undefined; // Clear CC to avoid sending to real addresses
-        // A reply from the dev inbox must not reach the real addresses either.
-        replyTo = undefined;
-
-        // Modify subject to include original recipient
-        subject = `[DEV → ${originalTo}] ${subject}`;
-
-        // Prepend a dev banner to the email body showing original recipients
-        const list = (addresses: string | string[] | undefined) =>
-            addresses ? (Array.isArray(addresses) ? addresses.join(', ') : addresses) : 'none';
-        const devBanner = `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:12px 16px;margin-bottom:16px;font-family:monospace;font-size:13px;color:#92400e;">
-            <strong>🔧 Dev Email Override</strong><br/>
-            <strong>To:</strong> ${originalTo}<br/>
-            <strong>CC:</strong> ${list(originalCc)}<br/>
-            <strong>Reply-To:</strong> ${list(originalReplyTo)}
-        </div>`;
-        html = devBanner + html;
-
-        // The banner above names the original recipients; the log does not, because
-        // a preview can hold real readers' addresses.
-        console.log('📧 Dev mode: redirecting an email to the dev inbox');
+    // The caller goes on as if the email went out, so a tester can finish the
+    // flow. When the mailbox cannot take it, the email is lost and the caller
+    // hears so: it never goes to the provider instead.
+    try {
+        const id = await holdEmail(email);
+        console.log(`📧 Held an email in the mailbox: ${id}`);
+        return { success: true, message: 'Held in the mailbox' };
+    } catch (error) {
+        console.error('Failed to hold an email in the mailbox:', error);
+        return { success: false, message: 'Failed to hold the email', outcome: 'rejected' };
     }
+}
 
+/**
+ * Hands one email to the provider, in every deployment. Only sendEmail calls it
+ * on production, and only the test send of the mailbox elsewhere
+ * (src/lib/actions/heldEmails.ts). Everything else calls sendEmail.
+ */
+export async function deliverEmail({ from, ...email }: EmailParams): Promise<SendEmailResult> {
+    const resend = new Resend(env.RESEND_API_KEY);
     try {
         const result = await resend.emails.send({
+            ...email,
             from: emailFrom(from),
-            to,
-            cc,
-            replyTo,
-            subject,
-            html,
-            text,
-            attachments,
-            tags,
         });
 
         if (result.error) {
@@ -183,27 +135,28 @@ export async function sendEmailBatch(
         };
     }
 
-    const isDev = process.env.NODE_ENV !== 'production';
-    const isPreview = env.DEPLOYMENT_ENV === 'preview';
-    const devEmailOverride = env.DEV_EMAIL_OVERRIDE;
-    const useOverride = (isDev || isPreview) && !!devEmailOverride;
-
-    const rewritten = useOverride
-        ? items.map((i) => applyDevOverride(i, devEmailOverride!))
-        : items;
+    if (holdsEmails()) {
+        const held = await Promise.allSettled(items.map((item) => holdEmail(item)));
+        const failedTos = items.filter((_, i) => held[i].status === 'rejected').map((i) => i.to);
+        const firstFailure = held.find((result) => result.status === 'rejected');
+        if (firstFailure) console.error(`Failed to hold ${failedTos.length} emails in the mailbox:`, firstFailure.reason);
+        console.log(`📧 Held ${items.length - failedTos.length} emails in the mailbox`);
+        return {
+            success: failedTos.length === 0,
+            failedTos,
+            // The storage is down, so the caller may try the whole batch again
+            ...(failedTos.length === items.length ? { error: 'The mailbox did not take the emails' } : {}),
+        };
+    }
 
     // Resend's HTTP API uses snake_case (`reply_to`); the SDK exposes camelCase
     // (`replyTo`). We use the SDK for one-shot sends and direct fetch here, so
     // translate just before serializing.
-    const payload = rewritten.map(({ from, replyTo, ...rest }) => ({
+    const payload = items.map(({ from, replyTo, ...rest }) => ({
         ...rest,
         from: emailFrom(from),
         ...(replyTo !== undefined ? { reply_to: replyTo } : {}),
     }));
-
-    if (useOverride) {
-        console.log(`📧 Dev mode: redirecting a batch of ${items.length} to the dev inbox`);
-    }
 
     // Hit the batch endpoint directly: the pinned SDK (4.0.0) doesn't expose
     // an idempotency-key option, but Resend's HTTP API supports it via the

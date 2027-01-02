@@ -105,6 +105,28 @@ describe.each(CALLERS)('tools/list for $caller', ({ identity, adminAccess, tools
     });
 });
 
+// Production sends its emails, so it has no mailbox to read (#1222).
+describe('the mailbox tools in tools/list', () => {
+    const MAILBOX_TOOLS = ['get_held_email', 'list_held_emails'];
+    afterEach(() => { delete process.env.DEPLOYMENT_ENV; });
+
+    it.each([
+        ['a superadmin on staging', 'staging', superadmin(), MAILBOX_TOOLS],
+        ['a superadmin on a preview', 'preview', superadmin(), MAILBOX_TOOLS],
+        ['a superadmin on production', 'production', superadmin(), []],
+        ['a realm administrator on staging', 'staging', actorWith([realmGrant(Realm.greece)]), []],
+        ['a city administrator on staging', 'staging', actorWith([cityGrant('athens')]), []],
+    ])('%s', async (_caller, deployment, adminAccess, expected) => {
+        process.env.DEPLOYMENT_ENV = deployment;
+        const mcp = await connectInMemory(serverFor(USER, adminAccess));
+        const held = (await mcp.listTools()).filter(tool => /held_email/.test(tool.name));
+        await mcp.close();
+        expect(held.map(tool => tool.name).sort()).toEqual(expected);
+        // An agent reads the mailbox; only a person sends a test from it
+        expect(held.every(tool => (tool as ListedTool & { annotations?: Record<string, boolean> }).annotations?.readOnlyHint)).toBe(true);
+    });
+});
+
 // update_administrative_body replaces the Diavgeia unit list and clears the
 // channel or the hall. A client that asks before a destructive tool must ask.
 describe('update_administrative_body in tools/list', () => {

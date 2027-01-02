@@ -64,7 +64,17 @@ jest.mock('../../tasks/startMeetingTask', () => ({ startMeetingTask: jest.fn() }
 // The upload service signs against the bucket; its own tests cover it.
 jest.mock('../../uploads', () => ({ startUpload: jest.fn(), completeUpload: jest.fn() }));
 
-jest.mock('@/env.mjs', () => ({ env: { TASK_API_URL: 'https://tasks.test', TASK_API_KEY: 'secret' } }));
+const mockStorageConfigured = jest.fn();
+jest.mock('../../s3', () => ({ ...jest.requireActual('../../s3'), isStorageConfigured: () => mockStorageConfigured() }));
+const mockListHeldEmails = jest.fn();
+const mockGetHeldEmail = jest.fn();
+jest.mock('../../email/heldEmails', () => ({
+    ...jest.requireActual('../../email/heldEmails'),
+    listHeldEmails: (...args: unknown[]) => mockListHeldEmails(...args),
+    getHeldEmail: (...args: unknown[]) => mockGetHeldEmail(...args),
+}));
+
+jest.mock('@/env.mjs', () => ({ env: { TASK_API_URL: 'https://tasks.test', TASK_API_KEY: 'secret', NEXTAUTH_URL: 'https://staging.test' } }));
 
 import { projectCityProfile } from '../data';
 import { cityProfile } from './cityProfileFixture';
@@ -74,6 +84,7 @@ import {
     mcpUpdateMeeting, mcpCreateAdministrativeBody, mcpUpdateAdministrativeBody, mcpGetMeetingDecisions, mcpLinkDecision, mcpUnlinkDecision, mcpDismissCandidate,
     mcpGetDecisionReading, mcpRederiveMeeting, mcpResetDecisionReading,
     mcpGetContractUsage, mcpListContracts, mcpCreateOffer, mcpListOffers, mcpUpdateOffer,
+    mcpListHeldEmails, mcpGetHeldEmail,
 } from '../adminData';
 import { getContract, getContractCities, getContracts, type Contract, type ContractCity } from '../../db/contracts';
 import { createOfferDirect, getOfferResponder, getOfferTerms, getOfferTermsList, updateOfferDirect, type OfferTerms } from '../../db/offerTerms';
@@ -2001,5 +2012,59 @@ describe('the offer tools', () => {
         expect(getOfferTerms).not.toHaveBeenCalled();
         expect(createOfferDirect).not.toHaveBeenCalled();
         expect(updateOfferDirect).not.toHaveBeenCalled();
+    });
+});
+
+describe('the mailbox of a deployment that holds its emails (#1222)', () => {
+    const HELD = {
+        id: '1800000000000-abcdef12', heldAt: new Date('2027-01-02T10:00:00Z'), sender: 'operations', from: 'OpenCouncil <operations@opencouncil.gr>',
+        to: 'clerk@example.org', cc: ['b@example.org'], replyTo: [], subject: 'Minutes',
+        html: '<p>Good morning</p><a href="https://staging.opencouncil.gr/chania">Open</a>',
+        attachments: [{ filename: 'minutes.docx', contentType: 'application/docx', size: 3 }],
+    };
+    beforeEach(() => {
+        process.env.DEPLOYMENT_ENV = 'staging';
+        mockStorageConfigured.mockReturnValue(true);
+        mockListHeldEmails.mockReset().mockResolvedValue({ emails: [HELD], nextBefore: null });
+        mockGetHeldEmail.mockReset().mockResolvedValue(HELD);
+    });
+    afterEach(() => { delete process.env.DEPLOYMENT_ENV; });
+
+    it('gives a superadmin the envelope, the text, the links and the attachment names', async () => {
+        asSuperadmin();
+        expect((await mcpListHeldEmails(SUPERADMIN_TOKEN, {})).emails).toMatchObject([{ id: HELD.id, to: HELD.to, cc: HELD.cc, subject: HELD.subject }]);
+        const email = await mcpGetHeldEmail(SUPERADMIN_TOKEN, { id: HELD.id });
+        expect(email).toMatchObject({
+            to: HELD.to, cc: HELD.cc, subject: HELD.subject, attachments: HELD.attachments,
+            links: ['https://staging.opencouncil.gr/chania'], text: expect.stringContaining('Good morning'),
+        });
+        expect(email.url).toBe(`https://staging.test/admin/mailbox/${HELD.id}`);
+    });
+
+    it.each([
+        ['an admin of a city', () => asCityAdmin('athens')],
+        ['an admin of a realm', () => mockUserFindUnique.mockResolvedValue({ isSuperAdmin: false, administers: [realmGrant(Realm.greece)] })],
+    ])('refuses %s', async (_role, signIn) => {
+        signIn();
+        await expect(mcpListHeldEmails(ADMIN_TOKEN, {})).rejects.toThrow(ForbiddenError);
+        await expect(mcpGetHeldEmail(ADMIN_TOKEN, { id: HELD.id })).rejects.toThrow(ForbiddenError);
+        expect(mockListHeldEmails).not.toHaveBeenCalled();
+        expect(mockGetHeldEmail).not.toHaveBeenCalled();
+    });
+
+    it('names the missing storage keys', async () => {
+        mockStorageConfigured.mockReturnValue(false);
+        asSuperadmin();
+        await expect(mcpListHeldEmails(SUPERADMIN_TOKEN, {})).rejects.toThrow(/DO_SPACES_KEY and DO_SPACES_SECRET/);
+        await expect(mcpGetHeldEmail(SUPERADMIN_TOKEN, { id: HELD.id })).rejects.toThrow(/DO_SPACES_KEY and DO_SPACES_SECRET/);
+        expect(mockListHeldEmails).not.toHaveBeenCalled();
+    });
+
+    it('answers nobody on production', async () => {
+        process.env.DEPLOYMENT_ENV = 'production';
+        asSuperadmin();
+        await expect(mcpListHeldEmails(SUPERADMIN_TOKEN, {})).rejects.toThrow(NotFoundError);
+        await expect(mcpGetHeldEmail(SUPERADMIN_TOKEN, { id: HELD.id })).rejects.toThrow(NotFoundError);
+        expect(mockGetHeldEmail).not.toHaveBeenCalled();
     });
 });

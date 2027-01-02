@@ -35,7 +35,7 @@ describe('proxy admin gate', () => {
         expect(redirectPath(await get('/admin/cities'))).toBe('/sign-in');
     });
 
-    it.each(['/admin/users', '/admin/machines', '/admin/cache', '/admin/qr/some-campaign'])(
+    it.each(['/admin/users', '/admin/machines', '/admin/cache', '/admin/mailbox', '/admin/qr/some-campaign'])(
         'sends a realm admin from the superadmin page %s to the dashboard',
         async (path) => {
             mockAuth.mockResolvedValue({ user: { id: 'u1', isSuperAdmin: false } });

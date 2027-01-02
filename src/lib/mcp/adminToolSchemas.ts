@@ -513,3 +513,13 @@ export const updateAdministrativeBodyToolInput = z.object({
 });
 export type UpdateAdministrativeBodyToolArgs = z.output<typeof updateAdministrativeBodyToolInput>;
 
+export const listHeldEmailsToolInput = z.object({
+    before: z.string().optional().describe('The nextBefore of the last answer, for the emails before it'),
+    limit: z.number().int().min(1).max(50).optional().describe('How many emails to list; 50 by default'),
+});
+export type ListHeldEmailsToolArgs = z.infer<typeof listHeldEmailsToolInput>;
+
+export const getHeldEmailToolInput = z.object({
+    id: z.string().describe('The id from list_held_emails'),
+});
+export type GetHeldEmailToolArgs = z.infer<typeof getHeldEmailToolInput>;

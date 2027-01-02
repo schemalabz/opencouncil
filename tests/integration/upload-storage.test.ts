@@ -48,6 +48,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
     for (const name of ['ENDPOINT', 'PATH_STYLE', 'BUCKET', 'KEY', 'SECRET']) delete process.env[`DO_SPACES_${name}`]
+    delete process.env.NEXTAUTH_URL
     await container?.stop()
 })
 
@@ -125,4 +126,22 @@ it('stores a logo at an address that the site draws, also when the caller asks f
 
     await s3.deleteFile(BUCKET, key)
     expect(await s3.objectSize(key)).toBeNull()
+})
+
+it('keeps a held email and its attachment closed, and deletes both after their time', async () => {
+    process.env.NEXTAUTH_URL = 'https://pr-1.opencouncil.dev'
+    const mailbox = await import('@/lib/email/heldEmails')
+    const id = await mailbox.holdEmail({
+        from: 'operations', to: 'clerk@example.org', subject: 'Minutes', html: '<p>Hello</p>',
+        attachments: [{ filename: 'minutes.pdf', content: PDF, contentType: 'application/pdf' }],
+    })
+    expect((await mailbox.listHeldEmails()).emails.map(email => email.id)).toEqual([id])
+    expect((await mailbox.getHeldAttachment(id, 0))?.bytes).toEqual(PDF)
+
+    const keys = await s3.listObjectKeys(BUCKET, 'held-emails/')
+    expect(keys).toHaveLength(2)
+    for (const key of keys) expect((await fetch(s3.constructPublicUrl(BUCKET, key))).status).toBe(403)
+
+    expect(await mailbox.deleteExpiredHeldEmails(new Date(Date.now() + 8 * 24 * 60 * 60 * 1000))).toBe(2)
+    expect(await s3.listObjectKeys(BUCKET, 'held-emails/')).toEqual([])
 })

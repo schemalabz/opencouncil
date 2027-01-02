@@ -39,7 +39,7 @@ For a complete list of options:
 ./run.sh --prod --remote-db
 ```
 
-This mode builds the app as production does, but it does not take itself for the production site: `DEPLOYMENT_ENV` is `staging` unless your `.env` sets it. The app therefore starts without storage keys, and the dev tools (quick login) stay closed.
+This mode builds the app as production does, but it does not take itself for the production site: `DEPLOYMENT_ENV` is `staging` unless your `.env` sets it. The app therefore starts without storage keys, and the dev tools (quick login) stay closed. The app holds its emails in [the mailbox](./environment-variables.md#the-mailbox-emails-outside-production), so without storage keys each email except the sign-in emails fails.
 
 ### Running Multiple Instances
 
