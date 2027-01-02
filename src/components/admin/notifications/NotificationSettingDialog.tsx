@@ -108,6 +108,7 @@ export function NotificationSettingDialog({ change, onClose, onDone, onStale }: 
                                     id={`change-${body.id}`}
                                     checked={!kept.has(body.id)}
                                     onCheckedChange={() => toggleKept(body.id)}
+                                    disabled={saving}
                                 />
                                 <label htmlFor={`change-${body.id}`} className="min-w-0 flex-1 cursor-pointer">
                                     <span className="text-muted-foreground">{body.cityName} · </span>

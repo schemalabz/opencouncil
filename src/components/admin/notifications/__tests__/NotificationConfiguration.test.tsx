@@ -314,6 +314,30 @@ describe('a change of one body', () => {
         await waitFor(() => buttons('Council of Athens').forEach(button => expect(button).toBeEnabled()));
     });
 
+    it('locks the body and the bulk actions during the write of a row, also when the person folds the city', async () => {
+        let answer = () => {};
+        mockFetch.mockImplementation(() => new Promise(resolve => {
+            answer = () => resolve({ ok: true, status: 200, json: async () => ({ updated: 1 }) });
+        }));
+        const user = userEvent.setup();
+        renderTab();
+        await user.click(screen.getByRole('checkbox', { name: 'Select Council of Chania' }));
+        expect(screen.getByRole('button', { name: 'Set to Automatic' })).toBeEnabled();
+
+        await user.click(within(setting('Council of Chania')).getByRole('button', { name: 'Disabled' }));
+        await user.click(screen.getByText('Chania'));
+        await user.click(screen.getByText('Chania'));
+
+        // The row still shows With Approval, but the body can be Disabled now.
+        within(setting('Council of Chania')).getAllByRole('button').forEach(button => expect(button).toBeDisabled());
+        expect(screen.getByRole('button', { name: 'Set to Automatic' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Disable notifications' })).toBeDisabled();
+
+        answer();
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Set to Automatic' })).toBeEnabled());
+        expect(mockRefresh).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps the other selected bodies selected after a change that the person confirms from a row', async () => {
         const user = userEvent.setup();
         renderTab();
@@ -475,6 +499,19 @@ describe('a change of many bodies', () => {
 
         await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
         expect(lastRequest()).toEqual({ bodyIds: ['athens-committee', 'athens-youth'], notificationBehavior: 'NOTIFICATIONS_AUTO' });
+    });
+
+    it('locks the choices of the dialog during the write', async () => {
+        mockFetch.mockImplementation(() => new Promise(() => {}));
+        const user = userEvent.setup();
+        renderTab();
+
+        await user.click(screen.getByRole('checkbox', { name: 'Select all bodies' }));
+        await user.click(screen.getByRole('button', { name: 'Set to Automatic' }));
+        const dialog = screen.getByRole('dialog');
+        await user.click(within(dialog).getByRole('button', { name: 'Set 3 bodies to Automatic' }));
+
+        within(dialog).getAllByRole('checkbox').forEach(box => expect(box).toBeDisabled());
     });
 
     it('drops the warning about Notis when the person unticks the Disabled body', async () => {

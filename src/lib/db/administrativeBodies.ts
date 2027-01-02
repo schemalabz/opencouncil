@@ -5,7 +5,7 @@ import "server-only";
 import { AdministrativeBodyType, NotificationBehavior, Prisma, Realm } from '@prisma/client';
 import prisma from "./prisma";
 import { createCache } from "../cache/index";
-import { revalidateAfterResponse } from "../cache/afterResponse";
+import { revalidateAfterResponse } from "@/lib/cache/afterResponse";
 import { cityListTags } from "./cityListing";
 import { withRight, withUserAuthorizedToEdit } from "../auth";
 import { BadRequestError, ConflictError, NotFoundError } from "@/lib/api/errors";

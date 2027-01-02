@@ -50,48 +50,19 @@ const bodyIdsOf = (cities: NotificationConfigCity[]) => cities.flatMap(city => c
 const bodiesOf = (city: NotificationConfigCity): BodyOfCity[] =>
     city.administrativeBodies.map(body => ({ ...body, cityId: city.id, cityName: city.name }));
 
-/**
- * The setting of one body. A change is written at once, except a change that
- * leaves Disabled: the person confirms that one first.
- */
-function BodySetting({ body, locked, onConfirm }: {
+/** The control for the setting of one body. */
+function BodySetting({ body, locked, onChange }: {
     body: BodyOfCity;
-    /** The list waits for the settings that a confirmed change wrote. */
     locked: boolean;
-    onConfirm: (change: SettingChange) => void;
+    onChange: (target: NotificationBehavior) => void;
 }) {
-    const router = useRouter();
-    const { toast } = useToast();
-    // The transition holds the write and the refresh of the list. The toggle
-    // stays locked until it shows the stored setting, so a second click
-    // cannot start from an old value and miss the confirmation below.
-    const [saving, startSaving] = useTransition();
-
-    const change = (target: NotificationBehavior) => {
-        if (target === body.notificationBehavior) return;
-        // A body that leaves Disabled lets Notis send news, so the person confirms it first.
-        if (body.notificationBehavior === "NOTIFICATIONS_DISABLED") {
-            onConfirm({ target, bodies: [body] });
-            return;
-        }
-        startSaving(async () => {
-            const write = await changeNotificationSetting([body.id], target);
-            toast(write.ok
-                ? { title: "Notification setting changed", description: `${body.name} (${body.cityName}) is now on ${notificationSettingLabel(target)}.` }
-                : { title: "Notification setting not changed", description: write.message, variant: "destructive" });
-            // After a failed write also: the list can be out of date. React
-            // drops the transition after an await, so the refresh starts it again.
-            startSaving(() => router.refresh());
-        });
-    };
-
     return (
         <div role="group" aria-label={`Notification setting of ${body.name} of ${body.cityName}`}>
             <TripleToggle
                 value={body.notificationBehavior}
-                onChange={change}
+                onChange={onChange}
                 options={TOGGLE_OPTIONS}
-                disabled={saving || locked}
+                disabled={locked}
                 className="p-0.5 [&>button]:px-2.5"
             />
         </div>
@@ -132,13 +103,17 @@ function Count({ value }: { value: number | null }) {
  */
 export function NotificationConfiguration({ cities, phoneSubscribersByCity }: NotificationConfig) {
     const router = useRouter();
+    const { toast } = useToast();
     const [showOthers, setShowOthers] = useState(false);
     const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
     const [change, setChange] = useState<SettingChange | null>(null);
-    // The refresh after a change that the dialog wrote. Until the new list
-    // arrives, a row still shows the setting from before the change. The
-    // settings and the bulk actions stay locked for that time, so a change
-    // cannot start from an old value and miss the confirmation.
+    // The bodies whose setting a row writes now. The state is here and not in
+    // the row, because a person can fold the city of the row during the write.
+    const [writing, setWriting] = useState<ReadonlySet<string>>(new Set());
+    // The refresh after a change. Until the new list arrives, a row still
+    // shows the setting from before the change. The settings and the bulk
+    // actions stay locked for that time, so a change cannot start from an old
+    // value and miss the confirmation.
     const [refreshing, startRefresh] = useTransition();
 
     const sorted = useMemo(
@@ -160,6 +135,27 @@ export function NotificationConfiguration({ cities, phoneSubscribersByCity }: No
         }
     };
 
+    /**
+     * The change of one body from its row. It is written at once, except a
+     * change that leaves Disabled: Notis can then send news, so the person
+     * confirms that one first.
+     */
+    const changeBody = async (body: BodyOfCity, target: NotificationBehavior) => {
+        if (target === body.notificationBehavior) return;
+        if (body.notificationBehavior === "NOTIFICATIONS_DISABLED") {
+            setChange({ target, bodies: [body] });
+            return;
+        }
+        setWriting(ids => new Set(ids).add(body.id));
+        const write = await changeNotificationSetting([body.id], target);
+        toast(write.ok
+            ? { title: "Notification setting changed", description: `${body.name} (${body.cityName}) is now on ${notificationSettingLabel(target)}.` }
+            : { title: "Notification setting not changed", description: write.message, variant: "destructive" });
+        setWriting(ids => new Set([...ids].filter(id => id !== body.id)));
+        // After a failed write also: the list can be out of date.
+        startRefresh(() => router.refresh());
+    };
+
     const finishChange = (done: SettingChange) => {
         const changed = new Set(done.bodies.map(body => body.id));
         setChange(null);
@@ -172,6 +168,8 @@ export function NotificationConfiguration({ cities, phoneSubscribersByCity }: No
         setChange(null);
         startRefresh(() => router.refresh());
     };
+
+    const bulkLocked = selectedBodies.length === 0 || writing.size > 0 || refreshing;
 
     const groups = [
         {
@@ -248,7 +246,7 @@ export function NotificationConfiguration({ cities, phoneSubscribersByCity }: No
                     <Button
                         variant="destructive"
                         size="sm"
-                        disabled={selectedBodies.length === 0 || refreshing}
+                        disabled={bulkLocked}
                         onClick={() => setChange({ target: "NOTIFICATIONS_DISABLED", bodies: selectedBodies })}
                     >
                         <XCircle className="mr-2 h-4 w-4" />
@@ -256,7 +254,7 @@ export function NotificationConfiguration({ cities, phoneSubscribersByCity }: No
                     </Button>
                     <Button
                         size="sm"
-                        disabled={selectedBodies.length === 0 || refreshing}
+                        disabled={bulkLocked}
                         onClick={() => setChange({ target: "NOTIFICATIONS_AUTO", bodies: selectedBodies })}
                     >
                         <Send className="mr-2 h-4 w-4" />
@@ -323,7 +321,11 @@ export function NotificationConfiguration({ cities, phoneSubscribersByCity }: No
                                                                             {body.name}
                                                                             {isSecondaryBody(body) && <Badge variant="outline" className="ml-2">followers only</Badge>}
                                                                         </div>
-                                                                        <BodySetting body={body} locked={refreshing} onConfirm={setChange} />
+                                                                        <BodySetting
+                                                                            body={body}
+                                                                            locked={writing.has(body.id) || refreshing}
+                                                                            onChange={target => changeBody(body, target)}
+                                                                        />
                                                                     </li>
                                                                 ))}
                                                             </ul>
