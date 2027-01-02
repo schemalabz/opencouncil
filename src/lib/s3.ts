@@ -121,6 +121,24 @@ export async function uploadFile(
     }
 }
 
+/** Stores a file that only the app can read, under exactly this key. */
+export async function putPrivateObject(key: string, body: Buffer | string, contentType: string): Promise<void> {
+    await s3Client.send(new PutObjectCommand({
+        Bucket: env.DO_SPACES_BUCKET, Key: key, Body: body, ContentType: contentType, ACL: 'private',
+    }))
+}
+
+/** The content of a stored file, or null when the bucket has no file under the key. */
+export async function readObject(key: string): Promise<Buffer | null> {
+    try {
+        const object = await s3Client.send(new GetObjectCommand({ Bucket: env.DO_SPACES_BUCKET, Key: key }))
+        return object.Body ? Buffer.from(await object.Body.transformToByteArray()) : Buffer.alloc(0)
+    } catch (error) {
+        if (isS3NotFound(error)) return null
+        throw error
+    }
+}
+
 /** The size of a stored file, or null when the bucket has no file under the key. */
 export async function objectSize(key: string): Promise<number | null> {
     try {

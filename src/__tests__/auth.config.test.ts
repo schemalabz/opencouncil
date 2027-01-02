@@ -1,4 +1,7 @@
-jest.mock('@/env.mjs', () => ({ env: { RESEND_API_KEY: 're_test' } }))
+jest.mock('@/env.mjs', () => ({ env: { RESEND_API_KEY: 're_test', NEXTAUTH_URL: 'https://staging.opencouncil.gr', DO_SPACES_BUCKET: 'bucket' } }))
+// The mailbox keeps each email it holds in this storage
+const mockStore = jest.fn()
+jest.mock('@/lib/s3', () => ({ putPrivateObject: (...args: unknown[]) => mockStore(...args) }))
 jest.mock('@/lib/email/render', () => ({
     renderReactEmailToHtml: jest.fn(async () => '<p>link</p>'),
 }))
@@ -56,6 +59,21 @@ describe('sign-in email (Resend provider)', () => {
         const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
         expect(body.from).toBe('OpenCouncil <auth@opencouncil.gr>')
         expect(body.to).toBe('someone@real.org')
+    })
+
+    // The mailbox holds every other email there (src/lib/email/heldEmails.ts)
+    it.each(['staging', 'preview', 'development'])('goes out on %s and is not in the mailbox, where the other emails are held', async (deployment) => {
+        const before = process.env.DEPLOYMENT_ENV
+        process.env.DEPLOYMENT_ENV = deployment
+        try {
+            const fetchMock = respondWith(new Response('{}', { status: 200 }))
+            await sendSignInEmail('someone@real.org')
+            expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://api.resend.com/emails'])
+            expect(mockStore).not.toHaveBeenCalled()
+        } finally {
+            if (before === undefined) delete process.env.DEPLOYMENT_ENV
+            else process.env.DEPLOYMENT_ENV = before
+        }
     })
 
     it("reports a failed send with the status and Resend's response as it is", async () => {

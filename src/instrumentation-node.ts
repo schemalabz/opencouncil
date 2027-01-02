@@ -7,6 +7,9 @@ import { getHeapStatistics } from 'v8';
 import { registerInitialCache } from '@fortedigital/nextjs-cache-handler/instrumentation';
 import CacheHandler from '../cache-handler.mjs';
 import prisma from '@/lib/db/prisma';
+import { holdsEmails } from '@/lib/deployment';
+import { startHeldEmailsSweep } from '@/lib/email/heldEmails';
+import { isStorageConfigured } from '@/lib/s3';
 
 const MB = 2 ** 20;
 // Without a cgroup limit, Node reports a sentinel near 2^63 or 2^64 bytes, not 0.
@@ -33,6 +36,8 @@ export async function runNodeInstrumentation() {
   }
 
   await registerInitialCache(CacheHandler);
+
+  if (holdsEmails() && isStorageConfigured()) startHeldEmailsSweep();
 
   // Prisma boot probe.
   //
