@@ -99,7 +99,7 @@ To run a fork with your own Resend account and no verified domain:
 
 1. Create a Resend account and an API key. Set `RESEND_API_KEY`.
 2. Set `EMAIL_FROM_OVERRIDE="OpenCouncil <onboarding@resend.dev>"`. Every email then uses the Resend test sender.
-3. Set `DEV_EMAIL_OVERRIDE` to the email that owns your Resend account. In test mode, Resend delivers only to that email. The override sends every email there while you develop, as [Email Testing in Development](#email-testing-in-development) describes.
+3. Set `DEV_EMAIL_OVERRIDE` to the email that owns your Resend account. In test mode, Resend delivers only to that email. The override sends the sign-in emails of the [test users](#test-users) there. Every other email stays in [the mailbox](#the-mailbox-emails-outside-production).
 4. Sign in with that same email. Resend refuses a sign-in email to any other address.
 
 With a domain that you verified on Resend, set `EMAIL_FROM_OVERRIDE` to an address on that domain instead. Resend then delivers to any recipient.
@@ -142,7 +142,7 @@ Copy the output and set it as your `NEXTAUTH_SECRET` in your `.env` file.
 ### Deployment
 | Variable | Description | Required | Default |
 |----------|-------------|----------|---------|
-| `DEPLOYMENT_ENV` | Deployment target: `development`, `preview`, `staging`, or `production`. Set by the preview service (`preview`) and the staging app (`staging`); everywhere else it defaults from `NODE_ENV`. Gates dev tooling, orphaned-search-hit alerting, and the deletion of voiceprint clips (`src/lib/db/voiceprintsDelete.ts`). The MCP server of a deployment that is not production names the deployment in its server name and in the first sentence of its instructions (`src/lib/mcp/instructions.ts`). The server logs carry it as `deployment.environment.name`. Production leaves it unset, so a production build without it counts as production. For example, `npm run start` on a laptop with the production storage keys deletes voiceprint clips in the production bucket. | No | from `NODE_ENV` |
+| `DEPLOYMENT_ENV` | Deployment target: `development`, `preview`, `staging`, or `production`. Set by the preview service (`preview`) and the staging app (`staging`); everywhere else it defaults from `NODE_ENV`. Gates dev tooling, orphaned-search-hit alerting, the deletion of voiceprint clips (`src/lib/db/voiceprintsDelete.ts`), and [the sending of emails](#the-mailbox-emails-outside-production). The MCP server of a deployment that is not production names the deployment in its server name and in the first sentence of its instructions (`src/lib/mcp/instructions.ts`). The server logs carry it as `deployment.environment.name`. Production leaves it unset, so a production build without it counts as production. For example, `npm run start` on a laptop with the production storage keys deletes voiceprint clips in the production bucket. | No | from `NODE_ENV` |
 
 ### Storage (e.g., Digital Ocean Spaces)
 | Variable | Description | Required | Default |
@@ -196,7 +196,7 @@ The Google Calendar integration uses OAuth 2.0 authentication with a Google acco
 ### Development Configuration
 | Variable | Description | Required | Default |
 |----------|-------------|----------|---------|
-| `DEV_EMAIL_OVERRIDE` | Email address that receives outgoing email instead of the real recipients. See [Email Testing in Development](#email-testing-in-development) for which emails it redirects. | No | - |
+| `DEV_EMAIL_OVERRIDE` | Email address that receives the sign-in emails of the seeded [test users](#test-users), in every environment where it is set. It does not change any other email: see [The mailbox](#the-mailbox-emails-outside-production). | No | - |
 | `SEED_ARTIFACT_URL` | Base URL of the published seed artifact, or a local artifact directory, for `npm run seed`. | No | `https://github.com/schemalabz/opencouncil-seed-data/releases/latest/download` |
 | `SEED_PG_BIN` | Directory of the PostgreSQL tools that the seed commands use. `npm run seed` takes the 16 client tools (`pg_restore`, `psql`) from it. `npm run seed-pipeline` takes a server with PostGIS from it for `produce` and `verify`. When it is not set, `npm run seed` uses `PATH`. | No | |
 | `SEED_DATA_URL` | Legacy JSON seeder only: URL to fetch `prisma/seed.ts` data from if the local file doesn't exist. | No | [link](https://raw.githubusercontent.com/schemalabz/opencouncil-seed-data/refs/heads/main/seed_data.json) |
@@ -240,18 +240,19 @@ When `NODE_ENV=development`:
 - Mock data can be toggled in the chat interface
 - QuickLogin tool is available for testing different user permission levels
 - Mobile Preview QR code available next to the DEV panel for phone testing (see [Nix Usage Guide](nix-usage.md#mobile-preview-qr-code-for-phone-testing))
-- Email override is available via `DEV_EMAIL_OVERRIDE` (see [Email Testing in Development](#email-testing-in-development))
+- The app holds its emails in [the mailbox](#the-mailbox-emails-outside-production) and does not send them
 
-### Email Testing in Development
-To keep test emails away from real users, set `DEV_EMAIL_OVERRIDE`. With the Resend test sender, use the email that owns your Resend API key:
+### The mailbox: emails outside production
 
-```bash
-DEV_EMAIL_OVERRIDE=you@your-domain.org
-```
+Only production sends emails to their recipients. Staging, the PR previews and local development hold every email except the sign-in emails. `DEPLOYMENT_ENV` decides, through `holdsEmails()` in `src/lib/deployment.ts`. An unknown value holds the emails. When `DEPLOYMENT_ENV` is not set, only `NODE_ENV=development` holds them: a production build sends real emails, for example `npm run start` on a laptop.
 
-The variable redirects two groups of email differently:
-- **Every email except sign-in**, in development and on a preview: the email goes to `DEV_EMAIL_OVERRIDE`. The subject starts with `[DEV → original@email.com]`, and a banner shows the intended recipients. This group includes notifications, user invitations and highlight emails.
-- **Sign-in emails**: only the sign-in email of a seeded [test user](#test-users) goes to `DEV_EMAIL_OVERRIDE`. This applies in every environment where the variable is set. A sign-in email for any other address goes to that address.
+- **Read the emails**: a superadmin opens `/admin/mailbox`. It shows each email as its recipient would get it, with its To and CC addresses, its links and its attachments. Production has no such page.
+- **Read them as an agent**: the MCP server has `list_held_emails` and `get_held_email`, for a superadmin. Production does not offer them.
+- **See an email in a real email program**: "Send a test" on the page of an email sends a copy to the address that you type, and to nobody else. Its subject starts with `[TEST]`. An agent cannot send a test.
+- **Storage**: the emails are private files under `held-emails/<host>/` in `DO_SPACES_BUCKET`. The server deletes them after 7 days.
+- **Without storage keys**, the app cannot hold an email. It does not send it either, and the flow reports that the email failed. `nix run .#dev` starts a local storage, so it needs no keys.
+
+Sign-in emails go out in every environment, to the address of the person. Only the sign-in email of a seeded [test user](#test-users) goes to `DEV_EMAIL_OVERRIDE`, when the variable is set.
 
 ## Production Setup
 
