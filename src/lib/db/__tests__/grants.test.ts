@@ -7,8 +7,8 @@
 const mockGetCurrentUser = jest.fn();
 const mockSendInviteEmail = jest.fn();
 const db = {
-    city: { findUnique: jest.fn() },
-    administrativeBody: { findUnique: jest.fn() },
+    city: { findUnique: jest.fn(), findMany: jest.fn() },
+    administrativeBody: { findUnique: jest.fn(), findMany: jest.fn() },
     party: { findUnique: jest.fn() },
     person: { findUnique: jest.fn() },
     user: { findUnique: jest.fn(), create: jest.fn() },
@@ -24,7 +24,7 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 
 import prisma from '@/lib/db/prisma';
-import { inviteGrant, listGrants, revokeGrant, MAX_GRANTS_PER_SCOPE } from '@/lib/db/grants';
+import { inviteGrant, listGrantScopes, listGrants, revokeGrant, MAX_GRANTS_PER_SCOPE } from '@/lib/db/grants';
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '@/lib/api/errors';
 import { grant, bodyGrant, cityGrant, realmGrant } from '@/lib/auth/__tests__/fixtures';
 import type { ActiveGrant } from '@/lib/auth/rights';
@@ -78,6 +78,20 @@ beforeEach(() => {
     db.administers.update.mockResolvedValue({});
     db.administers.updateMany.mockResolvedValue({ count: 1 });
     mockSendInviteEmail.mockResolvedValue(true);
+});
+
+it('offers supported cities first when inviting a team member', async () => {
+    signIn([], true);
+    db.city.findMany.mockResolvedValue([
+        { id: 'argos', name: 'Argos', realm: 'greece', status: 'pending' },
+        { id: 'athens', name: 'Athens', realm: 'greece', status: 'supported' },
+        { id: 'lyon', name: 'Lyon', realm: 'france', status: 'demo' },
+    ]);
+    db.administrativeBody.findMany.mockResolvedValue([]);
+
+    const { cities } = await listGrantScopes(null);
+    expect(cities.map(city => city.id)).toEqual(['athens', 'argos', 'lyon']);
+    expect(db.city.findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: { name: 'asc' } }));
 });
 
 describe('inviteGrant', () => {

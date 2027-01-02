@@ -4,6 +4,7 @@
 // on a superadmin, and the document functions run for whoever may read the
 // document. Keep these functions off the Server Action surface.
 import "server-only";
+import { supportedFirst } from './cityListing';
 import { DocumentKind, Prisma } from '@prisma/client';
 import prisma from './prisma';
 import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors';
@@ -86,13 +87,14 @@ export async function deleteDocumentTemplate(id: string): Promise<void> {
     if (count === 0) throw new NotFoundError('Document template not found');
 }
 
-/** The cities with a meeting that took place, by name: the cities that a preview can print for. */
+/** The cities with a meeting that took place, supported cities first: the cities that a preview can print for. */
 export async function listPreviewCities(): Promise<PreviewCity[]> {
-    return prisma.city.findMany({
+    const cities = await prisma.city.findMany({
         where: { councilMeetings: { some: { dateTime: { lte: new Date() } } } },
-        select: previewCitySelect,
+        select: { ...previewCitySelect, status: true },
         orderBy: { name: 'asc' },
     });
+    return supportedFirst(cities);
 }
 
 /** How many meetings of a city the template page offers for a preview. */
