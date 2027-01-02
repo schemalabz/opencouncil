@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { NotificationBehavior } from '@prisma/client';
 import type { NotificationConfigCity } from '@/lib/db/types';
@@ -40,8 +40,13 @@ const CITIES: NotificationConfigCity[] = [
 
 const PHONE = { athens: 7, chania: 2 };
 
-const renderTab = (phoneSubscribersByCity: Record<string, number> | null = PHONE, cities = CITIES) =>
+const renderFolded = (phoneSubscribersByCity: Record<string, number> | null = PHONE, cities = CITIES) =>
     render(<NotificationConfiguration cities={cities} phoneSubscribersByCity={phoneSubscribersByCity} />);
+/** The tab with each city open, so that the controls of the bodies show. */
+const renderTab = (...args: Parameters<typeof renderFolded>) => {
+    renderFolded(...args);
+    screen.queryAllByRole('button', { name: 'Expand row' }).forEach(button => fireEvent.click(button));
+};
 
 const group = (name: 'on' | 'off') => screen.getByRole('table', { name: `Cities with sign-up ${name}` });
 const setting = (bodyOfCity: string) => screen.getByRole('group', { name: `Notification setting of ${bodyOfCity}` });
@@ -51,11 +56,11 @@ const cityRow = (name: string) => screen.getByText(name).closest('tr')!;
 /** The Email and the Phone cell of the row of a city. */
 const counts = (name: string) => {
     const cells = within(cityRow(name)).getAllByRole('cell');
-    return { email: cells[2].textContent, phone: cells[3].textContent };
+    return { email: cells[3].textContent, phone: cells[4].textContent };
 };
 const citiesInOrder = (name: 'on' | 'off') => within(group(name))
-    .getAllByRole('checkbox', { name: /^Select all bodies of / })
-    .map(box => box.getAttribute('aria-label')!.replace('Select all bodies of ', ''));
+    .getAllByRole('button', { name: / details$/ })
+    .map(row => row.getAttribute('aria-label')!.replace(/ - (Expand|Collapse) details$/, ''));
 const failWith = (status: number) => mockFetch.mockResolvedValue({ ok: false, status, json: async () => ({ error: 'refused' }) });
 
 beforeEach(() => {
@@ -160,6 +165,55 @@ describe('the list of cities', () => {
         await user.click(screen.getByRole('switch', { name: 'Include demo and pending cities' }));
 
         expect(citiesInOrder('on')).toEqual(['Άνδρος', 'Ζάκυνθος', 'Open town', 'Αθήνα', 'Αίγινα']);
+    });
+});
+
+describe('the folded cities', () => {
+    it('shows each city folded, and the bodies of a city when the person opens it', async () => {
+        const user = userEvent.setup();
+        renderFolded();
+
+        expect(within(cityRow('Athens')).getByText('1 With Approval')).toBeInTheDocument();
+        expect(screen.queryByRole('group', { name: /^Notification setting of / })).not.toBeInTheDocument();
+
+        await user.click(screen.getByText('Athens'));
+
+        expect(within(screen.getByRole('list', { name: 'Bodies of Athens' })).getAllByRole('listitem')).toHaveLength(3);
+        expect(screen.queryByRole('list', { name: 'Bodies of Chania' })).not.toBeInTheDocument();
+    });
+
+    it('selects the bodies of a folded city with the keyboard, and does not open the city', async () => {
+        const user = userEvent.setup();
+        renderFolded();
+
+        screen.getByRole('checkbox', { name: 'Select Athens' }).focus();
+        await user.keyboard(' ');
+
+        expect(screen.getByRole('checkbox', { name: '3 of 5 bodies selected' })).toBeInTheDocument();
+        expect(screen.queryByRole('list', { name: 'Bodies of Athens' })).not.toBeInTheDocument();
+    });
+
+    it('has nothing to select in a city with no body', async () => {
+        const user = userEvent.setup();
+        renderFolded(PHONE, [city({ id: 'empty', name: 'Empty' })]);
+
+        expect(screen.getByRole('checkbox', { name: 'Select Empty' })).toBeDisabled();
+        await user.click(screen.getByText('Empty'));
+        expect(screen.getByText('This city has no bodies.')).toBeInTheDocument();
+    });
+});
+
+describe('the totals', () => {
+    it('counts the bodies of the cities that the list shows on each setting', async () => {
+        const user = userEvent.setup();
+        renderFolded();
+        const totals = () => screen.getByRole('group', { name: 'All bodies' }).textContent;
+
+        expect(totals()).toBe('5 bodies in 3 cities2 Automatic2 With Approval1 Disabled');
+
+        await user.click(screen.getByRole('switch', { name: 'Include demo and pending cities' }));
+
+        expect(totals()).toBe('6 bodies in 5 cities2 Automatic3 With Approval1 Disabled');
     });
 });
 
@@ -289,12 +343,12 @@ describe('a change of many bodies', () => {
 
         await user.click(screen.getByRole('checkbox', { name: 'Select Council of Athens' }));
 
-        expect(screen.getByRole('checkbox', { name: 'Select all bodies of Athens' })).toHaveAttribute('aria-checked', 'mixed');
+        expect(screen.getByRole('checkbox', { name: 'Select Athens' })).toHaveAttribute('aria-checked', 'mixed');
         expect(screen.getByRole('checkbox', { name: /bodies selected/ })).toHaveAttribute('aria-checked', 'mixed');
 
-        await user.click(screen.getByRole('checkbox', { name: 'Select all bodies of Athens' }));
+        await user.click(screen.getByRole('checkbox', { name: 'Select Athens' }));
 
-        expect(screen.getByRole('checkbox', { name: 'Select all bodies of Athens' })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('checkbox', { name: 'Select Athens' })).toHaveAttribute('aria-checked', 'true');
         expect(screen.getByRole('checkbox', { name: 'Select Youth council of Athens' })).toHaveAttribute('aria-checked', 'true');
         expect(screen.getByRole('checkbox', { name: 'Select Council of Chania' })).toHaveAttribute('aria-checked', 'false');
         expect(screen.getByRole('checkbox', { name: '3 of 5 bodies selected' })).toBeInTheDocument();

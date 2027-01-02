@@ -287,7 +287,9 @@ A failure in these triggers does not fail the task or the release. A Discord ale
 
 `/admin/notifications?tab=configuration` shows the notification setting of each body of each city. Only a superadmin sees the tab, because it covers every realm. A realm admin sees the deliveries list only.
 
+- The first line counts the bodies on each setting, for the cities that the list shows.
 - The default view lists the supported cities. A switch adds the pending and demo cities, each with its status.
+- Each city is folded and shows how many of its bodies are on each setting. A click on the city shows its bodies.
 - The cities with sign-up off (`City.supportsNotifications` is false) are in their own group. A primary body there sends to nobody, whatever its setting. A secondary body there still sends to its followers when it is not Disabled.
 - Each city shows its email subscribers (`NotificationPreference.notifyByEmail`) and its phone subscribers. The phone count is the roster of Notis through `summarizeSignups`, the same read as `/admin/signups`. When Notis does not answer, the phone counts show a dash.
 - A superadmin changes one body with the control of its row, or selects many bodies and uses **Disable notifications** or **Set to Automatic**. The write is `PATCH /api/admin/notifications/configuration` (`setNotificationBehavior` in `src/lib/db/administrativeBodies.ts`). The write changes every body of the request or none: when one body no longer exists, the answer is 404 and the tab loads the list again.

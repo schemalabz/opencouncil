@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { CityStatus, NotificationBehavior } from "@prisma/client";
 import { CheckCircle, Send, XCircle } from "lucide-react";
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ExpandableTableRow } from "@/components/ui/expandable-table-row";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -97,10 +98,10 @@ function BodySetting({ body, locked, onConfirm }: {
     );
 }
 
-/** How many bodies of a city are on each setting. A setting with no body is left out. */
-function SettingSummary({ bodies }: { bodies: BodyOfCity[] }) {
+/** How many of the bodies are on each setting. A setting with no body is left out. */
+function SettingSummary({ bodies, className }: { bodies: BodyOfCity[]; className?: string }) {
     return (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground", className)}>
             {NOTIFICATION_SETTINGS.map(setting => {
                 const count = bodies.filter(body => body.notificationBehavior === setting.value).length;
                 return count > 0 && (
@@ -146,8 +147,9 @@ export function NotificationConfiguration({ cities, phoneSubscribersByCity }: No
     );
     const supported = useMemo(() => sorted.filter(city => isCustomer(city.status)), [sorted]);
     const visible = showOthers ? sorted : supported;
-    const visibleBodyIds = useMemo(() => bodyIdsOf(visible), [visible]);
-    const selectedBodies = visible.flatMap(city => bodiesOf(city).filter(body => selected.has(body.id)));
+    const visibleBodies = useMemo(() => visible.flatMap(bodiesOf), [visible]);
+    const visibleBodyIds = useMemo(() => visibleBodies.map(body => body.id), [visibleBodies]);
+    const selectedBodies = visibleBodies.filter(body => selected.has(body.id));
 
     const toggleOthers = (show: boolean) => {
         setShowOthers(show);
@@ -188,6 +190,13 @@ export function NotificationConfiguration({ cities, phoneSubscribersByCity }: No
 
     return (
         <div className="space-y-8">
+            <div role="group" aria-label="All bodies" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span>
+                    {plural(visibleBodies.length, "body", "bodies")} in {plural(visible.length, "city", "cities")}
+                </span>
+                <SettingSummary bodies={visibleBodies} className="gap-x-4 text-sm" />
+            </div>
+
             <AdminSection title="What each setting sends" description="A setting belongs to a body. It decides what the meetings of the body send.">
                 <Card>
                     <CardContent className="p-0">
@@ -280,7 +289,8 @@ export function NotificationConfiguration({ cities, phoneSubscribersByCity }: No
                                     <TableHeader>
                                         <TableRow className="hover:bg-transparent">
                                             <TableHead className="w-12"></TableHead>
-                                            <TableHead>City and body</TableHead>
+                                            <TableHead className="w-12"></TableHead>
+                                            <TableHead>City</TableHead>
                                             <TableHead className="w-20 text-right">Email</TableHead>
                                             <TableHead className="w-20 text-right">Phone</TableHead>
                                             <TableHead className="w-[21.5rem]">Setting</TableHead>
@@ -291,53 +301,50 @@ export function NotificationConfiguration({ cities, phoneSubscribersByCity }: No
                                             const cityBodies = bodiesOf(city);
                                             const cityBodyIds = cityBodies.map(body => body.id);
                                             return (
-                                                <Fragment key={city.id}>
-                                                    <TableRow className="bg-muted/50 hover:bg-muted/50">
-                                                        <TableCell className="py-2.5">
-                                                            <Checkbox
-                                                                checked={headerCheckState(cityBodyIds, selected)}
-                                                                onCheckedChange={() => setSelected(toggleAll(cityBodyIds, selected))}
-                                                                disabled={cityBodyIds.length === 0}
-                                                                aria-label={`Select all bodies of ${city.name}`}
-                                                            />
-                                                        </TableCell>
-                                                        <TableCell className="py-2.5">
-                                                            <span className="font-semibold">{city.name}</span>
-                                                            {showOthers && (
-                                                                <StatusDot tone={CITY_STATUS_TONE[city.status]} className="ml-3 text-muted-foreground">
-                                                                    {STATUS[city.status].label}
-                                                                </StatusDot>
-                                                            )}
-                                                        </TableCell>
-                                                        <Count value={city._count.notificationPreferences} />
-                                                        <Count value={phoneSubscribersByCity && (phoneSubscribersByCity[city.id] ?? 0)} />
-                                                        <TableCell className="py-2.5">
-                                                            {cityBodies.length === 0
-                                                                ? <span className="whitespace-nowrap text-xs text-muted-foreground">No bodies</span>
-                                                                : <SettingSummary bodies={cityBodies} />}
-                                                        </TableCell>
-                                                    </TableRow>
-                                                    {cityBodies.map(body => (
-                                                        <TableRow key={body.id} data-state={selected.has(body.id) ? "selected" : undefined}>
-                                                            <TableCell className="py-1.5">
-                                                                <Checkbox
-                                                                    checked={selected.has(body.id)}
-                                                                    onCheckedChange={() => setSelected(toggleAll([body.id], selected))}
-                                                                    aria-label={`Select ${body.name} of ${city.name}`}
-                                                                />
-                                                            </TableCell>
-                                                            <TableCell colSpan={3} className="py-1.5">
-                                                                <div className="pl-5">
-                                                                    {body.name}
-                                                                    {isSecondaryBody(body) && <Badge variant="outline" className="ml-2">followers only</Badge>}
-                                                                </div>
-                                                            </TableCell>
-                                                            <TableCell className="py-1.5">
-                                                                <BodySetting body={body} locked={refreshing} onConfirm={setChange} />
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    ))}
-                                                </Fragment>
+                                                <ExpandableTableRow
+                                                    key={city.id}
+                                                    rowId={city.id}
+                                                    ariaLabel={city.name}
+                                                    isSelected={headerCheckState(cityBodyIds, selected)}
+                                                    onSelect={() => setSelected(toggleAll(cityBodyIds, selected))}
+                                                    selectDisabled={cityBodyIds.length === 0}
+                                                    expandedContent={cityBodies.length === 0
+                                                        ? <p className="text-sm text-muted-foreground">This city has no bodies.</p>
+                                                        : (
+                                                            <ul aria-label={`Bodies of ${city.name}`} className="divide-y">
+                                                                {cityBodies.map(body => (
+                                                                    <li key={body.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 first:pt-0 last:pb-0">
+                                                                        <Checkbox
+                                                                            checked={selected.has(body.id)}
+                                                                            onCheckedChange={() => setSelected(toggleAll([body.id], selected))}
+                                                                            aria-label={`Select ${body.name} of ${city.name}`}
+                                                                        />
+                                                                        <div className="min-w-0 flex-1 text-sm">
+                                                                            {body.name}
+                                                                            {isSecondaryBody(body) && <Badge variant="outline" className="ml-2">followers only</Badge>}
+                                                                        </div>
+                                                                        <BodySetting body={body} locked={refreshing} onConfirm={setChange} />
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        )}
+                                                >
+                                                    <TableCell className="py-2.5">
+                                                        <span className="font-semibold">{city.name}</span>
+                                                        {showOthers && (
+                                                            <StatusDot tone={CITY_STATUS_TONE[city.status]} className="ml-3 text-muted-foreground">
+                                                                {STATUS[city.status].label}
+                                                            </StatusDot>
+                                                        )}
+                                                    </TableCell>
+                                                    <Count value={city._count.notificationPreferences} />
+                                                    <Count value={phoneSubscribersByCity && (phoneSubscribersByCity[city.id] ?? 0)} />
+                                                    <TableCell className="py-2.5">
+                                                        {cityBodies.length === 0
+                                                            ? <span className="whitespace-nowrap text-xs text-muted-foreground">No bodies</span>
+                                                            : <SettingSummary bodies={cityBodies} />}
+                                                    </TableCell>
+                                                </ExpandableTableRow>
                                             );
                                         })}
                                     </TableBody>
