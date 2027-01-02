@@ -28,6 +28,15 @@ export const GRANT_ROLES = ['admin', 'records', 'meetings', 'highlights', 'viewe
 
 const rights = (...list: Right[]): ReadonlySet<Right> => new Set(list);
 
+export const GRANT_ROLE_SCOPE_ERROR = 'Only admin works on a party or a person';
+
+/** Whether a role works on a party or a person (#1187): only admin does. */
+export const roleWorksOnPartyOrPerson = (role: GrantRole | undefined): boolean => (role ?? 'admin') === 'admin';
+
+/** The roles a scope offers: only admin on a party or a person, every role elsewhere. */
+export const grantRolesFor = (kind: 'realm' | 'city' | 'body' | 'party' | 'person'): readonly GrantRole[] =>
+    kind === 'party' || kind === 'person' ? ['admin'] : GRANT_ROLES;
+
 /** The rights of each role. `admin` carries every right, `admin` itself included. */
 export const ROLE_RIGHTS: Record<GrantRole, ReadonlySet<Right>> = {
     admin: new Set(RIGHTS),

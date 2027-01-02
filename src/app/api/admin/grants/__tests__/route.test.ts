@@ -2,11 +2,11 @@
 import { NextRequest } from 'next/server';
 
 jest.mock('@/lib/auth', () => ({ getAdminRealms: jest.fn() }));
-jest.mock('@/lib/db/grants', () => ({ listGrants: jest.fn(), inviteGrant: jest.fn(), revokeGrant: jest.fn() }));
+jest.mock('@/lib/db/grants', () => ({ listGrants: jest.fn(), inviteGrant: jest.fn(), resendGrant: jest.fn(), revokeGrant: jest.fn() }));
 
 import { GET, POST, DELETE } from '../route';
 import { getAdminRealms } from '@/lib/auth';
-import { inviteGrant, listGrants, revokeGrant } from '@/lib/db/grants';
+import { inviteGrant, listGrants, resendGrant, revokeGrant } from '@/lib/db/grants';
 import { BadRequestError, ForbiddenError, UnauthorizedError, validationErrorSchema } from '@/lib/api/errors';
 
 const gate = getAdminRealms as jest.Mock;
@@ -71,6 +71,17 @@ describe('/api/admin/grants', () => {
         expect(await response.json()).toEqual({ id: 'g1', inviteEmailSent: false });
         expect(gate).not.toHaveBeenCalled();
         expect(inviteGrant).toHaveBeenCalledWith({ email: 'clerk@example.org', name: 'Clerk', role: 'records', scope: { cityId: 'athens' } });
+    });
+
+    it('POST resends an existing invite by grant id', async () => {
+        (resendGrant as jest.Mock).mockResolvedValue({ id: 'g1', inviteEmailSent: true });
+
+        const response = await POST(request('POST', { grantId: 'g1' }));
+
+        expect(response.status).toBe(201);
+        expect(await response.json()).toEqual({ id: 'g1', inviteEmailSent: true });
+        expect(resendGrant).toHaveBeenCalledWith('g1');
+        expect(inviteGrant).not.toHaveBeenCalled();
     });
 
     it.each([

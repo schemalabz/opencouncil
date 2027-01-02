@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import { Realm } from '@prisma/client';
 import { PHONE_REJECTION_CODES, normalizeMobilePhone } from '@/lib/utils/phone';
-import { GRANT_ROLES } from '@/lib/auth/rights';
+import { GRANT_ROLE_SCOPE_ERROR, GRANT_ROLES, roleWorksOnPartyOrPerson } from '@/lib/auth/rights';
 import { machineAccountSlug } from '@/lib/auth/machineAccounts';
 import { vmsg } from '@/lib/zod-schemas/messages';
 
@@ -53,6 +53,11 @@ const administersEntrySchema = z.object({
     { error: "Exactly one of realm, cityId, partyId, personId, or administrativeBodyId must be provided" }
 );
 
+const newAdministersEntrySchema = administersEntrySchema.refine(
+    data => (!data.partyId && !data.personId) || roleWorksOnPartyOrPerson(data.role),
+    { error: GRANT_ROLE_SCOPE_ERROR }
+);
+
 const adminUserFields = {
     email: z.string().trim().toLowerCase().pipe(z.email("Invalid email address")),
     name: z.string().trim().min(1, "Name cannot be empty").nullable(),
@@ -62,6 +67,7 @@ const adminUserFields = {
 
 export const createAdminUserSchema = z.object({
     ...adminUserFields,
+    administers: z.array(newAdministersEntrySchema).optional(),
     email: adminUserFields.email,  // required for create
 });
 
@@ -86,7 +92,7 @@ export const createMachineAccountSchema = z.object({
     isMachine: z.literal(true),
     label: machineAccountLabelSchema,
     isSuperAdmin: adminUserFields.isSuperAdmin,
-    administers: adminUserFields.administers,
+    administers: z.array(newAdministersEntrySchema).optional(),
 });
 export type CreateMachineAccountInput = z.infer<typeof createMachineAccountSchema>;
 
@@ -124,8 +130,16 @@ export const inviteGrantRequestSchema = z.object({
     name: z.string().trim().min(1).nullable().optional(),
     role: z.enum(GRANT_ROLES),
     scope: grantScopeSchema,
-});
+}).refine(
+    data => roleWorksOnPartyOrPerson(data.role) || !('partyId' in data.scope || 'personId' in data.scope),
+    { error: GRANT_ROLE_SCOPE_ERROR }
+);
 export type InviteGrantRequest = z.infer<typeof inviteGrantRequestSchema>;
+
+/** JSON body of POST /api/admin/grants when an existing invite is resent. */
+export const resendGrantRequestSchema = z.strictObject({
+    grantId: z.string().min(1),
+});
 
 // JSON body of DELETE /api/admin/grants
 export const revokeGrantRequestSchema = z.object({

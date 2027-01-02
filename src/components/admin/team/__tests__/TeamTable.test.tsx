@@ -88,6 +88,18 @@ describe('TeamTable', () => {
         expect(screen.getByRole('button', { name: /^members/ })).toHaveTextContent('members 1');
     });
 
+    it.each([
+        ['admin', 'partyRoleHint.admin'],
+        ['viewer', 'roleHint.viewer'],
+    ] as const)('describes the %s role on a party', (role, hint) => {
+        const partyGrant: GrantRow = {
+            ...base, id: 'g9', role, partyId: 'p1', party: { id: 'p1', name: 'Greens', cityId: 'athens', city: { name: 'Athens' } },
+            user: { id: 'u9', email: 'party@example.com', name: 'Party Admin', isMachine: false }, status: 'active',
+        };
+        render(<TeamTable grants={[partyGrant]} scopes={scopes} superadmin={false} viewerId="viewer" />);
+        expect(screen.getByText(`role.${role}`)).toHaveAttribute('title', hint);
+    });
+
     it('folds a long list of roles until a click', async () => {
         const many = Array.from({ length: 7 }, (_, i): GrantRow => ({ ...cityGrant, id: `m${i}`, cityId: `c${i}`, city: { id: `c${i}`, name: `City ${i}` } }));
         render(<TeamTable grants={many} scopes={scopes} superadmin={false} viewerId="viewer" />);
@@ -357,7 +369,7 @@ describe('TeamTable', () => {
         await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'withdraw.done' }));
     });
 
-    it('resends an invite with the same role on the same scope', async () => {
+    it('resends an invite by grant id', async () => {
         fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
             init?.method === 'POST'
                 ? { ok: true, status: 201, json: async () => ({ ...bodyInvite, inviteEmailSent: true }) }
@@ -368,9 +380,7 @@ describe('TeamTable', () => {
         await userEvent.click(screen.getByRole('button', { name: /^resend\.action/ }));
 
         await waitFor(() => expect(requestOf('POST')).toBeDefined());
-        expect(JSON.parse(requestOf('POST')?.[1].body)).toEqual({
-            email: 'nobody@example.com', name: null, role: 'records', scope: { administrativeBodyId: 'b1' },
-        });
+        expect(JSON.parse(requestOf('POST')?.[1].body)).toEqual({ grantId: 'g2' });
         await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'resend.done' }));
     });
 

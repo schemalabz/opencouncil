@@ -62,18 +62,31 @@ describe('InviteDialog', () => {
         expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 
-    it('invites on a party, and forgets the pick when the city changes', async () => {
+    it('offers only admin on a party, with the party description, and forgets the pick when the city changes', async () => {
         render(<InviteDialog open onOpenChange={() => {}} scopes={scopes} superadmin={false} onInvited={() => {}} />);
 
         await userEvent.type(screen.getByLabelText('dialog.email'), 'one@example.com');
         await pickRole('viewer');
         await pickKind('party');
+        expect(screen.getAllByRole('radio', { name: /^role\./ }).map((radio) => radio.getAttribute('value'))).toEqual(['admin']);
+        expect(screen.getByText('partyRoleHint.admin')).toBeInTheDocument();
+        expect(screen.queryByText('roleHint.admin')).not.toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: /^role\.admin/ })).not.toBeChecked();
+
         await pick('dialog.city', 'Athens');
         await pick('dialog.party', 'Greens');
+        expect(screen.getByRole('button', { name: 'dialog.submit' })).toBeDisabled();
+        await pickRole('admin');
         expect(screen.getByRole('button', { name: 'dialog.submit' })).toBeEnabled();
 
         await pick('dialog.city', 'Paris');
         expect(screen.getByRole('button', { name: 'dialog.submit' })).toBeDisabled();
+
+        await pick('dialog.city', 'Athens');
+        await pick('dialog.party', 'Greens');
+        await submit();
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        expect(postedBody()).toEqual({ email: 'one@example.com', name: null, role: 'admin', scope: { partyId: 'p1' } });
     });
 
     it('lets a superadmin invite on a realm', async () => {

@@ -11,6 +11,7 @@ import { acceptedAtFor, lockAccountGrants } from "@/lib/db/grantLifecycle";
 import { namedScope, scopeLabel, type NamedScope } from "@/lib/auth/grantScope";
 import { sendAccountDeletedAdminAlert } from "@/lib/discord";
 import { peopleOnly, userWithAdministersInclude, type UserWithAdministers } from "@/lib/db/types";
+import { GRANT_ROLE_SCOPE_ERROR, roleWorksOnPartyOrPerson } from "@/lib/auth/rights";
 
 const userWithRelationsInclude = {
     ...userWithAdministersInclude,
@@ -33,6 +34,9 @@ export type UserWithRelations = Prisma.UserGetPayload<{ include: typeof userWith
 
 /** A grant the admin form asks for: a role (admin when absent) at one scope. */
 type GrantInput = Pick<Prisma.AdministersUncheckedCreateWithoutUserInput, 'role' | 'realm' | 'cityId' | 'partyId' | 'personId' | 'administrativeBodyId'>;
+
+const grantRoleFits = (row: GrantInput): boolean =>
+    (!row.partyId && !row.personId) || roleWorksOnPartyOrPerson(row.role);
 
 export type AdminUserData = Partial<Pick<User, 'email' | 'name' | 'isSuperAdmin' | 'onboarded'>> & {
     administers?: GrantInput[]
@@ -106,6 +110,9 @@ export async function createUser(data: AdminUserData): Promise<UserWithAdministe
 
     const { email, name, isSuperAdmin, administers, onboarded } = normalizedData;
     const actor = await getCurrentUser();
+    if (administers?.some((row) => !grantRoleFits(row))) {
+        throw new BadRequestError(GRANT_ROLE_SCOPE_ERROR);
+    }
 
     try {
         const newUser = await prisma.user.create({
@@ -189,6 +196,10 @@ export async function updateUser(id: string, data: AdminUserData): Promise<Updat
                         if (row.personId && row.claimedAt) droppedClaims.set(row.personId, row.claimedAt);
                     }
                 }
+                const addedRows = [...wanted].filter(([key]) => !kept.has(key));
+                if (addedRows.some(([, row]) => !grantRoleFits(row))) {
+                    throw new BadRequestError(GRANT_ROLE_SCOPE_ERROR);
+                }
                 if (dropped.length > 0) {
                     await tx.administers.updateMany({
                         where: { id: { in: dropped } },
@@ -198,13 +209,11 @@ export async function updateUser(id: string, data: AdminUserData): Promise<Updat
                 // A row takes effect at once for an account that signed in
                 // before; else it waits, pending, for the first sign-in.
                 const acceptedAt = await acceptedAtFor(tx, id, now);
-                const added = [...wanted]
-                    .filter(([key]) => !kept.has(key))
-                    .map(([, row]) => {
-                        const claimedAt = row.personId ? droppedClaims.get(row.personId) : undefined;
-                        if (row.personId) droppedClaims.delete(row.personId);
-                        return { ...row, acceptedAt, grantedById: actor?.id, ...(claimedAt ? { claimedAt } : {}) };
-                    });
+                const added = addedRows.map(([, row]) => {
+                    const claimedAt = row.personId ? droppedClaims.get(row.personId) : undefined;
+                    if (row.personId) droppedClaims.delete(row.personId);
+                    return { ...row, acceptedAt, grantedById: actor?.id, ...(claimedAt ? { claimedAt } : {}) };
+                });
                 // No new row for the person: the claim moves to a row the form
                 // keeps. The index allows one active claimed row per person.
                 for (const [personId, claimedAt] of droppedClaims) {
@@ -229,6 +238,7 @@ export async function updateUser(id: string, data: AdminUserData): Promise<Updat
         });
         return { user, newInvites: [] };
     } catch (error) {
+        if (error instanceof BadRequestError) throw error;
         if (isDuplicateGrant(error)) {
             throw new ConflictError(DUPLICATE_GRANT_MESSAGE);
         }
@@ -299,4 +309,3 @@ export async function deleteCurrentUser(): Promise<void> {
     if (user.isMachine) throw new ConflictError(MACHINE_ACCOUNT_RETIRE_HINT);
     await deleteAccount(user.id, 'self');
 }
-

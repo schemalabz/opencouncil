@@ -1,5 +1,6 @@
 import {
     createAdminUserSchema,
+    inviteGrantRequestSchema,
     updateAdminUserSchema,
 } from '../user';
 
@@ -81,6 +82,13 @@ describe('createAdminUserSchema', () => {
         const result = createAdminUserSchema.safeParse({ ...validBase, administers: [] });
         expect(result.success).toBe(true);
     });
+
+    it('rejects a non-admin role on a party or a person, and accepts admin there', () => {
+        expect(createAdminUserSchema.safeParse({ ...validBase, administers: [{ role: 'records', partyId: 'party-id' }] }).success).toBe(false);
+        expect(createAdminUserSchema.safeParse({ ...validBase, administers: [{ role: 'viewer', personId: 'person-id' }] }).success).toBe(false);
+        expect(createAdminUserSchema.safeParse({ ...validBase, administers: [{ role: 'admin', partyId: 'party-id' }] }).success).toBe(true);
+        expect(createAdminUserSchema.safeParse({ ...validBase, administers: [{ role: 'admin', personId: 'person-id' }] }).success).toBe(true);
+    });
 });
 
 describe('updateAdminUserSchema', () => {
@@ -111,5 +119,15 @@ describe('updateAdminUserSchema', () => {
             name: 'New Name',
         });
         expect(result.success).toBe(true);
+    });
+});
+
+describe('inviteGrantRequestSchema', () => {
+    const invite = { email: 'clerk@example.org', role: 'viewer', scope: { partyId: 'party-1' } };
+
+    it('rejects a non-admin role on a party or a person', () => {
+        expect(inviteGrantRequestSchema.safeParse(invite).success).toBe(false);
+        expect(inviteGrantRequestSchema.safeParse({ ...invite, scope: { personId: 'person-1' } }).success).toBe(false);
+        expect(inviteGrantRequestSchema.safeParse({ ...invite, role: 'admin' }).success).toBe(true);
     });
 });

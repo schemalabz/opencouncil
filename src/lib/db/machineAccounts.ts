@@ -9,6 +9,7 @@ import { machineAccountAddress, machineAccountSlug } from "@/lib/auth/machineAcc
 import { DUPLICATE_GRANT_MESSAGE, isDuplicateGrant } from "@/lib/auth/grants.server";
 import type { CreateMachineAccountInput } from "@/lib/zod-schemas/user";
 import { machineAccountWithTokensInclude, machineAccountsOnly, type MachineAccountWithTokens } from "@/lib/db/types";
+import { GRANT_ROLE_SCOPE_ERROR, roleWorksOnPartyOrPerson } from "@/lib/auth/rights";
 
 const machineAccountSelect = {
     id: true,
@@ -52,6 +53,9 @@ export async function createMachineAccount(data: CreateMachineAccountInput) {
     const slug = machineAccountSlug(label);
     if (!slug) {
         throw new BadRequestError("The label needs a Latin letter or a digit");
+    }
+    if (data.administers?.some((row) => (row.partyId || row.personId) && !roleWorksOnPartyOrPerson(row.role))) {
+        throw new BadRequestError(GRANT_ROLE_SCOPE_ERROR);
     }
 
     try {

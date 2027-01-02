@@ -24,10 +24,10 @@ jest.mock('@/lib/db/prisma', () => ({
 }));
 
 import prisma from '@/lib/db/prisma';
-import { inviteGrant, listGrants, revokeGrant, MAX_GRANTS_PER_SCOPE } from '@/lib/db/grants';
+import { inviteGrant, listGrants, resendGrant, revokeGrant, MAX_GRANTS_PER_SCOPE } from '@/lib/db/grants';
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '@/lib/api/errors';
 import { grant, bodyGrant, cityGrant, realmGrant } from '@/lib/auth/__tests__/fixtures';
-import type { ActiveGrant } from '@/lib/auth/rights';
+import { GRANT_ROLE_SCOPE_ERROR, type ActiveGrant } from '@/lib/auth/rights';
 
 const CITIES: Record<string, { realm: string }> = { athens: { realm: 'greece' }, argos: { realm: 'greece' }, lyon: { realm: 'france' } };
 const BODIES: Record<string, { cityId: string }> = { youth: { cityId: 'athens' }, other: { cityId: 'athens' } };
@@ -104,6 +104,13 @@ describe('inviteGrant', () => {
         signIn([realmGrant('greece')]);
         db.person.findUnique.mockResolvedValue({ cityId: 'athens', city: CITIES.athens, roles: [] });
         await expect(inviteGrant({ ...invite, role: 'viewer', scope: { personId: 'p1' } })).rejects.toThrow(ForbiddenError);
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('refuses a non-admin role on a person, even for a superadmin', async () => {
+        signIn([], true);
+        db.person.findUnique.mockResolvedValue({ cityId: 'athens', city: CITIES.athens, roles: [] });
+        await code(inviteGrant({ ...invite, role: 'viewer', scope: { personId: 'p1' } }), GRANT_ROLE_SCOPE_ERROR);
         expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -458,10 +465,31 @@ describe('inviteGrant on a party', () => {
         db.party.findUnique.mockResolvedValue({ cityId: 'athens', city: CITIES.athens });
     });
 
-    it('lets an admin of the city invite on the party', async () => {
+    it('lets an admin of the city invite an admin on the party', async () => {
         signIn([cityGrant('athens')]);
-        await inviteGrant({ email: 'clerk@example.org', role: 'viewer', scope: { partyId: 'p1' } });
-        expect(db.administers.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ partyId: 'p1', role: 'viewer' }) }));
+        await inviteGrant({ email: 'clerk@example.org', role: 'admin', scope: { partyId: 'p1' } });
+        expect(db.administers.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ partyId: 'p1', role: 'admin' }) }));
+    });
+
+    it('refuses a non-admin role on the party, even for a superadmin', async () => {
+        signIn([], true);
+        await code(inviteGrant({ email: 'clerk@example.org', role: 'viewer', scope: { partyId: 'p1' } }), GRANT_ROLE_SCOPE_ERROR);
+        signIn([cityGrant('athens')]);
+        await code(inviteGrant({ email: 'clerk@example.org', role: 'records', scope: { partyId: 'p1' } }), GRANT_ROLE_SCOPE_ERROR);
+        expect(db.administers.create).not.toHaveBeenCalled();
+    });
+
+    it('resends a legacy non-admin party invite by row id', async () => {
+        signIn([], true);
+        db.administers.findUnique.mockResolvedValue(row({ id: 'legacy', partyId: 'p1', role: 'viewer', acceptedAt: null, user: { id: 'existing', email: 'clerk@example.org', name: 'Clerk', isMachine: false } }));
+        account('existing', false);
+        db.administers.findFirst.mockResolvedValue({ id: 'legacy', acceptedAt: null });
+        db.administers.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) =>
+            row({ id: 'legacy', partyId: 'p1', role: 'viewer', acceptedAt: null, ...data, ...relationsOf({ partyId: 'p1' }), user: { id: 'existing', email: 'clerk@example.org', name: 'Clerk', isMachine: false } }));
+
+        await expect(resendGrant('legacy')).resolves.toMatchObject({ id: 'legacy', status: 'pending' });
+        expect(db.administers.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'legacy' } }));
+        expect(db.administers.create).not.toHaveBeenCalled();
     });
 
     // An admin of the party has no page that lists the party's members.

@@ -16,9 +16,9 @@ import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/formatters/time";
 import { PENDING_GRANT_DAYS, pendingUntil } from "@/lib/auth/rights";
-import { namedScope, scopeOfGrant } from "@/lib/auth/grantScope";
+import { namedScope } from "@/lib/auth/grantScope";
 import { authorityKey } from "@/lib/utils/authority";
-import { grantErrorCodeOf, type InviteGrantRequest } from "@/lib/zod-schemas/user";
+import { grantErrorCodeOf } from "@/lib/zod-schemas/user";
 import type { AuthorityType } from "@prisma/client";
 import type { GrantRow, GrantScopes, InvitedGrant } from "@/lib/db/grants";
 
@@ -175,12 +175,11 @@ export function TeamTable({ grants: initial, scopes, superadmin, superAdmins = [
         await reload();
     };
 
-    // A resend is an invite of the same role on the same scope: the API
-    // supersedes the open row and writes a fresh one.
+    // The server renews this row by id, so legacy roles on parties and people
+    // remain valid without weakening the rules for new grants.
     const resend = async (row: GrantRow) => {
         setResendingId(row.id);
-        const body: InviteGrantRequest = { email: row.user.email, name: row.user.name, role: row.role, scope: scopeOfGrant(row) };
-        const response = await fetch('/api/admin/grants', jsonRequest('POST', body)).catch(() => null);
+        const response = await fetch('/api/admin/grants', jsonRequest('POST', { grantId: row.id })).catch(() => null);
         setResendingId(null);
         if (!response?.ok) {
             await refused(t('resend.failed'), response);
@@ -328,7 +327,7 @@ export function TeamTable({ grants: initial, scopes, superadmin, superAdmins = [
                                 <li key={row.id} className="flex min-h-7 flex-wrap items-center justify-end gap-x-3">
                                     {/* A basis, not flex-1: with a basis of 0 the row never wraps, and the date covers the role. */}
                                     <span className="min-w-0 grow basis-44" title={row.role === 'superadmin' ? undefined : t(`scopeKind.${namedScope(row).kind}`)}>
-                                        <span title={t(`roleHint.${row.role}`)}>{t(`role.${row.role}`)}</span>
+                                        <span title={row.role !== 'superadmin' && row.partyId && row.role === 'admin' ? t('partyRoleHint.admin') : t(`roleHint.${row.role}`)}>{t(`role.${row.role}`)}</span>
                                         <span className="text-muted-foreground"> · {where(row)}</span>
                                     </span>
                                     {/* One item, so that a button never goes to a new line without its date. */}

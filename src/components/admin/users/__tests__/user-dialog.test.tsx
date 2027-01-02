@@ -82,6 +82,20 @@ describe('UserDialog roles', () => {
             { role: 'admin', realm: 'greece', cityId: null, partyId: null, personId: null, administrativeBodyId: null },
         ]);
     });
+
+    it('offers only admin on a party or a person, and every role on a city', () => {
+        const mixed = { ...cityAdmin, administers: [
+            ...cityAdmin.administers,
+            { id: 'admParty', role: 'admin', realm: null, city: null, party: { id: 'p1', name: 'Greens', city: { id: 'athens', name: 'Athens' } }, person: null, administrativeBody: null },
+            { id: 'admPerson', role: 'admin', realm: null, city: null, party: null, person: { id: 'n1', name: 'Ada', city: { id: 'athens', name: 'Athens' } }, administrativeBody: null },
+        ] } as unknown as UserWithAdministers;
+        render(<UserDialog open user={mixed} onOpenChange={() => {}} />);
+
+        const options = (name: string) => [...(screen.getByRole('combobox', { name }) as HTMLSelectElement).options].map((option) => option.value);
+        expect(options('Role on Athens')).toEqual(['admin', 'records', 'meetings', 'highlights', 'viewer']);
+        expect(options('Role on Athens / Greens')).toEqual(['admin']);
+        expect(options('Role on Athens / Ada')).toEqual(['admin']);
+    });
 });
 
 describe('UserDialog for a machine account', () => {
