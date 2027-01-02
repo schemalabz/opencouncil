@@ -17,10 +17,13 @@ export type CityUpdateData = Partial<
  * must reach: the form schema, the fields of the tools and the stored
  * settings of get_city. The logo is an upload, so the route writes it on its
  * own. The kind of authority is set when the city is created and never changes.
+ *
+ * `regionId` is the region of a municipality. The writers check the link with
+ * `assertRegionLinkAllowed` (src/lib/db/cityRegion.ts).
  */
 export const CITY_SETTINGS_KEYS = [
   'name', 'name_en', 'name_municipality', 'name_municipality_en', 'timezone',
-  'supportsNotifications', 'consultationsEnabled', 'highlightCreationPermission', 'diavgeiaUid',
+  'supportsNotifications', 'consultationsEnabled', 'highlightCreationPermission', 'diavgeiaUid', 'regionId',
 ] as const satisfies ReadonlyArray<keyof City>;
 
 export type CitySettingsKey = (typeof CITY_SETTINGS_KEYS)[number];

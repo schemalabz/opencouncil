@@ -15,6 +15,7 @@ import { getNotificationForView } from '@/lib/db/notifications';
 import { stripMarkdown } from '@/lib/formatters/markdown';
 import NotificationOpenTracker from '@/components/analytics/NotificationOpenTracker';
 import { noRecordingReason } from '@/lib/meetingLifecycleRules';
+import { isRegion } from '@/lib/utils/authority';
 
 // Personalized notification view — keep it out of search indexes.
 export const metadata: Metadata = {
@@ -152,7 +153,7 @@ export default async function NotificationPage(props: { params: Promise<{ id: st
                                                             {subject.name}
                                                         </CardTitle>
                                                         <div className="pointer-events-auto shrink-0">
-                                                            <ReasonBadge reason={ns.reason} />
+                                                            <ReasonBadge reason={ns.reason} region={isRegion(city)} />
                                                         </div>
                                                     </div>
                                                     {subject.location && (
@@ -246,7 +247,7 @@ export default async function NotificationPage(props: { params: Promise<{ id: st
                                                         className="inline-flex items-baseline gap-1 text-primary hover:text-primary/80 underline"
                                                     >
                                                         <SiYoutube className="w-3.5 h-3.5 shrink-0 relative top-0.5" aria-hidden />
-                                                        <span>στο κανάλι του Δήμου στο YouTube</span>
+                                                        <span>{isRegion(city) ? 'στο κανάλι της Περιφέρειας στο YouTube' : 'στο κανάλι του Δήμου στο YouTube'}</span>
                                                     </a>
                                                     , ή μερικές ώρες αργότερα στο OpenCouncil.
                                                 </>

@@ -223,6 +223,29 @@ describe("proactive rails", () => {
     expect(outbound.deliveryMode).toBe("template");
   });
 
+  it("a summary rides notis_update_news from the moment its project id is set (#994)", async () => {
+    const db = makeFakeDb({ subscriptions: [{ ...SUB }], settings: liveSettings() });
+    seedClaim(db);
+    const bird = new FakeBird();
+    bird.unaddressable.clear();
+
+    await processItem(batchItem([meetingEvent()]), {
+      db,
+      bird,
+      deps: makeDeps(new FakeAnthropic(sendTurn)),
+      alert: async () => {},
+    });
+
+    expect(bird.templateSends).toEqual([
+      expect.objectContaining({ conversationId: "conv-1", template: "notis_update_news" }),
+    ]);
+    // The row names the shell that went out, so a retry sends the same one.
+    expect(db.store.messages.find((m) => m.direction === "outbound")).toMatchObject({
+      status: "sent",
+      template: "notis_update_news",
+    });
+  });
+
   it("live cold send: no conversation yet — one is created and adopted", async () => {
     const db = makeFakeDb({
       subscriptions: [{ ...SUB, birdConversationId: null }],

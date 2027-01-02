@@ -102,6 +102,16 @@ events in production and outbound sends fail with an alert:
   shell in `src/agent/templates.ts` that still has a send path. A shell without its id is unaddressable:
   the poller holds the readers who need it and alerts, instead of enrolling
   them into a thread that never opens.
+- `BIRD_WHATSAPP_TEMPLATE_NOTIS_INTRO_V2`,
+  `BIRD_WHATSAPP_TEMPLATE_NOTIS_UPDATE_NEWS` — the shells that name no kind of
+  authority, so a reader who follows a region gets a true text (#994). Each
+  one replaces an older shell (`TEMPLATE_SUCCESSOR` in
+  `src/agent/templates.ts`): `notis_intro_v2` replaces `notis_intro`, and
+  `notis_update_news` replaces `demos_update_news`. Notis sends the new shell
+  from the moment its id is set, with no deploy. Until then it sends the old
+  one. Create the template at Meta, wait for the approval, then set the id.
+  Keep the id of the old shell set: a message that waits for a retry names the
+  shell it was written for.
 
 To exercise the inbound path locally without Bird, send a signed synthetic
 event: `npx tsx --env-file=.env scripts/send-test-webhook.ts +306990000001 "γεια σου"`.

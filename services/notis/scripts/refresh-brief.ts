@@ -35,7 +35,13 @@ async function main() {
     return;
   }
   const phase = event.type === "agenda_processed" ? ("agenda" as const) : ("summary" as const);
-  const { brief, costUsd } = await editorialPass(event.cityId, event.meetingId, buildDeps(), phase);
+  const { brief, costUsd } = await editorialPass(
+    event.cityId,
+    event.meetingId,
+    buildDeps(),
+    phase,
+    event.authorityType,
+  );
   event.brief = brief;
   fs.writeFileSync(fixturePath, JSON.stringify(fixture, null, 2) + "\n");
   console.log(

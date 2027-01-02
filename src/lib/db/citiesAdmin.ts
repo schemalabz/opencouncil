@@ -8,6 +8,7 @@ import { CITY_SETTINGS_KEYS, citySettingsSelect, type CitySettings, type CityUpd
 import { definedFields, pickFields } from '@/lib/utils/pickFields';
 import { CUSTOMER_CITY_WHERE } from '@/lib/cityStatus';
 import { CITY_COUNT_SELECT, CITY_ORDER_BY } from "./cityListing";
+import { assertRegionLinkAllowed } from './cityRegion';
 export { CITY_COUNT_SELECT, CITY_ORDER_BY } from "./cityListing";
 
 /** Shared city-row read; callers own authorization, geometry and presentation. */
@@ -37,6 +38,7 @@ export async function getCityBoundarySummary(cityId: string, db: Prisma.Transact
  */
 export async function createCityDirect(cityData: Omit<City, 'createdAt' | 'updatedAt' | 'peopleOrdering'>): Promise<City> {
     if (cityData.status === 'demo') await assertDemoAllowed({ realm: cityData.realm });
+    await assertRegionLinkAllowed(cityData, cityData.regionId);
     return prisma.city.create({ data: cityData });
 }
 
@@ -53,10 +55,16 @@ export async function createCityDirect(cityData: Omit<City, 'createdAt' | 'updat
  */
 export async function editCityDirect(id: string, cityData: CityUpdateData): Promise<{ city: City; before: Pick<City, 'status' | 'realm'> }> {
     return prisma.$transaction(async db => {
-        const before = await db.city.findUnique({ where: { id }, select: { status: true, realm: true } });
+        const before = await db.city.findUnique({ where: { id }, select: { status: true, realm: true, authorityType: true, regionId: true } });
         if (!before) throw new NotFoundError('City not found');
         await assertDemoChangeAllowed(id, cityData, db);
-        return { city: await db.city.update({ where: { id }, data: cityData }), before };
+        // A move to another realm checks the stored link too: a region and its
+        // municipalities are in one realm.
+        const regionId = cityData.regionId === undefined ? before.regionId : cityData.regionId;
+        if (cityData.regionId !== undefined || cityData.realm !== undefined) {
+            await assertRegionLinkAllowed({ authorityType: before.authorityType, realm: cityData.realm ?? before.realm }, regionId, db);
+        }
+        return { city: await db.city.update({ where: { id }, data: cityData }), before: { status: before.status, realm: before.realm } };
     });
 }
 
@@ -158,7 +166,7 @@ export async function applyCityUpdateDirect(cityId: string, update: CityUpdate):
     before: CityUpdateSnapshot; after: CityUpdateSnapshot; changed: boolean; boundaryChanged: boolean; city: CityWithCounts;
 }> {
     return prisma.$transaction(async db => {
-        const rows = await db.$queryRaw<Pick<City, 'status' | 'realm'>[]>`SELECT status, realm FROM "City" WHERE id = ${cityId} FOR UPDATE`;
+        const rows = await db.$queryRaw<Pick<City, 'status' | 'realm' | 'authorityType'>[]>`SELECT status, realm, "authorityType" FROM "City" WHERE id = ${cityId} FOR UPDATE`;
         if (!rows[0]) throw new NotFoundError('City not found');
         const stored = await db.city.findUniqueOrThrow({ where: { id: cityId }, select: citySettingsSelect });
         const before = { status: rows[0].status, boundary: await getCityBoundarySummary(cityId, db), settings: stored };
@@ -166,6 +174,9 @@ export async function applyCityUpdateDirect(cityId: string, update: CityUpdate):
         let boundaryChanged = false;
         const requested = update.settings ?? {};
         const changedSettings = CITY_SETTINGS_KEYS.filter(key => requested[key] !== undefined && requested[key] !== stored[key]);
+        if (changedSettings.includes('regionId') && requested.regionId !== undefined) {
+            await assertRegionLinkAllowed(rows[0], requested.regionId, db);
+        }
         if (changedSettings.length > 0) {
             await db.city.update({ where: { id: cityId }, data: definedFields(requested, changedSettings) });
         }

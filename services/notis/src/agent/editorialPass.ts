@@ -1,5 +1,5 @@
 import { normalizeUsage, usageToCost } from "./pricing";
-import { Deps, EditorialBrief, EditorialSubject, Usage } from "./types";
+import { AuthorityType, Deps, EditorialBrief, EditorialSubject, Usage } from "./types";
 
 const TOP_SUBJECTS_FOR_DETAIL = 8;
 // The output carries scores + a Greek note for EVERY subject; big κοινότητα
@@ -109,6 +109,7 @@ export async function editorialPass(
   meetingId: string,
   deps: Deps,
   phase: "agenda" | "summary" = "summary",
+  authorityType?: AuthorityType,
 ): Promise<{ brief: EditorialBrief; usage: Usage; costUsd: number }> {
   const raw = (await deps.mcp.call("get_meeting", { cityId, meetingId })) as
     | McpMeeting
@@ -171,7 +172,15 @@ export async function editorialPass(
 
   const modelInput = {
     phase,
-    meeting: { id: meetingId, cityId, name: meeting.name, date: meeting.dateTime ?? meeting.date },
+    meeting: {
+      id: meetingId,
+      cityId,
+      name: meeting.name,
+      date: meeting.dateTime ?? meeting.date,
+      // Only a region is named, so the input of a municipal meeting is what
+      // it was.
+      ...(authorityType === "region" ? { authority: "region" } : {}),
+    },
     subjects: subjects.map((s) => ({
       subjectId: s.id,
       name: s.name,

@@ -13,9 +13,11 @@ import { klitiki } from "@/lib/utils"
 interface WelcomeEmailProps {
     userName: string
     cityName: string
+    /** The region that the reader followed together with the municipality (#994). */
+    regionName?: string
 }
 
-export const WelcomeEmail = ({ userName, cityName }: WelcomeEmailProps) => {
+export const WelcomeEmail = ({ userName, cityName, regionName }: WelcomeEmailProps) => {
     const previewText = `Καλώς ήρθατε στο OpenCouncil`
 
     return (
@@ -31,7 +33,8 @@ export const WelcomeEmail = ({ userName, cityName }: WelcomeEmailProps) => {
                     </Text>
 
                     <Text style={text}>
-                        Εγγραφήκατε επιτυχώς στις ενημερώσεις του OpenCouncil για <strong>{cityName}</strong>.
+                        Εγγραφήκατε επιτυχώς στις ενημερώσεις του OpenCouncil για <strong>{cityName}</strong>
+                        {regionName && <> και <strong>{regionName}</strong></>}.
                     </Text>
 
                     <Text style={text}>

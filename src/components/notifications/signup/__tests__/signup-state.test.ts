@@ -41,6 +41,9 @@ describe('initialSignupState', () => {
             name: 'Μαρία',
             email: 'maria@example.com',
         });
+        // The offer of the region starts off for every reader (#994).
+        expect(state.alsoRegion).toBe(false);
+        expect(initialSignupState({ initialStep: 2, existing, account }).alsoRegion).toBe(false);
         expect(initialSignupState({ initialStep: 2, existing: null, account: null })).toMatchObject({
             step: 2,
             phone: '',
@@ -147,6 +150,7 @@ describe('channelIssues', () => {
         locations: [],
         topics: [],
         bodies: [],
+        alsoRegion: false,
         phoneChannel: true,
         emailChannel: false,
         phone: '+306900000001',
@@ -185,6 +189,7 @@ describe('buildSubmission', () => {
         locations: [{ id: 'old', text: 'Κυψέλη', coordinates: [23.73, 37.99] }],
         topics: [topic('t1'), topic('t2')],
         bodies: [youth],
+        alsoRegion: false,
         phoneChannel: true,
         emailChannel: false,
         phone: '+306900000001',
@@ -218,6 +223,15 @@ describe('buildSubmission', () => {
         expect(submission).not.toHaveProperty('name');
         expect(submission).not.toHaveProperty('email');
         expect(submission).toMatchObject({ notifyByPhone: false, notifyByEmail: true });
+    });
+
+    it('asks for the region only when the reader ticked the offer and the page offers a region (#994)', () => {
+        expect(buildSubmission(state, 'athens', true, { regionOffered: true })).not.toHaveProperty('alsoRegion');
+        expect(buildSubmission({ ...state, alsoRegion: true }, 'athens', true, { regionOffered: true })).toMatchObject({ alsoRegion: true });
+        // A kept draft can carry a tick from a page that offered a region.
+        // This page offers none, so the save must not ask for one.
+        expect(buildSubmission({ ...state, alsoRegion: true }, 'athens', true)).not.toHaveProperty('alsoRegion');
+        expect(buildSubmission({ ...state, alsoRegion: true }, 'athens', true, { regionOffered: false })).not.toHaveProperty('alsoRegion');
     });
 });
 

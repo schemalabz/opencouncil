@@ -40,6 +40,11 @@ const FOLLOWED_BODIES_MIGRATION_PATH = path.join(
     '../../prisma/migrations/20261120120000_notification_preference_bodies/migration.sql',
 )
 
+const AUTHORITY_TYPE_MIGRATION_PATH = path.join(
+    __dirname,
+    '../../prisma/migrations/20261223120100_notis_views_authority_type/migration.sql',
+)
+
 /** The consumer's half of the contract: the Prisma models Notis reads the
  *  views through. Kept in a separate file from the SQL that defines them,
  *  which is exactly why the drift below is worth a test. */
@@ -106,6 +111,11 @@ async function applyNotisMigration() {
         if (/CREATE OR REPLACE VIEW/.test(statement)) {
             await prisma.$executeRawUnsafe(statement)
         }
+    }
+    // The authority-type migration (#994) replaces both views and appends
+    // `authorityType` to each.
+    for (const statement of splitSqlStatements(fs.readFileSync(AUTHORITY_TYPE_MIGRATION_PATH, 'utf8'))) {
+        await prisma.$executeRawUnsafe(statement)
     }
 }
 
@@ -177,6 +187,46 @@ describe('notis views migration', () => {
             'urgent',
             'adminBodyId',
             'followersOnly',
+            'authorityType',
+        ])
+    })
+
+    test('both views name the kind of the authority last (#994)', async () => {
+        const lastColumn = async (view: string) => {
+            const columns = await prisma.$queryRawUnsafe<Array<{ column_name: string }>>(
+                `SELECT column_name FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = $1
+                 ORDER BY ordinal_position DESC LIMIT 1`,
+                view,
+            )
+            return columns[0]?.column_name
+        }
+        expect(await lastColumn('notis_fanout_targets')).toBe('authorityType')
+        expect(await lastColumn('notis_meeting_events')).toBe('authorityType')
+
+        const municipality = await createCity({ id: 'nv_municipality', supportsNotifications: true })
+        const region = await createCity({ id: 'nv_region', supportsNotifications: true, authorityType: 'region' })
+        const user = await createUser('authority@example.com', { phone: '+306900000041' })
+        for (const city of [municipality, region]) {
+            await createNotificationPreference({ userId: user.id, cityId: city.id })
+            const body = await createAdministrativeBody(city.id)
+            const meeting = await createMeeting(city.id, { id: `${city.id}_meeting`, administrativeBodyId: body.id, released: true })
+            await createTaskStatus(meeting.id, city.id, { type: 'summarize', status: 'succeeded' })
+        }
+
+        const targets = await prisma.$queryRawUnsafe<Array<{ cityId: string; authorityType: string }>>(
+            'SELECT "cityId", "authorityType" FROM notis_fanout_targets ORDER BY "cityId"',
+        )
+        expect(targets).toEqual([
+            { cityId: 'nv_municipality', authorityType: 'municipality' },
+            { cityId: 'nv_region', authorityType: 'region' },
+        ])
+        const events = await prisma.$queryRawUnsafe<Array<{ cityId: string; authorityType: string }>>(
+            'SELECT "cityId", "authorityType" FROM notis_meeting_events ORDER BY "cityId"',
+        )
+        expect(events).toEqual([
+            { cityId: 'nv_municipality', authorityType: 'municipality' },
+            { cityId: 'nv_region', authorityType: 'region' },
         ])
     })
 

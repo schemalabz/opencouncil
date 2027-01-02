@@ -26,7 +26,7 @@ const adminBlock = {
     settings: {
         name: 'Laholm', name_en: 'Laholm', name_municipality: 'Laholms kommun', name_municipality_en: 'Laholm Municipality',
         timezone: 'Europe/Stockholm', supportsNotifications: false, consultationsEnabled: false,
-        highlightCreationPermission: 'ADMINS_ONLY', diavgeiaUid: null,
+        highlightCreationPermission: 'ADMINS_ONLY', diavgeiaUid: null, regionId: null,
     },
     administrativeBodies: [{
         id: 'council', name: 'Kommunfullmäktige', name_en: 'Municipal Council', type: 'council', tier: 'primary',

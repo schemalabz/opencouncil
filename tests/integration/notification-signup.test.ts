@@ -3,14 +3,19 @@ import prisma from '@/lib/db/prisma'
 import {
     deleteNotificationPreference,
     disableAllNotificationPreferences,
+    followRegionOfPreference,
     getPhoneChannelState,
+    getUserNotificationPreferences,
     saveNotificationPreferences,
     savePetition,
     setNotifyByPhoneForUser,
 } from '@/lib/db/notifications'
 import { getSignupPreference } from '@/lib/db/signup'
+import { ForbiddenError, UnauthorizedError } from '@/lib/api/errors'
 import { ensureTestDb, resetDatabase } from '../helpers/test-db'
-import { createAdministrativeBody, createCity, createTopic, signInAsSuperAdmin } from '../helpers/factories'
+import { createAdministrativeBody, createCity, createTopic, createUser, signInAsSuperAdmin } from '../helpers/factories'
+import { sendWelcomeEmail } from '../mocks/notificationsWelcome'
+import { __setSessionEmail } from '../mocks/auth'
 
 /**
  * The signup's delivery step and the profile switch write channel consent
@@ -231,6 +236,166 @@ describe('notification signup channel consent', () => {
         await deleteNotificationPreference(preference.id, admin.id)
 
         expect(await prisma.location.count()).toBe(0)
+    })
+})
+
+/**
+ * The signup of a municipality offers its region behind a tick (#994). The
+ * region is a second preference of the reader, with copies of the places, the
+ * same topics and no bodies. The server finds the region; the client names none.
+ */
+describe('the region of the municipality at signup (#994)', () => {
+    const place = { text: 'Φηρά 847 00, Ελλάδα', coordinates: [25.4318, 36.4166] as [number, number] }
+
+    beforeAll(async () => {
+        await ensureTestDb()
+    })
+
+    beforeEach(async () => {
+        await resetDatabase(prisma)
+        sendWelcomeEmail.mockClear()
+    })
+
+    const setUp = async (region: { supportsNotifications: boolean } = { supportsNotifications: true }) => {
+        const reader = await signInAsSuperAdmin()
+        const regionRow = await createCity({
+            id: 'rg_region', name: 'Θεσσαλία', name_municipality: 'Περιφέρεια Θεσσαλίας',
+            authorityType: 'region', supportsNotifications: region.supportsNotifications,
+        })
+        const city = await createCity({ id: 'rg_city', supportsNotifications: true, region: { connect: { id: regionRow.id } } })
+        const topic = await createTopic('rg_topic')
+        return { reader, region: regionRow, city, topic }
+    }
+    const preferenceOf = (userId: string, cityId: string) => prisma.notificationPreference.findUnique({
+        where: { userId_cityId: { userId, cityId } },
+        include: { locations: true, interests: true, bodies: true },
+    })
+
+    test('creates no preference for the region when the reader did not tick the offer', async () => {
+        const { reader, region, city, topic } = await setUp()
+
+        expect((await saveNotificationPreferences({ cityId: city.id, locations: [place], topicIds: [topic.id] })).success).toBe(true)
+
+        expect(await preferenceOf(reader.id, region.id)).toBeNull()
+        expect(sendWelcomeEmail).toHaveBeenCalledTimes(1)
+        expect(sendWelcomeEmail).toHaveBeenCalledWith(reader.id, expect.objectContaining({ id: city.id }), null)
+    })
+
+    test('creates a second preference with copies of the places, the same topics and no bodies', async () => {
+        const { reader, region, city, topic } = await setUp()
+        const youth = await createAdministrativeBody(city.id, { name: 'ΔΣΝ', name_en: 'Youth', type: 'youthCouncil' })
+
+        const result = await saveNotificationPreferences({
+            cityId: city.id, locations: [place], topicIds: [topic.id], bodyIds: [youth.id], notifyByEmail: true, alsoRegion: true,
+        })
+        expect(result.success).toBe(true)
+
+        const ofCity = await preferenceOf(reader.id, city.id)
+        const ofRegion = await preferenceOf(reader.id, region.id)
+        expect(ofRegion).toMatchObject({ notifyByEmail: true, bodies: [] })
+        expect(ofRegion?.interests.map((t) => t.id)).toEqual([topic.id])
+        expect(ofRegion?.locations.map((l) => l.text)).toEqual([place.text])
+        // The place of the region is a row of its own: the reader can change
+        // or delete one preference and the other keeps its places.
+        expect(ofRegion?.locations[0].id).not.toBe(ofCity?.locations[0].id)
+        const [{ same }] = await prisma.$queryRaw<{ same: boolean }[]>`
+            SELECT ST_Equals(a.coordinates, b.coordinates) AS same
+            FROM "Location" a, "Location" b
+            WHERE a.id = ${ofCity!.locations[0].id} AND b.id = ${ofRegion!.locations[0].id}`
+        expect(same).toBe(true)
+        // One welcome email, and it names both.
+        expect(sendWelcomeEmail).toHaveBeenCalledTimes(1)
+        expect(sendWelcomeEmail).toHaveBeenCalledWith(reader.id, expect.objectContaining({ id: city.id }), expect.objectContaining({ id: region.id }))
+
+        await deleteNotificationPreference(ofCity!.id, reader.id)
+        expect((await preferenceOf(reader.id, region.id))?.locations).toHaveLength(1)
+    })
+
+    test('ignores the tick when the municipality has no region, or readers cannot follow the region', async () => {
+        const { reader, region, city, topic } = await setUp({ supportsNotifications: false })
+        const alone = await createCity({ id: 'rg_alone', supportsNotifications: true })
+
+        expect((await saveNotificationPreferences({ cityId: city.id, locations: [place], topicIds: [topic.id], alsoRegion: true })).success).toBe(true)
+        expect((await saveNotificationPreferences({ cityId: alone.id, locations: [], topicIds: [topic.id], alsoRegion: true })).success).toBe(true)
+
+        expect(await preferenceOf(reader.id, region.id)).toBeNull()
+        expect(await prisma.notificationPreference.count()).toBe(2)
+    })
+
+    test('leaves a preference that the reader already has for the region as it is', async () => {
+        const { reader, region, city, topic } = await setUp()
+        const other = await createTopic('rg_other_topic')
+        await saveNotificationPreferences({ cityId: region.id, locations: [], topicIds: [other.id], notifyByEmail: false })
+        sendWelcomeEmail.mockClear()
+
+        expect((await saveNotificationPreferences({ cityId: city.id, locations: [place], topicIds: [topic.id], notifyByEmail: true, alsoRegion: true })).success).toBe(true)
+
+        const ofRegion = await preferenceOf(reader.id, region.id)
+        expect(ofRegion).toMatchObject({ notifyByEmail: false, locations: [] })
+        expect(ofRegion?.interests.map((t) => t.id)).toEqual([other.id])
+        expect(sendWelcomeEmail).toHaveBeenCalledWith(reader.id, expect.objectContaining({ id: city.id }), null)
+    })
+
+    test('adds the region when a subscriber of the municipality saves again with the tick', async () => {
+        const { reader, region, city, topic } = await setUp()
+        await saveNotificationPreferences({ cityId: city.id, locations: [place], topicIds: [topic.id] })
+        sendWelcomeEmail.mockClear()
+
+        expect((await saveNotificationPreferences({ cityId: city.id, locations: [place], topicIds: [topic.id], alsoRegion: true })).success).toBe(true)
+
+        expect((await preferenceOf(reader.id, region.id))?.locations.map((l) => l.text)).toEqual([place.text])
+        // The municipality is not new, so the email is about the region alone.
+        expect(sendWelcomeEmail).toHaveBeenCalledTimes(1)
+        expect(sendWelcomeEmail).toHaveBeenCalledWith(reader.id, expect.objectContaining({ id: region.id }))
+    })
+
+    test('the profile offers the region to a subscriber of the municipality, and one request follows it', async () => {
+        const { reader, region, city, topic } = await setUp()
+        await saveNotificationPreferences({ cityId: city.id, locations: [place], topicIds: [topic.id], notifyByEmail: true })
+        sendWelcomeEmail.mockClear()
+
+        const [listed] = await getUserNotificationPreferences(reader.id)
+        expect(listed.regionOffer).toMatchObject({ id: region.id, name_municipality: 'Περιφέρεια Θεσσαλίας' })
+
+        expect(await followRegionOfPreference(listed.id, reader.id)).toMatchObject({ id: region.id })
+
+        const ofRegion = await preferenceOf(reader.id, region.id)
+        expect(ofRegion).toMatchObject({ notifyByEmail: true, bodies: [] })
+        expect(ofRegion?.interests.map((t) => t.id)).toEqual([topic.id])
+        expect(ofRegion?.locations.map((l) => l.text)).toEqual([place.text])
+        expect(sendWelcomeEmail).toHaveBeenCalledWith(reader.id, expect.objectContaining({ id: region.id }))
+        // Both rows are in the list now, and neither offers a region.
+        const after = await getUserNotificationPreferences(reader.id)
+        expect(after.map((p) => p.regionOffer)).toEqual([null, null])
+        // A second request adds nothing.
+        expect(await followRegionOfPreference(listed.id, reader.id)).toBeNull()
+        expect(await prisma.notificationPreference.count()).toBe(2)
+    })
+
+    test('the profile offers no region that readers cannot follow', async () => {
+        const { reader, city, topic } = await setUp({ supportsNotifications: false })
+        await saveNotificationPreferences({ cityId: city.id, locations: [], topicIds: [topic.id] })
+        const [listed] = await getUserNotificationPreferences(reader.id)
+        expect(listed.regionOffer).toBeNull()
+        expect(await followRegionOfPreference(listed.id, reader.id)).toBeNull()
+
+    })
+
+    test('refuses the preference of another reader, by the session and by the owner of the row', async () => {
+        const { reader, city, topic } = await setUp()
+        await saveNotificationPreferences({ cityId: city.id, locations: [], topicIds: [topic.id] })
+        const [listed] = await getUserNotificationPreferences(reader.id)
+        const stranger = await createUser('stranger@integration.test')
+
+        // The session of the super admin passes the guard, so the row's owner decides.
+        await expect(followRegionOfPreference(listed.id, stranger.id)).rejects.toThrow('Notification preference not found')
+        // A reader with no admin role cannot act for another reader.
+        __setSessionEmail(stranger.email)
+        await expect(followRegionOfPreference(listed.id, reader.id)).rejects.toBeInstanceOf(ForbiddenError)
+        __setSessionEmail(null)
+        await expect(followRegionOfPreference(listed.id, reader.id)).rejects.toBeInstanceOf(UnauthorizedError)
+
+        expect(await prisma.notificationPreference.count()).toBe(1)
     })
 })
 

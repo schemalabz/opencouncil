@@ -1,6 +1,7 @@
 import * as z from "zod";
 import type { McpLike } from "../lib/mcp-client";
 import {
+  authorityTypeSchema,
   cityPreferenceSchema,
   conversationMessageSchema,
   editorialBriefSchema,
@@ -23,6 +24,7 @@ import {
  */
 
 export type DecisionEntry = z.infer<typeof decisionEntrySchema>;
+export type AuthorityType = z.infer<typeof authorityTypeSchema>;
 export type CityPreference = z.infer<typeof cityPreferenceSchema>;
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
 export type WakeState = z.infer<typeof wakeStateSchema>;

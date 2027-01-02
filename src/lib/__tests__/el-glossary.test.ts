@@ -15,8 +15,9 @@ const BANNED = /(?<!προ)ειδοπο/iu;
 const ALLOWED_KEYS = new Set([
     // The preview of Νότης's first WhatsApp message. It mirrors the
     // Meta-approved template `notis_intro` (services/notis/src/agent/templates.ts)
-    // word for word, so it changes only when the template does.
-    'el/notificationSignup.json.firstMessageBody',
+    // word for word, so it changes only when the template does. The region
+    // leaf mirrors `notis_intro_v2`, which has the right word.
+    'el/notificationSignup.json.firstMessageBody.municipality',
 ]);
 
 const srcDir = path.join(__dirname, '../..');

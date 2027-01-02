@@ -54,7 +54,7 @@ export default async function NotificationsPickerPage(props: {
 
     return (
         <SignupLayout aside={<NotisChatCard intro={intro} />} className="pb-10">
-            <StepHeading eyebrow={t("eyebrow")} title={t("pickerTitle")} lead={t("lead")} className="pt-7 lg:pt-10" />
+            <StepHeading eyebrow={t("eyebrow")} title={t("pickerTitle")} lead={t("lead.municipality")} className="pt-7 lg:pt-10" />
 
             <NotisChatCard intro={intro} summary={t("pickerPreview")} className="mt-5 lg:hidden" />
 

@@ -129,4 +129,22 @@ describe("editorialPass", () => {
     // Structured output requested.
     expect(fake.requests[0].output_config).toBeDefined();
   });
+
+  it("tells the model when the meeting is of a region, and says nothing for a municipality (#994)", async () => {
+    const inputFor = async (authorityType?: "municipality" | "region") => {
+      const fake = new FakeAnthropic([
+        { content: [text(JSON.stringify(fakeModelBrief()))], stop_reason: "end_turn" },
+      ]);
+      const deps = makeDeps(fake, {
+        mcp: { call: async (tool) => (tool === "get_meeting" ? meeting : null) },
+      });
+      await editorialPass("attica", "m1", deps, "agenda", authorityType);
+      return String((fake.requests[0].messages as Array<{ content: string }>)[0].content);
+    };
+
+    expect(await inputFor("region")).toContain('"authority":"region"');
+    // The input of a municipal meeting is what it was before the field.
+    expect(await inputFor("municipality")).toBe(await inputFor());
+    expect(await inputFor()).not.toContain("authority");
+  });
 });

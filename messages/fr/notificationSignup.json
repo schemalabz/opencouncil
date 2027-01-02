@@ -1,6 +1,9 @@
 {
   "metaTitle": "Les alertes de Notis | OpenCouncil",
-  "metaDescription": "Notis suit les conseils municipaux et les commissions, et vous écrit sur WhatsApp quand quelque chose vous concerne.",
+  "metaDescription": {
+    "municipality": "Notis suit les conseils municipaux et les commissions, et vous écrit sur WhatsApp quand quelque chose vous concerne.",
+    "region": "Notis suit les conseils régionaux et les commissions, et vous écrit sur WhatsApp quand quelque chose vous concerne."
+  },
   "pickerMetaTitle": "Sachez ce qui se passe dans votre commune | OpenCouncil",
   "pickerMetaDescription": "Choisissez votre commune et Notis vous écrit sur WhatsApp quand quelque chose au conseil vous concerne.",
   "eyebrow": "Alertes",
@@ -9,7 +12,10 @@
     "municipality": "Sachez ce qui se passe à {qualifier}",
     "region": "Sachez ce qui se passe en {qualifier}"
   },
-  "lead": "Notis suit les conseils municipaux et les commissions, et vous prévient quand quelque chose vous concerne.",
+  "lead": {
+    "municipality": "Notis suit les conseils municipaux et les commissions, et vous prévient quand quelque chose vous concerne.",
+    "region": "Notis suit les conseils régionaux et les commissions, et vous prévient quand quelque chose vous concerne."
+  },
   "officialSupport": "Soutien officiel",
   "introNote": "Il n'écrit que lorsque quelque chose vous concerne — la plupart des semaines, rien. Un STOP y met fin, quand vous voulez.",
   "alreadySubscribedBody": "Vous êtes déjà inscrit. Les prochaines étapes modifient ce qui vous concerne et où il écrit.",
@@ -67,18 +73,18 @@
     "footer": "Facultatif. Sans choix, Notis décide lui-même."
   },
   "bodies": {
-    "title": "Autres organes de la commune",
+    "title": "Autres organes",
     "hint": "Vous ne recevez leurs mises à jour que si vous les cochez."
   },
   "bodiesScope": {
     "title": "Quel organe voulez-vous suivre ?",
-    "lead": "Notis n’écrit pas encore sur le conseil, les commissions et les communautés de cette commune. D’ici là, Notis vous écrit seulement sur les organes que vous choisissez.",
+    "lead": "Notis n’écrit pas encore sur le conseil et les autres organes ici. D’ici là, Notis vous écrit seulement sur les organes que vous choisissez.",
     "choicesTitle": "Organes que vous suivez",
     "choicesHint": "Notis vous écrit pour chacune de leurs séances.",
     "unfollow": "Ne plus suivre",
-    "unfollowNote": "Vous n’avez choisi aucun organe. Si vous continuez, votre abonnement à cette commune est supprimé.",
+    "unfollowNote": "Vous n’avez choisi aucun organe. Si vous continuez, votre abonnement ici est supprimé.",
     "unfollowedTitle": "Votre abonnement est supprimé",
-    "unfollowedLead": "Vous ne recevez plus de mises à jour sur cette commune. Pour suivre à nouveau un organe, revenez sur cette page.",
+    "unfollowedLead": "Vous ne recevez plus de mises à jour d’ici. Pour suivre à nouveau un organe, revenez sur cette page.",
     "unfollowing": "Suppression…",
     "unfollowFailedButton": "Non supprimé",
     "unfollowFailedLine": "L’abonnement n’a pas été supprimé. Réessayez."
@@ -101,7 +107,10 @@
   "doneLeadKnown": "Vos modifications sont enregistrées. Le prochain message au {phone} viendra avec la prochaine séance qui vous concerne.",
   "yourPhone": "votre mobile",
   "firstMessageLabel": "Le premier message",
-  "firstMessageBody": "Η εγγραφή σου στις ειδοποιήσεις του OpenCouncil ολοκληρώθηκε. Σε αυτόν τον αριθμό θα σε ενημερώνει ο Νότης, ο βοηθός του OpenCouncil, για τις συνεδριάσεις του δήμου σου — μόνο όταν κάτι σε αφορά. Για ερωτήσεις σχετικά με τον δήμο σου ή τις ειδοποιήσεις σου, απάντησε σε αυτό το μήνυμα.",
+  "firstMessageBody": {
+    "municipality": "Η εγγραφή σου στις ειδοποιήσεις του OpenCouncil ολοκληρώθηκε. Σε αυτόν τον αριθμό θα σε ενημερώνει ο Νότης, ο βοηθός του OpenCouncil, για τις συνεδριάσεις του δήμου σου — μόνο όταν κάτι σε αφορά. Για ερωτήσεις σχετικά με τον δήμο σου ή τις ειδοποιήσεις σου, απάντησε σε αυτό το μήνυμα.",
+    "region": "Η εγγραφή σου στις ενημερώσεις του OpenCouncil ολοκληρώθηκε. Σε αυτόν τον αριθμό θα σε ενημερώνει ο Νότης, ο βοηθός του OpenCouncil, για τις συνεδριάσεις που παρακολουθείς — μόνο όταν κάτι σε αφορά. Για ερωτήσεις σχετικά με την περιοχή σου ή τις ενημερώσεις σου, απάντησε σε αυτό το μήνυμα."
+  },
   "firstMessageFooter": "Γράψε ΣΤΟΠ για να σταματήσεις.",
   "firstMessageMore": "Περισσότερα",
   "firstMessageReply": "Τι θα λαμβάνω;",
@@ -133,5 +142,11 @@
   "noCityTitle": "Vous ne voyez pas votre commune ?",
   "noCityCta": "Demandez le soutien de votre commune",
   "pickerChannels": "Les notifications arrivent par WhatsApp ou SMS — et par e-mail, si vous voulez.",
-  "summaryBodies": "Autres organes"
+  "summaryBodies": "Autres organes",
+  "regionOffer": {
+    "label": "Je veux aussi les alertes pour : {region}",
+    "description": "Avec les mêmes lieux et les mêmes thèmes. Vous les modifiez ou les arrêtez à tout moment depuis votre profil.",
+    "summary": "et {region}",
+    "done": "Vous recevez aussi les alertes pour : {region}."
+  }
 }

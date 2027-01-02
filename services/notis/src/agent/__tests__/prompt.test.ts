@@ -368,6 +368,49 @@ describe("assembleUserTurn — dates, places and delivery mode", () => {
   });
 });
 
+describe("the kind of authority in the user turn (#994)", () => {
+  const region = {
+    cityId: "attica",
+    cityName: "Περιφέρεια Αττικής",
+    authorityType: "region" as const,
+    topics: ["Συγκοινωνίες"],
+    locations: [],
+  };
+
+  it("marks a region in <user_profile> and leaves a municipality as it was", () => {
+    const state = makeState();
+    const turn = assembleUserTurn(
+      makeState({ user: { ...state.user, cities: [...state.user.cities, region] } }),
+      [meetingEvent()],
+      FIXED_NOW,
+    );
+    expect(turn).toContain("- Περιφέρεια Αττικής (attica, region): topics [Συγκοινωνίες]");
+    expect(turn).toContain("- Αθήνα (athens): topics [Πολεοδομία, Συγκοινωνίες]");
+  });
+
+  it("a municipality that carries the field reads as one stored before the field existed", () => {
+    const state = makeState();
+    const withField = makeState({
+      user: {
+        ...state.user,
+        cities: state.user.cities.map((c) => ({ ...c, authorityType: "municipality" as const })),
+      },
+    });
+    expect(assembleUserTurn(withField, [meetingEvent()], FIXED_NOW)).toBe(
+      assembleUserTurn(state, [meetingEvent()], FIXED_NOW),
+    );
+  });
+
+  it("marks the meeting of a region on its Meeting line", () => {
+    const event = meetingEvent({
+      cityId: "attica",
+      authorityType: "region",
+      adminBody: "Περιφερειακό Συμβούλιο",
+    }) as MeetingWakeEvent;
+    expect(meetingLine(event, FIXED_NOW)).toContain(", city attica (a region), id m1.");
+  });
+});
+
 describe("meetingLine", () => {
   const event = (overrides: Parameters<typeof meetingEvent>[0] = {}) => meetingEvent(overrides) as MeetingWakeEvent;
   const line = (overrides: Parameters<typeof meetingEvent>[0]) => meetingLine(event(overrides), FIXED_NOW);

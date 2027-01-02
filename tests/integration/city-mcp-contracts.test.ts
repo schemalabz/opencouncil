@@ -122,14 +122,34 @@ it('saves settings with a boundary, reports each change, and writes nothing on a
 });
 
 it('saves every setting that update_city takes', async () => {
+    await createCity({ id: 'contract-region', authorityType: 'region' });
     const settings = {
         name: 'Πόλη', name_en: 'Contract Town', name_municipality: 'Δήμος Πόλης', name_municipality_en: 'Municipality of Contract Town',
         timezone: 'Europe/Paris', supportsNotifications: true, consultationsEnabled: true, highlightCreationPermission: 'EVERYONE', diavgeiaUid: '6314',
+        regionId: 'contract-region',
     } as const;
     const result = updateCityResultSchema.parse(await asRequest(() => mcpUpdateCity(identity, { cityId: 'contract-city', ...settings })));
     expect(Object.keys(result.changes).sort()).toEqual(Object.keys(settings).sort());
     expect(result.city.admin?.settings).toEqual(settings);
     expect(await prisma.city.findUniqueOrThrow({ where: { id: 'contract-city' }, select: citySettingsSelect })).toEqual(settings);
+});
+
+it('links a municipality to its region, clears the link, and refuses a target that is not a region (#994)', async () => {
+    await createCity({ id: 'contract-region', authorityType: 'region' });
+    await createCity({ id: 'contract-neighbour' });
+    await createCity({ id: 'contract-abroad', authorityType: 'region', realm: 'cyprus' });
+    const update = (cityId: string, regionId: string | null) => asRequest(() => mcpUpdateCity(identity, { cityId, regionId }));
+
+    expect((await update('contract-city', 'contract-region')).changes).toEqual({ regionId: { before: null, after: 'contract-region' } });
+    expect((await update('contract-city', 'contract-region')).changed).toBe(false);
+
+    await expect(update('contract-city', 'contract-neighbour')).rejects.toThrow('"contract-neighbour" is a municipality');
+    await expect(update('contract-city', 'no-such-city')).rejects.toThrow('No city has the id "no-such-city"');
+    await expect(update('contract-city', 'contract-abroad')).rejects.toThrow('is in the realm cyprus');
+    await expect(update('contract-region', 'contract-region')).rejects.toThrow('A region cannot be part of a region');
+    expect((await prisma.city.findUniqueOrThrow({ where: { id: 'contract-city' } })).regionId).toBe('contract-region');
+
+    expect((await update('contract-city', null)).changes).toEqual({ regionId: { before: 'contract-region', after: null } });
 });
 
 it('shows the admin block to an editor of the city only', async () => {

@@ -36,7 +36,7 @@ export function IntroStep({
 
     return (
         <div>
-            <StepHeading eyebrow={t('eyebrow')} title={t(authorityKey('introTitle', city), { qualifier })} lead={t('lead')} />
+            <StepHeading eyebrow={t('eyebrow')} title={t(authorityKey('introTitle', city), { qualifier })} lead={t(authorityKey('lead', city))} />
 
             <SignupCityCard city={city} pickerQuery={pickerQuery} dirty={dirty} className="mt-5 lg:mt-7" />
 

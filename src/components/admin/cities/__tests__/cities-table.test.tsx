@@ -49,6 +49,7 @@ function makeCity(overrides: Partial<CityRow> & Pick<CityRow, "id" | "name" | "n
         peopleOrdering: "default",
         highlightCreationPermission: "ADMINS_ONLY",
         diavgeiaUid: null,
+        regionId: null,
         language: "el",
         population: null,
         _count: { persons: 0, parties: 0, councilMeetings: 0 },

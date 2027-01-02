@@ -187,7 +187,9 @@ export type MeetingWakeEvent = Extract<WakeEvent, { type: "agenda_processed" | "
  * number, only the stored name; it renders as it did then.
  */
 export function meetingLine(event: MeetingWakeEvent, now: Date): string {
-  const where = `, city ${event.cityId}, id ${event.meetingId}.\n`;
+  // A municipality gets no word here, so its line stays as it was.
+  const kind = event.authorityType === "region" ? " (a region)" : "";
+  const where = `, city ${event.cityId}${kind}, id ${event.meetingId}.\n`;
   const when = describeMeetingDate(event.meetingDate, now);
   if (event.meetingKind === undefined && event.sessionNumber === undefined && event.urgent === undefined) {
     return `Meeting: ${event.meetingName ?? "(no name)"} (${when})${
@@ -271,10 +273,12 @@ function renderDeliveryMode(mode: NonNullable<WakeState["deliveryMode"]>): strin
 
 export function assembleUserTurn(state: WakeState, events: WakeEvent[], now: Date): string {
   // The bodies the reader follows by name come last, after the topics and the places.
+  // Only a region is marked: the system prompt reads a line with no mark as a
+  // municipality, and so does a state stored before the field existed.
   const cities = state.user.cities
     .map(
       (c) =>
-        `- ${c.cityName} (${c.cityId}): topics [${c.topics.join(", ") || "—"}], places [${c.locations.map(locationLabel).join("; ") || "—"}]` +
+        `- ${c.cityName} (${c.cityId}${c.authorityType === "region" ? ", region" : ""}): topics [${c.topics.join(", ") || "—"}], places [${c.locations.map(locationLabel).join("; ") || "—"}]` +
         (c.bodies?.length ? `, follows [${c.bodies.join(", ")}]` : ""),
     )
     .join("\n");

@@ -2,7 +2,8 @@
 
 import { BadgeWithExplanation } from "@/components/ui/badge-with-explanation";
 
-export function ReasonBadge({ reason }: { reason: string }) {
+/** `region` is true when the notification is about a region, not a municipality (#994). */
+export function ReasonBadge({ reason, region = false }: { reason: string; region?: boolean }) {
     const badges = {
         proximity: {
             label: 'Τοποθεσία',
@@ -17,7 +18,7 @@ export function ReasonBadge({ reason }: { reason: string }) {
         generalInterest: {
             label: 'Γενικού ενδιαφέροντος',
             variant: 'outline' as const,
-            explanation: 'Αυτό το θέμα επιλέχθηκε ως θέμα γενικού ενδιαφέροντος για όλους τους χρήστες που λαμβάνουν ενημερώσεις για τον Δήμο.'
+            explanation: `Αυτό το θέμα επιλέχθηκε ως θέμα γενικού ενδιαφέροντος για όλους τους χρήστες που λαμβάνουν ενημερώσεις για ${region ? 'την Περιφέρεια' : 'τον Δήμο'}.`
         }
     };
 

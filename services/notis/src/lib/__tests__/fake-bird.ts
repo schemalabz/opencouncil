@@ -38,7 +38,10 @@ export class FakeBird implements BirdLike {
    *  shell has its project id. Set false to exercise the unaddressable-
    *  template path for every shell, or name the shells that lack an id. */
   public templatesConfigured = true;
-  public unaddressable = new Set<TemplateName>();
+  /** The two shells of #994 start without an id, as in a workspace where
+   *  Meta has not approved them yet. Clear the set to stand in for the
+   *  workspace after the approval. */
+  public unaddressable = new Set<TemplateName>(["notis_intro_v2", "notis_update_news"]);
 
   constructor(
     private result?: BirdSendResult,

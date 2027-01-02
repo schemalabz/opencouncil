@@ -12,6 +12,11 @@ import { WakeEvent } from "./types";
  * production send path both render from here, so what you see simulated is
  * what Meta approved.
  *
+ * notis_intro_v2 and notis_update_news (#994) are the texts of notis_intro
+ * and demos_update_news with no «δήμος» in them, because a reader can follow
+ * a region. A person creates them at Meta. Until their project ids are set,
+ * the shells they replace stay in use: see TEMPLATE_SUCCESSOR.
+ *
  * `category` mirrors what WhatsApp Manager shows, not what was submitted:
  * Meta files utility submissions as marketing and the category appeals
  * (won for demos_transition and demos_update_news on 2026-09-06) move it
@@ -25,8 +30,10 @@ import { WakeEvent } from "./types";
 export type TemplateName =
   | "demos_transition"
   | "notis_intro"
+  | "notis_intro_v2"
   | "demos_update_agenda"
   | "demos_update_news"
+  | "notis_update_news"
   | "demos_followup"
   | "demos_checkin";
 
@@ -106,6 +113,23 @@ export const TEMPLATES: Record<TemplateName, TemplateDef> = {
       { label: "Τι θα λαμβάνω;", kind: "quick_reply" },
     ],
   },
+  notis_intro_v2: {
+    name: "notis_intro_v2",
+    // The text of notis_intro for a reader of any authority. Meta's
+    // classifier is expected to file it as it filed notis_intro: flip this
+    // when WhatsApp Manager shows utility.
+    category: "marketing",
+    bodyPrefix:
+      "Η εγγραφή σου στις ενημερώσεις του OpenCouncil ολοκληρώθηκε. Σε αυτόν τον αριθμό θα σε ενημερώνει ο Νότης, ο βοηθός του OpenCouncil, για τις συνεδριάσεις που παρακολουθείς — μόνο όταν κάτι σε αφορά. Για ερωτήσεις σχετικά με την περιοχή σου ή τις ενημερώσεις σου, απάντησε σε αυτό το μήνυμα.",
+    bodySuffix: "",
+    hasVariable: false,
+    hasLinkPath: false,
+    footer: STOP_FOOTER,
+    buttons: [
+      { label: "Περισσότερα", kind: "url" },
+      { label: "Τι θα λαμβάνω;", kind: "quick_reply" },
+    ],
+  },
   demos_update_agenda: {
     name: "demos_update_agenda",
     category: "utility",
@@ -123,6 +147,20 @@ export const TEMPLATES: Record<TemplateName, TemplateDef> = {
     name: "demos_update_news",
     category: "utility",
     bodyPrefix: "Νέα από τον δήμο σου:\n\n",
+    bodySuffix: "\n\nΠερισσότερα στο link.",
+    hasVariable: true,
+    hasLinkPath: true,
+    footer: STOP_FOOTER,
+    buttons: [
+      { label: "Δες περισσότερα", kind: "url" },
+      { label: "Πες μου περισσότερα", kind: "quick_reply" },
+    ],
+  },
+  notis_update_news: {
+    name: "notis_update_news",
+    // The text of demos_update_news for a reader of any authority.
+    category: "utility",
+    bodyPrefix: "Νέα από την περιοχή σου:\n\n",
     bodySuffix: "\n\nΠερισσότερα στο link.",
     hasVariable: true,
     hasLinkPath: true,
@@ -172,6 +210,31 @@ export function renderTemplate(name: TemplateName, text = ""): RenderedTemplate 
   const def = TEMPLATES[name];
   const body = def.hasVariable ? `${def.bodyPrefix}${text}${def.bodySuffix}` : def.bodyPrefix;
   return { template: name, body, footer: def.footer, buttons: def.buttons };
+}
+
+/**
+ * The shell that replaces another one (#994). The new shell has a new name,
+ * because Meta approves a changed text as a new template, and the old shell
+ * must work until then.
+ */
+export const TEMPLATE_SUCCESSOR: Partial<Record<TemplateName, TemplateName>> = {
+  notis_intro: "notis_intro_v2",
+  demos_update_news: "notis_update_news",
+};
+
+/**
+ * The shell to send now in the place of `name`: its successor when the
+ * deployment can send it (its Bird project id is set), else `name` itself.
+ * So a deployment moves to a new shell when its id arrives, with no deploy,
+ * and a message row that names the old shell still sends while the old id
+ * stays set.
+ */
+export function currentTemplate(
+  name: TemplateName,
+  canSend: (template: TemplateName) => boolean,
+): TemplateName {
+  const successor = TEMPLATE_SUCCESSOR[name];
+  return successor && canSend(successor) ? successor : name;
 }
 
 /**

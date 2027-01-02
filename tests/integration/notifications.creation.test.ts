@@ -171,6 +171,84 @@ describe('createNotificationsForMeeting - end-to-end', () => {
         return { city, youthMeeting, councilMeeting, high, notified }
     }
 
+    test('a meeting of a region matches its readers with the rules of a municipality, and reaches no reader of a municipality in it (#994)', async () => {
+        const topic = await createTopic('t-roads', { name: 'Roads', name_en: 'Roads' })
+        const near = metersToLatLngOffset(center.lat, 200, 0)
+        const far = metersToLatLngOffset(center.lat, 0, 800)
+
+        // The same subjects, importance and readers, once for each kind of authority.
+        // The setup of one authority: its meeting, its two subjects and its four readers.
+        const setUp = async (cityId: string, authorityType: 'municipality' | 'region', regionId?: string) => {
+            const city = await createCity({
+                id: cityId,
+                authorityType,
+                supportsNotifications: true,
+                ...(regionId ? { region: { connect: { id: regionId } } } : {}),
+            })
+            const body = await createAdministrativeBody(city.id)
+            const meeting = await createMeeting(city.id, { id: `${cityId}-m`, administrativeBodyId: body.id })
+            const placed = await createLocation({ id: `${cityId}-s-loc`, lng: center.lng, lat: center.lat })
+            await createSubject(meeting.id, city.id, { id: `${cityId}-placed`, topicId: topic.id, locationId: placed.id, name: 'placed' })
+            await createSubject(meeting.id, city.id, { id: `${cityId}-general`, topicId: null, locationId: null, name: 'general' })
+
+            const nearLoc = await createLocation({ id: `${cityId}-near`, lng: center.lng + near.dLng, lat: center.lat + near.dLat })
+            const farLoc = await createLocation({ id: `${cityId}-far`, lng: center.lng + far.dLng, lat: center.lat + far.dLat })
+            const otherTopic = await createTopic(`${cityId}-other`, { name: `Other ${cityId}`, name_en: `Other ${cityId}` })
+            const readers: Array<[string, { topicIds?: string[]; locationIds?: string[] }]> = [
+                ['topic', { topicIds: [topic.id] }],
+                ['near', { topicIds: [otherTopic.id], locationIds: [nearLoc.id] }],
+                ['far', { topicIds: [otherTopic.id], locationIds: [farLoc.id] }],
+                ['open', {}],
+            ]
+            for (const [name, choice] of readers) {
+                const user = await createUser(`${name}@${cityId}.example.com`, { name })
+                await createNotificationPreference({ userId: user.id, cityId: city.id, ...choice })
+            }
+            return { cityId, city, meeting }
+        }
+        const reasonsFor = async ({ cityId, city, meeting }: Awaited<ReturnType<typeof setUp>>) => {
+            await createNotificationsForMeeting(city.id, meeting.id, 'beforeMeeting', {
+                [`${cityId}-placed`]: { topicImportance: 'normal', proximityImportance: 'near' },
+                [`${cityId}-general`]: { topicImportance: 'high', proximityImportance: 'none' },
+            })
+            const rows = await prisma.notification.findMany({
+                where: { cityId: city.id, meetingId: meeting.id },
+                include: { subjects: { include: { subject: { select: { name: true } } } }, user: { select: { name: true } } },
+            })
+            return Object.fromEntries(
+                rows.map((n) => [n.user.name, n.subjects.map((s) => `${s.subject.name}:${s.reason}`).sort()]),
+            )
+        }
+
+        // Both authorities and all their readers exist before a meeting is
+        // matched, so the meeting of the region can reach a reader of the
+        // municipality if the rules let it.
+        const region = await setUp('r994', 'region')
+        const municipality = await setUp('c994', 'municipality', 'r994')
+        const regionReasons = await reasonsFor(region)
+        const municipalityReasons = await reasonsFor(municipality)
+
+        expect(regionReasons).toEqual({
+            topic: ['general:generalInterest', 'placed:topic'],
+            near: ['general:generalInterest', 'placed:proximity'],
+            far: ['general:generalInterest'],
+            open: ['general:generalInterest', 'placed:topic'],
+        })
+        expect(regionReasons).toEqual(municipalityReasons)
+
+        // A reader of the municipality has no preference for its region, so the
+        // meeting of the region made no notification for them.
+        const crossed = await prisma.notification.count({
+            where: {
+                OR: [
+                    { meetingId: region.meeting.id, user: { email: { endsWith: '@c994.example.com' } } },
+                    { meetingId: municipality.meeting.id, user: { email: { endsWith: '@r994.example.com' } } },
+                ],
+            },
+        })
+        expect(crossed).toBe(0)
+    })
+
     test('a meeting of a secondary body reaches its followers alone; a council meeting reaches every reader of a city that supports notifications (#829)', async () => {
         const { city, youthMeeting, councilMeeting, high, notified } = await audienceFixture('c5', true)
 

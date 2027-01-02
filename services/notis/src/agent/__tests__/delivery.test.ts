@@ -63,4 +63,27 @@ describe("decideDelivery", () => {
       template: "demos_update_news",
     });
   });
+
+  it("rides the successor of a shell once the deployment can send it (#994)", () => {
+    const approved = () => true;
+    expect(decideDelivery(summarized, undefined, NOW, approved)).toEqual({
+      mode: "template",
+      template: "notis_update_news",
+    });
+    expect(decideDelivery(scheduledProactive, undefined, NOW, approved)).toEqual({
+      mode: "template",
+      template: "notis_update_news",
+    });
+    // These shells have no successor.
+    expect(decideDelivery(agenda, undefined, NOW, approved)).toEqual({
+      mode: "template",
+      template: "demos_update_agenda",
+    });
+    expect(decideDelivery(scheduledReply, undefined, NOW, approved)).toEqual({
+      mode: "template",
+      template: "demos_followup",
+    });
+    // The window decides first: a reply stays free-form.
+    expect(decideDelivery(userMessage, undefined, NOW, approved)).toEqual({ mode: "freeform" });
+  });
 });

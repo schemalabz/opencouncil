@@ -194,6 +194,18 @@ describe('PUT /api/cities/[cityId]', () => {
         expect(editCityDirect).toHaveBeenCalledWith('athens', SETTINGS);
     });
 
+    it('writes the region that a city admin chose, and clears it for the blank choice of the form (#994)', async () => {
+        jest.mocked(hasRight).mockResolvedValueOnce(false);
+        jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
+        expect((await put({ ...FORM, regionId: 'attica' })).status).toBe(200);
+        expect(editCityDirect).toHaveBeenLastCalledWith('athens', { ...SETTINGS, regionId: 'attica' });
+
+        jest.mocked(hasRight).mockResolvedValueOnce(false);
+        jest.mocked(getCurrentUser).mockResolvedValueOnce({ isSuperAdmin: false } as Awaited<ReturnType<typeof getCurrentUser>>);
+        expect((await put({ ...FORM, regionId: '' })).status).toBe(200);
+        expect(editCityDirect).toHaveBeenLastCalledWith('athens', { ...SETTINGS, regionId: null });
+    });
+
     it('writes every setting of the form and the superadmin fields for a superadmin', async () => {
         expect((await put(FORM)).status).toBe(200);
         expect(editCityDirect).toHaveBeenCalledWith('athens', { ...SETTINGS, status: 'demo', language: 'fr', realm: 'cyprus' });

@@ -39,7 +39,9 @@ import { ImageCropDialog } from '@/components/ui/ImageCropDialog'
 import { CityFormSection } from './CityFormSection'
 import { useRealm } from '@/hooks/useRealm'
 import { getRealmBaseUrl } from '@/lib/realm'
-import { authorityKey, proposedOfficialName, proposedOfficialNameEn } from '@/lib/utils/authority'
+import { authorityKey, isRegion, proposedOfficialName, proposedOfficialNameEn } from '@/lib/utils/authority'
+import { getRegionOptionsForCity } from '@/lib/actions/cityRegions'
+import type { RegionOption } from '@/lib/db/cityRegion'
 import { cityIdFromText, cityIdWhileTyping } from '@/lib/utils/cityId'
 
 // The official names that the form proposes from the short name.
@@ -47,6 +49,9 @@ const proposedNames = (authorityType: AuthorityType, name: string) => ({
     name_municipality: proposedOfficialName(authorityType, name),
     name_municipality_en: toGreeklish(proposedOfficialNameEn(authorityType, toGreeklish(name))) as string,
 })
+
+// The value of the "no region" item of the region select. A city id has no underscore.
+const NO_REGION = '_none'
 
 // Use shared schema from lib/schemas/city.ts
 const formSchema = cityFormSchema
@@ -83,6 +88,10 @@ export default function CityForm({ city, cityMessage, realms, onSuccess }: CityF
     const locale = useLocale()
     const [administrativeBodies, setAdministrativeBodies] = useState<AdministrativeBodyWithSendSettings[]>([])
     const [boundary, setBoundary] = useState<GeoJSON.Polygon | GeoJSON.MultiPolygon | null>(null)
+    const [regionOptions, setRegionOptions] = useState<RegionOption[]>([])
+    // Only a municipality that exists has a region: the kind of a city never
+    // changes, and the list of the regions is the list of its stored realm.
+    const municipalityId = city && !isRegion(city) ? city.id : null
 
     // Message data for form submission - only stored when message component updates
     const [messageData, setMessageData] = useState<MessageFormState | null>(null);
@@ -114,6 +123,13 @@ export default function CityForm({ city, cityMessage, realms, onSuccess }: CityF
         }
     }, [city])
 
+    useEffect(() => {
+        if (!municipalityId) return
+        getRegionOptionsForCity(municipalityId)
+            .then(setRegionOptions)
+            .catch(err => console.error('Failed to fetch regions:', err));
+    }, [municipalityId])
+
     const form = useForm({
         resolver: useZodResolver(formSchema),
         defaultValues: {
@@ -129,6 +145,7 @@ export default function CityForm({ city, cityMessage, realms, onSuccess }: CityF
             consultationsEnabled: city?.consultationsEnabled ?? CITY_DEFAULTS.consultationsEnabled,
             highlightCreationPermission: city?.highlightCreationPermission || CITY_DEFAULTS.highlightCreationPermission,
             diavgeiaUid: city?.diavgeiaUid || '',
+            regionId: city?.regionId || '',
             language: city?.language || CITY_DEFAULTS.language,
             // A new city goes to the realm of the host, when the viewer holds it.
             realm: city?.realm || (allowedRealms.includes(currentRealm) ? currentRealm : allowedRealms[0] ?? CITY_DEFAULTS.realm),
@@ -195,6 +212,9 @@ export default function CityForm({ city, cityMessage, realms, onSuccess }: CityF
             consultationsEnabled: values.consultationsEnabled.toString(),
             highlightCreationPermission: values.highlightCreationPermission,
             diavgeiaUid: values.diavgeiaUid || '',
+            // A region and a new city send no region: the form shows the field
+            // for a stored municipality only.
+            regionId: municipalityId ? values.regionId || '' : undefined,
             language: values.language,
             realm: values.realm,
             geometry: boundary ? JSON.stringify(boundary) : undefined,
@@ -427,6 +447,42 @@ export default function CityForm({ city, cityMessage, realms, onSuccess }: CityF
                             </FormItem>
                         )}
                     />
+                    {municipalityId && (
+                        <FormField
+                            control={form.control}
+                            name="regionId"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>{t('partOf')}</FormLabel>
+                                    {/* Radix refuses an item with an empty value, so "no region" has its own. */}
+                                    <Select
+                                        onValueChange={value => field.onChange(value === NO_REGION ? '' : value)}
+                                        value={field.value || NO_REGION}
+                                    >
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            <SelectItem value={NO_REGION}>{t('partOfNone')}</SelectItem>
+                                            {regionOptions.map(region => (
+                                                <SelectItem key={region.id} value={region.id}>{region.name_municipality}</SelectItem>
+                                            ))}
+                                            {/* The stored region stays an option while the list loads. */}
+                                            {field.value && !regionOptions.some(region => region.id === field.value) && (
+                                                <SelectItem value={field.value}>{field.value}</SelectItem>
+                                            )}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormDescription>
+                                        {t('partOfDescription')}
+                                    </FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    )}
                     <FormField
                         control={form.control}
                         name="supportsNotifications"
