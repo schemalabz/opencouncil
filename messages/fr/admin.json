@@ -1248,8 +1248,8 @@
       "book": "Avec en-tête de livre"
     },
     "layoutDescriptions": {
-      "plain": "Les pages n'ont pas d'en-tête.",
-      "book": "Chaque page après la première a un en-tête, comme dans un livre imprimé : les pages de droite indiquent la séance, celles de gauche la commune, et toutes le numéro de page."
+      "plain": "Les pages n'ont ni en-tête ni numéro de page.",
+      "book": "Chaque page après la première a un en-tête, comme dans un livre imprimé : les pages de droite indiquent la séance, celles de gauche la commune. Le numéro de page est en bas, dans l'angle extérieur."
     },
     "editor": {
       "newTitle": "Nouveau modèle",
