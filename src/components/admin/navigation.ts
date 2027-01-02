@@ -1,6 +1,9 @@
-import { LayoutDashboard, Users, FileText, Files, FileOutput, UserRound, UserCog, List, RefreshCw, Search, Bell, QrCode, ClipboardCheck, MessageSquareText, Landmark, Tag, Building2, BarChart3, Bot, LayoutTemplate, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, Users, FileText, Files, FileOutput, UserRound, UserCog, List, RefreshCw, Search, Bell, QrCode, ClipboardCheck, MessageSquareText, Landmark, Tag, Building2, BarChart3, Bot, LayoutTemplate, Mailbox, type LucideIcon } from "lucide-react";
 
 export type AdminMenuItem = { title: string; icon: LucideIcon; url: string };
+
+/** The emails that a deployment holds instead of sending. Production has no such page, so the menu hides it there. */
+export const MAILBOX_PAGE = "/admin/mailbox";
 
 // A realm admin (#875) sees the pages whose rows carry a city of their
 // realms. The menu hides the others, SUPERADMIN_ADMIN_PAGES.
@@ -43,6 +46,7 @@ export const adminMenuGroups: { label: string; items: AdminMenuItem[] }[] = [
             { title: "Elasticsearch", icon: Search, url: "/admin/elasticsearch" },
             { title: "Cache", icon: RefreshCw, url: "/admin/cache" },
             { title: "Machine accounts", icon: Bot, url: "/admin/machines" },
+            { title: "Mailbox", icon: Mailbox, url: MAILBOX_PAGE },
         ],
     },
 ];

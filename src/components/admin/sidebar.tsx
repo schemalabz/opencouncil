@@ -16,13 +16,13 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { SUPERADMIN_ADMIN_PAGES } from "@/lib/admin/superadminPages";
-import { adminMenuGroups, findAdminMenuEntry } from "./navigation";
+import { MAILBOX_PAGE, adminMenuGroups, findAdminMenuEntry } from "./navigation";
 
-export function AdminSidebar({ superadmin }: { superadmin: boolean }) {
+export function AdminSidebar({ superadmin, mailbox }: { superadmin: boolean; mailbox: boolean }) {
     const { isMobile, setOpenMobile } = useSidebar();
     const activeUrl = findAdminMenuEntry(usePathname())?.item.url;
     const groups = adminMenuGroups
-        .map(group => ({ ...group, items: group.items.filter(item => superadmin || !SUPERADMIN_ADMIN_PAGES.has(item.url)) }))
+        .map(group => ({ ...group, items: group.items.filter(item => (superadmin || !SUPERADMIN_ADMIN_PAGES.has(item.url)) && (mailbox || item.url !== MAILBOX_PAGE)) }))
         .filter(group => group.items.length > 0);
 
     const handleMenuItemClick = () => {

@@ -1111,6 +1111,33 @@
       "draft": "New record, saved when you confirm it"
     }
   },
+  "mailbox": {
+    "title": "Boîte aux lettres",
+    "lead": "Ce déploiement n'envoie pas ses e-mails : il les garde ici pendant 7 jours, tels que leurs destinataires les recevraient. Seuls les e-mails de connexion partent.",
+    "empty": "Aucun e-mail ces 7 derniers jours.",
+    "noStorage": "Le stockage n'est pas configuré : ce déploiement ne peut pas conserver d'e-mails. Définissez DO_SPACES_KEY et DO_SPACES_SECRET ou, en local, démarrez avec nix run .#dev.",
+    "subject": "Objet",
+    "from": "De",
+    "to": "À",
+    "cc": "Cc",
+    "replyTo": "Répondre à",
+    "heldAt": "Heure",
+    "attachments": "Pièces jointes",
+    "attachmentCount": "{n, plural, one {# pièce jointe} other {# pièces jointes}}",
+    "content": "Contenu de l'e-mail",
+    "back": "Retour à la boîte aux lettres",
+    "older": "E-mails plus anciens",
+    "test": {
+      "title": "Envoyer un test",
+      "lead": "Un véritable e-mail part à cette adresse uniquement, avec ses pièces jointes. Les destinataires d'origine ne le reçoivent pas.",
+      "address": "Adresse e-mail",
+      "send": "Envoyer le test",
+      "sending": "Envoi…",
+      "sent": "Le test a été envoyé à {address}",
+      "failed": "Le test n'a pas pu être envoyé",
+      "invalidAddress": "Cette adresse e-mail n'est pas complète"
+    }
+  },
   "machineAccounts": {
     "title": "Comptes machine",
     "lead": "Des comptes pour les services qui utilisent uniquement le MCP et agissent avec les droits que vous leur donnez ici.",

@@ -15,6 +15,7 @@ export const SUPERADMIN_ADMIN_PAGES: ReadonlySet<string> = new Set([
     '/admin/elasticsearch',
     '/admin/cache',
     '/admin/machines',
+    '/admin/mailbox',
 ]);
 
 /**
