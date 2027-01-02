@@ -339,7 +339,7 @@ let getSpeakerSegmentsFromUtterances = (utterances: ApiUtterance[]): SpeakerSegm
     return speakerSegments;
 }
 
-let updateMeetingVideo = async (meeting: CouncilMeeting, videoUrl: string, audioUrl: string, muxPlaybackId: string) => {
+let updateMeetingVideo = async (meeting: CouncilMeeting, videoUrl: string, audioUrl: string, muxPlaybackId: string | null) => {
     const updatedMeeting = await prisma.councilMeeting.update({
         where: {
             cityId_id: {

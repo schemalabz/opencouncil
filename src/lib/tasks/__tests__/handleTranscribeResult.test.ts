@@ -92,6 +92,17 @@ beforeEach(() => {
   mockSendAutoFixAlert.mockResolvedValue(undefined);
 });
 
+it('saves the recordings and transcript when the worker skips Mux', async () => {
+  await handleTranscribeResult('task-1', {
+    ...response, muxPlaybackId: null, transcript: response.transcript as never,
+  });
+  expect(mockMeetingUpdate.mock.calls[0][0].data).toMatchObject({
+    videoUrl: response.videoUrl, audioUrl: response.audioUrl, muxPlaybackId: null,
+  });
+  expect(mockSpeakerSegmentCreate.mock.calls[0][0].data.utterances.createMany.data)
+    .toMatchObject([{ text: 'hello' }]);
+});
+
 describe('handleTranscribeResult — fixTranscript auto-chain', () => {
   it('auto-triggers fixTranscript with force after a successful import', async () => {
     await handleTranscribeResult('task-1', response as never);
