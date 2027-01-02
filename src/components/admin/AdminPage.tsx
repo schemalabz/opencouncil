@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { CityStatus } from "@prisma/client";
 import { cn } from "@/lib/utils";
 
 const WIDTH = {
@@ -79,6 +80,13 @@ const TONE = {
 } as const;
 
 export type StatusTone = keyof typeof TONE;
+
+/** The tone of the status of a city, the same on every admin page that shows it. */
+export const CITY_STATUS_TONE: Record<CityStatus, StatusTone> = {
+    supported: "good",
+    demo: "neutral",
+    pending: "off",
+};
 
 /** A state as a dot and a word: scans down a column without shouting from every row. */
 export function StatusDot({ tone, className, children }: { tone: StatusTone; className?: string; children: ReactNode }) {

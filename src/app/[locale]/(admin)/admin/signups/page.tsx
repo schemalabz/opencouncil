@@ -1,8 +1,8 @@
 import { SignupsDashboard } from "@/components/admin/signups/SignupsDashboard";
 import { withUserAuthorizedToEdit } from "@/lib/auth";
-import { summarizeSignups, type SignupRow } from "@/lib/admin/signup-series";
+import { rosterToSignupRow, summarizeSignups } from "@/lib/admin/signup-series";
 import { getEmailSignupData } from "@/lib/db/adminStats";
-import { getNotisRoster, type NotisRosterEntry } from "@/lib/notis/client";
+import { getNotisRoster } from "@/lib/notis/client";
 import { AdminPage } from "@/components/admin/AdminPage";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function SignupsPage() {
     await withUserAuthorizedToEdit({});
     const [email, notis] = await Promise.all([getEmailSignupData(), getNotisRoster()]);
-    const phoneRows = notis.ok ? notis.data.map(toRow) : null;
+    const phoneRows = notis.ok ? notis.data.map(rosterToSignupRow) : null;
     // One clock for both figures, so the two tabs never land on different
     // days or different 7-day windows.
     const now = new Date();
@@ -32,13 +32,4 @@ export default async function SignupsPage() {
             />
         </AdminPage>
     );
-}
-
-function toRow(entry: NotisRosterEntry): SignupRow {
-    return {
-        userId: entry.userId,
-        cityIds: entry.cityIds,
-        createdAt: new Date(entry.createdAt),
-        endedAt: entry.endedAt ? new Date(entry.endedAt) : null,
-    };
 }

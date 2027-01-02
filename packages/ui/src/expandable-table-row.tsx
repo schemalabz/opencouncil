@@ -11,8 +11,10 @@ interface ExpandableTableRowProps {
   rowId: string | number;
 
   // Selection (optional)
-  isSelected?: boolean;
+  isSelected?: boolean | "indeterminate";
   onSelect?: (checked: boolean) => void;
+  /** The row has nothing to select. */
+  selectDisabled?: boolean;
 
   // Content
   children: React.ReactNode; // TableCell components
@@ -32,6 +34,7 @@ export function ExpandableTableRow({
   rowId,
   isSelected,
   onSelect,
+  selectDisabled,
   children,
   expandedContent,
   onExpand,
@@ -49,6 +52,8 @@ export function ExpandableTableRow({
   }, [isExpanded, onExpand]);
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent) => {
+    // A key pressed on the checkbox or the button of the row is for that control.
+    if (event.target !== event.currentTarget) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       toggleExpanded();
@@ -85,6 +90,7 @@ export function ExpandableTableRow({
               <Checkbox
                 checked={isSelected}
                 onCheckedChange={handleCheckboxChange}
+                disabled={selectDisabled}
                 aria-label={`Select ${displayLabel}`}
                 className="shrink-0"
               />

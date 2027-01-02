@@ -53,3 +53,4 @@ export * from './decision';
 export * from './highlight';
 export * from './consultation';
 export * from './city';
+export * from './notificationConfig';
